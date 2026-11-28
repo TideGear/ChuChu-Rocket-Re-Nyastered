@@ -12,8 +12,9 @@ int main(int argc, char** argv) {
         fprintf(stderr, "usage: challenge_controller_test <assets>\n");
         return 2;
     }
+    SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    check(SDL_Init(SDL_INIT_GAMECONTROLLER) == 0, "SDL controller initialization");
+    check(SDL_Init(SDL_INIT_GAMECONTROLLER | SDL_INIT_AUDIO) == 0, "SDL controller and audio initialization");
     int device = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
         SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
     check(device >= 0, "virtual controller attachment");
@@ -23,6 +24,48 @@ int main(int argc, char** argv) {
     app.headless = true;
     app.root = argv[1];
     gApp = &app;
+    SDL_AudioSpec audio{};
+    audio.freq = 44100;
+    audio.format = AUDIO_S16SYS;
+    audio.channels = 2;
+    audio.samples = 1024;
+    audio.callback = App::audioCb;
+    audio.userdata = &app;
+    app.adev = SDL_OpenAudioDevice(nullptr, 0, &audio, nullptr, 0);
+    check(app.adev != 0, "dummy audio device for roulette voice routing");
+    app.rouletteVoice[0] = {101, 102, 103, 104};
+    app.rouletteVoiceJapanese[0] = {201, 202, 203, 204};
+    app.sfx.resize(128);
+    app.sfx[10] = {301, 302, 303, 304};
+    app.playBattleSfx(117);
+    check(app.voices.size() == 1 && app.voices.back().d == &app.rouletteVoice[0] &&
+          app.voices.back().slot == 5,
+          "Battle roulette outcome cue uses localized roulette clip and reserved slot 5");
+    app.voices.clear();
+    app.lang = 5;
+    app.playBattleSfx(117);
+    check(app.voices.size() == 1 && app.voices.back().d == &app.rouletteVoiceJapanese[0] &&
+          app.voices.back().slot == 6,
+          "Japanese Battle roulette outcome selects its localized voice clip");
+    app.voices.clear();
+    app.lang = 0;
+    app.playBattleSfx(10);
+    check(app.voices.size() == 1 && app.voices.back().d == &app.sfx[10] &&
+          app.voices.back().slot == 0,
+          "ordinary Battle roulette sound stays in the standard SFX slots");
+    app.voices.clear();
+    app.nextRouletteSlot = 0;
+    {
+        ChallengeMode roulette;
+        check(roulette.load(app.root, 24), "final Challenge roulette-audio load");
+        roulette.bgame.phase = ChallengeGame::Play;
+        roulette.tick(app);   // installs the production BattleGame sound hook
+        roulette.bgame.game.sfx(117);
+        check(app.voices.size() == 1 && app.voices.back().d == &app.rouletteVoice[0] &&
+              app.voices.back().slot == 5,
+              "final Challenge BattleGame hook routes roulette voice cue to the dedicated localized voice slot");
+        app.voices.clear();
+    }
     {
         ChallengeMode challenge;
         check(challenge.load(app.root, 0), "normal Challenge load");
@@ -190,5 +233,7 @@ int main(int argc, char** argv) {
               "timed intro expiry enters countdown and requests cue 16 once at frame 362");
     }
     SDL_JoystickDetachVirtual(device);
+    SDL_CloseAudioDevice(app.adev);
+    app.adev = 0;
     SDL_Quit();
 }

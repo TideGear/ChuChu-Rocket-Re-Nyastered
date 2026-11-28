@@ -724,6 +724,10 @@ struct App {
             printf("roulette clip %s%03d.ogg %zu samples\n", lang == 5 ? "J" : "", id, clip->size());
         queueSfxClip(clip, 5, 3);   // the original roulette dispatcher owns slots 5..7, separate from the five ordinary SFX slots
     }
+    void playBattleSfx(int id) {
+        if (id >= 117 && id <= 124) playRouletteVoice(id);
+        else playSfx(id);
+    }
     void loadSong(int n) {
         Song& sg = songs[n]; if (sg.tried) return; sg.tried = true; namespace fs = std::filesystem; std::error_code ec;
         char nm[16]; snprintf(nm, sizeof nm, "M%02d.ogg", n); std::vector<int16_t> mobile; int mobileFrames = 0;
@@ -4592,7 +4596,10 @@ struct ChallengeMode : Screen {
             else if (countdownFrame == 108) playCue(a, 19);
         }
         if (battle) {
-            bgame.game.sfx = [this, &a](int cue) { playCue(a, cue); };
+            bgame.game.sfx = [this, &a](int cue) {
+                if (sfx) sfx(cue);
+                else a.playBattleSfx(cue);
+            };
             bgame.tick();
         } else game.tick();
         if (before == ChallengeGame::Intro && phase() == ChallengeGame::Countdown) playCue(a, 16);
@@ -5338,8 +5345,7 @@ struct BattleMode : Screen {
             if (gApp->headless && (id == 10 || id == 11 || id == 13 || (id >= 117 && id <= 124)) &&
                 getenv("CCR_ROULETTE_AUDIO_TRACE"))
                 printf("roulette cue %d %d\n", game.frame, id);
-            if (id >= 117 && id <= 124) gApp->playRouletteVoice(id);
-            else gApp->playSfx(id);
+            gApp->playBattleSfx(id);
         };
         game.localPlayer = 0;
         adoptConnectedPads();
