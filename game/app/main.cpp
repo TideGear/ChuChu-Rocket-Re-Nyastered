@@ -719,7 +719,10 @@ struct App {
     void playRouletteVoice(int id) {
         if (id < 117 || id > 124) return;
         const int i = id - 117;
-        const auto* clip = lang == 5 ? &rouletteVoiceJapanese[i] : &rouletteVoice[i];
+        const std::vector<int16_t>* clip = lang == 5 ? &rouletteVoiceJapanese[i] : &rouletteVoice[i];
+        if (clip->empty() && lang == 5 && id < (int)sfxJapanese.size() && !sfxJapanese[id].empty())
+            clip = &sfxJapanese[id];
+        if (clip->empty() && id < (int)sfx.size()) clip = &sfx[id];
         if (headless && getenv("CCR_ROULETTE_AUDIO_TRACE"))
             printf("roulette clip %s%03d.ogg %zu samples\n", lang == 5 ? "J" : "", id, clip->size());
         queueSfxClip(clip, 5, 3);   // the original roulette dispatcher owns slots 5..7, separate from the five ordinary SFX slots

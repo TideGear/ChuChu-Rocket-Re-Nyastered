@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
     App app;
     app.headless = true;
     app.root = argv[1];
+    app.loadSoundFiles();
     gApp = &app;
     SDL_AudioSpec audio{};
     audio.freq = 44100;
@@ -54,6 +55,24 @@ int main(int argc, char** argv) {
           app.voices.back().slot == 0,
           "ordinary Battle roulette sound stays in the standard SFX slots");
     app.voices.clear();
+    check(!app.sfx[117].empty() && !app.sfxJapanese[117].empty(),
+          "Dreamcast image supplies English and Japanese roulette voice cue WAVs");
+    app.rouletteVoice[0].clear();
+    app.rouletteVoiceJapanese[0].clear();
+    app.nextRouletteSlot = 0;
+    app.playBattleSfx(117);
+    check(app.voices.size() == 1 && app.voices.back().d == &app.sfx[117] &&
+          app.voices.back().slot == 5,
+          "Dreamcast-only English roulette cue falls back to its extracted cue WAV");
+    app.voices.clear();
+    app.lang = 5;
+    app.nextRouletteSlot = 0;
+    app.playBattleSfx(117);
+    check(app.voices.size() == 1 && app.voices.back().d == &app.sfxJapanese[117] &&
+          app.voices.back().slot == 5,
+          "Dreamcast-only Japanese roulette cue falls back to its localized extracted cue WAV");
+    app.voices.clear();
+    app.lang = 0;
     app.nextRouletteSlot = 0;
     {
         ChallengeMode roulette;
@@ -61,9 +80,9 @@ int main(int argc, char** argv) {
         roulette.bgame.phase = ChallengeGame::Play;
         roulette.tick(app);   // installs the production BattleGame sound hook
         roulette.bgame.game.sfx(117);
-        check(app.voices.size() == 1 && app.voices.back().d == &app.rouletteVoice[0] &&
+        check(app.voices.size() == 1 && app.voices.back().d == &app.sfx[117] &&
               app.voices.back().slot == 5,
-              "final Challenge BattleGame hook routes roulette voice cue to the dedicated localized voice slot");
+              "final Challenge BattleGame hook routes Dreamcast-only roulette cue through its dedicated voice slot");
         app.voices.clear();
     }
     {
