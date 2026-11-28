@@ -632,11 +632,28 @@ int main(int argc, char** argv) {
             stage.tiles[8 * kCols + 11] = T_MouseS;
             catHolePuzzle.stages.list[0].st = stage;
             catHolePuzzle.reset();
+            SDL_AudioSpec failureAudio{};
+            failureAudio.freq = 44100; failureAudio.format = AUDIO_S16SYS;
+            failureAudio.channels = 2; failureAudio.samples = 64;
+            failureAudio.callback = App::audioCb; failureAudio.userdata = &app;
+            app.adev = SDL_OpenAudioDevice(nullptr, 0, &failureAudio, nullptr, 0);
+            check(app.adev != 0, "dummy audio device for Puzzle failure cue timing");
+            SDL_PauseAudioDevice(app.adev, 1);
+            if (app.sfx.size() < 128) app.sfx.resize(128);
+            const std::vector<int16_t> oldFailureCue = app.sfx[27];
+            app.sfx[27] = {101, 102, 103, 104};
+            app.voices.clear();
             catHolePuzzle.state = 1; catHolePuzzle.running = true;
             for (int i = 0; i < 40 && catHolePuzzle.state == 1; ++i) catHolePuzzle.tick(app);
             check(catHolePuzzle.state == 3 && catHolePuzzle.sim.catLostInHole() &&
                   catHolePuzzle.sim.killed == 0 && catHolePuzzle.sim.catsInRocket == 0,
                   "Puzzle cat-hole loss triggers failure independently of mouse deaths and cat rocket entry");
+            check(app.voices.size() == 1 && app.voices[0].d == &app.sfx[27],
+                  "Puzzle failure requests cue 27 on the same tick the failure transition is detected");
+            catHolePuzzle.tick(app);
+            check(app.voices.size() == 1, "Puzzle failure hold does not request cue 27 again");
+            app.voices.clear(); app.sfx[27] = oldFailureCue;
+            SDL_CloseAudioDevice(app.adev); app.adev = 0;
         }
         puzzle.curX = 4; puzzle.curY = 4;
         puzzle.sim.removeArrow(4, 4);

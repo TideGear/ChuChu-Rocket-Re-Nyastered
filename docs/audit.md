@@ -167,6 +167,7 @@ Source: `tools/oracle/task_inventory.py` (every call of the task creators `0x8c0
 | `0x8c01a32c`, `0x8c01a34c`, `0x8c01a36a` | 0, 0, 2 | pause menu (`0x8c01a316`): Left +1 and Right -1, both wrapping over the two items, cue 0 on every press; A or Start (pad bits 0x0c) cue 2 | yes (2026-11-25: toggle on every press, cue 2 on RESUME and QUIT) |
 | `0x8c011532` | 7 | cat enters a rocket (reached in every mode once the cat is on a rocket cell and `[0x8c1ae8c0] == 1`, which is 1 in Puzzle) | added 2026-11-25 (`Event::CatRocket` in Puzzle; `puzzle_audio_test`) |
 | `0x8c0196fa`, `0x8c019982` | 8 | arrival of a mouse whose task +8 is 1 (Puzzle mice read 0: hd5, tip2, puzzle-clear) | not needed in Puzzle |
+| `0x8c02be24` | 27 | Puzzle failure transition, after focus ring / pause-disable setup | yes, queued on the same simulation tick that detects failure (2026-11-28); input regression verifies one request, not original audio timing |
 
 Mouse arrival: Flycast's audio (local/arrsnd, local/arr2) has a burst at every arrival; emulating the entering-rocket state `0x8c0195d4` from local/arr2/a00221.ram (that mouse's task is gone at 222, the burst starts at 223) shows it calls a second SE entry, `0x8c0120d4`, with cue 6 at `0x8c019678` (its only caller; bank select `0x8c012024`). The port's cue 6 is right. Inventory scans must include `0x8c0120d4` as well as `0x8c01203a`.
 

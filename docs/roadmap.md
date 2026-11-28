@@ -6,6 +6,7 @@ The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, ad
 
 ## 2026-11-28
 
+- Puzzle failure audio timing: `0x8c02be24` requests cue 27 in the same transition handler that disables pause and starts the focus ring. Moved the port request from the following hold tick to the failure-detection tick; `input_regression_test` checks the request is queued once and not repeated. Pinned Windows Zig build and all 30 game tests pass. Original-loop sample/frame alignment remains open.
 - Dreamcast mouse rocket-entry rendering: the source entry task/draw (`0x8c0195d4` / `0x8c01946c`) passes held pose `+52` and shrink scale `+44` through model dispatcher `0x8c0193e0`. Ported the model path and retains the entry pose across frames, using the same frozen-pose storage already required by hole fall. Pinned Windows Zig build and full Dreamcast-only game suite pass (30/30). The available headless capture did not trigger entry, so this is source-derived partial implementation only; dedicated Flycast pose/scale/timing comparison remains open. See HANDOFF.
 
 ## 2026-11-27

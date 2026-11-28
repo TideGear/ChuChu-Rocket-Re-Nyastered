@@ -4104,7 +4104,6 @@ struct PuzzleMode : Screen {
                          state == 0 && (!mouseCursor || aim.inside), mouseCursor);
         for (size_t i = 0; i < sim.ents.size() && i < prev.size(); i++) prev[i] = {sim.ents[i].x, sim.ents[i].z};
         if (state == 3) {
-            if (failureFrames == 0) a.playSfx(27);
             if (failureFrames > kFailureHoldFrames) {
                 restartRun();
                 return;
@@ -4145,7 +4144,7 @@ struct PuzzleMode : Screen {
         tickPuzzleSimulation();
         if (dash) tickPuzzleSimulation();   // Dash: PuzzleLoop runs SmpColLoopInit/SmpTskExeServer/SmpColAnalyze twice per frame
         int alive = 0; for (auto& e : sim.ents) if (e.mouse && e.alive && !e.done) alive++;
-        if (sim.killed > 0 || sim.catsInRocket > 0 || sim.catLostInHole()) { state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (alive == 0 && sim.saved == totalMice) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
+        if (sim.killed > 0 || sim.catsInRocket > 0 || sim.catLostInHole()) { a.playSfx(27); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (alive == 0 && sim.saved == totalMice) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
             if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE")) printf("puzzle clear stage %d tick %d saved %d\n", cur, cticks, sim.saved);
         }
     }
