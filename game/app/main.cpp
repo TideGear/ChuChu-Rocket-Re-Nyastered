@@ -4134,6 +4134,7 @@ struct PuzzleMode : Screen {
             return;
         }
         if (!running) { if (!paused && cticks > 31) a.stepAngles(sim, false); return; }   // the cat task keeps animating while the arrows are placed (Flycast Hard 05, shots 2300-2418: the cat walks in place)
+        puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once before its one/two simulation passes.
         auto tickPuzzleSimulation = [&] {
             sim.events.clear();
             sim.tick(); a.stepAngles(sim);

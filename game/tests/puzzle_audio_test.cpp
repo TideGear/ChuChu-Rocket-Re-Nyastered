@@ -44,6 +44,26 @@ static std::vector<int> catArrives() {
 }
 
 int main() {
+    {
+        PuzzleAudioRequests audio;
+        std::vector<Event> arrivals(7, Event{Event::PuzzleRocket, 0, 0});
+        std::vector<int> cues;
+        audio.beginFrame();
+        audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
+        check(cues == std::vector<int>({6, 6, 6, 6, 6}),
+              "Dreamcast accepts at most five Puzzle rocket-arrival cues in one frame");
+        arrivals.resize(1);
+        audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
+        check(cues.size() == 5, "Dash second simulation pass shares the same five-cue budget");
+        audio.beginFrame();
+        audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
+        check(cues.size() == 6, "Puzzle arrival cue budget resets on the next outer frame");
+        arrivals = {Event{Event::CatRocket, 0, 0}};
+        audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
+        check(cues == std::vector<int>({6, 6, 6, 6, 6, 6, 7}),
+              "cat rocket cue is not suppressed by the mouse-arrival budget");
+    }
+
     const auto normal = arrive(false);
     check(normal == std::vector<int>{6}, "normal mouse arrival uses Battle cue 6");
 

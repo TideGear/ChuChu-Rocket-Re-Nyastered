@@ -169,7 +169,7 @@ Source: `tools/oracle/task_inventory.py` (every call of the task creators `0x8c0
 | `0x8c0196fa`, `0x8c019982` | 8 | arrival of a mouse whose task +8 is 1 (Puzzle mice read 0: hd5, tip2, puzzle-clear) | not needed in Puzzle |
 | `0x8c02be24` | 27 | Puzzle failure transition, after focus ring / pause-disable setup | yes, queued on the same simulation tick that detects failure (2026-11-28); input regression verifies one request, not original audio timing |
 
-Mouse arrival: Flycast's audio (local/arrsnd, local/arr2) has a burst at every arrival; emulating the entering-rocket state `0x8c0195d4` from local/arr2/a00221.ram (that mouse's task is gone at 222, the burst starts at 223) shows it calls a second SE entry, `0x8c0120d4`, with cue 6 at `0x8c019678` (its only caller; bank select `0x8c012024`). The port's cue 6 is right. Inventory scans must include `0x8c0120d4` as well as `0x8c01203a`.
+Mouse arrival: Flycast's audio (local/arrsnd, local/arr2) has a burst at every arrival; emulating the entering-rocket state `0x8c0195d4` from local/arr2/a00221.ram (that mouse's task is gone at 222, the burst starts at 223) shows it calls a second SE entry, `0x8c0120d4`, with cue 6 at `0x8c019678` (its only caller; bank select `0x8c012024`). The port's cue 6 is right. This entry increments shared counter `0x8c1af150` and only dispatches while the prior value is below five; `FUN_8c018426` resets it once after the full outer-loop pass. Puzzle now mirrors the five-request cap across both Dash passes; focused regressions verify five cues max, next-frame reset and independent cat cue. Original-loop cue sample/frame alignment remains open. Inventory scans must include `0x8c0120d4` as well as `0x8c01203a`.
 
 ## Dreamcast task inventory, whole game (2026-11-25)
 

@@ -62,9 +62,14 @@ struct Event { enum Kind { MouseRocket, PuzzleRocket, CatRocket, MouseEaten, Mou
 struct Result { int mice = 0, saved = 0, killed = 0, cats = 0; bool stuck = false; int ticks = 0; int byCat = 0, byHole = 0, catRocket = 0, broken = 0; };
 
 struct PuzzleAudioRequests {
-    template<class Play> void afterSimulationPass(const std::vector<Event>& events, Play play) const {
+    int mouseArrivalsThisFrame = 0;
+    void beginFrame() { mouseArrivalsThisFrame = 0; }   // FUN_8c018426 resets the 0x8c1af150 request counter once per outer game-loop pass.
+    template<class Play> void afterSimulationPass(const std::vector<Event>& events, Play play) {
         for (const Event& event : events) {
-            if (event.kind == Event::PuzzleRocket) play(6);   // mouse entering a rocket: state 0x8c0195d4 -> 0x8c0120d4(6) at 0x8c019678 (emulated from local/arr2/a00221.ram; Flycast audio burst at frame 223)
+            if (event.kind == Event::PuzzleRocket && mouseArrivalsThisFrame < 5) {
+                ++mouseArrivalsThisFrame;
+                play(6);   // mouse entry uses 0x8c0120d4(6) at 0x8c019678; that dispatcher accepts at most five requests per outer pass.
+            }
             else if (event.kind == Event::CatRocket) play(7);   // cat entering a rocket: 0x8c01203a(7) at 0x8c011532, reached in every mode once the cat is on a rocket cell and [0x8c1ae8c0] == 1 (1 in Puzzle)
         }
     }
