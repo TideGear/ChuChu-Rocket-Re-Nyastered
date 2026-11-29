@@ -4429,10 +4429,10 @@ struct ChallengeMode : Screen {
     // Dreamcast layout (Flycast Challenge A1): the same measured floor plane as Battle and Puzzle, and the Battle task's left column (strip, clock, nine-rocket time gauge).
     bool paused = false;   // P key (the original's START) or CCR_PAUSE_TICK in headless tests
     bool fromStageSelect = false;
-    int failureChoice = 0;
+    int failureChoice = 0, failureFocusAge = 0;
     uint64_t previousTotal = 0, resultTotal = 0;
-    bool dcLayout(App& a) { return a.useModels3d() && a.useDcBattleHud(); }
-    FieldLayout pf(App& a) { return dcLayout(a) ? dcBattleField : FieldLayout{}; }
+    bool dcLayout(App& a) const { return a.useModels3d() && a.useDcBattleHud(); }
+    FieldLayout pf(App& a) const { return dcLayout(a) ? dcBattleField : FieldLayout{}; }
     static const int* rocketPartnerLids(bool teamBattle) {
         static constexpr int solo[4] = {2, -1, -1, -1};
         static constexpr int team[4] = {2, 3, 0, 1};
@@ -4459,7 +4459,7 @@ struct ChallengeMode : Screen {
     bool load(const std::string& root, int stage) { if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
-    void begin(int stage) { paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+    void begin(int stage) { paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         prev.clear(); }
     int phase() const { return battle ? bgame.phase : game.phase; }
@@ -4618,7 +4618,15 @@ struct ChallengeMode : Screen {
                 else a.playBattleSfx(cue);
             };
             bgame.tick();
-        } else game.tick();
+        } else {
+            game.tick();
+            if (before == ChallengeGame::Failure && failureFocusAge > 0 && failureFocusAge < 180) {
+                ++failureFocusAge;
+                ++game.sim.now;
+                game.sim.tickEffects();
+                a.stepAngles(game.sim, true);
+            }
+        }
         if (before == ChallengeGame::Intro && phase() == ChallengeGame::Countdown) playCue(a, 16);
         if (before == ChallengeGame::Play && !battleClock) {
             const int playClock = battle ? bgame.playTick : game.playTick;
@@ -4633,12 +4641,41 @@ struct ChallengeMode : Screen {
             if (phase() == ChallengeGame::Success) { playCue(a, 21); playCue(a, 28); }
             else if (phase() == ChallengeGame::Result) { playCue(a, 27); playCue(a, 28); }   // type-2 eaten-mouse clear enters result directly via 0x8c02a8a0
             else if (phase() == ChallengeGame::Failure) {
+                failureFocusAge = failureFocusTarget() >= 0 ? 1 : 0;
                 playCue(a, 27);
                 char lb[200]; snprintf(lb, sizeof lb, "challenge stage %d: failed (%s)", cur + 1, (battle ? bgame.failReason : game.failReason) ? (battle ? bgame.failReason : game.failReason) : ""); a.log.write(1, lb);
             }
         }
     }
     const char* next() override { if (rollNext) { rollNext = false; return chaoRollQueued ? "DC_STAFFROLL_CHAO" : "DC_STAFFROLL_PLAIN"; } if (!back) return nullptr; back = false; return fromStageSelect ? "CHALLENGE_SELECT" : "MENU"; }
+    int failureFocusTarget() const {
+        if (battle) return -1;
+        const Sim& sim = game.sim;
+        if (game.type == 2) {
+            for (size_t i = 0; i < sim.ents.size(); ++i)
+                if (!sim.ents[i].mouse && sim.ents[i].catHoleFallTick >= 0) return (int)i;  // 0x8c02a98a checks cat-hole before mouse-hole
+            if (sim.lastKilledMouse >= 0 && sim.lastKilledMouse < (int)sim.ents.size() &&
+                sim.ents[sim.lastKilledMouse].catHoleFallTick >= 0) return sim.lastKilledMouse;
+            return -1;
+        }
+        if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
+        if (sim.lastCatInRocket >= 0) return sim.lastCatInRocket;
+        return -1;
+    }
+    void drawDcFailureFocus(App& a) const {
+        if (failureFocusAge <= 0 || failureFocusAge >= 180 || !dcLayout(a)) return;
+        const int target = failureFocusTarget();
+        if (target < 0) return;
+        if (const Model3D* ring = a.models3d.find("focus_ring")) {
+            const Entity& entity = game.sim.ents[target];
+            static const float noLight[3] = {0.0f, 0.0f, 0.0f}, ringRGB[3] = {0.8f, 0.24f, 0.24f};
+            const FieldLayout field = pf(a);
+            a.models3d.drawDcCharacter(a.ren, *ring,
+                {field.x(entity.x / kCell), field.y(entity.z / kCell)}, {GW / 2.0f, GH / 2.0f},
+                field.cell / 15.0f, 0.0f, 0.0f, noLight, -1, 0.0f, 0, 0u, nullptr,
+                1.0f, 8.0f, failureFocusAge < 30 ? 16.0f - 0.5f * failureFocusAge : 1.0f, ringRGB, 0.0f);
+        }
+    }
     void finishFailure(App& a) {
         a.playSfx(2);
         if (failureChoice == 0) begin(cur);
@@ -4724,9 +4761,13 @@ struct ChallengeMode : Screen {
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
         { const bool fc = supportedNow() && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
+        const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
+        if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
         for (auto& ar : simRef().arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
         { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play ? alpha : 1.0f, nullptr, field, dc, 0, nullptr, -1, partners); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
+        drawDcFailureFocus(a);
+        if (fieldDepth) a.models3d.endDepthScene();
         const bool fieldCursor = supportedNow() && phase() <= ChallengeGame::Play;
         if (fieldCursor && mouseCursor && aim.inside)
             a.mouseCursorAt(aim.x, aim.y, 0, cticks, field.scale());

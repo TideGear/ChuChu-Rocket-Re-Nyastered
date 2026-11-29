@@ -195,8 +195,19 @@ int main(int argc, char** argv) {
               "puzzle Challenge routes 5-to-0-second play-clock cues at exact boundaries");
         puzzle.tick(app);
         check(cues == (std::vector<int>{14, 15, 16, 17, 18, 19, 27}) &&
-              puzzle.phase() == ChallengeGame::Failure,
-              "puzzle Challenge dispatches failure after the final countdown cue");
+              puzzle.phase() == ChallengeGame::Failure && puzzle.failureFocusAge == 0,
+              "puzzle Challenge timeout failure has no entity-target focus ring");
+    }
+    {
+        ChallengeMode mouseFailure;
+        check(mouseFailure.load(app.root, 0), "mouse Challenge failure-focus load");
+        mouseFailure.game.sim.lastKilledMouse = 0;
+        mouseFailure.game.sim.lastCatInRocket = 1;
+        check(mouseFailure.failureFocusTarget() == 0,
+              "mouse Challenge failure prioritizes the killed-mouse target");
+        mouseFailure.game.sim.lastKilledMouse = -1;
+        check(mouseFailure.failureFocusTarget() == 1,
+              "mouse Challenge failure falls back to the cat-in-rocket target");
     }
     {
         ChallengeMode catClear;
@@ -220,6 +231,17 @@ int main(int argc, char** argv) {
         std::vector<int> cues;
         catHole.sfx = [&](int id) { cues.push_back(id); };
         catHole.game.phase = ChallengeGame::Play;
+        int fallenCat = -1, fallenMouse = -1;
+        for (size_t i = 0; i < catHole.game.sim.ents.size(); ++i) {
+            if (!catHole.game.sim.ents[i].mouse && fallenCat < 0) fallenCat = (int)i;
+            if (catHole.game.sim.ents[i].mouse && fallenMouse < 0) fallenMouse = (int)i;
+        }
+        check(fallenCat >= 0 && fallenMouse >= 0, "cat-eats Challenge board has cat and mouse failure targets");
+        catHole.game.sim.ents[fallenCat].alive = false;
+        catHole.game.sim.ents[fallenCat].catHoleFallTick = 0;
+        catHole.game.sim.ents[fallenMouse].alive = false;
+        catHole.game.sim.ents[fallenMouse].catHoleFallTick = 0;
+        catHole.game.sim.lastKilledMouse = fallenMouse;
         catHole.game.sim.killedByHole = 1;
         catHole.tick(app);
         check(cues.empty() && catHole.phase() == ChallengeGame::Play,
@@ -227,6 +249,14 @@ int main(int argc, char** argv) {
         catHole.tick(app);
         check(catHole.phase() == ChallengeGame::Failure && cues == std::vector<int>{27},
               "cat-eats Challenge hole failure uses only the original failure cue");
+        check(catHole.failureFocusTarget() == fallenCat && catHole.failureFocusAge == 1,
+              "cat-eats Challenge hole failure prefers cat-hole target before mouse-hole target");
+        catHole.game.sim.ents[fallenCat].catHoleFallTick = -1;
+        check(catHole.failureFocusTarget() == fallenMouse,
+              "cat-eats Challenge hole failure falls back to the mouse-hole target");
+        catHole.tick(app);
+        check(catHole.failureFocusAge == 2 && catHole.game.sim.ents[fallenCat].rocketCounter < 1.0f,
+              "Challenge focus-ring age and falling-cat animation advance during failure");
     }
     {
         ChallengeMode generator;
