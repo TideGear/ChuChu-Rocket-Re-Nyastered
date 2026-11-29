@@ -1202,6 +1202,16 @@ int main(int argc, char** argv) {
         battle.event(app, join);
         check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "STAGES" && !battle.quitToStages,
               "Dreamcast Battle A accepts Quit and routes to Stage Select");
+        battle.game.teamMode = true;
+        join.cbutton.button = app.padMap.pause;
+        battle.event(app, join);
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+        battle.event(app, join);
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+        battle.event(app, join);
+        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "STAGES" && !battle.quitToStages,
+              "Dreamcast Team Battle shares pause selection and Quit routing to Stage Select");
+        battle.game.teamMode = false;
         join.cbutton.button = app.padMap.pause;
         battle.event(app, join);
         check(battle.paused && !battle.pauseQuit, "Dreamcast Battle pause can be reopened with Resume selected");
