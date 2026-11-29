@@ -4186,12 +4186,19 @@ struct PuzzleMode : Screen {
         }
         SDL_RenderSetLogicalSize(a.ren, GW, GH);
     }
+    int failureFocusTarget() const {
+        if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
+        if (sim.lastCatInRocket >= 0) return sim.lastCatInRocket;
+        for (size_t i = 0; i < sim.ents.size(); ++i)
+            if (!sim.ents[i].mouse && sim.ents[i].catHoleFallTick >= 0) return (int)i;
+        return -1;
+    }
     void drawFailureFocus(App& a, bool boardPass = false) const {   // boardPass: the Dreamcast ring is a board-scene model drawn under the HUD (Flycast Hard 05 2780: the HUD panels cover it)
         if (failureFrames <= 0 || failureFrames > kFailureHoldFrames) return;
         const int passes = dash ? 2 : 1;
         if (a.headless && getenv("CCR_FALL_TRACE") && boardPass) printf("ring age %d (failureFrames %d) sim.now %d\n", failureFrames * passes, failureFrames, sim.now);
         if (failureFrames * passes >= 180) return;   // FocusControll retires the task at age 180.
-        const int target = sim.lastKilledMouse >= 0 ? sim.lastKilledMouse : sim.lastCatInRocket;
+        const int target = failureFocusTarget();
         if (target < 0) return;
         const auto& entity = sim.ents[target];
         if (a.dcLook && a.useModels3d() && a.models3d.find("focus_ring")) {

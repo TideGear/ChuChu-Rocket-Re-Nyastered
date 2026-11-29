@@ -649,8 +649,9 @@ int main(int argc, char** argv) {
             catHolePuzzle.state = 1; catHolePuzzle.running = true;
             for (int i = 0; i < 40 && catHolePuzzle.state == 1; ++i) catHolePuzzle.tick(app);
             check(catHolePuzzle.state == 3 && catHolePuzzle.sim.catLostInHole() &&
-                  catHolePuzzle.sim.killed == 0 && catHolePuzzle.sim.catsInRocket == 0,
-                  "Puzzle cat-hole loss triggers failure independently of mouse deaths and cat rocket entry");
+                  catHolePuzzle.sim.killed == 0 && catHolePuzzle.sim.catsInRocket == 0 &&
+                  catHolePuzzle.failureFocusTarget() == 0,
+                  "Puzzle cat-hole loss triggers failure independently and focuses the falling cat");
             check(app.voices.size() == 1 && app.voices[0].d == &app.sfx[27],
                   "Puzzle failure requests cue 27 on the same tick the failure transition is detected");
             catHolePuzzle.tick(app);
