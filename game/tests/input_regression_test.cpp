@@ -1038,6 +1038,19 @@ int main(int argc, char** argv) {
               "Dreamcast CPU cursor tracks AI movement during live Battle");
     }
     {
+        BattleMode battleMusic;
+        check(battleMusic.load(app.root, 0, 1), "Battle result music load");
+        battleMusic.mode = 5;
+        battleMusic.intro = 120;
+        battleMusic.sub5 = 1;
+        battleMusic.cnt5 = 0;
+        check(battleMusic.music() == 1,
+              "Battle match-end keeps ordinary music during the 30-tick wait");
+        battleMusic.tickBattle(app);
+        check(battleMusic.sub5 == 2 && battleMusic.cnt5 == 0xb4 && battleMusic.music() == 13,
+              "Battle match-end selects Dreamcast track 17/song 13 when its 180-tick wait begins");
+    }
+    {
         BattleMode battle;
         check(battle.load(app.root, 0, 1), "Team Battle result rocket load");
         battle.game.teamMode = true;
