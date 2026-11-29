@@ -1177,6 +1177,16 @@ int main(int argc, char** argv) {
         battle.event(app, join);
         check(battle.pads[0] != nullptr,
               "Battle assigns an adopted controller on press-to-join");
+        join.cbutton.button = app.padMap.pause;
+        battle.event(app, join);
+        check(battle.paused, "Dreamcast Battle Start pauses during the round intro");
+        const int introFrame = battle.game.sim.now;
+        const int introTicks = battle.intro;
+        battle.tick(app);
+        check(battle.game.sim.now == introFrame && battle.intro == introTicks,
+              "Battle Start pause freezes the round intro and simulation");
+        battle.event(app, join);
+        check(!battle.paused, "Dreamcast Battle Start resumes the round intro");
         battle.intro = 120;
         {
             SDL_AudioSpec want{}; want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 256;
@@ -1216,6 +1226,7 @@ int main(int argc, char** argv) {
             }
         }
         check(freeCellFound, "Battle stage has a free arrow cell");
+        join.cbutton.button = app.padMap.arrow[0];
         battle.event(app, join);
         check(std::any_of(battle.game.sim.arrows.begin(), battle.game.sim.arrows.end(),
                           [](const auto& arrow) { return arrow.live && arrow.owner == 0; }),

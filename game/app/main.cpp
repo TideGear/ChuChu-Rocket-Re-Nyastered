@@ -5335,7 +5335,7 @@ struct BattleMode : Screen {
         }
     }
     void place(int p, int cx, int cy, int d) { if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return; if (game.rollPending()) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */ if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; } game.placeArrow(p, cx, cy, d); }
-    void togglePause() { if (mode == 2 && intro >= 120) paused = !paused; }
+    void togglePause() { if (mode == 2) paused = !paused; }
     std::pair<int, int> cursorCell(int p) const {
         if (lv[p] < 0) return {curX[p], curY[p]};
         if (game.gbaCpu) return {game.gbaEnv.cellX(p), game.gbaEnv.cellY(p)};
