@@ -1105,6 +1105,9 @@ int main(int argc, char** argv) {
         battleMusic.game.clock = battleMusic.game.roundFrames - 60 * 20;
         check(battleMusic.music() == 1,
               "Dreamcast Battle does not switch to Android urgent music at 30 seconds");
+        battleMusic.mode = 4;
+        check(battleMusic.music() == 7,
+              "Dreamcast Battle selects CD track 11/song 7 for the between-round result");
         battleMusic.mode = 5;
         battleMusic.intro = 120;
         battleMusic.sub5 = 1;
