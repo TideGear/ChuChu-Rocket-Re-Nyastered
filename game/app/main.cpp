@@ -5383,8 +5383,11 @@ struct BattleMode : Screen {
     }
     // Original battle music (Android FUN_0003c56c / FUN_0003c534 / FUN_0003c828): while a roulette event runs the song depends on the outcome (table 0x63994: events 0..3 -> BGM ids 10, 9, 7, 8,
     // i.e. songs 6, 5, 3, 4); otherwise (and after the event) song 1 while more than 30 s are left (TI_CountDownBCDTimer > 0x2fff), song 2 in the last 30 s.
-    int music() override { if (mode == 5 && sub5 >= 2) return 13;   // FourBattleLoop's result callback requests CD track 17 (song 13) when its 180-tick match-end wait begins (1ST_READ.BIN 0x8c028204).
-        static const int evSong[4] = {6, 5, 3, 4}; int k = game.activeEventKind(); if (k >= 0 && k < 4) return evSong[k]; return game.clock > game.roundFrames - 60 * 30 ? 2 : 1; }
+    int music() override {
+        if (mode == 5 && sub5 >= 2) return 13;   // FourBattleLoop requests CD track 17 when its 180-tick match-end wait begins (1ST_READ.BIN 0x8c028204).
+        const int normalSong = game.clock > game.roundFrames - 60 * 30 ? 2 : 1;
+        return battleMusicSong(game.musicEventKind(), normalSong);   // RL_RouletteExec requests music on the first visible callback, not when the event starts 120 ticks later.
+    }
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,

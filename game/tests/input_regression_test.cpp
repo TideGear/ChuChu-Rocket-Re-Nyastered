@@ -1040,6 +1040,18 @@ int main(int argc, char** argv) {
     {
         BattleMode battleMusic;
         check(battleMusic.load(app.root, 0, 1), "Battle result music load");
+        static constexpr int rouletteSongs[4] = {6, 5, 3, 4};
+        for (int outcome = 0; outcome < 8; ++outcome) {
+            const int normal = outcome < 4 ? 2 : 1;
+            check(battleMusicSong(battleMusicEventKind(-1, -1), normal) == normal,
+                  "Battle roulette keeps the normal song before the wheel is visible");
+            check(battleMusicSong(battleMusicEventKind(outcome, -1), normal) ==
+                      (outcome < 4 ? rouletteSongs[outcome] : normal),
+                  "Battle roulette first-visible-tick music matches all outcome branches");
+            check(battleMusicSong(battleMusicEventKind(-1, outcome), normal) ==
+                      (outcome < 4 ? rouletteSongs[outcome] : normal),
+                  "Battle roulette event music remains selected while its event task runs");
+        }
         battleMusic.mode = 5;
         battleMusic.intro = 120;
         battleMusic.sub5 = 1;

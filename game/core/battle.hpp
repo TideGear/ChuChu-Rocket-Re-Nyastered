@@ -20,6 +20,15 @@ inline bool battleArrowVisible(int ttl) {
     return ttl < 0 || ttl > 60 || (ttl > 0 && (ttl & 1));
 }
 
+inline int battleMusicEventKind(int visibleRollOutcome, int activeEvent) {
+    return visibleRollOutcome >= 0 ? visibleRollOutcome : activeEvent;
+}
+
+inline int battleMusicSong(int event, int normalSong) {
+    static constexpr int eventSongs[4] = {6, 5, 3, 4};
+    return event >= 0 && event < 4 ? eventSongs[event] : normalSong;
+}
+
 class BattleGame {
 public:
     void setCharaSpeed(float v);   // test harness (defined below)
@@ -58,6 +67,7 @@ public:
     std::function<void(int)> sfx;                // sound hook: ChuSECall ids (0x13 refused, 1 arrow placed, 6 mouse home, 7 cat in rocket, 10 roulette)
     int localPlayer = 0;
     int activeEventKind() const { return evs_.empty() ? -1 : evs_.back().kind; }   // roulette outcome (0..7) of the running event, or -1 (the original picks the BGM from it: FUN_0003c56c)
+    int musicEventKind() const { return battleMusicEventKind(roll_.active && roll_.elapsed >= 1 ? roll_.outcome : -1, activeEventKind()); }   // RL_RouletteExec requests event music when the wheel first becomes visible.
     bool rollPending() const { return roll_.active; }
     bool rouletteDrawState(int& tick, int& player, int& outcome) const {
         if (!roll_.active || roll_.elapsed <= 0) return false;
