@@ -1088,6 +1088,22 @@ int main(int argc, char** argv) {
         battleMusic.tickBattle(app);
         check(battleMusic.sub5 == 2 && battleMusic.cnt5 == 0xb4 && battleMusic.music() == 13,
               "Battle match-end selects Dreamcast track 17/song 13 when its 180-tick wait begins");
+        dcCountdownCues.clear();
+        battleMusic.back = false;
+        battleMusic.tapped = true;
+        battleMusic.tickBattle(app);
+        check(battleMusic.back && dcCountdownCues.size() == 2 && dcCountdownCues[0].second == 3 &&
+                  dcCountdownCues[1].second == 7,
+              "Dreamcast Battle match-end input exits with cues 3 then 7");
+        dcCountdownCues.clear();
+        battleMusic.back = false;
+        battleMusic.tapped = false;
+        battleMusic.sub5 = 3;
+        battleMusic.cnt5 = 0x538;
+        battleMusic.tickBattle(app);
+        check(battleMusic.back && dcCountdownCues.size() == 2 && dcCountdownCues[0].second == 3 &&
+                  dcCountdownCues[1].second == 7,
+              "Dreamcast Battle match-end timeout exits with cues 3 then 7");
     }
     {
         BattleMode battle;
