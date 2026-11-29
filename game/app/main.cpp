@@ -1125,7 +1125,7 @@ struct App {
             const SDL_FRect dst{pt.x * 1.6f - (pt.x > 300 && grow ? 1.0f : 0.0f), (pt.y + dy) * 1.6f, pt.w * 1.6f + grow, pt.h * 1.6f};
             SDL_RenderCopyExF(ren, dcPause.tex, &pt.src, &dst, 0.0, nullptr, pt.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
         }
-        if (playerPlateY >= 0) {   // "Player 1" plate, 256 x 64 at x 230 (Battle y 270, Challenge y 400 in Flycast frames)
+        if (playerPlateY >= 0) {   // Fixed pause-overlay name plate, separate from animated gameplay-tag task 0x8c013e5e: 256 x 64 at x 230 (Battle y 270, Challenge y 400 in Flycast frames)
             const SDL_Rect src{0, 320, 256, 64}, dst{368, (int)std::lround(playerPlateY * 1.6f), 410, 102};
             SDL_RenderCopy(ren, dcPause.tex, &src, &dst);
         }
