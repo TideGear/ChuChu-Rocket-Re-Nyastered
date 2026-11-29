@@ -5519,6 +5519,7 @@ struct BattleMode : Screen {
             }
         }
         else if (e.type == SDL_KEYDOWN && paused && dcProjection) {
+            if (e.key.repeat) return;
             const SDL_Keycode k = e.key.keysym.sym;
             if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); }
             else if (k == SDLK_RETURN || k == SDLK_SPACE) acceptPause(a);
@@ -5528,7 +5529,8 @@ struct BattleMode : Screen {
             keyPlayer(e.key);
         }
         else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_SPACE) togglePause(a); else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
+            if (k == SDLK_SPACE) { if (!dcProjection || !e.key.repeat) togglePause(a); }
+            else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); restart(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); restart(); } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) { tapped = true; drag.begin(a, e, field); }
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(0, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)

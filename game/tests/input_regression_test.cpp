@@ -1190,6 +1190,17 @@ int main(int argc, char** argv) {
         join.cbutton.button = app.padMap.pause;
         battle.event(app, join);
         check(battle.paused && !battle.pauseQuit, "Dreamcast Battle pause menu opens with Resume selected");
+        SDL_Event repeatedKey{};
+        repeatedKey.type = SDL_KEYDOWN;
+        repeatedKey.key.repeat = 1;
+        repeatedKey.key.keysym.sym = SDLK_RIGHT;
+        battle.event(app, repeatedKey);
+        check(battle.paused && !battle.pauseQuit,
+              "Dreamcast Battle pause ignores OS key-repeat navigation");
+        repeatedKey.key.keysym.sym = SDLK_RETURN;
+        battle.event(app, repeatedKey);
+        check(battle.paused && !battle.pauseQuit,
+              "Dreamcast Battle pause ignores repeated accept keys");
         join.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
         battle.event(app, join);
         check(battle.paused && battle.pauseQuit, "Dreamcast Battle horizontal input selects Quit");
