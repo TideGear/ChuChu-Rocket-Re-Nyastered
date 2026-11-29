@@ -1039,7 +1039,13 @@ int main(int argc, char** argv) {
     }
     {
         BattleMode battleMusic;
+        battleMusic.game.dreamcastRng = true;
         check(battleMusic.load(app.root, 0, 1), "Battle result music load");
+        std::vector<int> setupCues;
+        battleMusic.game.sfx = [&](int id) { setupCues.push_back(id); };
+        battleMusic.restart();
+        check(setupCues == std::vector<int>{5},
+              "Dreamcast Battle task setup requests cue 5 once at round initialization");
         battleMusic.game.dreamcastRng = true;
         battleMusic.game.rouletteManager = false;
         Stage emptyBattle{};

@@ -5362,6 +5362,7 @@ struct BattleMode : Screen {
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
         game.start(stages.list[cur].st, seed);
+        if (game.dreamcastRng && game.sfx) game.sfx(5);   // FUN_8c027a6c queues ChuSECall(5) during Battle task setup at 0x8c027ada.
         if (dcProjection) {
             // The Dreamcast cursor constructor (0x8c0148c0) starts at the
             // centre of the player's rocket cell (0x8c01c65c).
