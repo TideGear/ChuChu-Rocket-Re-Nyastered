@@ -5715,7 +5715,7 @@ struct BattleMode : Screen {
                     const SDL_Rect src{srcX[i], 0, srcW[i], 128}, dst{(int)std::lround(dstX[i] * 1.6f), 563, (int)std::lround(srcW[i] * 1.6f), 205};
                     SDL_RenderCopy(a.ren, a.dcPauseTeam.tex, &src, &dst);
                 }
-            } else if (a.dcPauseBoxes.tex) for (int p = 0; p < 4; ++p) {   // the score panels become the four win boxes (Flycast Battle pause frame, 640 x 480): 128 x 128 at x 16 + 152p, y 320, with a 32 x 128 end piece (their grey rocket icons are not drawn yet)
+            } else if (a.dcPauseBoxes.tex) for (int p = 0; p < 4; ++p) {   // the score panels become the four win boxes (Flycast Battle pause frame, 640 x 480): 128 x 128 at x 16 + 152p, y 320, with a 32 x 128 end piece
                 const SDL_Rect big{160 * p, 0, 128, 128}, end{160 * p + 128, 0, 32, 128};
                 const SDL_Rect bigDst{(int)std::lround((16 + 152 * p) * 1.6f), 512, 205, 205}, endDst{(int)std::lround((144 + 152 * p) * 1.6f), 512, 51, 205};
                 SDL_RenderCopy(a.ren, a.dcPauseBoxes.tex, &big, &bigDst); SDL_RenderCopy(a.ren, a.dcPauseBoxes.tex, &end, &endDst);
@@ -6353,6 +6353,7 @@ int main(int argc, char** argv) {
                 e.type = SDL_KEYDOWN;
                 switch (*p) {
                 case 'D': e.key.keysym.sym = SDLK_DOWN; break;
+                case 'T': e.key.keysym.sym = SDLK_TAB; break;
                 case 'U': e.key.keysym.sym = SDLK_UP; break;
                 case 'L': e.key.keysym.sym = SDLK_LEFT; break;
                 case 'R': e.key.keysym.sym = SDLK_RIGHT; break;
