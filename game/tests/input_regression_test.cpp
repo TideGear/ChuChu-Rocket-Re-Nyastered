@@ -149,8 +149,9 @@ int main(int argc, char** argv) {
         DcEditMode failedPlay; failedPlay.tool = 1; failedPlay.st.tiles[0] = T_MouseS + 3; failedPlay.st.tiles[1] = T_Hole;
         failedPlay.startPlay();
         for (int i = 0; i < 20 && failedPlay.failureAge < 0; ++i) failedPlay.tickPass(app);
-        check(failedPlay.playing && failedPlay.failureAge == 0 && failedPlay.sim.killed == 1,
-              "Puzzle Edit hole failure enters its result phase on the killing simulation pass");
+        check(failedPlay.playing && failedPlay.failureAge == 0 && failedPlay.sim.killed == 1 &&
+              failedPlay.failureFocusTarget() == 0,
+              "Puzzle Edit mouse-hole failure enters its result phase and focuses the falling mouse");
         const int failureTick = failedPlay.sim.now;
         const float deathScale = failedPlay.sim.ents[0].rocketCounter;
         const float deathX = failedPlay.sim.ents[0].x;
@@ -174,8 +175,9 @@ int main(int argc, char** argv) {
         catRocketFailure.st.tiles[2] = T_Rocket;
         catRocketFailure.startPlay();
         for (int i = 0; i < 100 && catRocketFailure.failureAge < 0; ++i) catRocketFailure.tickPass(app);
-        check(catRocketFailure.playing && catRocketFailure.failureAge == 0 && catRocketFailure.sim.catsInRocket == 1,
-              "Puzzle Edit cat entering a rocket starts the shared failure result phase");
+        check(catRocketFailure.playing && catRocketFailure.failureAge == 0 && catRocketFailure.sim.catsInRocket == 1 &&
+              catRocketFailure.failureFocusTarget() == 1,
+              "Puzzle Edit cat entering a rocket starts the shared failure phase and focuses the cat");
         const float catEntryScale = catRocketFailure.sim.ents[1].rocketCounter;
         const float catEntryX = catRocketFailure.sim.ents[1].x;
         const int catEntryAngle = app.angs[1];
@@ -190,8 +192,9 @@ int main(int argc, char** argv) {
         catHoleFailure.startPlay();
         for (int i = 0; i < 40 && catHoleFailure.failureAge < 0; ++i) catHoleFailure.tickPass(app);
         check(catHoleFailure.playing && catHoleFailure.failureAge == 0 && catHoleFailure.sim.catLostInHole() &&
-              catHoleFailure.sim.killed == 0 && catHoleFailure.sim.catsInRocket == 0,
-              "Puzzle Edit cat-hole loss triggers its 120-frame failure result without a mouse death");
+              catHoleFailure.sim.killed == 0 && catHoleFailure.sim.catsInRocket == 0 &&
+              catHoleFailure.failureFocusTarget() == 0,
+              "Puzzle Edit cat-hole loss triggers the 120-frame failure result and focuses the falling cat");
     }
     {
         check(DcEditMode::editCue(5, false) == 1 && DcEditMode::editCue(5, true) == 4 &&

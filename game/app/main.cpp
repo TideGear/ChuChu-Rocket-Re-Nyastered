@@ -1935,6 +1935,13 @@ struct DcEditMode : Screen {
             if (++failureAge >= kFailureEndAge()) stopPlay();
         }
         else if (endAge >= 0) { ++endAge; a.stepAngles(sim, true); for (int c = 0; c < kCols * kRows; ++c) if (st.tiles[c] == T_Rocket) lids[c].tick(a.globalTime, c); if (endAge >= kEndAge()) stopPlay(); } }
+    int failureFocusTarget() const {
+        if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
+        if (sim.lastCatInRocket >= 0) return sim.lastCatInRocket;
+        for (size_t i = 0; i < sim.ents.size(); ++i)
+            if (!sim.ents[i].mouse && sim.ents[i].catHoleFallTick >= 0) return (int)i;
+        return -1;
+    }
     static int kFailureEndAge() { static const int v = getenv("CCR_EDIT_FAILURE_END") ? atoi(getenv("CCR_EDIT_FAILURE_END")) : 120; return v; }
     // restart age after the clear: between Flycast frames 3203 and 3207 (local/modecap/play2), i.e. 123-126; the code that ends it is unread
     static int kEndAge() { static const int v = getenv("CCR_EDIT_END") ? atoi(getenv("CCR_EDIT_END")) : 125; return v; }
@@ -2197,7 +2204,7 @@ struct DcEditMode : Screen {
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)
         a.drawFieldObjects(sim, prev, 1.0f, nullptr, field, true, 0, endAge >= 0 ? &lids : nullptr, endAge >= 0 ? endAge : -1, nullptr, 1.0f);   // rocket domes from the edited stage; the launch after a clear
         if (failureAge >= 0 && failureAge < kFailureEndAge()) {
-            const int target = sim.lastKilledMouse >= 0 ? sim.lastKilledMouse : sim.lastCatInRocket;
+            const int target = failureFocusTarget();
             if (target >= 0 && target < (int)sim.ents.size()) {
                 const Entity& entity = sim.ents[target];
                 if (a.dcLook && a.useModels3d()) if (const Model3D* ring = a.models3d.find("focus_ring")) {
