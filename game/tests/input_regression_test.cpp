@@ -1047,11 +1047,22 @@ int main(int argc, char** argv) {
                   "Battle roulette keeps the normal song before the wheel is visible");
             check(battleMusicSong(battleMusicEventKind(outcome, -1), normal) ==
                       (outcome < 4 ? rouletteSongs[outcome] : normal),
-                  "Battle roulette first-visible-tick music matches all outcome branches");
+                  "Android/HD Battle roulette first-visible-tick music matches all outcome branches");
+            check(battleMusicSong(battleMusicEventKind(outcome, -1), normal, false) == normal,
+                  "Dreamcast Battle keeps its regular music when the roulette wheel appears");
             check(battleMusicSong(battleMusicEventKind(-1, outcome), normal) ==
                       (outcome < 4 ? rouletteSongs[outcome] : normal),
-                  "Battle roulette event music remains selected while its event task runs");
+                  "Android/HD Battle roulette music remains selected while its event task runs");
+            check(battleMusicSong(battleMusicEventKind(-1, outcome), normal, false) == normal,
+                  "Dreamcast Battle keeps its regular music throughout roulette events");
         }
+        battleMusic.game.dreamcastRng = true;
+        battleMusic.game.clock = 0;
+        check(battleMusic.music() == 1,
+              "Dreamcast Battle retains CD track 5/song 1 during the round");
+        battleMusic.game.clock = battleMusic.game.roundFrames - 60 * 20;
+        check(battleMusic.music() == 1,
+              "Dreamcast Battle does not switch to Android urgent music at 30 seconds");
         battleMusic.mode = 5;
         battleMusic.intro = 120;
         battleMusic.sub5 = 1;

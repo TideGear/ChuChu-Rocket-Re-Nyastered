@@ -5381,12 +5381,13 @@ struct BattleMode : Screen {
         prev.clear();
         if (gApp) gApp->angs.clear();
     }
-    // Original battle music (Android FUN_0003c56c / FUN_0003c534 / FUN_0003c828): while a roulette event runs the song depends on the outcome (table 0x63994: events 0..3 -> BGM ids 10, 9, 7, 8,
-    // i.e. songs 6, 5, 3, 4); otherwise (and after the event) song 1 while more than 30 s are left (TI_CountDownBCDTimer > 0x2fff), song 2 in the last 30 s.
+    // Android Battle music (FUN_0003c56c / FUN_0003c534 / FUN_0003c828) selects roulette songs and an urgent song in the final 30 seconds.
+    // Dreamcast Battle queues only CD track 5 during setup, then track 17 at match end; it has no roulette or 30-second BGM request.
     int music() override {
         if (mode == 5 && sub5 >= 2) return 13;   // FourBattleLoop requests CD track 17 when its 180-tick match-end wait begins (1ST_READ.BIN 0x8c028204).
-        const int normalSong = game.clock > game.roundFrames - 60 * 30 ? 2 : 1;
-        return battleMusicSong(game.musicEventKind(), normalSong);   // RL_RouletteExec requests music on the first visible callback, not when the event starts 120 ticks later.
+        const int normalSong = game.dreamcastRng ? 1 :
+            (game.clock > game.roundFrames - 60 * 30 ? 2 : 1);   // Dreamcast Battle queues track 5 at setup and has no 30-second BGM request.
+        return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
     }
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
