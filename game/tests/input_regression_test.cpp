@@ -1166,7 +1166,7 @@ int main(int argc, char** argv) {
         check(battle.cursorCell(1) == std::pair<int, int>{7, 4},
               "Dreamcast Battle GBA CPU cursor follows its ROM cell");
         battle.game.gbaCpu = false;
-        battle.dcProjection = false;
+        battle.dcProjection = true;
         check(!battle.unassignedPads.empty(), "Battle adopts an already-connected controller");
         const auto instance = SDL_JoystickInstanceID(
             SDL_GameControllerGetJoystick(battle.unassignedPads.front()));
@@ -1187,6 +1187,27 @@ int main(int argc, char** argv) {
               "Battle Start pause freezes the round intro and simulation");
         battle.event(app, join);
         check(!battle.paused, "Dreamcast Battle Start resumes the round intro");
+        join.cbutton.button = app.padMap.pause;
+        battle.event(app, join);
+        check(battle.paused && !battle.pauseQuit, "Dreamcast Battle pause menu opens with Resume selected");
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT;
+        battle.event(app, join);
+        check(battle.paused && battle.pauseQuit, "Dreamcast Battle horizontal input selects Quit");
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_B;
+        battle.event(app, join);
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_Y;
+        battle.event(app, join);
+        check(battle.paused && battle.pauseQuit, "Dreamcast Battle pause ignores B and Y");
+        join.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+        battle.event(app, join);
+        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "STAGES" && !battle.quitToStages,
+              "Dreamcast Battle A accepts Quit and routes to Stage Select");
+        join.cbutton.button = app.padMap.pause;
+        battle.event(app, join);
+        check(battle.paused && !battle.pauseQuit, "Dreamcast Battle pause can be reopened with Resume selected");
+        battle.event(app, join);
+        check(!battle.paused, "Dreamcast Battle Start accepts Resume");
+        battle.dcProjection = false;
         battle.intro = 120;
         {
             SDL_AudioSpec want{}; want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 256;
@@ -1257,7 +1278,7 @@ int main(int argc, char** argv) {
         check(!battle.paused, "assigned Battle controller resumes the round");
         battle.tick(app);
         check(battle.game.sim.now > frozenFrame, "Battle simulation advances after controller resume");
-        battle.togglePause();
+        battle.togglePause(app);
         SDL_Event restart{};
         restart.type = SDL_KEYDOWN;
         restart.key.keysym.sym = SDLK_r;

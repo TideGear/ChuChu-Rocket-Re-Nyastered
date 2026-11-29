@@ -5301,7 +5301,7 @@ struct BattleMode : Screen {
     std::array<SDL_FPoint, 4> playerTagStart;
     FieldLayout field;
     bool dcProjection = false;
-    Stages stages; int cur = 0; uint32_t seed = 1; int lv[4] = {-1, 3, 3, 3}; BattleGame game; std::vector<std::pair<float, float>> prev; bool paused = false, back = false;
+    Stages stages; int cur = 0; uint32_t seed = 1; int lv[4] = {-1, 3, 3, 3}; BattleGame game; std::vector<std::pair<float, float>> prev; bool paused = false, back = false, pauseQuit = false, quitToStages = false;
     // Mouse and keyboard control player 1. Controller face buttons place arrows.
     // FourBattleLoop (HD 1.0 0x1c2b8) mode 1: a 120-tick intro (the round panel from tick 1 for 75 ticks, the Round START banner at tick 90 for 45 ticks), then play starts
     // FourBattleLoop modes 3..5 (0x1c3c2..): 3 round end (60 ticks), 4 between rounds (result screen, next round after 240 ticks and a touch), 5 match over
@@ -5335,7 +5335,25 @@ struct BattleMode : Screen {
         }
     }
     void place(int p, int cx, int cy, int d) { if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return; if (game.rollPending()) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */ if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; } game.placeArrow(p, cx, cy, d); }
-    void togglePause() { if (mode == 2) paused = !paused; }
+    void togglePause(App& a) {
+        if (mode != 2) return;
+        if (paused) {
+            paused = false;
+            pauseQuit = false;
+            if (dcProjection) a.playSfx(2);
+        } else {
+            paused = true;
+            pauseQuit = false;
+            if (dcProjection) a.playSfx(4);
+        }
+    }
+    void acceptPause(App& a) {
+        if (!paused || !dcProjection) return;
+        a.playSfx(2);
+        paused = false;
+        if (pauseQuit) quitToStages = true;
+        pauseQuit = false;
+    }
     std::pair<int, int> cursorCell(int p) const {
         if (lv[p] < 0) return {curX[p], curY[p]};
         if (game.gbaCpu) return {game.gbaEnv.cellX(p), game.gbaEnv.cellY(p)};
@@ -5410,7 +5428,7 @@ struct BattleMode : Screen {
         restart(); return true;
     }
     void restart() {
-        paused = false;
+        paused = false; pauseQuit = false; quitToStages = false;
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
         mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; banners.clear();
         cursorTrails = {};
@@ -5472,8 +5490,13 @@ struct BattleMode : Screen {
         else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
             for (int p = 0; p < 4; ++p) {
                 if (padMatches(pads[p], e.cbutton.which)) {
-                    if (lv[p] < 0 && e.cbutton.button == a.padMap.pause) togglePause();
-                    else padButton(p, e.cbutton.button);
+                    const int button = e.cbutton.button;
+                    if (lv[p] < 0 && paused && dcProjection) {
+                        if (button == SDL_CONTROLLER_BUTTON_DPAD_LEFT || button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
+                            pauseQuit = !pauseQuit; a.playSfx(0);
+                        } else if (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause) acceptPause(a);
+                    } else if (lv[p] < 0 && button == a.padMap.pause) togglePause(a);
+                    else padButton(p, button);
                     return;
                 }
             }
@@ -5495,18 +5518,23 @@ struct BattleMode : Screen {
                 return;
             }
         }
+        else if (e.type == SDL_KEYDOWN && paused && dcProjection) {
+            const SDL_Keycode k = e.key.keysym.sym;
+            if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); }
+            else if (k == SDLK_RETURN || k == SDLK_SPACE) acceptPause(a);
+        }
         else if (e.type == SDL_KEYDOWN && arrowKey(e.key.keysym.sym) >= 0) {
             if (!a.headless) aim.update(a, 0, 0, field);
             keyPlayer(e.key);
         }
         else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_SPACE) togglePause(); else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
+            if (k == SDLK_SPACE) togglePause(a); else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); restart(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); restart(); } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) { tapped = true; drag.begin(a, e, field); }
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(0, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
     }
     void tick(App& a) override {
-        if (back) return;
+        if (back || quitToStages) return;
         tickBattle(a);
         // The iPad camera task switches StarsExec when the final win starts its rocket parade.
         a.stars.tick(mode == 5 && sub5 == 3);
@@ -5590,7 +5618,7 @@ struct BattleMode : Screen {
         modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
     void nextRound() { roundNo++; cur = (cur + 1) % (int)stages.list.size(); restart(); mode = 2; }   // GA_SetStageNumber(stage + 1, wrapping to 0)
-    const char* next() override { if (back) { back = false; return "MENU"; } return nullptr; }
+    const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
         a.stars.draw(a);
@@ -5702,7 +5730,7 @@ struct BattleMode : Screen {
                     SDL_RenderCopy(a.ren, a.dcPauseMarks.tex, &src, &dst);
                 }
             }
-            a.drawDcPause(-60.0f, 270.0f);
+            a.drawDcPause(-60.0f, 270.0f, pauseQuit);
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
     }
 };
