@@ -1115,6 +1115,20 @@ int main(int argc, char** argv) {
         check(battleMusic.sub5 == 2 && battleMusic.cnt5 == 0xb4 && battleMusic.music() == 13,
               "Battle match-end selects Dreamcast track 17/song 13 when its 180-tick wait begins");
         dcCountdownCues.clear();
+        battleMusic.sub5 = 3;
+        battleMusic.cnt5 = 0x1f;
+        battleMusic.tickBattle(app);
+        check(dcCountdownCues == std::vector<std::pair<int, int>>{{battleMusic.game.clock, 21}},
+              "Dreamcast Battle congratulations rocket cue 21 fires at tick 32");
+        battleMusic.cnt5 = 0x3f;
+        battleMusic.tickBattle(app);
+        check(dcCountdownCues.size() == 2 && dcCountdownCues.back().second == 21,
+              "Dreamcast Battle congratulations rocket cue 21 fires again at tick 64");
+        battleMusic.cnt5 = 0xef;
+        battleMusic.tickBattle(app);
+        check(dcCountdownCues.size() == 3 && dcCountdownCues.back().second == 20 && battleMusic.congra,
+              "Dreamcast Battle congratulations cue 20 fires with the banner at tick 240");
+        dcCountdownCues.clear();
         battleMusic.back = false;
         battleMusic.tapped = true;
         battleMusic.tickBattle(app);
