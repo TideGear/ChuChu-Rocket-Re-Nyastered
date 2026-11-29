@@ -190,7 +190,7 @@ def parse_cue(path):
     track_re = re.compile(r'TRACK\s+(\d+)\s+([A-Z0-9/]+)\s*$', re.I)
     index_re = re.compile(r'INDEX\s+(\d+)\s+(\d+:\d{2}:\d{2})\s*$', re.I)
     modes = {'AUDIO': (0, 2352, None), 'MODE1/2048': (4, 2048, 0),
-             'MODE1/2352': (4, 2352, 16)}
+             'MODE1/2352': (4, 2352, 16), 'MODE1/2448': (4, 2448, 16)}
     entries = []
     current_file = None
     current_track = None
@@ -296,7 +296,7 @@ def parse_cue(path):
     if not any(track.number == 3 and track.kind == 4 for track in tracks):
         raise ValueError('CUE has no Dreamcast high-density data track 03')
     lba = 45000
-    if tracks[2].number != 3 or tracks[2].kind != 4 or tracks[2].sector_size not in (2048, 2336, 2352):
+    if tracks[2].number != 3 or tracks[2].kind != 4 or tracks[2].sector_size not in (2048, 2336, 2352, 2448):
         raise ValueError('CUE track 03 must be the Dreamcast high-density data track: %s' % path)
     for index, track in enumerate(tracks):
         if track.number < 3:

@@ -155,6 +155,35 @@ class GdiExtractTest(unittest.TestCase):
             folder_candidates = extract_all.bios_candidates(image)
             self.assertIn(image / 'dc_boot.bin', folder_candidates)
 
+    def test_cue_extracts_mode1_2448_with_subchannel(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = pathlib.Path(temporary)
+            for name, data in (('audio1.bin', bytes(2352)), ('audio2.bin', bytes(2352))):
+                (root / name).write_bytes(data)
+            sectors = [bytearray(2448) for _ in range(19)]
+            pvd = memoryview(sectors[16])[16:16 + 2048]
+            pvd[0], pvd[1:6], pvd[6] = 1, b'CD001', 1
+            pvd[80:88] = both32(45019)
+            pvd[128:132] = both16(2048)
+            pvd[156:190] = directory_record(45017, 2048, 0, 2)
+            directory = memoryview(sectors[17])[16:16 + 2048]
+            records = [directory_record(45017, 2048, 0, 2),
+                       directory_record(45017, 2048, 1, 2),
+                       directory_record(45018, 7, '2448 OK;1')]
+            directory[:sum(map(len, records))] = b''.join(records)
+            sectors[18][16:23] = b'2448 OK'
+            (root / 'high-density.bin').write_bytes(b''.join(sectors))
+            cue = root / 'disc.cue'
+            cue.write_text(
+                'FILE audio1.bin BINARY\n TRACK 01 AUDIO\n INDEX 01 00:00:00\n'
+                'FILE audio2.bin BINARY\n TRACK 02 AUDIO\n INDEX 01 00:00:00\n'
+                'FILE high-density.bin BINARY\n TRACK 03 MODE1/2448\n INDEX 01 00:00:00\n',
+                encoding='utf-8')
+            output = root / 'out'
+            tracks = gdi_extract.extract(cue, output)
+            self.assertEqual(tracks[2].sector_size, 2448)
+            self.assertEqual((output / '2448 OK').read_bytes(), b'2448 OK')
+
     def test_cue_supports_several_tracks_in_one_file(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)
