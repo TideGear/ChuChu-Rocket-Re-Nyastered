@@ -5508,11 +5508,18 @@ struct BattleMode : Screen {
         if (mode == 2 || mode == 3) game.tick();
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
-        if (mode == 2 && game.clock != previousClock && left >= 0 && left % 60 == 0) {
-            const int seconds = left / 60;
-            const int banner = seconds == 3 ? 2 : seconds == 2 ? 1 : seconds == 1 ? 0 :
-                               seconds == 30 ? 3 : seconds == 60 ? 4 : seconds == 120 ? 5 : -1;
-            if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)});
+        if (mode == 2 && game.clock != previousClock && left >= 0) {
+            if (game.dreamcastRng && game.sfx) {
+                if (left == 2 * 60 * 60) game.sfx(125);
+                else if (left == 60 * 60) game.sfx(126);
+                else if (left == 30 * 60) game.sfx(127);
+            }
+            if (left % 60 == 0) {
+                const int seconds = left / 60;
+                const int banner = seconds == 3 ? 2 : seconds == 2 ? 1 : seconds == 1 ? 0 :
+                                   seconds == 30 ? 3 : seconds == 60 ? 4 : seconds == 120 ? 5 : -1;
+                if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)});
+            }
         }
         a.stepAngles(game.sim, game.sim.now == simNow);   // the entity tasks do not run while the roulette freezes them (Flycast: the cat's phase advanced 15 times over 56 frames of the spin, then every frame)
     }

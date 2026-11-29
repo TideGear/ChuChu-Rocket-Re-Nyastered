@@ -1040,6 +1040,22 @@ int main(int argc, char** argv) {
     {
         BattleMode battleMusic;
         check(battleMusic.load(app.root, 0, 1), "Battle result music load");
+        battleMusic.game.dreamcastRng = true;
+        battleMusic.game.rouletteManager = false;
+        Stage emptyBattle{};
+        battleMusic.game.start(emptyBattle, 1);
+        std::vector<std::pair<int, int>> dcCountdownCues;
+        battleMusic.game.sfx = [&](int id) { dcCountdownCues.push_back({battleMusic.game.clock, id}); };
+        battleMusic.intro = 120;
+        for (const auto [remaining, cue] : {std::pair{2 * 60 * 60, 125}, {60 * 60, 126}, {30 * 60, 127}}) {
+            battleMusic.game.clock = battleMusic.game.roundFrames - remaining - 1;
+            battleMusic.tickBattle(app);
+            battleMusic.tickBattle(app);
+        }
+        check(dcCountdownCues == std::vector<std::pair<int, int>>{{battleMusic.game.roundFrames - 2 * 60 * 60, 125},
+                      {battleMusic.game.roundFrames - 60 * 60, 126},
+                      {battleMusic.game.roundFrames - 30 * 60, 127}},
+              "Dreamcast Battle requests timer warning cues once at 2:00, 1:00 and 0:30");
         static constexpr int rouletteSongs[4] = {6, 5, 3, 4};
         for (int outcome = 0; outcome < 8; ++outcome) {
             const int normal = outcome < 4 ? 2 : 1;
