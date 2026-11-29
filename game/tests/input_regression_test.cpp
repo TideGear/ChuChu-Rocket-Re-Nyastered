@@ -146,6 +146,22 @@ int main(int argc, char** argv) {
         editor.startPlay();
         check(editor.playing, "Dreamcast Puzzle Edit starts Play when a mouse exists");
         check(editor.music() == 11, "Puzzle Edit Play retains the editor's original CD track");
+        {
+            DcEditMode mouseEntry; mouseEntry.tool = 1; mouseEntry.st.tiles[0] = T_MouseS + East; mouseEntry.st.tiles[2] = T_Rocket;
+            mouseEntry.arrows.push_back({1, 0, East}); mouseEntry.startPlay();
+            std::vector<int> cues; mouseEntry.sfx = [&](int cue) { cues.push_back(cue); };
+            for (int i = 0; i < 40 && mouseEntry.sim.saved == 0; ++i) mouseEntry.tickPass(app);
+            check(mouseEntry.sim.saved == 1 && cues == std::vector<int>{6},
+                  "Puzzle Edit Play dispatches the original cue 6 when a mouse enters a rocket (0x8c019678)");
+        }
+        {
+            DcEditMode catEntry; catEntry.tool = 1; catEntry.st.tiles[0] = T_CatS + East; catEntry.st.tiles[2] = T_Rocket; catEntry.st.tiles[8 * kCols + 11] = T_MouseS;
+            catEntry.arrows.push_back({1, 0, East}); catEntry.startPlay();
+            std::vector<int> cues; catEntry.sfx = [&](int cue) { cues.push_back(cue); };
+            for (int i = 0; i < 80 && catEntry.sim.catsInRocket == 0; ++i) catEntry.tickPass(app);
+            check(catEntry.sim.catsInRocket == 1 && cues == std::vector<int>{7},
+                  "Puzzle Edit Play dispatches the original cue 7 when a cat enters a rocket (0x8c011532)");
+        }
         DcEditMode failedPlay; failedPlay.tool = 1; failedPlay.st.tiles[0] = T_MouseS + 3; failedPlay.st.tiles[1] = T_Hole;
         failedPlay.startPlay();
         for (int i = 0; i < 20 && failedPlay.failureAge < 0; ++i) failedPlay.tickPass(app);
