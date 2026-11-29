@@ -256,7 +256,7 @@ The Ghidra decompile and direct SH-4 execution of the three transition routines 
 | 0x8c02a8a0 | 5, result | 27, 28 | (0,27), (0,28) |
 | 0x8c02a8d0 | 6, failure | 27 | (0,27) |
 
-Both clear C1 frame 4350 and failed A1 frame 4250 RAM snapshots passed. The dispatcher maps cues below 29 to bank 0 in 0x8c012024, then submits through 0x8c0ed2f0. These are direct-routine checks, with no proof yet of every live entry route or timing. The port's mobile-clip hook currently requests 21 for both Success and Result and 27 for Failure. Mapping those numeric IDs directly to mobile clips is insufficient for Dreamcast parity. Decode sequences 21, 27 and 28 and validate them against indexed Flycast audio before changing playback.
+Both clear C1 frame 4350 and failed A1 frame 4250 RAM snapshots passed. The dispatcher maps cues below 29 to bank 0 in 0x8c012024, then submits through 0x8c0ed2f0. Route follow-up: `0x8c02a906..a9c2` sends type-2 (stage index mod 5 = 2) eaten-mouse completion to result state 5 via `0x8c02a8a0` (27, 28), but sends its hole failure to state 6 via `0x8c02a8d0` (27); types 3/4 and final type 5 successes use success routine `0x8c02a81a` (21, 28). `challenge_controller_test` now exercises the delayed type-2 result/failure phase transitions and their distinct cue lists; app routing already matched the source. Windows Zig app/test build and Dreamcast-only test suite pass 30/30. These tests validate port routing against disassembly, not every live-entry frame or audio parity. Decode sequences 21, 27 and 28 and validate them against indexed Flycast audio before changing playback.
 
 ## Native filter-register preparation (2026-11-19)
 

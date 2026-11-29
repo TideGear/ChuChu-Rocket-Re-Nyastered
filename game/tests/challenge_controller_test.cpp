@@ -199,6 +199,36 @@ int main(int argc, char** argv) {
               "puzzle Challenge dispatches failure after the final countdown cue");
     }
     {
+        ChallengeMode catClear;
+        check(catClear.load(app.root, 2), "cat-eats Challenge audio load");
+        std::vector<int> cues;
+        catClear.sfx = [&](int id) { cues.push_back(id); };
+        catClear.game.phase = ChallengeGame::Play;
+        catClear.game.target = 1;
+        catClear.game.sim.killedByCat = 1;
+        catClear.saved_ = true;
+        catClear.tick(app);
+        check(cues.empty() && catClear.phase() == ChallengeGame::Play,
+              "cat-eats Challenge waits through its detected success tick");
+        catClear.tick(app);
+        check(catClear.phase() == ChallengeGame::Result && cues == std::vector<int>({27, 28}),
+              "cat-eats Challenge direct Result uses the original result cue pair");
+    }
+    {
+        ChallengeMode catHole;
+        check(catHole.load(app.root, 2), "cat-eats Challenge failure audio load");
+        std::vector<int> cues;
+        catHole.sfx = [&](int id) { cues.push_back(id); };
+        catHole.game.phase = ChallengeGame::Play;
+        catHole.game.sim.killedByHole = 1;
+        catHole.tick(app);
+        check(cues.empty() && catHole.phase() == ChallengeGame::Play,
+              "cat-eats Challenge waits through its detected failure tick");
+        catHole.tick(app);
+        check(catHole.phase() == ChallengeGame::Failure && cues == std::vector<int>{27},
+              "cat-eats Challenge hole failure uses only the original failure cue");
+    }
+    {
         ChallengeMode generator;
         check(generator.load(app.root, 3), "generator Challenge countdown load");
         std::vector<int> cues;

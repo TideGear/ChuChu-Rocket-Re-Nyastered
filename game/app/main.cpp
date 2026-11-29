@@ -4631,7 +4631,7 @@ struct ChallengeMode : Screen {
         if (phase() == ChallengeGame::Result && !saved_) { saved_ = true; saveResult(a); }
         if (phase() != before) {
             if (phase() == ChallengeGame::Success) { playCue(a, 21); playCue(a, 28); }
-            else if (phase() == ChallengeGame::Result) { playCue(a, 27); playCue(a, 28); }
+            else if (phase() == ChallengeGame::Result) { playCue(a, 27); playCue(a, 28); }   // type-2 eaten-mouse clear enters result directly via 0x8c02a8a0
             else if (phase() == ChallengeGame::Failure) {
                 playCue(a, 27);
                 char lb[200]; snprintf(lb, sizeof lb, "challenge stage %d: failed (%s)", cur + 1, (battle ? bgame.failReason : game.failReason) ? (battle ? bgame.failReason : game.failReason) : ""); a.log.write(1, lb);

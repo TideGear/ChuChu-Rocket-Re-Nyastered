@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-11-29
+
+- Challenge type-2 result/failure routing: SH-4 `0x8c02a906..a9c2` branches on stage type. For type 2, eaten-mouse completion reaches result routine `0x8c02a8a0` (state 5, cues 27/28), while hole loss reaches failure routine `0x8c02a8d0` (state 6, cue 27); types 3/4 and final type 5 success use `0x8c02a81a` (state 4, cues 21/28). `ChallengeMode::tick` already distinguishes these by phase. Added controller regressions for the one-tick decision delay, direct type-2 Result, and hole Failure cue lists, plus a source comment. Pinned Windows Zig app/test build and Dreamcast-only suite pass (30/30). This is disassembly-backed port regression coverage, not a new Flycast live-loop or audio-parity claim.
+
 ## 2026-11-28
 
 - Puzzle failure focus target: SH-4 `0x8c02bde8..be06` calls mouse-hole detector `FUN_8c019d8e`, then cat-hole detector `FUN_8c011998`; if either returns a location, it calls focus-ring creator `FUN_8c02c600` before cue 27 and phase 6. `PuzzleMode::drawFailureFocus` previously resolved only mouse death / cat rocket entry. Added source-ordered target resolution for a falling cat, with existing mouse and rocket priorities preserved; the natural cat-hole Puzzle regression asserts the falling-cat index. Pinned Zig app/test build, focused input regression, and Dreamcast-only full suite pass (30/30). No new Flycast capture or pixel-parity claim.
