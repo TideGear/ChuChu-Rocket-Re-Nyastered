@@ -46,6 +46,19 @@ int main(int argc, char** argv) {
         noHop.tick();
         check(noHop.ents[0].height == 0.0f && noHop.ents[0].verticalVelocity == 0.0f,
               "non-Dreamcast Battle simulation keeps mouse height grounded");
+        BattleGame dcBattle;
+        dcBattle.dreamcastRng = true;
+        dcBattle.start(hopStage, 1);
+        check(dcBattle.sim.dreamcastMouseHop && dcBattle.sim.ents[0].height == -10.0f,
+              "Dreamcast Battle enables the source-traced hop from round setup");
+        dcBattle.sim.spawn(true, 0, 8, 4, East, true);
+        check(dcBattle.sim.ents.back().height == -10.0f &&
+              dcBattle.sim.ents.back().verticalVelocity == 6.0f,
+              "Dreamcast Battle initializes hop state for mice spawned during play");
+        BattleGame hdBattle;
+        hdBattle.start(hopStage, 1);
+        check(!hdBattle.sim.dreamcastMouseHop && hdBattle.sim.ents[0].height == 0.0f,
+              "non-Dreamcast Battle setup leaves source-specific hop disabled");
     }
     check(puzzleTitleForAsciiUi("ChuChu Challenge", 4) == "ChuChu Challenge" &&
           puzzleTitleForAsciiUi("", 4) == "PUZZLE 5" &&
