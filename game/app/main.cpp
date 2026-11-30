@@ -1604,8 +1604,6 @@ struct App {
             }
             const Entity& en = sim.ents[i];
             int ang = (i < angs.size() ? angs[i] : en.heading << 14);
-            if (headless && getenv("CCR_ENT_TRACE") && en.mouse && !en.done && en.alive)
-                printf("mouse pose source global %u sim %d -> frame %d\n", globalTime, sim.now, mouseFrame);
             if (headless && getenv("CCR_ENT_TRACE")) printf("ent %zu %s type %d world %.2f %.2f ang %04x frame %d phase %.3f\n", i, en.mouse ? "mouse" : "cat", en.type, object.x / kCell * 15.0f, object.z / kCell * 15.0f, ang & 0xffff, mouseFrame, i < cphase.size() ? cphase[i] : -1.0f);
             if (fallPose.size() < sim.ents.size()) fallPose.resize(sim.ents.size(), -1);
             const bool holeFall = en.drawsHoleFall();
