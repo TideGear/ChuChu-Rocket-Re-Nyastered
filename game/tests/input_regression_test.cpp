@@ -26,6 +26,7 @@ int main(int argc, char** argv) {
           dcBattleCursorIntroPass(25) == true &&
           dcBattleCursorIntroPass(120) == true &&
           dcBattleCursorPasses(true, 0, 0) == 0 &&
+          dcBattleCursorPasses(true, 96, 24) == 96 &&
           dcBattleCursorPasses(true, 96, 120) == 96 &&
           dcBattleCursorPasses(false, 120, 120) == 120 &&
           battleTaskMaskForRouletteStatus(0) == 0 &&

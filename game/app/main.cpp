@@ -5672,6 +5672,7 @@ struct BattleMode : Screen {
         const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock);
         const int seconds = (left + 59) / 60;
         if (!dcHud) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
+        const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             const bool mouse = p == 0 && mouseCursor && !cpuCursor;
@@ -5679,7 +5680,7 @@ struct BattleMode : Screen {
             const auto [cpuX, cpuY] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
             const int x = cpuCursor ? cpuX : mouse ? aim.cellX() : curX[p];
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
-            if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
+            if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
         }
         { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
         for (auto& ar : game.sim.arrows) if (ar.live) {
@@ -5692,7 +5693,6 @@ struct BattleMode : Screen {
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame;
-        const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);
