@@ -20,6 +20,20 @@ inline bool battleArrowVisible(int ttl) {
     return ttl < 0 || ttl > 60 || (ttl > 0 && (ttl & 1));
 }
 
+inline bool battleTaskClassRuns(uint32_t taskClass, uint32_t taskMask) {
+    return (taskClass & taskMask) == 0;
+}
+
+inline uint32_t battleTaskMaskForRouletteStatus(int status) {
+    return status == 1 ? 0x1fu : status == 2 ? 0x13u : 0u;
+}
+
+inline uint32_t battleTaskMaskForRoulette(bool rolling, bool thawing,
+                                          bool freezeEvent, bool placeArrowsAgain) {
+    if (rolling || thawing || freezeEvent) return battleTaskMaskForRouletteStatus(1);
+    return battleTaskMaskForRouletteStatus(placeArrowsAgain ? 2 : 0);
+}
+
 inline int battleMusicEventKind(int visibleRollOutcome, int activeEvent) {
     return visibleRollOutcome >= 0 ? visibleRollOutcome : activeEvent;
 }
@@ -46,6 +60,7 @@ public:
     float charaSpeed = 1.0f;                     // GA_SetCharaSpeed (events scale cat and mouse together); base speeds 1.0 / 1.5
     int event = -1, eventLeft = 0; bool over = false;
     int rankOf(int p) const { return rank_[p]; }
+    uint32_t activeTaskMask() const { return freezeOnRoll ? taskMask() : 0; }
     bool rotateOwn = false;                      // true: re-placing on your own arrow rotates it (the flagged branch of FUN_0002859c)
     int catManiaLimit = 1200;                     // Cat Mania length in frames: 1200 in the verification harness (task server run twice per frame), 601 measured in ChallengeLoop
     bool thaw_ = false; float earlyChance_ = -1.0f;
@@ -138,8 +153,8 @@ public:
         frame++;
         for (float& pulse : puku) pulse = std::max(1.0f, pulse - rocketPulseDecay);
         if (!roll_.active) { clock++; int left = roundFrames - clock; if (sfx && left >= 0 && left % 60 == 0 && left / 60 <= 5) sfx(0x13 - left / 60); }   // FourBattleLoop: ChuSECall(0x13 - seconds) as the BCD countdown (mm:ss:ff, ff = 60 Hz frames) reaches 5, 4, 3, 2, 1, 0 s
-        bool m2 = false, m1 = roll_.active || thaw_;
-        if (freezeOnRoll) for (const Ev& e : evs_) { if (e.kind == 5 || e.kind == 6) m1 = true; if (e.kind == 4) m2 = true; }   // RL status 1 while the wheel spins and during Everybody Move / Cat Attack (mask 0x1f); status 2 during Place Arrows Again (mask 0x13: mice, cats and the generator stop, arrows keep running)
+        const uint32_t mask = freezeOnRoll ? taskMask() : 0;
+        const bool m1 = mask == 0x1f, m2 = mask == 0x13;   // RL status 1 mask 0x1f; status 2 mask 0x13
         if (freezeOnRoll && m1) { for (auto& h : sim.heat) h = 0; const bool was = roll_.active; thaw_ = false; if (cpuRunsOnFreeze) runCpu(); updateEvent(); if (was && !roll_.active) thaw_ = true; return; }   // while RL_GetRoulette4Status is 1 the task server skips every task whose char ID is in mask 0x1f (mice 1, arrow tasks 4, 8, generator 0x10); the roulette task (ID 0) keeps running; the mask follows the status one frame late
         for (auto& a : sim.arrows) if (a.live && a.ttl > 0 && --a.ttl == 0) { a.live = false; sim.refreshCell(a.x, a.y); }
         if (cursorLock > 0) cursorLock--;
@@ -242,6 +257,15 @@ private:
     int lastRoller_ = 0, pendingRoll_ = -1;
     struct Ev { int kind, state, count, limit; int rollerPlayer; int slot; int ord = 0; };   // ord: number of entities created before the event task (its place in the task list)
     std::vector<Ev> evs_;
+    uint32_t taskMask() const {
+        bool freezeEvent = false, placeArrowsAgain = false;
+        for (const Ev& e : evs_) {
+            if (e.kind == 5 || e.kind == 6) freezeEvent = true;
+            if (e.kind == 4) placeArrowsAgain = true;
+        }
+        return battleTaskMaskForRoulette(roll_.active, thaw_, freezeEvent,
+                                         placeArrowsAgain);
+    }
     void startRoulette(int p, int rollSlot = -1) {
         if (roll_.active) return;
         cancelEvents(rollSlot);   // a new roll deletes the running event task (measured: GA_SetCharaSpeed(1.0) at the roll frame in the original)

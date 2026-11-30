@@ -233,11 +233,11 @@ static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose
 static int dcBattleCursorAngle(int player, int taskPasses) {
     return ((player << 14) + taskPasses * 0x1000) & 0xffff;
 }
-static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame, int introTicks = 0) {
-    if (!dreamcastBattle) return frame;
-    // In the resumed original intro state, the shared task gate stays set for
-    // 24 passes, then the cursor task runs for the remaining 96 intro ticks.
-    return taskPasses + std::clamp(introTicks - 24, 0, 96);
+static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame) {
+    return dreamcastBattle ? taskPasses : frame;
+}
+static bool dcBattleCursorIntroPass(int introTick) {
+    return introTick > 24 && introTick <= 120;
 }
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
@@ -5333,7 +5333,7 @@ struct BattleMode : Screen {
     int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0;   // winPoint: GetWinPoint (initial data value 2)
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
-    int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
+    int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
     DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
     bool tauntTriggerHeld[4][2]{};
     std::vector<SDL_GameController*> unassignedPads;
@@ -5455,7 +5455,7 @@ struct BattleMode : Screen {
     void restart() {
         paused = false; pauseQuit = false; quitToStages = false;
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
-        mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; banners.clear();
+        mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; cursorTaskPasses = 0; banners.clear();
         cursorTrails = {};
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
@@ -5601,7 +5601,9 @@ struct BattleMode : Screen {
             cursorTrails[p].tick(x, y, cpuCursor || (lv[p] < 0 && (!mouse || aim.inside)), mouse);
         }
         for (auto& bn : banners) bn.tick++; banners.erase(std::remove_if(banners.begin(), banners.end(), [](const Banner& bn) { return bn.tick >= bn.life; }), banners.end());   // SmpTskDelete when the counter reaches the lifetime
-        if (intro < 120) { intro++; if (intro == 1) banners.push_back({1, roundNo, 0, 75}); if (intro == 90) banners.push_back({0, 6, 0, 45}); for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; return; }
+        if (intro < 120) { intro++; if (dcProjection && dcBattleCursorIntroPass(intro)) ++cursorTaskPasses; if (intro == 1) banners.push_back({1, roundNo, 0, 75}); if (intro == 90) banners.push_back({0, 6, 0, 45}); for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; return; }
+        if (dcProjection && (mode == 2 || mode == 3) &&
+            battleTaskClassRuns(4, game.activeTaskMask())) ++cursorTaskPasses;
         gTime++;
         for (auto& rk : rockets_) { if (rk.state == 0) { rk.y -= 2.0f; if (rk.y > rk.tx) { if ((gTime & 7) == 0) smokes_.push_back({rk.x, rk.y, 0}); } else { rk.state = 1; rk.scale = 1.0f; rk.dscale = 0.4f; flashes_.push_back({rk.x + 17.0f, rk.tx + 32.0f, 0.1f, 0.4f}); rk.y = rk.tx; if (gApp) { gApp->playSfx(0x14); } } }
             else if (rk.state == 1) { if (rk.scale >= 1.0f) { rk.scale += rk.dscale; if (rk.scale >= 4.0f) rk.dscale = -rk.dscale; } else { rk.scale = 1.0f; rk.state = 2; } } }
@@ -5683,7 +5685,7 @@ struct BattleMode : Screen {
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame;
-        const int cursorTicks = dcBattleCursorPasses(dcProjection, game.sim.now, game.frame, intro);
+        const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);

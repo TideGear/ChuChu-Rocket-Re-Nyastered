@@ -21,13 +21,26 @@ int main(int argc, char** argv) {
           dcMousePoseClock(true, 3035, 2) == 3 &&
           dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
           dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000 &&
-          dcBattleCursorPasses(true, 0, 120, 0) == 0 &&
-          dcBattleCursorPasses(true, 0, 24, 24) == 0 &&
-          dcBattleCursorPasses(true, 0, 25, 25) == 1 &&
-          dcBattleCursorPasses(true, 0, 120, 120) == 96 &&
-          dcBattleCursorPasses(true, 31, 120, 120) == 127 &&
-          dcBattleCursorPasses(false, 31, 120, 120) == 120,
-          "Dreamcast mouse pose holds through freezes; Battle cursor pulse includes task-gated intro passes and active task passes");
+          dcBattleCursorIntroPass(0) == false &&
+          dcBattleCursorIntroPass(24) == false &&
+          dcBattleCursorIntroPass(25) == true &&
+          dcBattleCursorIntroPass(120) == true &&
+          dcBattleCursorPasses(true, 0, 0) == 0 &&
+          dcBattleCursorPasses(true, 96, 120) == 96 &&
+          dcBattleCursorPasses(false, 120, 120) == 120 &&
+          battleTaskMaskForRouletteStatus(0) == 0 &&
+          battleTaskMaskForRouletteStatus(1) == 0x1f &&
+          battleTaskMaskForRouletteStatus(2) == 0x13 &&
+          battleTaskMaskForRoulette(true, false, false, false) == 0x1f &&
+          battleTaskMaskForRoulette(false, true, false, false) == 0x1f &&
+          battleTaskMaskForRoulette(false, false, true, false) == 0x1f &&
+          battleTaskMaskForRoulette(false, false, false, true) == 0x13 &&
+          battleTaskMaskForRoulette(false, false, false, false) == 0 &&
+          battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(1)) == false &&
+          battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(2)) == true &&
+          battleTaskClassRuns(0, battleTaskMaskForRouletteStatus(1)) == true &&
+          battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(0)) == true,
+          "Dreamcast Battle cursor pulse follows task-class masks: intro gate, roulette freeze, and Place Arrows Again exception");
     {
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
@@ -41,10 +54,15 @@ int main(int argc, char** argv) {
         trail.tick(11.0f, 20.0f, true, false);
         check(visibleGhosts() == 1,
               "Dreamcast Battle cursor trail does not add a ghost while stationary");
+        // Cursor ghosts are separate class-0 tasks, so mask 0x1f freezes
+        // the visual cursor (class 4) but lets trail ages continue.
         for (int i = 0; i < CursorTrail::lifetime; ++i)
-            trail.tick(11.0f, 20.0f, true, false);
+            if (battleTaskClassRuns(0, 0x1f)) trail.tick(11.0f, 20.0f, true, false);
         check(visibleGhosts() == 0,
-              "Dreamcast Battle cursor trail expires prior positions after 24 updates");
+              "Dreamcast Battle cursor trail class 0 expires during the cursor class-4 freeze");
+        trail.tick(12.0f, 20.0f, true, false);
+        check(visibleGhosts() == 1 && battleTaskClassRuns(4, 0x13),
+              "Place Arrows Again keeps the cursor class-4 pulse running while entities freeze");
     }
     {
         Stage hopStage{};
