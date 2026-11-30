@@ -9,12 +9,14 @@ Write-Host ""
 if (-not $GameFiles) {
     $guess = Join-Path $root "Original Game Files"
     if (Test-Path $guess) { $GameFiles = $guess }
-    else { $GameFiles = Read-Host "Folder, Dreamcast image file, or ZIP archive containing your original files" }
+    else { $GameFiles = Read-Host "Folder, GDI/CUE image file, or ZIP archive containing your original files" }
 }
 if (-not (Test-Path -LiteralPath $GameFiles)) { throw "Game files folder or image not found: $GameFiles" }
 $resolvedGameFiles = (Resolve-Path -LiteralPath $GameFiles).ProviderPath
 if (Test-Path -LiteralPath $resolvedGameFiles -PathType Leaf) {
-    if ([IO.Path]::GetExtension($resolvedGameFiles).ToLowerInvariant() -notin @('.gdi', '.cue', '.chd', '.zip')) { $GameFiles = Split-Path -Parent $resolvedGameFiles }
+    $extension = [IO.Path]::GetExtension($resolvedGameFiles).ToLowerInvariant()
+    if ($extension -eq '.chd') { throw "CHD images are not currently supported; use a GDI or CUE with its referenced raw tracks, or numbered BIN-CUE tracks." }
+    if ($extension -notin @('.gdi', '.cue', '.zip')) { $GameFiles = Split-Path -Parent $resolvedGameFiles }
     else { $GameFiles = $resolvedGameFiles }
 } else { $GameFiles = $resolvedGameFiles }
 if (-not $Cache) {
@@ -44,10 +46,10 @@ foreach ($gameInput in $manifest.inputs) {
 if ($manifest.playable_modes) {
     Write-Host "Playable modes in this cache: $($manifest.playable_modes -join ', ')"
 } elseif (!$manifest.base_graphics_available) {
-    Write-Host "No playable graphics were found. Check for a supported Dreamcast GDI/CUE, MAME CHD v5, numbered BIN-CUE image, or add a supported iOS/Android release."
+    Write-Host "No playable graphics were found. Check for a supported Dreamcast GDI/CUE or numbered BIN-CUE image, or add a supported iOS/Android release."
     throw "Setup cannot finish without playable modes."
 } else {
-    Write-Host "No playable stage data was found. Add a supported Dreamcast GDI/CUE, MAME CHD v5, numbered BIN-CUE image, or compatible mobile graphics and stage data. See the extraction log for input errors."
+    Write-Host "No playable stage data was found. Add a supported Dreamcast GDI/CUE, numbered BIN-CUE image, or compatible mobile graphics and stage data. See the extraction log for input errors."
     throw "Setup cannot finish without playable modes."
 }
 

@@ -12,7 +12,9 @@ try {
     if (-not $GameFiles -or -not (Test-Path -LiteralPath $GameFiles)) { Write-Output "Your game folder, disc image or ZIP archive was not found: $GameFiles"; exit 1 }
     $resolvedGameFiles = (Resolve-Path -LiteralPath $GameFiles).ProviderPath
     if (Test-Path -LiteralPath $resolvedGameFiles -PathType Leaf) {
-        if ([IO.Path]::GetExtension($resolvedGameFiles).ToLowerInvariant() -notin @('.gdi', '.cue', '.chd', '.zip')) { $GameFiles = Split-Path -Parent $resolvedGameFiles }
+        $extension = [IO.Path]::GetExtension($resolvedGameFiles).ToLowerInvariant()
+        if ($extension -eq '.chd') { Write-Output 'CHD images are not currently supported; use a GDI or CUE with its referenced raw tracks, or numbered BIN-CUE tracks.'; exit 1 }
+        if ($extension -notin @('.gdi', '.cue', '.zip')) { $GameFiles = Split-Path -Parent $resolvedGameFiles }
         else { $GameFiles = $resolvedGameFiles }
     } else { $GameFiles = $resolvedGameFiles }
     if (-not $Cache) {
@@ -43,7 +45,7 @@ try {
         if ($gameInput.error) { Write-Output ("Input could not be used: " + $gameInput.file + " - " + $gameInput.error) }
     }
     if (-not $manifest.playable_modes) {
-        if (-not $manifest.base_graphics_available) { Write-Output "No playable graphics were found. Check for a supported Dreamcast GDI/CUE, MAME CHD v5, numbered BIN-CUE image, or add a supported iOS/Android release." }
+        if (-not $manifest.base_graphics_available) { Write-Output "No playable graphics were found. Check for a supported Dreamcast GDI/CUE or numbered BIN-CUE image, or add a supported iOS/Android release." }
         else { Write-Output "No playable stage data was found. See $log" }
         exit 1
     }

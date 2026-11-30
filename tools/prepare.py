@@ -30,10 +30,12 @@ def main():
     ap.add_argument('--download-python', action='store_true')
     a = ap.parse_args()
     gf = Path(a.game_files) if a.game_files else None
-    if gf is not None and gf.is_file() and gf.suffix.lower() not in ('.gdi', '.cue', '.chd', '.zip'):
+    if gf is not None and gf.is_file() and gf.suffix.lower() == '.chd':
+        say('CHD images are not currently supported; use a GDI or CUE with its referenced raw tracks, or numbered BIN-CUE tracks.'); return 1
+    if gf is not None and gf.is_file() and gf.suffix.lower() not in ('.gdi', '.cue', '.zip'):
         gf = gf.parent   # selected packages/ROMs use their containing folder; preserve selected disc descriptors and ZIP archives
-    if gf is None or not gf.exists() or (not gf.is_dir() and gf.suffix.lower() not in ('.gdi', '.cue', '.chd', '.zip')):
-        say('Your game folder, supported disc descriptor or ZIP archive was not found: %s' % a.game_files); return 1
+    if gf is None or not gf.exists() or (not gf.is_dir() and gf.suffix.lower() not in ('.gdi', '.cue', '.zip')):
+        say('Your game folder, supported GDI/CUE descriptor or ZIP archive was not found: %s' % a.game_files); return 1
     game = gf.resolve()
     cache = Path(a.cache).resolve() if a.cache else default_cache()
     old = cache.parent / 'ReNyastered'   # the folder name used before the rename: move it once if the new one does not exist
@@ -79,7 +81,7 @@ def main():
             if entry.get('error'):
                 say('Input could not be used: %s — %s' % (entry.get('file', '(unknown)'), entry['error']))
         if not manifest.get('playable_modes'):
-            if not manifest.get('base_graphics_available'): say('No playable graphics were found. Check for a supported Dreamcast GDI/numbered BIN-CUE image or add a supported iOS/Android release.')
+            if not manifest.get('base_graphics_available'): say('No playable graphics were found. Check for a supported Dreamcast GDI/CUE or numbered BIN-CUE image, or add a supported iOS/Android release.')
             else: say('No playable stage data was found. See %s' % log)
             return 1
         assets, new_assets, old_assets = cache / 'assets', staging / 'assets', staging / 'previous-assets'

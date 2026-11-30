@@ -3,7 +3,7 @@
 FLAC frames come from ffmpeg's independent encoder when it is installed; ECC is
 checked against the ECMA-130 parity equations evaluated separately here. The
 synthetic CHD writer below follows the v5 layout read by the reader; real-file
-correctness is additionally enforced at setup time by the CHD's own SHA-1.
+real-file compatibility has not been established; normal setup intentionally rejects CHD input.
 """
 import binascii
 import hashlib
@@ -444,7 +444,8 @@ class ChdTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             path, tracks, files, extra, _ = self.build(temporary)
             out = pathlib.Path(temporary, 'files')
-            rows = gdi_extract.extract(path, out, 0, pathlib.Path(temporary, 'scratch'))
+            rows = chd_reader.convert(path, pathlib.Path(temporary, 'scratch'))
+            gdi_extract.extract_records(rows, out)
             for name, data in files.items():
                 self.assertEqual(pathlib.Path(out, name).read_bytes(), data)
             by_number = {row.number: row for row in rows}
@@ -469,7 +470,8 @@ class ChdTest(unittest.TestCase):
             with self.subTest(codec=codec), tempfile.TemporaryDirectory() as temporary:
                 path, _, files, _, _ = self.build(temporary, codec_for=lambda number, hunk, c=codec: c)
                 out = pathlib.Path(temporary, 'files')
-                gdi_extract.extract(path, out, 0, pathlib.Path(temporary, 'scratch'))
+                rows = chd_reader.convert(path, pathlib.Path(temporary, 'scratch'))
+                gdi_extract.extract_records(rows, out)
                 self.assertEqual(pathlib.Path(out, 'LATE.BIN').read_bytes(), files['LATE.BIN'])
 
     def test_damaged_hunk_is_rejected(self):
@@ -493,27 +495,17 @@ class ChdTest(unittest.TestCase):
                 with self.assertRaisesRegex(chd_reader.ChdError, message):
                     chd_reader.convert(path, pathlib.Path(temporary, 'scratch'))
 
-    def test_setup_discovers_chd_and_rejects_mixed_folders(self):
+    def test_setup_rejects_chd_inputs(self):
         with tempfile.TemporaryDirectory() as temporary:
             root = pathlib.Path(temporary)
             path, *_ = self.build(temporary)
             found = list(extract_all.discover(path, root / 'work'))
-            self.assertEqual(found[0][0], 'dreamcast')
-            entry = extract_all.input_entry('dreamcast', path, 'disc.chd')
-            self.assertEqual(entry['chd']['tracks'][2]['lba'], 45000)
-            folder = list(extract_all.discover(root, root / 'work'))
-            self.assertEqual([kind for kind, *_ in folder], ['dreamcast'])
-            (root / 'other.gdi').write_text('0\n')
+            self.assertEqual(found[0][0], 'error')
+            self.assertIn('not currently supported', found[0][2][1])
             folder = list(extract_all.discover(root, root / 'work'))
             self.assertEqual([kind for kind, *_ in folder], ['error'])
-
-    def test_do_dreamcast_removes_decoded_tracks(self):
-        with tempfile.TemporaryDirectory() as temporary:
-            path, *_ = self.build(temporary)
-            work = pathlib.Path(temporary, 'work')
-            tracks, files = extract_all.refresh_dreamcast_files(path, str(work), str(pathlib.Path(temporary, 'assets')))
-            self.assertTrue(extract_all.chd_scratch(work).is_dir())
-            self.assertTrue(pathlib.Path(files, 'SUB', 'B.TXT').is_file())
+            with self.assertRaisesRegex(ValueError, 'CHD images are not currently supported'):
+                gdi_extract.extract(path, root / 'files')
 
 
 if __name__ == '__main__':
