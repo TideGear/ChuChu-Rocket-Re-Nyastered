@@ -26,6 +26,24 @@ int main(int argc, char** argv) {
           dcBattleCursorPasses(false, 31, 120) == 120,
           "Dreamcast mouse pose holds through freezes; Battle cursor pulse follows its initialized task angle and active task passes");
     {
+        CursorTrail trail;
+        trail.tick(10.0f, 20.0f, true, false);
+        trail.tick(11.0f, 20.0f, true, false);
+        const auto visibleGhosts = [&]() {
+            return std::count_if(trail.history.begin(), trail.history.end(),
+                                 [](const CursorTrail::Sample& sample) { return sample.visible; });
+        };
+        check(visibleGhosts() == 1 && trail.history[1].x == 10.0f && trail.history[1].y == 20.0f,
+              "Dreamcast Battle cursor trail records the prior visible position after movement");
+        trail.tick(11.0f, 20.0f, true, false);
+        check(visibleGhosts() == 1,
+              "Dreamcast Battle cursor trail does not add a ghost while stationary");
+        for (int i = 0; i < CursorTrail::lifetime; ++i)
+            trail.tick(11.0f, 20.0f, true, false);
+        check(visibleGhosts() == 0,
+              "Dreamcast Battle cursor trail expires prior positions after 24 updates");
+    }
+    {
         Stage hopStage{};
         hopStage.tiles[4 * kCols + 5] = T_MouseS + East;
         Sim hop;
