@@ -1346,13 +1346,14 @@ int main(int argc, char** argv) {
         check(!battle.paused, "assigned Battle controller resumes the round");
         battle.tick(app);
         check(battle.game.sim.now > frozenFrame, "Battle simulation advances after controller resume");
+        const int skyBeforeRestart = battle.skyPasses;
         battle.togglePause(app);
         SDL_Event restart{};
         restart.type = SDL_KEYDOWN;
         restart.key.keysym.sym = SDLK_r;
         battle.event(app, restart);
-        check(!battle.paused && battle.game.frame == 0,
-              "restarting a paused Battle resumes the new round");
+        check(!battle.paused && battle.game.frame == 0 && battle.skyPasses == skyBeforeRestart,
+              "restarting a paused Battle preserves the live sky-task phase");
         check(battle.game.roundFrames == 3600, "explicit timer overrides saved settings");
         check(battle.game.baseScale == 1.0f &&
               battle.game.generatorParams.pSpecial2 == GenParams{}.pSpecial2 &&
