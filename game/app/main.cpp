@@ -233,6 +233,9 @@ static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose
 static int dcBattleCursorAngle(int player, int taskPasses) {
     return ((player << 14) + taskPasses * 0x1000) & 0xffff;
 }
+static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame) {
+    return dreamcastBattle ? taskPasses : frame;
+}
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
@@ -5677,6 +5680,7 @@ struct BattleMode : Screen {
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame;
+        const int cursorTicks = dcBattleCursorPasses(dcProjection, game.sim.now, game.frame);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);
@@ -5689,12 +5693,12 @@ struct BattleMode : Screen {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             if (lv[p] >= 0 && !cpuCursor) continue;
             if (!cpuCursor && p == 0 && mouseCursor) {
-                if (aim.inside) a.mouseCursorAt(aim.x, aim.y, p, game.frame, field.scale());
+                if (aim.inside) a.mouseCursorAt(aim.x, aim.y, p, cursorTicks, field.scale());
             } else if (dcProjection) {
                 const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
                 const float x = cpuCursor ? field.x(cx + 0.5f) : padAim[p].logicalX(cursorAlpha, field);
                 const float y = cpuCursor ? field.y(cy + 0.5f) : padAim[p].logicalY(cursorAlpha, field);
-                a.drawDcBattlePadCursor(x, y, p, game.sim.now);   // task+32 starts at player << 14 and advances 0x1000 only in update 0x8c0145ee; sim.now excludes intro, pause and frozen entity-task passes
+                a.drawDcBattlePadCursor(x, y, p, cursorTicks);   // task+32 starts at player << 14 and advances 0x1000 only in update 0x8c0145ee; Dreamcast sim.now excludes intro, pause and frozen entity-task passes
             } else padAim[p].draw(a, p, game.frame, cursorAlpha, field);
         }
         if (dcPlayerOverlays) {

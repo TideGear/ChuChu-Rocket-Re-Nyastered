@@ -20,7 +20,10 @@ int main(int argc, char** argv) {
           dcMousePoseClock(false, 3035, 2) == 2 &&
           dcMousePoseClock(true, 3035, 2) == 3 &&
           dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
-          dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000,
+          dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000 &&
+          dcBattleCursorPasses(true, 0, 120) == 0 &&
+          dcBattleCursorPasses(true, 31, 120) == 31 &&
+          dcBattleCursorPasses(false, 31, 120) == 120,
           "Dreamcast mouse pose holds through freezes; Battle cursor pulse follows its initialized task angle and active task passes");
     {
         Stage hopStage{};
