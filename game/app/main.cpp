@@ -230,6 +230,9 @@ static std::vector<int> dcCharacterChoices(bool challengeCleared, bool maniaClea
 static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose) {
     return taskPass ? static_cast<int>(globalTime & 7u) : (previousPose & 7);
 }
+static int dcBattleCursorAngle(int player, int taskPasses) {
+    return ((player << 14) + taskPasses * 0x1000) & 0xffff;
+}
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
@@ -1378,13 +1381,13 @@ struct App {
             cursorAt(x, y, player, ticks, false, dcBattleField.scale());
             return;
         }
-        const float phase = (player * 4 + ticks % 16) * (6.283185307f / 16.0f);
+        const float phase = dcBattleCursorAngle(player, ticks) * (6.283185307f / 65536.0f);
         const float half = 32.0f * (1.0f + 0.1f * std::sin(phase));
         dcCursorAt(dcCursors, x + half, y + half, player, 2 * half);
     }
     bool bracketStill = false;
     void cursorAt(float x, float y, int player, int ticks, bool bracket = false, float fieldScale = 1.0f) {
-        int ang = (player << 14) + 0x1000 * ticks;
+        int ang = dcBattleCursorAngle(player, ticks);
         float phase = (bracket ? 2.0f : 1.0f) * ang * 6.283185307f / 65536.0f;
         const float scale = fieldScale * (1.0f + (bracket ? (bracketStill ? 0.0f : 0.075f) : 0.1f) * std::sin(phase));   // 0x8c01480c: the bracket's njScale pulse is skipped when the cell word has any of 0xF00 (the dimmed bracket)
         if (!bracket && useDcCursors()) {
@@ -5659,7 +5662,7 @@ struct BattleMode : Screen {
             const auto [cpuX, cpuY] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
             const int x = cpuCursor ? cpuX : mouse ? aim.cellX() : curX[p];
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
-            if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, game.frame, dcProjection && (game.sim.coll[y][x] & 0xF00));
+            if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
         }
         { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
         for (auto& ar : game.sim.arrows) if (ar.live) {
@@ -5689,7 +5692,7 @@ struct BattleMode : Screen {
                 const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
                 const float x = cpuCursor ? field.x(cx + 0.5f) : padAim[p].logicalX(cursorAlpha, field);
                 const float y = cpuCursor ? field.y(cy + 0.5f) : padAim[p].logicalY(cursorAlpha, field);
-                a.drawDcBattlePadCursor(x, y, p, game.frame);   // the cursor angle (task+32, update 0x8c0145ee) only advances once play runs: the 3005-3110 intro frames keep one pose
+                a.drawDcBattlePadCursor(x, y, p, game.sim.now);   // task+32 starts at player << 14 and advances 0x1000 only in update 0x8c0145ee; sim.now excludes intro, pause and frozen entity-task passes
             } else padAim[p].draw(a, p, game.frame, cursorAlpha, field);
         }
         if (dcPlayerOverlays) {

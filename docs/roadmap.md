@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-11-30
+
+- Battle cursor pulse correction: original init `0x8c01413a` sets task angle `+32 = player << 14`; update `0x8c0145ee` adds `0x1000` only when shared gate `FUN_8c016b26` (`0x8c186cf0`) is zero. Draw `0x8c0146e6` uses this stored angle for the period-16 pointer scale and the dim bracket's alpha. The port had driven both from `game.frame`, so they advanced during the 120-frame intro, pause, and frozen roulette task passes. Changed Dreamcast Battle cursor/bracket phase to `game.sim.now`, the emulated entity-task pass count, and consolidated the pulse angle formula. Added phase/init/wrap regression. Windows Zig app/test build, focused input regression and Dreamcast-image-only suite pass 30/30; `git diff --check` clean. This is source-derived; no new matched Flycast visual comparison, so the Battle HUD row remains partial.
+
 ## 2026-11-29
 
 - Battle pause menu: original callback `0x8c01a308` changes `0x8c1af164` on horizontal bits 6/7, accepts mask bits 2/3, and routes selection 1 via `FUN_8c019088(7)` (`0x8c01a38c`). Live resumed fixture `local/dc_ref/bp1/p_03400.state`: selection 0 + DC-A resumes in mode 12; D-pad Right selects 1; DC-A clears pause and changes mode 12 to 7 (Stage Select). Held Right for host frames 5–25 changes selection once, at frame 9 (RAM `0x1af164` 0→1), then holds through frame 39. Dreamcast Battle ignores SDL key-repeat navigation/accept; regression plus pinned Zig build, focused input test and Dreamcast-only suite pass (30/30). Port keeps horizontal toggle, A/Start accept, B/Y ignore and Quit-to-Stage-Select. Battle-pause capture mean 17.98 is state-misaligned and not parity evidence. Mouse semantics and state-aligned pixel/frame parity remain open; the standard parity manifest has no Battle-pause case.

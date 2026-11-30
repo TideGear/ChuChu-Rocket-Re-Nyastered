@@ -18,8 +18,10 @@ int main(int argc, char** argv) {
           dcMouseFrameForDraw(true, 14, 3034, 0) == 6 &&
           dcMousePoseClock(true, 3034, 0) == 2 &&
           dcMousePoseClock(false, 3035, 2) == 2 &&
-          dcMousePoseClock(true, 3035, 2) == 3,
-          "Dreamcast mouse pose uses the previous shared-clock pass, holds when the task server freezes, and respects mode overrides");
+          dcMousePoseClock(true, 3035, 2) == 3 &&
+          dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
+          dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000,
+          "Dreamcast mouse pose holds through freezes; Battle cursor pulse follows its initialized task angle and active task passes");
     check(puzzleTitleForAsciiUi("ChuChu Challenge", 4) == "ChuChu Challenge" &&
           puzzleTitleForAsciiUi("", 4) == "PUZZLE 5" &&
           puzzleTitleForAsciiUi(std::string("JP\x82\xa0", 4), 4) == "PUZZLE 5" &&
