@@ -43,7 +43,7 @@ try {
         if ($gameInput.error) { Write-Output ("Input could not be used: " + $gameInput.file + " - " + $gameInput.error) }
     }
     if (-not $manifest.playable_modes) {
-        if (-not $manifest.base_graphics_available) { Write-Output "No playable graphics were found. Check for a supported Dreamcast GDI/numbered BIN-CUE image or add a supported iOS/Android release." }
+        if (-not $manifest.base_graphics_available) { Write-Output "No playable graphics were found. Check for a supported Dreamcast GDI/CUE, MAME CHD v5, numbered BIN-CUE image, or add a supported iOS/Android release." }
         else { Write-Output "No playable stage data was found. See $log" }
         exit 1
     }
