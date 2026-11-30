@@ -3,7 +3,7 @@
 # usage: tools\package-release.ps1 -Version 0.1.0 [-SkipBuild]
 param(
     [Parameter(Mandatory = $true)]
-    [ValidatePattern('^v?\d+\.\d+\.\d+(?:-[A-Za-z0-9]+(?:[.-][A-Za-z0-9]+)*)?$')]
+    [ValidatePattern('^v?\d+\.\d+\.\d+$')]
     [string]$Version,
     [switch]$SkipBuild,
     [string]$Executable = '',
