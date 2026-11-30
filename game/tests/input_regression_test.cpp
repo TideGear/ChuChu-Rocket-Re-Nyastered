@@ -48,8 +48,16 @@ int main(int argc, char** argv) {
           dcBattleAcceptsArrow(true, 0x1f, false) == false &&
           dcBattleAcceptsArrow(true, 0x13, false) == true &&
           dcBattleAcceptsArrow(true, 0, true) == false &&
-          dcBattleAcceptsArrow(false, 0x1f, false) == true,
-          "Dreamcast Battle class-4 cursor sampling and arrow input follow task masks: roulette freeze and Place Arrows Again exception");
+          dcBattleAcceptsArrow(false, 0x1f, false) == true &&
+          !dcBattleSamplesPad(true, 24, false, 0, false) &&
+          dcBattleSamplesPad(true, 25, false, 0, false) &&
+          dcBattleSamplesPad(true, 120, false, 0, false) &&
+          !dcBattleSamplesPad(true, 121, false, 0, false) &&
+          dcBattleSamplesPad(true, 121, true, 0, false) &&
+          !dcBattleSamplesPad(true, 25, false, 0x1f, false) &&
+          !dcBattleSamplesPad(true, 25, false, 0x13, true) &&
+          !dcBattleSamplesPad(false, 25, false, 0, false),
+          "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
     {
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);

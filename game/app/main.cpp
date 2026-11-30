@@ -245,6 +245,11 @@ static bool dcBattleCursorTaskRuns(bool dreamcastBattle, uint32_t taskMask) {
 static bool dcBattleAcceptsArrow(bool dreamcastBattle, uint32_t taskMask, bool rollPending) {
     return dcBattleCursorTaskRuns(dreamcastBattle, taskMask) && !rollPending;
 }
+static bool dcBattleSamplesPad(bool dreamcastBattle, int introTick, bool playing,
+                               uint32_t taskMask, bool rollPending) {
+    return dcBattleCursorTaskRuns(dreamcastBattle, taskMask) && !rollPending &&
+           (playing || (dreamcastBattle && dcBattleCursorIntroPass(introTick)));
+}
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
@@ -5586,8 +5591,9 @@ struct BattleMode : Screen {
         if (paused) return;
         if (dcProjection) ++skyPasses;   // background task 0x8c01f272 runs through the 120-tick intro and freezes with the paused task server
         if (mode >= 4 && loggedMode_ != mode) { loggedMode_ = mode; logRound(a); } else if (mode < 4) loggedMode_ = 0;
-        if (intro >= 120 && mode == 2 && !game.rollPending() &&
-            dcBattleCursorTaskRuns(dcProjection, game.activeTaskMask())) {
+        const int padIntroTick = std::min(intro + (intro < 120 ? 1 : 0), 120);
+        if (mode == 2 && dcBattleSamplesPad(dcProjection, padIntroTick, intro >= 120,
+                                             game.activeTaskMask(), game.rollPending())) {
             for (int p = 0; p < 4; ++p) {
                 if (!pads[p] || lv[p] >= 0) continue;
                 auto& pointer = padAim[p];
