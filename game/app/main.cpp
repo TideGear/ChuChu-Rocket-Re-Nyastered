@@ -227,6 +227,10 @@ static std::vector<int> dcCharacterChoices(bool challengeCleared, bool maniaClea
     if (challengeCleared && maniaCleared) styles.push_back(2);
     return styles;
 }
+static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
+    if (modePoseOverride >= 0) return modePoseOverride & 7;
+    return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
+}
 static std::string dcMouseModelName(int type, int frame, int style = 0) {
     if (type == 1) return "mouse_b";
     if (type == 2) return "mouse_a";
@@ -1511,7 +1515,7 @@ struct App {
                           const int* partnerLid = nullptr, float soloPulse = 1.0f) {   // soloPulse: the dome scale when puku is null (Puzzle: rocket pulse slot 0)   // partnerLid[i]: the lid whose colour fills the dome's other half (Team Battle and Challenge domes are two lids in two colours: docs/layers.md)
         // The Dreamcast resets the clock on stage load and samples it before advancing the task loop.
         static const int mouseFrameOverride = getenv("CCR_MOUSE_FRAME") ? atoi(getenv("CCR_MOUSE_FRAME")) : -1;   // headless comparison: force the keyframe the real frame showed
-        const int mouseFrame = mouseFrameOverride >= 0 ? mouseFrameOverride & 7 : mousePoseOverride >= 0 ? mousePoseOverride & 7 : std::max(0, sim.now - 1) & 7;
+        const int mouseFrame = mouseFrameOverride >= 0 ? mouseFrameOverride & 7 : dcMouseFrameForDraw(dcProjection, mousePoseOverride, globalTime, sim.now);
         fieldObjects.clear();
         pendingMarkers.clear();
         auto rocket = [&](int x, int y, int player) {
@@ -1600,6 +1604,8 @@ struct App {
             }
             const Entity& en = sim.ents[i];
             int ang = (i < angs.size() ? angs[i] : en.heading << 14);
+            if (headless && getenv("CCR_ENT_TRACE") && en.mouse && !en.done && en.alive)
+                printf("mouse pose source global %u sim %d -> frame %d\n", globalTime, sim.now, mouseFrame);
             if (headless && getenv("CCR_ENT_TRACE")) printf("ent %zu %s type %d world %.2f %.2f ang %04x frame %d phase %.3f\n", i, en.mouse ? "mouse" : "cat", en.type, object.x / kCell * 15.0f, object.z / kCell * 15.0f, ang & 0xffff, mouseFrame, i < cphase.size() ? cphase[i] : -1.0f);
             if (fallPose.size() < sim.ents.size()) fallPose.resize(sim.ents.size(), -1);
             const bool holeFall = en.drawsHoleFall();
