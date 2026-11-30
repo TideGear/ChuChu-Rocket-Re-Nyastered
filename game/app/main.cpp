@@ -242,6 +242,9 @@ static bool dcBattleCursorIntroPass(int introTick) {
 static bool dcBattleCursorTaskRuns(bool dreamcastBattle, uint32_t taskMask) {
     return !dreamcastBattle || battleTaskClassRuns(4, taskMask);
 }
+static bool dcBattleAcceptsArrow(bool dreamcastBattle, uint32_t taskMask, bool rollPending) {
+    return dcBattleCursorTaskRuns(dreamcastBattle, taskMask) && !rollPending;
+}
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
@@ -5362,7 +5365,7 @@ struct BattleMode : Screen {
             if (auto* pad = SDL_GameControllerOpen(i)) unassignedPads.push_back(pad);
         }
     }
-    void place(int p, int cx, int cy, int d) { if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return; if (game.rollPending()) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */ if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; } game.placeArrow(p, cx, cy, d); }
+    void place(int p, int cx, int cy, int d) { if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return; if (!dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending())) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */ if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; } game.placeArrow(p, cx, cy, d); }
     void togglePause(App& a) {
         if (mode != 2) return;
         if (paused) {
