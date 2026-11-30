@@ -22,6 +22,31 @@ int main(int argc, char** argv) {
           dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
           dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000,
           "Dreamcast mouse pose holds through freezes; Battle cursor pulse follows its initialized task angle and active task passes");
+    {
+        Stage hopStage{};
+        hopStage.tiles[4 * kCols + 5] = T_MouseS + East;
+        Sim hop;
+        hop.battle = true;
+        hop.dreamcastMouseHop = true;
+        hop.load(hopStage);
+        check(hop.ents.size() == 1 && hop.ents[0].height == -10.0f &&
+              hop.ents[0].verticalVelocity == 6.0f,
+              "Dreamcast Battle mouse constructor seeds source-traced hop state");
+        hop.tick();
+        check(std::abs(hop.ents[0].height - (-4.0f)) < 0.0001f &&
+              std::abs(hop.ents[0].verticalVelocity - 5.2f) < 0.0001f &&
+              hop.ents[0].previousHeight == -10.0f,
+              "Dreamcast Battle mouse integrates height and gravity once per entity pass");
+        for (int tick = 1; tick < 140; ++tick) hop.tick();
+        check(hop.ents[0].height == 0.0f && hop.ents[0].verticalVelocity == 0.0f,
+              "Dreamcast Battle mouse hop clamps at ground");
+        Sim noHop;
+        noHop.battle = true;
+        noHop.load(hopStage);
+        noHop.tick();
+        check(noHop.ents[0].height == 0.0f && noHop.ents[0].verticalVelocity == 0.0f,
+              "non-Dreamcast Battle simulation keeps mouse height grounded");
+    }
     check(puzzleTitleForAsciiUi("ChuChu Challenge", 4) == "ChuChu Challenge" &&
           puzzleTitleForAsciiUi("", 4) == "PUZZLE 5" &&
           puzzleTitleForAsciiUi(std::string("JP\x82\xa0", 4), 4) == "PUZZLE 5" &&

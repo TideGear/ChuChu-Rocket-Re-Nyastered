@@ -91,7 +91,7 @@ public:
     bool decDump = false; int forceOutcome = -1; int decLag = 2;   // verification: ticks between a mouse's collision event and the generator counter change
     void start(const Stage& st, uint32_t seed) {
         for (float& q : puku) q = 1.0f;
-        sim.battle = true; sim.trace = debug; sim.load(st);
+        sim.battle = true; sim.dreamcastMouseHop = dreamcastRng; sim.trace = debug; sim.load(st);
         std::vector<GenCell> cells; for (auto& g : sim.gens) cells.push_back({g.x, g.y, g.dir});
         for (auto& r : slot_) for (int& v : r) v = -1; for (int& v : ring_) v = 0;
         gen = std::make_unique<Generator>(cells, seed, generatorParams);

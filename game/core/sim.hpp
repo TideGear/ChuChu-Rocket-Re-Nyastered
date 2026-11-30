@@ -38,6 +38,7 @@ struct Arrow { int x, y, dir, hits; bool live; int owner = 0, ttl = -1; };   // 
 struct Entity {
     bool mouse = true, alive = true, done = false, hit = false;   // hit: contact flag set by the collision pass, consumed at the start of the next tick
     float x = 0, z = 0;
+    float height = 0.0f, previousHeight = 0.0f, verticalVelocity = 0.0f; // Dreamcast Battle mouse task position +0x18 and velocity +0x30
     bool rocketIn = false; float rocketCounter = 1.0f;   // cat exit animation scale; Battle respawns when it reaches zero
     int catHoleFallTick = -1;
     bool catRespawned = false;  // the generator snap happened on this tick
@@ -86,6 +87,7 @@ public:
     int catRot = 0;                               // experiment: rotate cat start headings
     float eatRadius = 7.5f;                       // cat-mouse contact distance (original compares against 5.0 in SmpColAnalyze)     // GA_GetMouseSpeed / GA_GetCatSpeed defaults
     bool battle = false;                          // battle stage coding: tiles 1..4 rockets (owner = code-1), 5..8 generators
+    bool dreamcastMouseHop = false;                // mouse constructor initializes this in Battle/Team Battle mode (0/1)
     int lastKilledMouse = -1, lastCatInRocket = -1;
     struct Gen { int x, y, dir; };
     std::vector<Gen> gens;
@@ -174,6 +176,10 @@ public:
                 if ((t >= T_MouseS && t < T_MouseS + 4) || (t >= T_CatS && t < T_CatS + 4)) {
                     Entity e; e.mouse = t < T_CatS; e.heading = (t - (e.mouse ? T_MouseS : T_CatS)); if (!e.mouse) e.heading = (e.heading + catRot) & 3;
                     e.gx = c; e.gy = r; e.x = (c + 0.5f) * kCell; e.z = (r + 0.5f) * kCell;
+                    if (dreamcastMouseHop && e.mouse) {
+                        e.height = e.previousHeight = -10.0f;
+                        e.verticalVelocity = 6.0f;
+                    }
                     ents.push_back(e);
                 }
             }
@@ -181,7 +187,12 @@ public:
     void spawn(bool mouse, int type, int gx, int gy, int heading, bool fresh = false) {      // MO_PutMouse / CA_PutCat in battle mode
         Entity e; e.mouse = mouse; e.type = type; e.heading = heading & 3; e.gx = gx; e.gy = gy; e.fresh = fresh;
         e.slot = allocSlot((int)ents.size());
-        e.x = (gx + 0.5f) * kCell; e.z = (gy + 0.5f) * kCell; ents.push_back(e);
+        e.x = (gx + 0.5f) * kCell; e.z = (gy + 0.5f) * kCell;
+        if (dreamcastMouseHop && e.mouse) {
+            e.height = e.previousHeight = -10.0f;
+            e.verticalVelocity = 6.0f;
+        }
+        ents.push_back(e);
     }
     void refreshCell(int x, int y) { refresh(x, y); }
     bool placeArrow(int x, int y, int dir) {
@@ -208,13 +219,13 @@ public:
             bool applied = false;
             for (size_t i = 0; i < ents.size(); i++) { Entity& e = ents[i]; if (monoEnd >= 0 && (int)i >= monoEnd) { monopoly = -1; monoEnd = -1; }
                 if (spdSlot >= 0 && !applied && (int)i >= spdSlot) { mouseSpeed = spdMouse; catSpeed = spdCat; applied = true; }
-                if (e.alive && !e.done && !e.fresh) { if (e.rocketIn) rocketInTick(e); else step(e); } }
+                if (e.alive && !e.done && !e.fresh) tickEntity(e); }
             if (spdSlot >= 0 && !applied) { mouseSpeed = spdMouse; catSpeed = spdCat; }
             if (monoEnd >= 0) { monopoly = -1; monoEnd = -1; }
             spdSlot = -1;
         }
-        else if (order == 0) { for (auto& e : ents) if (e.alive && !e.done && !e.fresh) { if (e.rocketIn) rocketInTick(e); else step(e); } }
-        else { for (int pass = 0; pass < 2; pass++) for (auto& e : ents) if (e.alive && !e.done && (e.mouse == ((pass == 0) == (order == 2)))) step(e); }
+        else if (order == 0) { for (auto& e : ents) if (e.alive && !e.done && !e.fresh) tickEntity(e); }
+        else { for (int pass = 0; pass < 2; pass++) for (auto& e : ents) if (e.alive && !e.done && (e.mouse == ((pass == 0) == (order == 2)))) tickEntity(e); }
         resolveCats();
         for (auto& e : ents) e.fresh = false;
     }
@@ -248,6 +259,19 @@ public:
         }
     }
 private:
+    void tickEntity(Entity& e) {
+        e.previousHeight = e.height;
+        if (e.rocketIn) { rocketInTick(e); return; }
+        if (dreamcastMouseHop && e.mouse && !e.fallingInHole()) {
+            e.height += e.verticalVelocity;
+            e.verticalVelocity -= 0.8f;
+            if (e.verticalVelocity <= 0.0f && e.height <= 0.0f) {
+                e.height = 0.0f;
+                e.verticalVelocity = 0.0f;
+            }
+        }
+        step(e);
+    }
     void spread(int x, int y, int v, int depth, uint8_t* visited) {     // FUN_000299ac
         heat[y * kCols + x] += (int16_t)v; visited[y * kCols + x] = 1;
         if (depth != 1 && (unsigned)(v + 1) > 2u) {
