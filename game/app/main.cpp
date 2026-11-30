@@ -233,8 +233,11 @@ static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose
 static int dcBattleCursorAngle(int player, int taskPasses) {
     return ((player << 14) + taskPasses * 0x1000) & 0xffff;
 }
-static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame) {
-    return dreamcastBattle ? taskPasses : frame;
+static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame, int introTicks = 0) {
+    if (!dreamcastBattle) return frame;
+    // In the resumed original intro state, the shared task gate stays set for
+    // 24 passes, then the cursor task runs for the remaining 96 intro ticks.
+    return taskPasses + std::clamp(introTicks - 24, 0, 96);
 }
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
@@ -5680,7 +5683,7 @@ struct BattleMode : Screen {
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame;
-        const int cursorTicks = dcBattleCursorPasses(dcProjection, game.sim.now, game.frame);
+        const int cursorTicks = dcBattleCursorPasses(dcProjection, game.sim.now, game.frame, intro);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);

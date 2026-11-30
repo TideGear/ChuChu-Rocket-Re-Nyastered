@@ -21,10 +21,13 @@ int main(int argc, char** argv) {
           dcMousePoseClock(true, 3035, 2) == 3 &&
           dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
           dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000 &&
-          dcBattleCursorPasses(true, 0, 120) == 0 &&
-          dcBattleCursorPasses(true, 31, 120) == 31 &&
-          dcBattleCursorPasses(false, 31, 120) == 120,
-          "Dreamcast mouse pose holds through freezes; Battle cursor pulse follows its initialized task angle and active task passes");
+          dcBattleCursorPasses(true, 0, 120, 0) == 0 &&
+          dcBattleCursorPasses(true, 0, 24, 24) == 0 &&
+          dcBattleCursorPasses(true, 0, 25, 25) == 1 &&
+          dcBattleCursorPasses(true, 0, 120, 120) == 96 &&
+          dcBattleCursorPasses(true, 31, 120, 120) == 127 &&
+          dcBattleCursorPasses(false, 31, 120, 120) == 120,
+          "Dreamcast mouse pose holds through freezes; Battle cursor pulse includes task-gated intro passes and active task passes");
     {
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
