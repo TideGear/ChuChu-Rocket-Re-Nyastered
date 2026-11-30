@@ -39,8 +39,12 @@ int main(int argc, char** argv) {
           battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(1)) == false &&
           battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(2)) == true &&
           battleTaskClassRuns(0, battleTaskMaskForRouletteStatus(1)) == true &&
-          battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(0)) == true,
-          "Dreamcast Battle cursor pulse follows task-class masks: intro gate, roulette freeze, and Place Arrows Again exception");
+          battleTaskClassRuns(4, battleTaskMaskForRouletteStatus(0)) == true &&
+          dcBattleCursorTaskRuns(true, 0x1f) == false &&
+          dcBattleCursorTaskRuns(true, 0x13) == true &&
+          dcBattleCursorTaskRuns(true, 0) == true &&
+          dcBattleCursorTaskRuns(false, 0x1f) == true,
+          "Dreamcast Battle cursor pulse and pad movement follow task-class masks: roulette freeze and Place Arrows Again exception");
     {
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
