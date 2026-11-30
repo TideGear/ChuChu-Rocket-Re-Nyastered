@@ -1110,8 +1110,8 @@ int main(int argc, char** argv) {
         check(battleMusic.music() == 7,
               "Dreamcast Battle selects CD track 11/song 7 for the winning between-round result");
         battleMusic.drawFlag = 1;
-        check(battleMusic.music() == 1,
-              "Dreamcast Battle draw result retains the round song");
+        check(battleMusic.music() == 7,
+              "Dreamcast Battle draw result follows the common track-11 result transition");
         battleMusic.mode = 5;
         battleMusic.intro = 120;
         battleMusic.sub5 = 1;
