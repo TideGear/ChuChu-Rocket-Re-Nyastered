@@ -51,6 +51,12 @@ int main(int argc, char** argv) {
         dcBattle.start(hopStage, 1);
         check(dcBattle.sim.dreamcastMouseHop && dcBattle.sim.ents[0].height == -10.0f,
               "Dreamcast Battle enables the source-traced hop from round setup");
+        BattleGame dcTeamBattle;
+        dcTeamBattle.teamMode = true;
+        dcTeamBattle.dreamcastRng = true;
+        dcTeamBattle.start(hopStage, 1);
+        check(dcTeamBattle.sim.dreamcastMouseHop && dcTeamBattle.sim.ents[0].height == -10.0f,
+              "Dreamcast Team Battle enables the source-traced hop from round setup");
         dcBattle.sim.spawn(true, 0, 8, 4, East, true);
         check(dcBattle.sim.ents.back().height == -10.0f &&
               dcBattle.sim.ents.back().verticalVelocity == 6.0f,
