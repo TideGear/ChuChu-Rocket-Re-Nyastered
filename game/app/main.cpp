@@ -5311,7 +5311,7 @@ struct BattleMode : Screen {
     int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0;   // winPoint: GetWinPoint (initial data value 2)
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
-    int intro = 0, roundNo = 1; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
+    int intro = 0, roundNo = 1, skyPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
     DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
     bool tauntTriggerHeld[4][2]{};
     std::vector<SDL_GameController*> unassignedPads;
@@ -5556,6 +5556,7 @@ struct BattleMode : Screen {
     }
     void tickBattle(App& a) { static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
         if (paused) return;
+        if (dcProjection) ++skyPasses;   // background task 0x8c01f272 runs through the 120-tick intro and freezes with the paused task server
         if (mode >= 4 && loggedMode_ != mode) { loggedMode_ = mode; logRound(a); } else if (mode < 4) loggedMode_ = 0;
         if (intro >= 120 && mode == 2 && !game.rollPending()) {
             for (int p = 0; p < 4; ++p) {
@@ -5628,6 +5629,12 @@ struct BattleMode : Screen {
     void draw(App& a, float alpha) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
         a.stars.draw(a);
+        if (dcProjection) if (const Model3D* sky = a.models3d.find("sky")) {
+            const int ang[3] = {8 * skyPasses, 16 * skyPasses, 8 * skyPasses};
+            a.models3d.drawDcSky(a.ren, *sky,
+                {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)},
+                {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f);
+        }
         const bool dcHud = mode < 4 && a.useDcBattleHud() && (!game.teamMode || a.dcBattleHud.fr.size() >= 41);
         const bool dcPlayerOverlays = dcHud && a.dcBattleHud.fr.size() >= 39;
         const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock);

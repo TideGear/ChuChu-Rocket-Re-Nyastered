@@ -1224,11 +1224,16 @@ int main(int argc, char** argv) {
         check(battle.paused, "Dreamcast Battle Start pauses during the round intro");
         const int introFrame = battle.game.sim.now;
         const int introTicks = battle.intro;
+        const int skyAtPause = battle.skyPasses;
         battle.tick(app);
-        check(battle.game.sim.now == introFrame && battle.intro == introTicks,
-              "Battle Start pause freezes the round intro and simulation");
+        check(battle.game.sim.now == introFrame && battle.intro == introTicks &&
+                  battle.skyPasses == skyAtPause,
+              "Battle Start pause freezes the round intro, simulation, and sky task");
         battle.event(app, join);
         check(!battle.paused, "Dreamcast Battle Start resumes the round intro");
+        battle.tick(app);
+        check(battle.skyPasses == skyAtPause + 1,
+              "Dreamcast Battle sky task advances once per active frame after resume");
         join.cbutton.button = app.padMap.pause;
         battle.event(app, join);
         check(battle.paused && !battle.pauseQuit, "Dreamcast Battle pause menu opens with Resume selected");
