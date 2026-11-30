@@ -15,8 +15,11 @@ int main(int argc, char** argv) {
     check(dcMouseFrameForDraw(true, -1, 3034, 0) == 1 &&
           dcMouseFrameForDraw(true, -1, 3033, 0) == 0 &&
           dcMouseFrameForDraw(false, -1, 3034, 6) == 5 &&
-          dcMouseFrameForDraw(true, 14, 3034, 0) == 6,
-          "Dreamcast mouse pose uses the previous shared-clock pass unless a mode supplies a pose override");
+          dcMouseFrameForDraw(true, 14, 3034, 0) == 6 &&
+          dcMousePoseClock(true, 3034, 0) == 2 &&
+          dcMousePoseClock(false, 3035, 2) == 2 &&
+          dcMousePoseClock(true, 3035, 2) == 3,
+          "Dreamcast mouse pose uses the previous shared-clock pass, holds when the task server freezes, and respects mode overrides");
     check(puzzleTitleForAsciiUi("ChuChu Challenge", 4) == "ChuChu Challenge" &&
           puzzleTitleForAsciiUi("", 4) == "PUZZLE 5" &&
           puzzleTitleForAsciiUi(std::string("JP\x82\xa0", 4), 4) == "PUZZLE 5" &&

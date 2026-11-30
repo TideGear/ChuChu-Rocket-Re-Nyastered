@@ -227,6 +227,9 @@ static std::vector<int> dcCharacterChoices(bool challengeCleared, bool maniaClea
     if (challengeCleared && maniaCleared) styles.push_back(2);
     return styles;
 }
+static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose) {
+    return taskPass ? static_cast<int>(globalTime & 7u) : (previousPose & 7);
+}
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
@@ -4436,7 +4439,7 @@ struct ChallengeMode : Screen {
     // Dreamcast layout (Flycast Challenge A1): the same measured floor plane as Battle and Puzzle, and the Battle task's left column (strip, clock, nine-rocket time gauge).
     bool paused = false;   // P key (the original's START) or CCR_PAUSE_TICK in headless tests
     bool fromStageSelect = false;
-    int failureChoice = 0, failureFocusAge = 0;
+    int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
     uint64_t previousTotal = 0, resultTotal = 0;
     bool dcLayout(App& a) const { return a.useModels3d() && a.useDcBattleHud(); }
     FieldLayout pf(App& a) const { return dcLayout(a) ? dcBattleField : FieldLayout{}; }
@@ -4609,6 +4612,7 @@ struct ChallengeMode : Screen {
         prev.resize(sm.ents.size());
         for (size_t i = 0; i < sm.ents.size(); i++) prev[i] = {sm.ents[i].x, sm.ents[i].z};
         const int before = phase();
+        const int beforeSimNow = sm.now;
         const int beforeFrame = battle ? bgame.phaseFrame : game.phaseFrame;
         const bool battleClock = battle && bgame.type == 5;
         const int beforePlayClock = battle ? (battleClock ? bgame.game.clock : bgame.playTick) : game.playTick;
@@ -4634,6 +4638,7 @@ struct ChallengeMode : Screen {
                 a.stepAngles(game.sim, true);
             }
         }
+        mousePose = dcMousePoseClock(sm.now != beforeSimNow, a.globalTime, mousePose);
         if (before == ChallengeGame::Intro && phase() == ChallengeGame::Countdown) playCue(a, 16);
         if (before == ChallengeGame::Play && !battleClock) {
             const int playClock = battle ? bgame.playTick : game.playTick;
@@ -4772,7 +4777,9 @@ struct ChallengeMode : Screen {
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
         for (auto& ar : simRef().arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
+        a.mousePoseOverride = dc ? mousePose : -1;
         { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play ? alpha : 1.0f, nullptr, field, dc, 0, nullptr, -1, partners); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
+        a.mousePoseOverride = -1;
         drawDcFailureFocus(a);
         if (fieldDepth) a.models3d.endDepthScene();
         const bool fieldCursor = supportedNow() && phase() <= ChallengeGame::Play;
@@ -5315,7 +5322,7 @@ struct BattleMode : Screen {
     int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0;   // winPoint: GetWinPoint (initial data value 2)
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
-    int intro = 0, roundNo = 1, skyPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
+    int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
     DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
     bool tauntTriggerHeld[4][2]{};
     std::vector<SDL_GameController*> unassignedPads;
@@ -5605,6 +5612,7 @@ struct BattleMode : Screen {
         const int previousClock = game.clock;
         const int simNow = game.sim.now;
         if (mode == 2 || mode == 3) game.tick();
+        mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
         if (mode == 2 && game.clock != previousClock && left >= 0) {
@@ -5658,7 +5666,9 @@ struct BattleMode : Screen {
             if (a.headless && getenv("CCR_ENT_TRACE")) printf("arrow cell %d %d dir %d owner %d hits %d ttl %d\n", ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl);
             a.arrow(ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl, field);
         }
+        a.mousePoseOverride = dcProjection ? mousePose : -1;
         { static const int kTeam[4] = {2, 3, 0, 1}; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); }
+        a.mousePoseOverride = -1;
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame;
