@@ -1119,8 +1119,13 @@ int main(int argc, char** argv) {
         check(battleMusic.music() == 1,
               "Battle match-end keeps ordinary music during the 30-tick wait");
         battleMusic.tickBattle(app);
-        check(battleMusic.sub5 == 2 && battleMusic.cnt5 == 0xb4 && battleMusic.music() == 13,
-              "Battle match-end selects Dreamcast track 17/song 13 when its 180-tick wait begins");
+        check(battleMusic.sub5 == 2 && battleMusic.cnt5 == 0xb4 && battleMusic.music() == 1,
+              "Battle match-end retains Dreamcast track 5/song 1 during the 180-tick wait");
+        battleMusic.sub5 = 2;
+        battleMusic.cnt5 = 0;
+        battleMusic.tickBattle(app);
+        check(battleMusic.sub5 == 3 && battleMusic.cnt5 == 0 && battleMusic.music() == 13,
+              "Battle match-end selects Dreamcast track 17/song 13 after the 180-tick wait");
         dcCountdownCues.clear();
         battleMusic.sub5 = 3;
         battleMusic.cnt5 = 0x1f;

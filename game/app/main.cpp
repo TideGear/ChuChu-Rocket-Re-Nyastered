@@ -5462,7 +5462,7 @@ struct BattleMode : Screen {
     // Dreamcast Battle queues only CD track 5 during setup, then track 17 at match end; it has no roulette or 30-second BGM request.
     int music() override {
         if (game.dreamcastRng && mode == 4) return 7;   // FUN_8c027ef2 uses the common BGM_Change(11, 120) branch for between-round results, including draws.
-        if (mode == 5 && sub5 >= 2) return 13;   // FourBattleLoop requests CD track 17 when its 180-tick match-end wait begins (1ST_READ.BIN 0x8c028204).
+        if (mode == 5 && sub5 >= 3) return 13;   // FourBattleLoop requests CD track 17 after the 180-tick wait, on entry to congratulations (1ST_READ.BIN 0x8c028204).
         const int normalSong = game.dreamcastRng ? 1 :
             (game.clock > game.roundFrames - 60 * 30 ? 2 : 1);   // Dreamcast Battle queues track 5 at setup and has no 30-second BGM request.
         return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
