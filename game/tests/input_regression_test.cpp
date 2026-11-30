@@ -1106,8 +1106,12 @@ int main(int argc, char** argv) {
         check(battleMusic.music() == 1,
               "Dreamcast Battle does not switch to Android urgent music at 30 seconds");
         battleMusic.mode = 4;
+        battleMusic.drawFlag = 0;
         check(battleMusic.music() == 7,
-              "Dreamcast Battle selects CD track 11/song 7 for the between-round result");
+              "Dreamcast Battle selects CD track 11/song 7 for the winning between-round result");
+        battleMusic.drawFlag = 1;
+        check(battleMusic.music() == 1,
+              "Dreamcast Battle draw result retains the round song");
         battleMusic.mode = 5;
         battleMusic.intro = 120;
         battleMusic.sub5 = 1;
