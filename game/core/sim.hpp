@@ -262,7 +262,7 @@ private:
     void tickEntity(Entity& e) {
         e.previousHeight = e.height;
         if (e.rocketIn) { rocketInTick(e); return; }
-        if (dreamcastMouseHop && e.mouse && !e.fallingInHole()) {
+        if (dreamcastMouseHop && e.mouse && !e.jime && !e.fallingInHole()) {
             e.height += e.verticalVelocity;
             e.verticalVelocity -= 0.8f;
             if (e.verticalVelocity <= 0.0f && e.height <= 0.0f) {
@@ -315,7 +315,8 @@ private:
     }
     static float njSin(int a) { static float tab[65536]; static bool built = false; if (!built) { for (int i = 0; i < 65536; i++) tab[i] = (float)std::sin((double)(float)((double)i * 6.283184 * 1.52587890625e-05)); built = true; } return tab[a & 0xffff]; }   // njSin table = njSinOrg (sinf of i * 6.283184 / 65536); libm rounding on the original device not verified
     static float njCos(int a) { return njSin(a + 0x4000); }   // cos table from njCosOrg: cosf of the same argument; cos(x) = sin(x + pi/2) to within the table's rounding (not verified bit for bit)
-    void jimeStep(Entity& e) {   // MO_MouseJimeExe (iOS 0x1497c)
+    void jimeStep(Entity& e) {   // MO_MouseJimeExe (Dreamcast 0x8c019688; iOS 0x1497c)
+        if (dreamcastMouseHop) e.height = e.previousHeight = 0.0f;   // the Dreamcast task writes zero to its Y position at 0x8c019816 instead of running the normal hop callback
         float tx = 90.0f, tz = 67.5f;
         if (monopoly < 0) { float dx = e.x - tx, dz = e.z - tz; if (180.0f < std::sqrt(dx * dx + dz * dz)) { e.alive = false; e.reg = false; events.push_back({Event::MouseGone, 0, e.type}); scheduleFree(&e - ents.data(), now + 1, false); pendingFree.back().count = false; return; } }
         else {

@@ -60,6 +60,20 @@ int main(int argc, char** argv) {
         dcTeamBattle.start(hopStage, 1);
         check(dcTeamBattle.sim.dreamcastMouseHop && dcTeamBattle.sim.ents[0].height == -10.0f,
               "Dreamcast Team Battle enables the source-traced hop from round setup");
+        Sim monopolyHop;
+        monopolyHop.battle = true;
+        monopolyHop.dreamcastMouseHop = true;
+        monopolyHop.load(hopStage);
+        Entity& monopolyMouse = monopolyHop.ents[0];
+        monopolyMouse.height = 3.0f;
+        monopolyMouse.previousHeight = 2.0f;
+        monopolyMouse.verticalVelocity = 1.0f;
+        monopolyMouse.jime = true;
+        const float monopolyZ = monopolyMouse.z;
+        monopolyHop.tick();
+        check(monopolyMouse.height == 0.0f && monopolyMouse.previousHeight == 0.0f &&
+              monopolyMouse.verticalVelocity == 1.0f && monopolyMouse.z != monopolyZ,
+              "Dreamcast Battle Monopoly callback grounds the mouse without advancing the replaced run-task hop");
         dcBattle.sim.spawn(true, 0, 8, 4, East, true);
         check(dcBattle.sim.ents.back().height == -10.0f &&
               dcBattle.sim.ents.back().verticalVelocity == 6.0f,
