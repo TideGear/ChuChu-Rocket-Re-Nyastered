@@ -55,8 +55,11 @@ int main(int argc, char** argv) {
           !dcBattleSamplesPad(true, 121, false, 0, false) &&
           dcBattleSamplesPad(true, 121, true, 0, false) &&
           !dcBattleSamplesPad(true, 25, false, 0x1f, false) &&
-          !dcBattleSamplesPad(true, 25, false, 0x13, true) &&
-          !dcBattleSamplesPad(false, 25, false, 0, false),
+          dcBattleSamplesPad(true, 121, true, 0x13, true) &&
+          dcBattleSamplesPad(true, 121, true, 0x13, false) &&
+          !dcBattleSamplesPad(false, 25, false, 0, false) &&
+          !dcBattleSamplesPad(false, 121, true, 0, true) &&
+          dcBattleSamplesPad(false, 121, true, 0, false),
           "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
     {
         CursorTrail trail;

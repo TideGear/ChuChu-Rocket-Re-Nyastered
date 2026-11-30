@@ -247,8 +247,9 @@ static bool dcBattleAcceptsArrow(bool dreamcastBattle, uint32_t taskMask, bool r
 }
 static bool dcBattleSamplesPad(bool dreamcastBattle, int introTick, bool playing,
                                uint32_t taskMask, bool rollPending) {
-    return dcBattleCursorTaskRuns(dreamcastBattle, taskMask) && !rollPending &&
-           (playing || (dreamcastBattle && dcBattleCursorIntroPass(introTick)));
+    if (!dreamcastBattle) return playing && !rollPending;
+    return dcBattleCursorTaskRuns(true, taskMask) &&
+           (playing || dcBattleCursorIntroPass(introTick));
 }
 static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t globalTime, int simNow) {
     if (modePoseOverride >= 0) return modePoseOverride & 7;
