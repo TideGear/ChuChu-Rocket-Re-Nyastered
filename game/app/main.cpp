@@ -477,7 +477,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 12;   // tools/extract_all.py writes dc_assets_version.txt; 12 adds the original Puzzle Edit keyboard key art
+    static constexpr int kDcAssetsVersion = 13;   // tools/extract_all.py writes dc_assets_version.txt; 13 adds the transposed Dreamcast Title tail-shadow texture
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -1821,6 +1821,7 @@ struct DcStartupMode : Screen {
                 SDL_RenderGeometry(a.ren, sh.tex, v, 4, idx, 6);
             }
             copy(3, 16, 64); copy(6, 528, 152);   // newtitle1: the 8 x 32 logo-edge strip, quad read from the Flycast frame-1200 list
+            if (sh.fr.size() > 8) copy(8, 340, 320);   // newtittle2: the 32 x 32 logo-tail shadow at the captured TA quad
             // Source TA texture 0x140b1bf8 blinks for 8 of every 32 title ticks, first at age 104.
             const bool hidden = t >= 104 && (t - 104) % 32 < 8;
             if (t >= 83 && !hidden) copy(4, 176, 360);
