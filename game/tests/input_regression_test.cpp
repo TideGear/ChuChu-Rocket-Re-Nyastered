@@ -155,6 +155,25 @@ int main(int argc, char** argv) {
     app.root = argv[1];
     gApp = &app;
     {
+        OpenControllers opened; opened.openExisting();
+        const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
+        check(opened.find(id) && SDL_GameControllerFromInstanceID(id),
+              "startup controller discovery opens a connected Dreamcast pad before gameplay screens");
+        DcModeSelect menu;
+        SDL_Event down{}; down.type = SDL_CONTROLLERBUTTONDOWN; down.cbutton.which = id;
+        down.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; menu.event(app, down);
+        SDL_Event up = down; up.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_UP; menu.event(app, up);
+        SDL_Event accept = down; accept.cbutton.button = SDL_CONTROLLER_BUTTON_A; menu.event(app, accept);
+        const char* destination = menu.next();
+        check(destination && std::string(destination) == "BATTLE",
+              "opened controller events navigate and accept the Dreamcast Mode Select route");
+        opened.remove(id);
+        check(!opened.find(id), "startup controller registry releases disconnected devices");
+        opened.add(device);
+        check(opened.find(id), "controller hotplug registration opens a newly connected gamepad");
+        opened.remove(id);
+    }
+    {
         const std::string dlcStagesPath = app.root + "/gba/dlc_stages.bin";
         if (std::filesystem::exists(dlcStagesPath)) {
             if (std::filesystem::exists(app.root + "/dlc/PuzzleP.VMS")) {

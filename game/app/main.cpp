@@ -1693,6 +1693,38 @@ void StarBackground::draw(App& a) const {
 static App* gApp = nullptr;   // for sound hooks
 struct Screen { virtual ~Screen() {} virtual void event(App&, const SDL_Event&) {} virtual void tick(App&) {} virtual void draw(App&, float) {} virtual int music() { return -1; } virtual const char* next() { return nullptr; } };
 
+// Keep controllers open across screens so SDL delivers controller events at
+// startup and menus as well as in the gameplay modes that own their own pads.
+struct OpenControllers {
+    std::vector<SDL_GameController*> devices;
+    ~OpenControllers() { closeAll(); }
+    SDL_GameController* find(SDL_JoystickID id) const {
+        for (auto* device : devices)
+            if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(device)) == id) return device;
+        return nullptr;
+    }
+    void add(int deviceIndex) {
+        if (deviceIndex < 0 || deviceIndex >= SDL_NumJoysticks() || !SDL_IsGameController(deviceIndex)) return;
+        const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(deviceIndex);
+        if (id < 0 || find(id)) return;
+        if (auto* device = SDL_GameControllerOpen(deviceIndex)) devices.push_back(device);
+    }
+    void openExisting() { for (int i = 0; i < SDL_NumJoysticks(); ++i) add(i); }
+    void remove(SDL_JoystickID id) {
+        for (auto it = devices.begin(); it != devices.end(); ++it) {
+            if (SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(*it)) == id) {
+                SDL_GameControllerClose(*it);
+                devices.erase(it);
+                return;
+            }
+        }
+    }
+    void closeAll() {
+        for (auto* device : devices) SDL_GameControllerClose(device);
+        devices.clear();
+    }
+};
+
 // Developer/preview screen: the Dreamcast 3D character models drawn live (cat, and the basic mouse's eight walk keyframes played as an animation). Start with: ccr <assets> models
 struct ModelViewerMode : Screen {
     ModelPack pack; bool loaded = false; int tickCount = 0; bool leave = false;
@@ -6089,6 +6121,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app;
+    OpenControllers openControllers; openControllers.openExisting();
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }
     std::unique_ptr<Screen> mode;
@@ -6466,6 +6499,8 @@ int main(int argc, char** argv) {
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11) { Uint32 f = SDL_GetWindowFlags(app.win); SDL_SetWindowFullscreen(app.win, (f & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); }
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_v) { app.vsync = !app.vsync; SDL_RenderSetVSync(app.ren, app.vsync); }
             else {
+                if (e.type == SDL_CONTROLLERDEVICEADDED) openControllers.add(e.cdevice.which);
+                if (e.type == SDL_CONTROLLERDEVICEREMOVED) openControllers.remove(e.cdevice.which);
                 if (e.type == SDL_CONTROLLERDEVICEREMOVED) app.titleChord.disconnect(e.cdevice.which);
                 if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
                     const auto result = app.titleChord.button(e.cbutton.which, e.cbutton.button,
@@ -6497,5 +6532,5 @@ int main(int argc, char** argv) {
 #else
     while (!app.quit) frame();
 #endif
-    app.log.write(1, "session end"); mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
+    app.log.write(1, "session end"); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
 }
