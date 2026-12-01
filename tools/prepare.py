@@ -26,7 +26,7 @@ def say(text):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--game-files', default=os.environ.get('CCR_SETUP_GAME_FILES'))
-    ap.add_argument('--cache', default=None)
+    ap.add_argument('--cache', default=os.environ.get('CCR_SETUP_CACHE'))
     ap.add_argument('--download-python', action='store_true')
     a = ap.parse_args()
     gf = Path(a.game_files) if a.game_files else None
@@ -56,7 +56,7 @@ def main():
                     say('Could not set up Pillow automatically (%s):' % ' '.join(cmd[:3])); say((res.stdout + res.stderr).strip()[-600:])
                     say('Install Pillow yourself (python3-pil or python-pillow from your package manager; on Debian/Ubuntu also python3-venv), then run setup again.'); return 1
             say('progress 0.1 Pillow installed; continuing')
-            return subprocess.call([str(venv / 'bin' / 'python'), str(Path(__file__).resolve()), '--game-files', str(game)] + (['--cache', str(cache)] if a.cache else []), env=dict(os.environ, CCR_PREPARE_VENV='1'))
+            return subprocess.call([str(venv / 'bin' / 'python'), str(Path(__file__).resolve()), '--game-files', str(game), '--cache', str(cache)] + (['--download-python'] if a.download_python else []), env=dict(os.environ, CCR_PREPARE_VENV='1'))
         say('Pillow is missing. Enable "Download Python and Pillow if needed" (setup then installs Pillow into a private environment; needs python3-venv and internet), or install your distribution package (python3-pil / python-pillow), then run setup again.'); return 1
     lock = open(cache / 'prepare.lock', 'w')
     try:
@@ -86,11 +86,17 @@ def main():
             return 1
         assets, new_assets, old_assets = cache / 'assets', staging / 'assets', staging / 'previous-assets'
         had_old = assets.is_dir()
-        if had_old:
+        # Player data kept across re-runs. A launcher data folder set up for the first time takes it from the
+        # default folder that earlier releases used (copied, never moved), so saves and settings carry over.
+        legacy = default_cache() / 'assets'
+        keep = assets if had_old else (legacy if a.cache and legacy.is_dir() and legacy.resolve() != assets.resolve() else None)
+        if keep is not None:
             for name in ('progress.bin', 'challenge.bin', 'options.bin', 'settings.ini', 'controls.ini'):
-                if (assets / name).is_file(): shutil.copy2(assets / name, new_assets / name)
-            for d in ('imports', 'logs'):   # player data kept across re-runs
-                if (assets / d).is_dir(): shutil.copytree(assets / d, new_assets / d, dirs_exist_ok=True)
+                if (keep / name).is_file(): shutil.copy2(keep / name, new_assets / name)
+            for d in ('imports', 'logs'):
+                if (keep / d).is_dir(): shutil.copytree(keep / d, new_assets / d, dirs_exist_ok=True)
+            if keep is legacy: say('Kept your saves and settings from %s' % legacy)
+        if had_old:
             assets.rename(old_assets)
         try:
             new_assets.rename(assets)

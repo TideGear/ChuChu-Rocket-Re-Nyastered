@@ -2,7 +2,7 @@
 # Same extraction as setup.cmd (tools\extract_all.py), without the questions and without building the game. Never changes your original files.
 # usage: prepare.ps1 -GameFiles <folder, ZIP archive, disc descriptor, or one file inside a folder> [-Cache <folder>] [-DownloadPython]
 # Prints "progress <0..1> <text>" lines; exits 0 when the cache holds playable stage data, 1 otherwise.
-param([string]$GameFiles = $env:CCR_SETUP_GAME_FILES, [string]$Cache = "", [switch]$DownloadPython)
+param([string]$GameFiles = $env:CCR_SETUP_GAME_FILES, [string]$Cache = $env:CCR_SETUP_CACHE, [switch]$DownloadPython)
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $staging = $null
@@ -53,12 +53,21 @@ try {
     $newAssets = Join-Path $staging 'assets'
     $oldAssets = Join-Path $staging 'previous-assets'
     $oldExists = [IO.Directory]::Exists($assets)
-    if ($oldExists) {
+    # Player data kept across re-runs. A launcher data folder set up for the first time takes it from the
+    # default folder that earlier releases used (copied, never moved), so saves and settings carry over.
+    $legacy = Join-Path (Join-Path $env:APPDATA "ChuChuRocketReNyastered") 'assets'
+    $keepFrom = $null
+    if ($oldExists) { $keepFrom = $assets }
+    elseif ($Cache -ne (Join-Path $env:APPDATA "ChuChuRocketReNyastered") -and [IO.Directory]::Exists($legacy)) { $keepFrom = $legacy }
+    if ($keepFrom) {
         foreach ($name in 'progress.bin', 'challenge.bin', 'options.bin', 'settings.ini', 'controls.ini') {
-            $save = Join-Path $assets $name
+            $save = Join-Path $keepFrom $name
             if (Test-Path -LiteralPath $save -PathType Leaf) { Copy-Item -LiteralPath $save -Destination $newAssets }
         }
-        foreach ($dir in 'imports', 'logs') { $keep = Join-Path $assets $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse } }   # player data kept across re-runs
+        foreach ($dir in 'imports', 'logs') { $keep = Join-Path $keepFrom $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse -Force } }
+        if ($keepFrom -eq $legacy) { Write-Output "Kept your saves and settings from $legacy" }
+    }
+    if ($oldExists) {
         [IO.Directory]::Move($assets, $oldAssets)
     }
     try {

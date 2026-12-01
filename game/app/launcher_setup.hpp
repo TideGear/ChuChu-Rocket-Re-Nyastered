@@ -9,13 +9,25 @@ static int prepareLauncherAssets() {
     int count = 0;
     std::unique_ptr<wchar_t*, decltype(&LocalFree)> args(
         CommandLineToArgvW(GetCommandLineW(), &count), LocalFree);
-    if (!args || (count != 3 && count != 4) ||
-        (count == 4 && wcscmp(args.get()[3], L"--download-python") != 0)) {
-        puts("Usage: ccr --prepare <game folder> [--download-python]");
+    if (!args || count < 3) {
+        puts("Usage: ccr --prepare <game folder> [--cache <data folder>] [--download-python]");
         return 1;
     }
+    bool downloadPython = false;
+    bool haveCache = false;
+    for (int i = 3; i < count; ++i) {
+        if (wcscmp(args.get()[i], L"--download-python") == 0) downloadPython = true;
+        else if (wcscmp(args.get()[i], L"--cache") == 0 && i + 1 < count && args.get()[i + 1][0]) {
+            if (!SetEnvironmentVariableW(L"CCR_SETUP_CACHE", args.get()[++i])) return 1;
+            haveCache = true;
+        } else {
+            puts("Usage: ccr --prepare <game folder> [--cache <data folder>] [--download-python]");
+            return 1;
+        }
+    }
 
-    // Forward the user path as data, outside PowerShell's command line.
+    if (!haveCache) SetEnvironmentVariableW(L"CCR_SETUP_CACHE", nullptr);
+    // Forward user paths as data, outside PowerShell's command line.
     if (!SetEnvironmentVariableW(L"CCR_SETUP_GAME_FILES", args.get()[2])) return 1;
     wchar_t system[MAX_PATH];
     UINT length = GetSystemDirectoryW(system, MAX_PATH);
@@ -33,7 +45,7 @@ static int prepareLauncherAssets() {
     }
     std::wstring command = L"\"" + powershell + L"\" -NoProfile -NonInteractive "
                            L"-ExecutionPolicy Bypass -File \"" + script.wstring() + L"\"";
-    if (count == 4) command += L" -DownloadPython";
+    if (downloadPython) command += L" -DownloadPython";
     STARTUPINFOW startup{};
     startup.cb = sizeof(startup);
     startup.dwFlags = STARTF_USESTDHANDLES;
