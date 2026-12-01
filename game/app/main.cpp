@@ -32,6 +32,7 @@
 #include "startup.hpp"
 #include <array>
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1759,7 +1760,7 @@ struct ModelViewerMode : Screen {
 // SEGA canvas 768 x 512 at (-64, 0), Sonic Team bubble 256 x 256 at (193, 160) on (118, 200, 253), Title tiles, logo at (16, 64), prompt at (176, 360).
 // Every fade is 11 linear steps of 1/11 (corner pixel 254 -> 231 -> ... -> 0). SEGA: fade steps k = t - 132 for t = 133..143, then Sonic Team at t = 144. Sonic Team (tick s): black until s = 4, steps k = s - 4 up to 11 (full at s = 15);
 // the exit request is at s = 365 or a press and its first dimmed frame is 5 ticks later (k = s - request - 4, black from k = 11); Title starts 13 ticks after the request (u = 0): black until u = 9, brightness (u - 8) / 11 for u = 10..19;
-// The prompt appears at u = 89 and is hidden for 8 of every 30 ticks from u = 145. The source rocket callback `0x8c0263e0` passes `TITLE_titlerocket` to `0x8c01fc50` with x = 261 + 152 sin(-age*182.044449), y = 173 + 152 cos(-age*182.044449), z = -3.5, size words (33,11), and angle (270+age)*182.044449. Its final screen projection and complete shadow-strip path remain open; the port quad is still capture-fitted. Controller Start uses the first-entry age gate and preserves its source latch across Title re-entry; keyboard/pointer skips are port shortcuts.
+// TA captures show the prompt quad (texture 0x140b1bf8) at age 83, hidden on ages 104..111, then blinking every 32 ticks. Rocket callback `0x8c0263e0` calls `0x8c026290`, which supplies x = 261 + 152 sin(-age*182.044449), y = 173 + 152 cos(-age*182.044449), z = -3.5, draw index 11, and angle (270+age)*182.044449. Its table row at 0x8c0b87f8 and generic renderer `0x8c0e4bec` produce the ported local quad bounds; remaining shadow-strip and color/raster differences are open. Controller Start uses the first-entry age gate and preserves its source latch across Title re-entry; keyboard/pointer skips are port shortcuts.
 struct DcStartupMode : Screen {
     int phase = 0, t = 0, request = -1; bool leave = false, attract = false;
     int music() override { return -2; }   // Dreamcast CD queue requests are issued explicitly at their traced task ticks.
@@ -1802,23 +1803,27 @@ struct DcStartupMode : Screen {
             if (request >= 0 && t < request + 5) black = 0.0f;
         } else {
             SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); copy(2, 0, 0);
-            // The flying rocket (Flycast, logged every frame): one circle, centre (261, 173), radius 113.719, heading angle theta = 187 - u degrees (from u = 8, 1 degree per frame, one lap per 360 ticks until the title ends),
-            // radial angle 304.249 - theta; its 128 x 256 quad has corner C at the position, A = C + 128 (-dy, -dx), D = C + 256 (-dx, dy), B = A + 256 (-dx, dy), with (dx, dy) = (cos theta, sin theta).
+            // FUN_8c026290 supplies the orbit anchor and angle. Draw index 11 selects row 0x8c0b87f8 (128 x 256, local bounds [-70,58] x [-64,192]); PVR UVs end at 255/256.
             if (t >= 8 && t < 608) {
-                static const int orient = getenv("CCR_ROCKET_ORIENT") ? atoi(getenv("CCR_ROCKET_ORIENT")) : 1;   // 1 = u flipped, checked against four Flycast frames
-                const float th = (187.0f - (float)t) * 0.017453292f, psi = 304.249f * 0.017453292f - th, dx = cosf(th), dy = sinf(th);
-                const float cx = 261.0f + 113.718953f * cosf(psi), cy = 173.0f + 113.718953f * sinf(psi);
-                const SDL_FPoint pc{cx, cy}, pa{cx + 128 * -dy, cy + 128 * -dx}, pd{cx + 256 * -dx, cy + 256 * dy}, pb{pa.x + 256 * -dx, pa.y + 256 * dy};
-                const SDL_Rect& r = sh.fr[5]; const float u0 = (float)r.x / sh.w, v0 = (float)r.y / sh.h, u1 = (float)(r.x + r.w) / sh.w, v1 = (float)(r.y + r.h) / sh.h;
-                const bool su = orient & 1, sv = orient & 2; const float cu = su ? u1 : u0, au = su ? u0 : u1, cv = sv ? v1 : v0, dv = sv ? v0 : v1;
+                constexpr float kAngleScale = 182.044449f, kFscaRadians = 6.2831853071795864769f / 65536.0f;
+                const uint16_t orbitUnits = static_cast<uint16_t>(static_cast<int>(-static_cast<float>(t) * kAngleScale));
+                const uint16_t rotationUnits = static_cast<uint16_t>(static_cast<int>(static_cast<float>(270 + t) * kAngleScale));
+                const float orbit = static_cast<float>(orbitUnits) * kFscaRadians;
+                const float rotation = static_cast<float>(rotationUnits) * kFscaRadians;
+                const float anchorX = 261.0f + 152.0f * sinf(orbit), anchorY = 173.0f + 152.0f * cosf(orbit);
+                const float c = cosf(rotation), s = sinf(rotation);
+                auto corner = [&](float x, float y) { return SDL_FPoint{anchorX + x * c - y * s, anchorY + x * s + y * c}; };
+                const SDL_FPoint pa = corner(-70.0f, -64.0f), pb = corner(-70.0f, 192.0f), pc = corner(58.0f, -64.0f), pd = corner(58.0f, 192.0f);
+                const SDL_Rect& r = sh.fr[5]; const float u0 = (float)r.x / sh.w, v0 = (float)r.y / sh.h, u1 = (float)(r.x + r.w - 1) / sh.w, v1 = (float)(r.y + r.h - 1) / sh.h;
                 const SDL_Color white{255, 255, 255, 255};
-                SDL_Vertex v[4] = {{pa, white, {au, cv}}, {pb, white, {au, dv}}, {pc, white, {cu, cv}}, {pd, white, {cu, dv}}};
+                SDL_Vertex v[4] = {{pa, white, {u0, v0}}, {pb, white, {u0, v1}}, {pc, white, {u1, v0}}, {pd, white, {u1, v1}}};
                 const int idx[6] = {0, 1, 2, 2, 1, 3};
                 SDL_RenderGeometry(a.ren, sh.tex, v, 4, idx, 6);
             }
             copy(3, 16, 64); copy(6, 528, 152);   // newtitle1: the 8 x 32 logo-edge strip, quad read from the Flycast frame-1200 list
-            const bool hidden = t >= 145 && (t - 145) % 30 < 8;
-            if (t >= 89 && !hidden) copy(4, 176, 360);
+            // Source TA texture 0x140b1bf8 blinks for 8 of every 32 title ticks, first at age 104.
+            const bool hidden = t >= 104 && (t - 104) % 32 < 8;
+            if (t >= 83 && !hidden) copy(4, 176, 360);
             black = std::max(t < 10 ? 1.0f : 1.0f - step(t - 8), step(t - 588));
         }
         if (black > 0.0f) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)std::lround(black * 255.0f)); SDL_RenderFillRect(a.ren, nullptr); }
