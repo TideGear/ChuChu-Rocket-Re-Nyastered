@@ -209,8 +209,8 @@ int main(int argc, char** argv) {
     {
         auto oldSfx = std::move(app.sfx);
         auto oldVoices = std::move(app.voices);
-        app.sfx.resize(4);
-        app.sfx[2] = {100, 100}; app.sfx[3] = {200, 200};
+        app.sfx.resize(20);
+        app.sfx[0] = {50, 50}; app.sfx[2] = {100, 100}; app.sfx[3] = {200, 200}; app.sfx[19] = {300, 300};
         SDL_AudioSpec want{}; want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 64;
         want.callback = App::audioCb; want.userdata = &app;
         app.adev = SDL_OpenAudioDevice(nullptr, 0, &want, nullptr, 0);
@@ -244,6 +244,20 @@ int main(int argc, char** argv) {
         destination = keyboardPicker.next();
         check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "keyboard Enter confirms the Dreamcast VMU picker with cue 2");
+
+        DcModeSelect menu;
+        app.voices.clear(); pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; menu.event(app, pad);
+        pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_UP; menu.event(app, pad);
+        pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; menu.event(app, pad);
+        destination = menu.next();
+        check(destination && std::string(destination) == "BATTLE" && app.voices.size() == 3 &&
+              app.voices[0].d == &app.sfx[0] && app.voices[1].d == &app.sfx[0] && app.voices[2].d == &app.sfx[2],
+              "Dreamcast Mode Select navigation requests cue 0 and A confirms with cue 2");
+
+        DcModeSelect unavailableMenu; unavailableMenu.selected = 6;
+        app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; unavailableMenu.event(app, pad);
+        check(unavailableMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "Dreamcast Mode Select unavailable rows still request original confirm cue 2");
         SDL_CloseAudioDevice(app.adev); app.adev = 0;
         app.voices = std::move(oldVoices); app.sfx = std::move(oldSfx);
     }

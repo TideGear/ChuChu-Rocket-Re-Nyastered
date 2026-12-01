@@ -3725,16 +3725,13 @@ struct DcModeSelect : Screen {
     }
 
     void confirm(App& a) {
+        a.playSfx(2); // Mode Select update 0x8c022fbc requests cue 2 for every A/Start press before dispatching its table row.
         if (!destinations[selected] ||
             (selected == 0 && !HelpMode::ok(a) && !DcHelpMode::available(a)) ||
             (selected == 3 && !challengeBoardsAvailable(a.root)) ||
             (selected == 5 && !a.dcEditor.tex) ||   // Puzzle Edit (mode 8, row 5 of 0x8c07f2b4): first slice only, needs the dc_editor sheet
-            (selected == 8 && !OptionsMode::ok(a) && !DcOptionsMode::available(a))) {
-            a.playSfx(0x13);
-            return;
-        }
+            (selected == 8 && !OptionsMode::ok(a) && !DcOptionsMode::available(a))) return;
         destination = destinations[selected];
-        a.playSfx(2);
     }
 
     void event(App& a, const SDL_Event& e) override {

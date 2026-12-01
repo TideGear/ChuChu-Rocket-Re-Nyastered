@@ -7,6 +7,10 @@ the library is loaded into a Unicorn ARM Thumb emulator; its own functions are c
 `SmpTskExeServer`, `SmpColAnalyze`). Sound entry points are patched to no-ops. The C++ simulation (game/core/sim.hpp)
 is compared with it.
 
+## Dreamcast Mode Select sound requests (2026-12-01)
+
+SH-4 update `0x8c022fbc` requests cue 0 on D-pad movement and cue 2 on A/Start before resolving the selected row through table `0x8c07f2b4` / setter `0x8c019088`. Port `DcModeSelect::confirm` previously substituted cue 19 when the route was unavailable and omitted the original cue 2 on those rows. It now requests cue 2 before route checks; unavailable destinations still do not transition. Focused cue regression, pinned Zig app/test build, and Dreamcast-only suite pass 30/30 on `local/fresh-dc-only-20261127/cache/assets`. This establishes request IDs only, not sample timing or original-loop audio parity; unimplemented Mode Select routes remain open.
+
 ## Results (Android 1.15 code vs game/core/sim.hpp)
 - Single entity movement: cat and mouse, 200 random walled boards x 400 ticks each: 0 differences (position, cell, heading, every tick).
 - Whole puzzle stages (GBA stage data with the stored solution arrows placed at tick 0): save timeline (the tick of every mouse
