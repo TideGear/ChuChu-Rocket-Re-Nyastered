@@ -171,7 +171,7 @@ int main(int argc, char** argv) {
         earlyTitle.t = 71;
         earlyTitle.event(app, pad);
         const char* destination = earlyTitle.next();
-        check(destination && std::string(destination) == "MENU" && app.dcTitleInputGateOpened,
+        check(destination && std::string(destination) == "DC_VMU_SELECT" && app.dcTitleInputGateOpened,
               "Dreamcast Title age 72 accepts Start and latches the original input gate");
 
         App returnedTitleApp;
@@ -179,7 +179,7 @@ int main(int argc, char** argv) {
         DcStartupMode returnedTitle; returnedTitle.phase = 2; returnedTitle.t = 0;
         returnedTitle.event(returnedTitleApp, pad);
         destination = returnedTitle.next();
-        check(destination && std::string(destination) == "MENU",
+        check(destination && std::string(destination) == "DC_VMU_SELECT",
               "Dreamcast Title re-entry accepts Start immediately after the source gate has latched");
 
         App tickingTitleApp;
@@ -191,7 +191,7 @@ int main(int argc, char** argv) {
         DcStartupMode lastTitleTick; lastTitleTick.phase = 2; lastTitleTick.t = 586;
         lastTitleTick.event(returnedTitleApp, pad);
         destination = lastTitleTick.next();
-        check(destination && std::string(destination) == "MENU",
+        check(destination && std::string(destination) == "DC_VMU_SELECT",
               "Dreamcast Title accepts Start at source age 587 before its fade");
         DcStartupMode fadingTitle; fadingTitle.phase = 2; fadingTitle.t = 587;
         fadingTitle.event(returnedTitleApp, pad);
@@ -203,8 +203,49 @@ int main(int argc, char** argv) {
         DcStartupMode keyboardTitle; keyboardTitle.phase = 2; keyboardTitle.t = 20;
         keyboardTitle.event(keyboardTitleApp, key);
         destination = keyboardTitle.next();
-        check(destination && std::string(destination) == "MENU",
-              "port keyboard shortcut remains available during the Dreamcast Title");
+        check(destination && std::string(destination) == "DC_VMU_SELECT",
+              "port keyboard shortcut still enters the Dreamcast VMU picker");
+    }
+    {
+        auto oldSfx = std::move(app.sfx);
+        auto oldVoices = std::move(app.voices);
+        app.sfx.resize(4);
+        app.sfx[2] = {100, 100}; app.sfx[3] = {200, 200};
+        SDL_AudioSpec want{}; want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 64;
+        want.callback = App::audioCb; want.userdata = &app;
+        app.adev = SDL_OpenAudioDevice(nullptr, 0, &want, nullptr, 0);
+        check(app.adev != 0, "dummy audio device for Dreamcast VMU picker cues");
+        SDL_PauseAudioDevice(app.adev, 1);
+        DcVmuSelectMode picker;
+        check(picker.music() == -2, "Dreamcast VMU picker keeps the Title music request active");
+        SDL_Event pad{}; pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+        picker.event(app, pad);
+        const char* destination = picker.next();
+        check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "Dreamcast VMU picker A enters Mode Select and requests cue 2");
+        check(picker.next() == nullptr, "Dreamcast VMU picker consumes its A confirmation once");
+
+        DcVmuSelectMode startPicker;
+        app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_START; startPicker.event(app, pad);
+        destination = startPicker.next();
+        check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "Dreamcast VMU picker Start confirms the A1 slot with cue 2");
+
+        DcVmuSelectMode cancelPicker;
+        app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_B; cancelPicker.event(app, pad);
+        destination = cancelPicker.next();
+        check(destination && std::string(destination) == "DC_TITLE" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[3],
+              "Dreamcast VMU picker B returns to Title with cue 3");
+
+        DcVmuSelectMode keyboardPicker;
+        app.voices.clear();
+        SDL_Event key{}; key.type = SDL_KEYDOWN; key.key.keysym.sym = SDLK_RETURN;
+        keyboardPicker.event(app, key);
+        destination = keyboardPicker.next();
+        check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "keyboard Enter confirms the Dreamcast VMU picker with cue 2");
+        SDL_CloseAudioDevice(app.adev); app.adev = 0;
+        app.voices = std::move(oldVoices); app.sfx = std::move(oldSfx);
     }
     {
         OpenControllers opened; opened.openExisting();

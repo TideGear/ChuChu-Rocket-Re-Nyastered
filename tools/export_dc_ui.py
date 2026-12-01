@@ -257,6 +257,21 @@ def export_dc_startup(prs_png, png, out):
         bg.alpha_composite(tile.transpose(Image.Transpose.TRANSPOSE) if i == 3 else tile, at)
     export_atlas(out, 'dc_startup', [sega, read(logo).transpose(Image.Transpose.TRANSPOSE), bg, read(title_logo), read(title_prompt), read(title_rocket), read(logo_edge_shadow), read(os.path.join(png, L('PRESSSTART.png'))), read(logo_tail_shadow).transpose(Image.Transpose.TRANSPOSE)])   # frame 5: flying rocket; frame 6: 8 x 32 right-edge shadow at (528,152); frame 8: transposed 32 x 32 logo-tail shadow at (340,320)
 
+def export_dc_vmu_select(prs_png, out):
+    """Dreamcast post-Title VMU picker (mode 3): the transposed full-screen TITLE_vmback01 plus its four right-edge tiles, pad and VMU icons."""
+    names = [f'TITLE_vmback{i:02}.png' for i in range(1, 6)] + ['TITLE_pad.png', 'TITLE_vm.png']
+    paths = [os.path.join(prs_png, name) for name in names]
+    if not all(os.path.isfile(path) for path in paths):
+        return
+    read = lambda path: Image.open(path).convert('RGBA')
+    background = Image.new('RGBA', (640, 512))
+    background.paste(read(paths[0]).transpose(Image.Transpose.TRANSPOSE), (0, 0))
+    for i, path in enumerate(paths[1:5]):
+        background.paste(read(path).transpose(Image.Transpose.TRANSPOSE), (512, i * 128))
+    export_atlas(out, 'dc_vmu_select', [background,
+        read(paths[5]).transpose(Image.Transpose.TRANSPOSE),
+        read(paths[6]).transpose(Image.Transpose.TRANSPOSE)])
+
 def export_dc_battle_setup(prs_png, out):
     """Dreamcast 4P Battle 'Select Players' and 'Stage Select' art (Flycast frames 1900/2300, packets matched to disc textures with 0 differing values).
     Frames: 0 players background 640 x 512 (BATTLE_playerselect0..7, stored transposed); 1 stage background 640 x 480 (BATTLE_stargeselect0..7, tile 3 transposed);
@@ -588,6 +603,7 @@ def main(prs_png, out, png=None):
         sheet('dc_pause_marks', atlas)
     export_challenge_select(prs_png, png, out)
     export_dc_startup(prs_png, png, out)
+    export_dc_vmu_select(prs_png, out)
     export_dc_battle_setup(prs_png, out)
     export_dc_help(prs_png, out)
     export_dc_options(prs_png, out)

@@ -447,7 +447,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis;
+    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -477,7 +477,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 13;   // tools/extract_all.py writes dc_assets_version.txt; 13 adds the transposed Dreamcast Title tail-shadow texture
+    static constexpr int kDcAssetsVersion = 14;   // tools/extract_all.py writes dc_assets_version.txt; 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -508,6 +508,7 @@ struct App {
         freeSheet(dcModeSelect); loadSheet(dir + "dc_mode_select", dcModeSelect);
         freeSheet(dcChallengeSelect); loadSheet(dir + "dc_challenge_select", dcChallengeSelect);
         freeSheet(dcStartup); loadSheet(dir + "dc_startup", dcStartup);
+        freeSheet(dcVmuSelect); loadSheet(dir + "dc_vmu_select", dcVmuSelect);
         freeSheet(dcBattleSetup); loadSheet(dir + "dc_battle_setup", dcBattleSetup);
         freeSheet(dcHelp); loadSheet(dir + "dc_help", dcHelp);
         freeSheet(dcHelpPages); loadSheet(dir + "dc_help_pages", dcHelpPages);
@@ -1789,7 +1790,7 @@ struct DcStartupMode : Screen {
             if (request >= 0 && t >= request + 13) { phase = 2; t = 0; app.playSong(0); }   // title init FUN_8c0264d2 queues CD track 4
         }
     }
-    const char* next() override { if (std::exchange(leave, false)) return "MENU"; return std::exchange(attract, false) ? "DC_DEMO" : nullptr; }
+    const char* next() override { if (std::exchange(leave, false)) return "DC_VMU_SELECT"; return std::exchange(attract, false) ? "DC_DEMO" : nullptr; }
     static float step(int k) { return std::clamp(k, 0, 11) / 11.0f; }   // fade progress for step k
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
@@ -1828,6 +1829,55 @@ struct DcStartupMode : Screen {
             black = std::max(t < 10 ? 1.0f : 1.0f - step(t - 8), step(t - 588));
         }
         if (black > 0.0f) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)std::lround(black * 255.0f)); SDL_RenderFillRect(a.ren, nullptr); }
+    }
+};
+
+// Dreamcast Title's next screen is the single-controller / VMU picker (mode 3, init 0x8c0265da).
+// The no-save Flycast path exposes the default A1 slot; this build maps that slot to local saves.
+struct DcVmuSelectMode : Screen {
+    enum SheetFrame { Background, Pad, Vmu, FrameCount };
+    const char* destination = nullptr;
+
+    static bool available(const App& a) {
+        return a.dcVmuSelect.tex && a.dcVmuSelect.fr.size() == FrameCount;
+    }
+    int music() override { return -2; }   // mode 3 does not replace Title's CD track 4
+    void accept(App& a) { if (!destination) { a.playSfx(2); destination = "MENU"; } }   // 0x8c026aea: A / Start
+    void cancel(App& a) { if (!destination) { a.playSfx(3); destination = "DC_TITLE"; } }   // 0x8c026aea: B
+    void event(App& a, const SDL_Event& e) override {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+            if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_SPACE) accept(a);
+            else if (e.key.keysym.sym == SDLK_ESCAPE) cancel(a);
+        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+            if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_START) accept(a);
+            else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_B) cancel(a);
+        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) accept(a);
+    }
+    const char* next() override {
+        const char* result = destination;
+        destination = nullptr;
+        return result;
+    }
+    void draw(App& a, float) override {
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
+        SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
+        SDL_RenderClear(a.ren);
+        const Sheet& sh = a.dcVmuSelect;
+        auto copy = [&](int frame, int x, int y) {
+            const SDL_Rect& src = sh.fr[frame];
+            const SDL_Rect dst{x, y, src.w, src.h};
+            SDL_RenderCopy(a.ren, sh.tex, &src, &dst);
+        };
+        copy(Background, 0, 0);   // TITLE_vmback01..05 compose the original 640 x 512 screen
+        copy(Pad, 88, 176);       // FUN_8c027020: first Dreamcast pad at (88,176)
+        constexpr float kAngleScale = 182.044449f, kFscaRadians = 6.2831853071795864769f / 65536.0f;
+        const uint16_t pulseUnits = static_cast<uint16_t>(static_cast<int>(static_cast<float>(a.globalTime) * 6.0f * kAngleScale));
+        const float scale = 1.0f + 0.25f * sinf(static_cast<float>(pulseUnits) * kFscaRadians);   // FUN_8c027060
+        const SDL_Rect& vm = sh.fr[Vmu];
+        const float extent = ceilf(64.0f * scale);   // Source frame 1512's PVR quad 0x19bd8fb covers x=104..184 / y=264..344; SDL's half-open copy needs the covered extent.
+        const SDL_FRect dst{104.0f, 264.0f, extent, extent};   // A1 in FUN_8c027060
+        SDL_RenderCopyF(a.ren, sh.tex, &vm, &dst);
     }
 };
 
@@ -6153,6 +6203,7 @@ int main(int argc, char** argv) {
             mode = std::move(demo);
         }
         else if (name == "DC_TITLE" && (app.dcLook || !app.titleOk) && DcStartupMode::available(app)) { app.playSong(0); auto title = std::make_unique<DcStartupMode>(); title->phase = 2; mode = std::move(title); }
+        else if (name == "DC_VMU_SELECT" && DcVmuSelectMode::available(app)) mode = std::make_unique<DcVmuSelectMode>();
         else if (name == "STARTUP" && (app.dcLook || !app.titleOk) && DcStartupMode::available(app)) mode = std::make_unique<DcStartupMode>();
         else if (name == "STARTUP" && app.titleOk && StartupMode::available(app)) mode = std::make_unique<StartupMode>();
         else if ((name == "STARTUP" || name == "TITLE" || name == "title" || name == "DC_TITLE") && app.titleOk) mode = std::make_unique<TitleMode>();
