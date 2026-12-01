@@ -2,7 +2,7 @@
 
 Start with your own supported copy of ChuChu Rocket! The tested USA Dreamcast CUE/BIN image alone can supply playable assets; no mobile files or BIOS are required. Supported iOS, Android, GBA and Dreamcast Express files provide other assets and content. Use the containing folder in RecompLauncher's Easy Setup, or follow [Windows build and setup](#build-and-setup-windows) from a checkout. Pre-built releases contain the program and setup tools, with no game files: extract one, run `ccr.exe --prepare` with the folder that holds your originals (or let RecompLauncher do it), then start `ccr.exe`. Setup accepts a folder or a selected `.gdi`/`.cue` descriptor; keep every referenced raw track beside it.
 
-**Latest full release:** [v2026.11.23 — Dreamcast sound and Puzzle rendering](https://github.com/TideGear/ChuChu-Rocket-Re-Nyastered/releases/tag/v2026.11.23). Releases are normal versioned builds, not previews or prereleases; known unfinished work is listed in each release's notes.
+**Latest full release:** [v2026.11.30 — Dreamcast-only setup and fidelity](https://github.com/TideGear/ChuChu-Rocket-Re-Nyastered/releases/tag/v2026.11.30). Releases are normal versioned builds, not previews or prereleases; known unfinished work is listed in each release's notes.
 
 **This is a fully human-driven, AI-powered reimplementation of SEGA's ChuChu Rocket!** I direct the project and set the standard for accepting changes. AI assists with reverse engineering, implementation, testing and documentation. When a feature is verified against an original release, the documentation shows how the comparison ran and which cases it covered.
 
@@ -24,7 +24,7 @@ The project brings together the strongest parts of the Dreamcast, Game Boy Advan
 
 ## Status and plan
 
-**Playable now on Windows:** Puzzle with stage select, Battle with local hotseat for up to four players on one machine and CPU opponents, Stage Challenge (24 of 25 stages; the last, a one-minute roulette battle, matches the original on two of three recorded seeds and to frame 2779 of 4070 on the third), the title and main menu, Help & Options with a Settings page (display, log detail, controller button remapping, Battle CPU style), and a portable data mode.
+**Playable now on Windows:** Puzzle with stage select, Battle and Team Battle with local hotseat and CPU opponents, Stage Challenge, Dreamcast startup and Mode Select, Help & Options with a Settings page (display, log detail, controller button remapping, Battle CPU style), Puzzle Edit, and a portable data mode. Dreamcast-only setup and launcher flow are tested; see the [verification results](docs/verification.md) and [requirement audit](docs/audit.md) for coverage and remaining gaps.
 
 **Planned multiplayer:** Wireless local play via mobile devices and online play.
 
