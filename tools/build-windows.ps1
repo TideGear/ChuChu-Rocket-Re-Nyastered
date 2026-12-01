@@ -48,11 +48,12 @@ $ninja = Get-BuildTool 'ninja' '1.12.1' `
     'f550fec705b6d6ff58f2db3c374c2277a37691678d6aba463adcbb129108467a' 'ninja.exe'
 
 # CMake caches the compiler, so use a separate build tree from existing MSVC builds.
-$build = Join-Path $root 'build/game-zig'
+$build = if ($env:CCR_BUILD_DIR) { if ([IO.Path]::IsPathRooted($env:CCR_BUILD_DIR)) { $env:CCR_BUILD_DIR } else { Join-Path $root $env:CCR_BUILD_DIR } } else { Join-Path $root 'build/game-zig' }
+$output = if ($env:CCR_BUILD_OUTPUT) { if ([IO.Path]::IsPathRooted($env:CCR_BUILD_OUTPUT)) { $env:CCR_BUILD_OUTPUT } else { Join-Path $root $env:CCR_BUILD_OUTPUT } } else { Join-Path $root 'build/game' }
+New-Item -ItemType Directory -Force -Path $build, $output | Out-Null
 $env:ZIG_GLOBAL_CACHE_DIR = Join-Path $tools 'zig-cache'
 $env:ZIG_LOCAL_CACHE_DIR = Join-Path $build 'zig-cache'
 $toolchain = Join-Path $PSScriptRoot 'cmake/zig-windows.cmake'
-$output = Join-Path $root 'build/game'
 & $cmake -S (Join-Path $root 'game') -B $build -G Ninja "-DCMAKE_MAKE_PROGRAM=$ninja" `
     "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DCCR_ZIG_EXECUTABLE=$zig" "-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$output" `
     '-DCMAKE_BUILD_TYPE=Release'

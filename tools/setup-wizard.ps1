@@ -56,4 +56,5 @@ if ($manifest.playable_modes) {
 Write-Host "Preparing the portable Zig toolchain and building the game..."
 & (Join-Path $root 'build.cmd')
 if ($LASTEXITCODE -ne 0) { throw "Build failed" }
-Write-Host "Done. Game: $root\build\game\ccr.exe"
+$gameOutput = if ($env:CCR_BUILD_OUTPUT) { if ([IO.Path]::IsPathRooted($env:CCR_BUILD_OUTPUT)) { $env:CCR_BUILD_OUTPUT } else { Join-Path $root $env:CCR_BUILD_OUTPUT } } else { Join-Path $root 'build/game' }
+Write-Host "Done. Game: $(Join-Path $gameOutput 'ccr.exe')"
