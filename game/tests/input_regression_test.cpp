@@ -167,6 +167,29 @@ int main(int argc, char** argv) {
         const char* destination = menu.next();
         check(destination && std::string(destination) == "BATTLE",
               "opened controller events navigate and accept the Dreamcast Mode Select route");
+        DcModeSelect idleMenu;
+        for (int tick = 0; tick < 1800; ++tick) idleMenu.tick(app);
+        check(idleMenu.next() == nullptr, "Dreamcast Mode Select remains active through idle tick 1800");
+        idleMenu.tick(app);
+        destination = idleMenu.next();
+        check(destination && std::string(destination) == "DC_TITLE",
+              "Dreamcast Mode Select returns to Title after idle tick 1800");
+        DcModeSelect resetMenu;
+        for (int tick = 0; tick < 900; ++tick) resetMenu.tick(app);
+        resetMenu.event(app, down);
+        for (int tick = 0; tick < 1800; ++tick) resetMenu.tick(app);
+        check(resetMenu.next() == nullptr,
+              "Dreamcast Mode Select D-pad movement resets the idle timeout");
+        resetMenu.tick(app);
+        destination = resetMenu.next();
+        check(destination && std::string(destination) == "DC_TITLE",
+              "Dreamcast Mode Select timeout restarts after navigation");
+        DcModeSelect backMenu;
+        SDL_Event back = down; back.cbutton.button = SDL_CONTROLLER_BUTTON_B;
+        backMenu.event(app, back);
+        destination = backMenu.next();
+        check(destination && std::string(destination) == "DC_TITLE",
+              "Dreamcast Mode Select B returns to Title");
         opened.remove(id);
         check(!opened.find(id), "startup controller registry releases disconnected devices");
         opened.add(device);

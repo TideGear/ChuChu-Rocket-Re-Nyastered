@@ -3639,7 +3639,7 @@ struct DcModeSelect : Screen {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", nullptr, nullptr, "OPTIONS"
     };
     int selected = 1;
-    unsigned frame = 0;
+    unsigned frame = 0, idleTicks = 0;
     const char* destination = nullptr;
 
     static bool available(const App& a) {
@@ -3647,11 +3647,15 @@ struct DcModeSelect : Screen {
     }
 
     int music() override { return 0; }
-    void tick(App&) override { ++frame; }
+    void tick(App&) override {
+        ++frame;
+        if (++idleTicks > 1800) destination = "DC_TITLE"; // 0x8c022e76 returns to mode 2 after counter 0x8c0b69c8 exceeds 0x708.
+    }
 
-    void select(App& a, int item) {
+    void select(App& a, int item, bool resetIdle = false) {
         if (selected == item) return;
         selected = item;
+        if (resetIdle) idleTicks = 0; // 0x8c022fbc restarts the inactivity counter on D-pad movement.
         a.playSfx(0);
     }
 
@@ -3671,18 +3675,19 @@ struct DcModeSelect : Screen {
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_KEYDOWN) {
             switch (e.key.keysym.sym) {
-            case SDLK_UP: select(a, (selected + kCount - 1) % kCount); break;
-            case SDLK_DOWN: select(a, (selected + 1) % kCount); break;
+            case SDLK_UP: select(a, (selected + kCount - 1) % kCount, true); break;
+            case SDLK_DOWN: select(a, (selected + 1) % kCount, true); break;
             case SDLK_RETURN: case SDLK_SPACE: confirm(a); break;
             case SDLK_ESCAPE: destination = "DC_TITLE"; break;   // port-only keyboard exit to the Dreamcast title (the original Mode Select has no back input)
             }
         } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
-            // Mode Select update 0x8c022fbc ORs the four pads' pressed words (0x8c1aefd8): Down 0x20 / Up 0x10 move with wrap (cue 0), A|Start (0xc) confirm
-            // (cue 2, mode from table 0x8c07f2b4 via 0x8c019088). B is not tested, so it does nothing.
+            // Update 0x8c022fbc: Down 0x20 / Up 0x10 move with wrap (cue 0), A|Start (0xc) confirm (cue 2, table 0x8c07f2b4).
+            // Draw 0x8c022e76: B (0x2) returns to mode 2 (Title); the idle counter also returns to mode 2 after 1800 ticks.
             switch (e.cbutton.button) {
-            case SDL_CONTROLLER_BUTTON_DPAD_UP: select(a, (selected + kCount - 1) % kCount); break;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: select(a, (selected + 1) % kCount); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: select(a, (selected + kCount - 1) % kCount, true); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: select(a, (selected + 1) % kCount, true); break;
             case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: confirm(a); break;
+            case SDL_CONTROLLER_BUTTON_B: destination = "DC_TITLE"; break;
             }
         } else if (e.type == SDL_MOUSEMOTION ||
                    (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) {
