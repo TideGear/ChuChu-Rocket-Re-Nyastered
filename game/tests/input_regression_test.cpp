@@ -155,6 +155,58 @@ int main(int argc, char** argv) {
     app.root = argv[1];
     gApp = &app;
     {
+        SDL_Event pad{}; pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+        DcStartupMode sonic; sonic.phase = 1; sonic.t = 40;
+        sonic.event(app, pad);
+        check(sonic.request < 0, "Dreamcast Sonic Team startup ignores non-Start controller buttons");
+        pad.cbutton.button = SDL_CONTROLLER_BUTTON_START;
+        sonic.event(app, pad);
+        check(sonic.request == 41,
+              "Dreamcast Sonic Team Start fade is timestamped at the next source callback age");
+
+        DcStartupMode earlyTitle; earlyTitle.phase = 2; earlyTitle.t = 70;
+        earlyTitle.event(app, pad);
+        check(earlyTitle.next() == nullptr,
+              "first Dreamcast Title ignores Start before source age 72");
+        earlyTitle.t = 71;
+        earlyTitle.event(app, pad);
+        const char* destination = earlyTitle.next();
+        check(destination && std::string(destination) == "MENU" && app.dcTitleInputGateOpened,
+              "Dreamcast Title age 72 accepts Start and latches the original input gate");
+
+        App returnedTitleApp;
+        returnedTitleApp.dcTitleInputGateOpened = true;
+        DcStartupMode returnedTitle; returnedTitle.phase = 2; returnedTitle.t = 0;
+        returnedTitle.event(returnedTitleApp, pad);
+        destination = returnedTitle.next();
+        check(destination && std::string(destination) == "MENU",
+              "Dreamcast Title re-entry accepts Start immediately after the source gate has latched");
+
+        App tickingTitleApp;
+        DcStartupMode age72Title; age72Title.phase = 2; age72Title.t = 71;
+        age72Title.tick(tickingTitleApp);
+        check(tickingTitleApp.dcTitleInputGateOpened,
+              "Dreamcast Title opens the input gate when callback age reaches 72 without a press");
+
+        DcStartupMode lastTitleTick; lastTitleTick.phase = 2; lastTitleTick.t = 586;
+        lastTitleTick.event(returnedTitleApp, pad);
+        destination = lastTitleTick.next();
+        check(destination && std::string(destination) == "MENU",
+              "Dreamcast Title accepts Start at source age 587 before its fade");
+        DcStartupMode fadingTitle; fadingTitle.phase = 2; fadingTitle.t = 587;
+        fadingTitle.event(returnedTitleApp, pad);
+        check(fadingTitle.next() == nullptr,
+              "Dreamcast Title ignores Start when the age-588 fade begins");
+
+        App keyboardTitleApp;
+        SDL_Event key{}; key.type = SDL_KEYDOWN; key.key.keysym.sym = SDLK_RETURN;
+        DcStartupMode keyboardTitle; keyboardTitle.phase = 2; keyboardTitle.t = 20;
+        keyboardTitle.event(keyboardTitleApp, key);
+        destination = keyboardTitle.next();
+        check(destination && std::string(destination) == "MENU",
+              "port keyboard shortcut remains available during the Dreamcast Title");
+    }
+    {
         OpenControllers opened; opened.openExisting();
         const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
         check(opened.find(id) && SDL_GameControllerFromInstanceID(id),

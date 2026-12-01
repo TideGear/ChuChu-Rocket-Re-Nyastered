@@ -302,6 +302,7 @@ struct StarBackground {
 
 struct App {
     uint32_t globalTime = 0; // 0x8c016cc8: once per outer task pass, including menus
+    bool dcTitleInputGateOpened = false; // Original RAM latch 0x8c0b8ae4: first Title callback opens it at age 72; no reset at menu return.
     StarBackground stars;
     SDL_Window* win = nullptr; SDL_Renderer* ren = nullptr; std::string root, saveDir; RotatingLog log; PadMap padMap; QuitHold quitHold; DreamcastTitleChord titleChord; Settings settings; ModelPack models3d; bool models3dTried = false, mobileSheetsMissing = false;
     // Presentation (settings.ini "presentation", CCR_PRESENTATION overrides): dcLook = the Dreamcast screens, menus, HUDs, cursors and 3D field; otherwise the mobile ones.
@@ -1758,19 +1759,27 @@ struct ModelViewerMode : Screen {
 // SEGA canvas 768 x 512 at (-64, 0), Sonic Team bubble 256 x 256 at (193, 160) on (118, 200, 253), Title tiles, logo at (16, 64), prompt at (176, 360).
 // Every fade is 11 linear steps of 1/11 (corner pixel 254 -> 231 -> ... -> 0). SEGA: fade steps k = t - 132 for t = 133..143, then Sonic Team at t = 144. Sonic Team (tick s): black until s = 4, steps k = s - 4 up to 11 (full at s = 15);
 // the exit request is at s = 365 or a press and its first dimmed frame is 5 ticks later (k = s - request - 4, black from k = 11); Title starts 13 ticks after the request (u = 0): black until u = 9, brightness (u - 8) / 11 for u = 10..19;
-// the prompt appears at u = 89 and is hidden for 8 of every 30 ticks from u = 145. Not traced yet: the flying rocket, `newtitle1/2` and music 18.
+// The prompt appears at u = 89 and is hidden for 8 of every 30 ticks from u = 145. The source rocket callback `0x8c0263e0` passes `TITLE_titlerocket` to `0x8c01fc50` with x = 261 + 152 sin(-age*182.044449), y = 173 + 152 cos(-age*182.044449), z = -3.5, size words (33,11), and angle (270+age)*182.044449. Its final screen projection and complete shadow-strip path remain open; the port quad is still capture-fitted. Controller Start uses the first-entry age gate and preserves its source latch across Title re-entry; keyboard/pointer skips are port shortcuts.
 struct DcStartupMode : Screen {
     int phase = 0, t = 0, request = -1; bool leave = false, attract = false;
     int music() override { return -2; }   // Dreamcast CD queue requests are issued explicitly at their traced task ticks.
     static bool available(App& a) { return a.dcStartup.tex && a.dcStartup.fr.size() >= 7; }
-    void event(App&, const SDL_Event& e) override {
-        const bool press = (e.type == SDL_KEYDOWN && !e.key.repeat) || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_FINGERDOWN || e.type == SDL_CONTROLLERBUTTONDOWN;
-        if (!press) return;
-        if (phase == 1 && request < 0) request = t;
-        else if (phase == 2 && t >= 20) leave = true;
+    void event(App& app, const SDL_Event& e) override {
+        const bool portShortcut = (e.type == SDL_KEYDOWN && !e.key.repeat) || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_FINGERDOWN;
+        const bool dreamcastStart = e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_START;
+        if (!portShortcut && !dreamcastStart) return;
+        if (phase == 1 && request < 0) request = t + 1;   // Event arrives before the next tick; source callback 0x8c0236c0 tests Start after incrementing age.
+        else if (phase == 2) {
+            const int sourceAge = t + 1; // Callback 0x8c0263e0 increments age before reading the pad.
+            if (dreamcastStart && sourceAge < 588 && (app.dcTitleInputGateOpened || sourceAge >= 72)) {
+                if (sourceAge >= 72) app.dcTitleInputGateOpened = true;
+                leave = true;
+            } else if (portShortcut && t >= 20) leave = true; // Keyboard/pointer skips are port-only.
+        }
     }
     void tick(App& app) override {
         ++t;
+        if (phase == 2 && t >= 72) app.dcTitleInputGateOpened = true;
         if (phase == 2 && t >= 600) attract = true;
         if (phase == 0 && t >= 144) { phase = 1; t = 0; }
         else if (phase == 1) {
