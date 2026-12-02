@@ -479,7 +479,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 14;   // tools/extract_all.py writes dc_assets_version.txt; 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 15;   // tools/extract_all.py writes dc_assets_version.txt; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -1159,6 +1159,15 @@ struct App {
 
     // The Dreamcast pause overlay (Flycast Puzzle pause frame and Battle pause frame): no dimming, nine quads on the 640 x 480 screen drawn here at 1.6 times that, far to near:
     // the PAUSED board, the bubbles with the cat, then the labels. Battle's is the same shifted up 60 pixels (dy = -60).
+    // Draws `dst` from the texel rectangle (u0,v0)-(u1,v1) given in texels, sampled bilinearly with the exact fractional edges (SDL_RenderCopy only takes whole texels). The PowerVR draws
+    // the Puzzle HUD sprites over UV 0..255/256, so the texture is sampled raw over that span instead of being resampled when it is exported (which blurred thin strokes).
+    void copyTexels(SDL_Texture* tex, int texW, int texH, float u0, float v0, float u1, float v1, const SDL_FRect& dst) {
+        const SDL_Color white{255, 255, 255, 255};
+        const SDL_Vertex v[4] = {{{dst.x, dst.y}, white, {u0 / texW, v0 / texH}}, {{dst.x + dst.w, dst.y}, white, {u1 / texW, v0 / texH}},
+                                 {{dst.x + dst.w, dst.y + dst.h}, white, {u1 / texW, v1 / texH}}, {{dst.x, dst.y + dst.h}, white, {u0 / texW, v1 / texH}}};
+        static const int idx[6] = {0, 1, 2, 0, 2, 3};
+        SDL_RenderGeometry(ren, tex, v, 4, idx, 6);
+    }
     void drawDcPause(float dy, float playerPlateY = -1.0f, bool quitSelected = false) {
         if (!dcPause.tex) return;
         struct Part { SDL_Rect src; float x, y, w, h; bool flip; };
@@ -4542,12 +4551,12 @@ struct PuzzleMode : Screen {
             if (labelRow >= 0) {
                 // Flycast frame 2390 (0x1a08f63, 0x1a09003): plate quad (3.05, 278.3)-(233.45, 323.1) of 640 x 480 for the 512 x 64 texture (the 44 exported rows are 44 x 0.7 = 30.8 tall), label quad (15.4, 283.5)-(194.6, 305.9).
                 const SDL_FRect plateDst{3.05f * 1.6f, 278.3f * 1.6f, 230.4f * 1.6f, 30.8f * 1.6f}, labelDst{15.4f * 1.6f, 283.5f * 1.6f, 179.2f * 1.6f, 22.4f * 1.6f}; const SDL_Rect labelSrc{0, labelRow * 32, 256, 32};
-                SDL_RenderCopyF(a.ren, a.dcPuzzlePlate.tex, nullptr, &plateDst); SDL_RenderCopyF(a.ren, a.dcPuzzleLabels.tex, &labelSrc, &labelDst);
+                a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, plateDst); a.copyTexels(a.dcPuzzleLabels.tex, a.dcPuzzleLabels.w, a.dcPuzzleLabels.h, (float)labelSrc.x, (float)labelSrc.y, labelSrc.x + 256.0f * 255.0f / 256.0f, labelSrc.y + 32.0f * 255.0f / 256.0f, labelDst);
             }
         }
         if (labelRow < 0) a.drawFrame5(90, 410, 180);
         const bool dcBubble = dcLeft && a.dcPuzzlePlate.tex;   // the hint bubble reuses the plate texture at x 316-828, y 365.2-416.4 of 640 x 480 (the full 512 x 64 texture, so rows 0-43 span 35 px); the text is a separate 512 x 256 sprite at (336, 370)
-        if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; SDL_RenderCopyF(a.ren, a.dcPuzzlePlate.tex, nullptr, &bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
+        if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
         else a.drawFrame5(720, 650, 440);   // name frames (renderPuzzleHudiPad: drawFrame(5, 90, 410, 180) for the level name, drawFrame(5, 720, 650, 440) for the stage name); the text itself (printString, original font) is not drawn yet
         if (!(gApp && gApp->stageSet != 0) && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); the y offset +10 applies only when AppData+0x664 == 5 (UTF-16 language branch). Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
             const std::string* lv = a.hdString(0x1ab + (cur / 25 <= 3 ? cur / 25 : 0)); if (lv && labelRow < 0) a.printString(*lv, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
@@ -5022,7 +5031,7 @@ struct ChallengeMode : Screen {
             const int title = titleOfType[std::clamp(battle ? bgame.type : game.type, 0, 5)];
             if (title >= 0 && a.dcPuzzlePlate.tex) {
                 const SDL_Rect plateDst{294, 166, 819, 70}, textSrc{256, 320 + 32 * title, 256, 32}, textDst{328, 173, 410, 51};
-                SDL_RenderCopy(a.ren, a.dcPuzzlePlate.tex, nullptr, &plateDst); SDL_RenderCopy(a.ren, a.dcPause.tex, &textSrc, &textDst);
+                a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, SDL_FRect{(float)plateDst.x, (float)plateDst.y, (float)plateDst.w, (float)plateDst.h}); SDL_RenderCopy(a.ren, a.dcPause.tex, &textSrc, &textDst);
             }
             return;
         }

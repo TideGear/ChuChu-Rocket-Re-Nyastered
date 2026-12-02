@@ -552,12 +552,12 @@ def main(prs_png, out, png=None):
         # The Puzzle plate/bubble texture (word 04046c00 in Flycast frame 2390) is this 278 x 42 bar with no tail. It starts at row 0 of the 512 x 64 texture: the Normal plate and the bubble, two quads of this texture, both start 2 rows too low with the bar at row 2 and align with it at row 0 (frame error 3.97 -> 3.04).
         plate = Image.new('RGBA', (512, 44))
         plate.paste(Image.open(board).convert('RGBA').crop((0, 0, 512, 42)), (0, 0))
-        sheet('dc_puzzle_plate', uv_span(plate))
+        sheet('dc_puzzle_plate', plate)   # raw: the game samples it over UV 0..255/256 (version 15), see App::copyTexels
     elif os.path.exists(bubble): sheet('dc_puzzle_plate', Image.open(bubble).convert('RGBA').crop((0, 0, 512, 44)))
     names = [os.path.join(prs_png, f'PUZZLE_{n}.png') for n in ('normal', 'hard', 'mania', 'original', 'special')]
     if all(os.path.exists(n) for n in names):
         labels = Image.new('RGBA', (256, 32 * len(names)))
-        for i, n in enumerate(names): labels.paste(uv_span(Image.open(n).convert('RGBA')), (0, i * 32))
+        for i, n in enumerate(names): labels.paste(Image.open(n).convert('RGBA'), (0, i * 32))   # raw: sampled over UV 0..255/256 at draw time (version 15)
         sheet('dc_puzzle_labels', labels)
     # The Puzzle pause screen (Flycast Puzzle pause frame): the two PAUSED board pieces (the square left one is stored rotated like the other menu sheets), the cat, the two speech bubbles
     # with their tips, and the RESUME and QUIT labels, packed into one 512 x 320 sheet; regions are fixed in main.cpp (dcPauseRegions).
