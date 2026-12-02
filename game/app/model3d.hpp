@@ -242,6 +242,12 @@ public:
                 out[c] = (at(ix, iy) * (1 - ax) + at(ix + 1, iy) * ax) * (1 - ay) + (at(ix, iy + 1) * (1 - ax) + at(ix + 1, iy + 1) * ax) * ay;
             }
         };
+        // Rasterise in horizontal bands on worker threads. Every band runs the complete triangle list in the same order over its own rows, and a
+        // pixel belongs to exactly one band, so the output is bit-identical to a single pass (no shared writes: colour, additive and depth are
+        // per pixel). The mip chains are built first because mipLevel() grows the cache. The cost scales with the output pixel count (user playtest
+        // 2026-12-01: Puzzle ran at about 6 fps at 1920x1080 when this was one thread).
+        for (const auto& t : tris) if (t.mip && t.tex >= 0 && t.tex < (int)cpuPixels.size()) mipLevel(t.tex, 64);
+        auto renderBand = [&](int bandStart, int bandEnd, bool& bandAdditive) {
         for (int pass = 0; pass < 2; ++pass) {
             for (const auto& t : tris) {
                 if (t.translucent != (pass == 1)) continue;
@@ -249,7 +255,7 @@ public:
                 const float det = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
                 if (std::fabs(det) < 1e-6f) continue;
                 const int bx0 = std::max(0, (int)std::floor(std::min({X[0], X[1], X[2]}))), bx1 = std::min(W - 1, (int)std::ceil(std::max({X[0], X[1], X[2]})));
-                const int by0 = std::max(0, (int)std::floor(std::min({Y[0], Y[1], Y[2]}))), by1 = std::min(H - 1, (int)std::ceil(std::max({Y[0], Y[1], Y[2]})));
+                const int by0 = std::max(bandStart, (int)std::floor(std::min({Y[0], Y[1], Y[2]}))), by1 = std::min(bandEnd - 1, (int)std::ceil(std::max({Y[0], Y[1], Y[2]})));
                 for (int y = by0; y <= by1; ++y) for (int x = bx0; x <= bx1; ++x) {
                     const float px = x + 0.5f, py = y + 0.5f;
                     const float b1 = ((px - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (py - Y[0])) / det, b2 = ((X[1] - X[0]) * (py - Y[0]) - (px - X[0]) * (Y[1] - Y[0])) / det, b0 = 1.0f - b1 - b2;
@@ -283,7 +289,7 @@ public:
                         const auto rr = (uint32_t)std::min(255.0f, (d & 255) + r + 0.5f);
                         const auto gg = (uint32_t)std::min(255.0f, (d >> 8 & 255) + g + 0.5f);
                         const auto bb = (uint32_t)std::min(255.0f, (d >> 16 & 255) + bl + 0.5f);
-                        d = rr | gg << 8 | bb << 16 | 0xff000000u; hasAdditive = true;
+                        d = rr | gg << 8 | bb << 16 | 0xff000000u; bandAdditive = true;
                     }
                     else if (!t.translucent) { dst = (uint32_t)(r + 0.5f) | (uint32_t)(g + 0.5f) << 8 | (uint32_t)(bl + 0.5f) << 16 | 0xFF000000u; zb = iw; }
                     else {
@@ -300,6 +306,18 @@ public:
                     }
                 }
             }
+        }
+        };
+        {
+            const int bands = (long long)W * H < 120000 ? 1 : std::max(1, std::min({H / 24, 16, (int)SDL_GetCPUCount()}));   // thread start-up costs about as much as a small model
+            struct Job { decltype(renderBand)* run; int a, b; bool additive; SDL_Thread* th; };
+            std::vector<Job> jobs((size_t)bands);
+            for (int k = 0; k < bands; ++k) { jobs[(size_t)k] = {&renderBand, (int)((long long)H * k / bands), (int)((long long)H * (k + 1) / bands), false, nullptr}; }
+            for (int k = 1; k < bands; ++k)
+                jobs[(size_t)k].th = SDL_CreateThread([](void* p) -> int { Job* j = (Job*)p; (*j->run)(j->a, j->b, j->additive); return 0; }, "softRender", &jobs[(size_t)k]);
+            renderBand(jobs[0].a, jobs[0].b, jobs[0].additive);   // this thread takes the first band
+            for (int k = 1; k < bands; ++k) { if (jobs[(size_t)k].th) SDL_WaitThread(jobs[(size_t)k].th, nullptr); else renderBand(jobs[(size_t)k].a, jobs[(size_t)k].b, jobs[(size_t)k].additive); }
+            for (const auto& j : jobs) hasAdditive = hasAdditive || j.additive;
         }
         static SDL_Texture* buffer = nullptr; static int bw = 0, bh = 0;
         if (!buffer || bw < W || bh < H) {
