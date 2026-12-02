@@ -118,7 +118,7 @@ $assets = Join-Path $env:APPDATA 'ChuChuRocketReNyastered\assets'
 .\build\game\ccr.exe "$assets" challenge 4   # Stage Challenge; the stage number is optional
 ```
 
-In Puzzle and Battle, aim with the mouse and press **WASD** or the **arrow keys** to place an arrow in the hovered cell. Mouse dragging also places arrows. On a controller, move with the left stick or D-pad and use the four face buttons in their directional positions, as on Dreamcast (rebind them in `controls.ini` or Options > Settings).
+In Puzzle and Battle, aim with the mouse and press **WASD** or the **arrow keys** to place an arrow in the hovered cell. Without the mouse (keyboard only), the **arrow keys** move the cursor cell by cell like the Dreamcast D-pad and **WASD** place an arrow on the cursor's cell; this works in Puzzle, Stage Challenge and player 1 of Battle. Mouse dragging also places arrows. On a controller, move with the left stick or D-pad and use the four face buttons in their directional positions, as on Dreamcast (rebind them in `controls.ini` or Options > Settings).
 
 The default launch plays the iPad startup logos when available. Pass `title` to skip the logos. If you supply a Dreamcast disc, setup also exports its title logo and Start prompt for the desktop build.
 
