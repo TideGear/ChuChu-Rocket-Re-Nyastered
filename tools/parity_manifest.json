@@ -83,7 +83,7 @@
       ],
       "env": {
         "CCR_TICKS": "200",
-        "CCR_GLOBAL_TIME": "1655",
+        "CCR_GLOBAL_TIME": "1654",
         "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
@@ -225,7 +225,7 @@
       ],
       "env": {
         "CCR_TICKS": "200",
-        "CCR_GLOBAL_TIME": "1625",
+        "CCR_GLOBAL_TIME": "1624",
         "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
@@ -296,7 +296,7 @@
       ],
       "env": {
         "CCR_TICKS": "200",
-        "CCR_GLOBAL_TIME": "1625",
+        "CCR_GLOBAL_TIME": "1624",
         "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
@@ -367,7 +367,7 @@
       ],
       "env": {
         "CCR_TICKS": "200",
-        "CCR_GLOBAL_TIME": "1624",
+        "CCR_GLOBAL_TIME": "1623",
         "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
