@@ -943,6 +943,25 @@ int main(int argc, char** argv) {
         PuzzleMode puzzle;
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {   // Challenge facing through the real tick loop on all 25 stages: a drawn mouse is never turned more than a right angle away from its simulation heading
+            ChallengeMode play; check(play.load(app.root, 0), "Challenge facing test load");
+            int worst = 0; long checked = 0;
+            for (int stage = 0; stage < 25; ++stage) {
+                play.begin(stage); play.skipIntro(app);
+                for (int tick = 0; tick < 700; ++tick) {
+                    play.tick(app);
+                    const Sim& sm = play.simRef();
+                    for (size_t i = 0; i < sm.ents.size() && i < app.angs.size(); ++i) {
+                        const Entity& e = sm.ents[i];
+                        if (!e.mouse || !e.alive || e.rocketIn || e.fallingInHole() || e.done) continue;
+                        int d = (app.angs[i] - (e.heading << 14)) & 0xffff; d = std::min(d, 0x10000 - d);
+                        worst = std::max(worst, d); ++checked;
+                    }
+                }
+            }
+            check(checked > 1000 && worst <= 0x4800, "drawn mouse facing stays within a right angle of the simulation heading on all 25 Challenge stages");
+            printf("Challenge facing: %ld mouse-ticks checked, worst offset %d of 65536\n", checked, worst);
+        }
         {   // adaptive 3D raster scale: backs off on big outputs only while drawing runs over budget, and returns when there is room
             ModelPack big; big.lastOutputScale = 2.0f; double smoothed = 5.0;
             for (int i = 0; i < 80; ++i) adaptRasterScale(big, smoothed, 30.0, false);
