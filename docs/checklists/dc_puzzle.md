@@ -11,7 +11,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | P04a | animation | Pause entry (overlay appearing: mascot circle, PAUSED, RESUME/QUIT) | verified | Flycast local/pause-entry-20261201 (flyhost from the unpaused placing state dc_ref/pz/p_02390.state, Start@5-7): pause byte at RAM 6, menu state 0x8c01a308 from 7, counter 0x1af168 = 2/4/6, overlay first visible at shot 8, none before. The port showed it two passes early; now it draws from the fourth pass after the press. Parity cases puzzle_pause_entry_8/9/14/34: full frame 1.06, all six element crops mean 0.39-0.68, shift (0,0), 0 off-edge >8; regression test covers the timing |
 | P04b | animation | Pause exit (overlay leaving) | verified | Flycast local/pause-exit-20261201 (flyhost from pa1/p_02500.state, Start at 30-32): paused flag 1 at frame 30, 0 at 31, and the overlay is absent from frame 31 on, so there is no exit animation; port resume shows no overlay on the next frame (ticks 331, 332, 336). Qualitative frame comparison, no pixel metric because the board phase differs; recorded 2026-12-01 |
 | P05 | screen | Failure: focus ring, freeze, 120-frame hold, restore | partial | hard05_fail 2780/2840 full frame 1.12/1.14; ring ported from 0x8c02c600; natural cat-hole and mouse-hole paths regression-tested |
-| P06 | screen | Clear: arrival, rocket launch, result banner | partial | 90/90 launch ages full frame <=3; per-element launch parity at other ages open |
+| P06 | screen | Clear: arrival, rocket launch, result banner | partial | 91/91 launch ages full frame <=3; element survey 2026-12-02: hud_left passes 90/90 (sky clock fixed), rocket_1..6 fail 24-41 of 91 ages (launched-body light ramp is a fit, cause untraced), list_box needs a BIOS cache |
 | P07 | screen | Result screen (Next/Back, Save Completed) | partial | 1.37 full frame; Save Completed notice element passes (0.145); banner, HUD and rocket elements open |
 | P08 | screen | Save and unlock lifecycle (pending 1/0/-1/-2, group clear, stage-25 gate) | partial | 17 original-loop fixtures (arrival, clear mask, routes); natural clears of non-Normal-01 stages and persistence on a real VMU open |
 | P09 | screen | Replay and staff-roll routing after stage 25 | partial | 12 original-scheduler fixtures; final-stage natural clear and roll text pixels open |
@@ -19,7 +19,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | P11 | screen | Puzzle stage titles and Japanese titles (Shift-JIS) | partial | ASCII fallback verified headlessly; Japanese glyph parity needs the BIOS font |
 | P12 | screen | Hard, Special and Mania groups and the stage sets | partial | parity cases for Hard 01/05, Special 01, Mania 01 under the full-frame bar; element bar open |
 | P13 | screen | Costumes (Chao, Pian) in Puzzle | partial | puzzle01_chao 1.15, puzzle01_pian 1.24 full frame; per-element costume parity open |
-| P14 | input | Keyboard and mouse in the Dreamcast look (cursor, place, drag, pause, results) | partial | arrow keys move the cursor, WASD place, mouse drag and click place: viewed headlessly and regression-tested; not compared with a Flycast pad trace or watched in play |
+| P14 | input | Keyboard and mouse in the Dreamcast look (cursor, place, drag, pause, results) | partial | arrow keys move the cursor, WASD place, Q/Backspace/L trigger/Cancel click remove the newest arrow (original 0x8c02bce0 -> 0x8c010b38, L2 confirmed in Flycast), mouse drag and click place: regression-tested; not watched in play |
 | P15 | input | Dreamcast pad: D-pad/stick cursor, A/B/X/Y place, Start pause, triggers Go/Cancel | partial | cursor task 0x8c014220 ported; moving-controller parity vs Flycast open |
 | P16 | perf | Frame pacing at 60 Hz (1080p and above) | partial | 13 ms CPU draw at 1080p in the port benchmark (168 ms at the start); not measured on the user machine; adaptive scale tested as a function only |
 | P17 | visual | Texture seams at scaled output | partial | atlas gutters on all but two sheets; seam_check candidates viewed on Challenge Select and Puzzle select are art; the short unviewed ones remain |
@@ -29,7 +29,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | T8c0145ee | task | 0x8c0145ee cursor pointer and bracket | partial | ported; pulse tied to task passes |
 | T8c0191d4 | task | 0x8c0191d4 eaten-mouse ghost | partial | ported (shared ghost) |
 | T8c019880 | task | 0x8c019880 mouse run and entry | partial | run and entry ported; hole fall is its own row |
-| T8c01b8a0 | task | 0x8c01b8a0 rocket launch body, lid, flame | partial | 90/90 launch ages full-frame measured; element parity open |
+| T8c01b8a0 | task | 0x8c01b8a0 rocket launch body, lid, flame | partial | 91/91 launch ages full-frame; body light 0.3 + diffuse x t fixed and ramp 1-1.63 over ages 6-33 fitted to the Flycast TA stream; lid light formula verified; remaining crops open |
 | T8c01c26e | task | 0x8c01c26e parked dome | partial | age -1 crops 0.30-0.43 shift (0,0) pass at that age only; other ages open |
 | T8c01c380 | task | 0x8c01c380 dome pulse decay plus add 0x8c01cbc8 | partial | source and Flycast RAM (dome2 232/262) match; regression test; not watched in play |
 | T8c01cbfa | task | 0x8c01cbfa launch smoke puff | partial | ported (smokeBirths) |
