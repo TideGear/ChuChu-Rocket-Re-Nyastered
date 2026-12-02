@@ -116,7 +116,7 @@ public:
                           float cameraDistance = 218.0f, const Model3D* oppositeLid = nullptr,
                           float opening = 0.0f, const Model3D* launchedBody = nullptr, int launchAge = -1,
                           const Model3D* launchBase = nullptr, const Model3D* flame = nullptr,
-                          const std::vector<int>* smokeBirths = nullptr, float launchScale = 1.0f, bool puzzlePreview = false) const {
+                          const std::vector<int>* smokeBirths = nullptr, float launchScale = 1.0f, bool puzzlePreview = false, const Model3D* partnerBody = nullptr) const {
         const float scale = pixelsPerUnit * pulse * launchScale;
         // Original 0x8c01b628: TranslateZ(+/-opening), RotateY(+/-90),
         // RotateZ(-int(opening * 12743.111328125)). Keep one shared depth
@@ -187,6 +187,7 @@ public:
         if (launchAge >= 0) emit(launchBase, 0, 0, 1, true, false, -1);
         if (launchAge >= 0 && launchAge <= 200) {
             emit(launchedBody, (float)launchAge, launchAge * 0x200, 178.0f / 255.0f, false, false, -1);
+            if (partnerBody) { static const int pAge = getenv("CCR_PARTNER_AGE") ? atoi(getenv("CCR_PARTNER_AGE")) : 0; static const int pYaw = getenv("CCR_PARTNER_YAW") ? atoi(getenv("CCR_PARTNER_YAW")) : 0; emit(partnerBody, (float)(launchAge + pAge), (launchAge + pAge) * 0x200 + pYaw, 178.0f / 255.0f, false, false, -1); }   // Challenge's dome is two rocket tasks (two lid colours); each runs creator 0x8c01c26e, so a second launch body of the partner colour rises with the first (Flycast Challenge A1 clear: two body textures, 105 and 111 vertices, in the launch frames)
             // 0x8c01b7e4: TranslateY(-7), 16-frame vertex morph. Real
             // packet TSP 0x3891a4db uses ONE / DST_ALPHA (additive on the opaque scene).
             emit(flame, launchAge - 7.0f, launchAge * 0x200, 1.0f, false, true, launchAge & 15);

@@ -1661,7 +1661,8 @@ struct App {
                                                  field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, partnerLid && partnerLid[i] >= 0 ? models3d.find(lids[partnerLid[i]]) : nullptr,
                                                  opening, launchAge >= 0 ? models3d.find("launch_blue") : nullptr, lidLaunchAge,
                                                  launchAge >= 0 ? models3d.find("launch_base") : nullptr, models3d.find("fire"), launchLids ? &(*launchLids)[cell].smokeBirths : nullptr,
-                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
+                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f, false,
+                                                 launchAge >= 0 && partnerLid && partnerLid[i] >= 0 ? models3d.find(std::array<const char*, 4>{"launch_blue", "launch_orange", "launch_red", "launch_green"}[partnerLid[i]]) : nullptr);
                         continue;
                     }
                 }
@@ -4870,6 +4871,7 @@ struct ChallengeMode : Screen {
             };
             bgame.tick();
         } else {
+            { static const int forceClear = getenv("CCR_FORCE_CLEAR_TICK") ? atoi(getenv("CCR_FORCE_CLEAR_TICK")) : -1; if (forceClear >= 0 && before == ChallengeGame::Play && game.playTick == forceClear) game.sim.saved = game.target; }   // headless test hook (port-only): clear the stage at that play tick so the Success launch can be compared with a Flycast clear
             challengeAudio.beginFrame(); domePulsePrev = domePulse; game.sim.events.clear();
             game.tick();
             if (game.sim.now != beforeSimNow && (before == ChallengeGame::Countdown || before == ChallengeGame::Play)) {
