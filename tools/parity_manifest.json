@@ -84,6 +84,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1655",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -154,6 +155,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1459",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -224,6 +226,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1625",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -294,6 +297,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1625",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -364,6 +368,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1624",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -433,6 +438,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1624",
+        "CCR_NO_INTRO": "1",
         "CCR_CHARACTER_STYLE": "1",
         "CCR_MODELS": "1"
       },
@@ -461,6 +467,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1624",
+        "CCR_NO_INTRO": "1",
         "CCR_CHARACTER_STYLE": "2",
         "CCR_MODELS": "1"
       },
@@ -492,6 +499,7 @@
         "CCR_AIM": "385,117",
         "CCR_KEYS": "U ",
         "CCR_GLOBAL_TIME": "1887",
+        "CCR_NO_INTRO": "1",
         "CCR_TICKS": "1739"
       },
       "elements": {
@@ -775,6 +783,7 @@
         "CCR_AIM": "385,117",
         "CCR_KEYS": "U ",
         "CCR_GLOBAL_TIME": "1887",
+        "CCR_NO_INTRO": "1",
         "CCR_SKY_OFFSET": "261",
         "CCR_TICKS": "{1521+age}"
       },
@@ -841,6 +850,7 @@
         "CCR_AIM": "385,117",
         "CCR_KEYS": "U ",
         "CCR_GLOBAL_TIME": "1887",
+        "CCR_NO_INTRO": "1",
         "CCR_TICKS": "1520"
       },
       "elements": {
@@ -1704,6 +1714,7 @@
         "CCR_KEY_TICK": "110",
         "CCR_TICKS": "310",
         "CCR_GLOBAL_TIME": "2938",
+        "CCR_NO_INTRO": "1",
         "CCR_LANG": "ja"
       },
       "note": "Japanese: flyhost from local/star-trace/opt/o03050.state, Language -> Japanese, Puzzle Normal 01, START at 570, shot 770 (RAM clock 3248); local/ja-capture",
@@ -1786,6 +1797,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1625",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -1856,6 +1868,7 @@
       "env": {
         "CCR_TICKS": "247",
         "CCR_GLOBAL_TIME": "1676",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1",
         "CCR_KEYS": " ",
         "CCR_KEY_TICK": "108"
@@ -1886,6 +1899,7 @@
       "env": {
         "CCR_TICKS": "200",
         "CCR_GLOBAL_TIME": "1625",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1"
       },
       "elements": {
@@ -1961,6 +1975,7 @@
       "env": {
         "CCR_TICKS": "260",
         "CCR_GLOBAL_TIME": "1686",
+        "CCR_NO_INTRO": "1",
         "CCR_KEYS": " ",
         "CCR_KEY_TICK": "108",
         "CCR_MODELS": "1"
@@ -2032,6 +2047,7 @@
       "env": {
         "CCR_TICKS": "260",
         "CCR_GLOBAL_TIME": "1687",
+        "CCR_NO_INTRO": "1",
         "CCR_KEYS": " ",
         "CCR_KEY_TICK": "108",
         "CCR_MODELS": "1",
@@ -2173,6 +2189,7 @@
       "env": {
         "CCR_TICKS": "587",
         "CCR_GLOBAL_TIME": "2012",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1",
         "CCR_KEYS": " ",
         "CCR_KEY_TICK": "108"
@@ -2197,6 +2214,7 @@
       "env": {
         "CCR_TICKS": "647",
         "CCR_GLOBAL_TIME": "2072",
+        "CCR_NO_INTRO": "1",
         "CCR_MODELS": "1",
         "CCR_KEYS": " ",
         "CCR_KEY_TICK": "108"
@@ -2942,6 +2960,44 @@
         ]
       },
       "note": "Original live 84-mouse flock, cat age 2115; tasks born at 1950..2041. Individual mouse boxes project the executable meshes at each live task pose/position, clipped to the viewport (1-pixel border)."
+    },
+    {
+      "name": "puzzle_intro_2490",
+      "ref": "local/ta-cap/iB__02490.bmp",
+      "args": [
+        "puzzle",
+        "1"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_TICKS": "3"
+      },
+      "note": "Dreamcast Puzzle stage intro (task 0x8c02c9e0): Flycast Normal 01 -> Next -> Normal 02, frame 2490 of the run (local/ta-cap/iB, flyhost from p_02390.state, Go at 50-51, B(libretro)@2420-2422); stage load at frame 2421, so pass = frame - 2421 and the port tick = pass - 66 (headless starts at pass 66)",
+      "elements": {
+        "banner": [161, 155, 545, 252],
+        "digits": [443, 160, 600, 258],
+        "top_plate": [255, 69, 614, 133],
+        "name_plate": [229, 329, 640, 372]
+      }
+    },
+    {
+      "name": "puzzle_intro_2520",
+      "ref": "local/ta-cap/iB__02520.bmp",
+      "args": [
+        "puzzle",
+        "1"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_TICKS": "33"
+      },
+      "note": "Dreamcast Puzzle stage intro (task 0x8c02c9e0): Flycast Normal 01 -> Next -> Normal 02, frame 2520 of the run (local/ta-cap/iB, flyhost from p_02390.state, Go at 50-51, B(libretro)@2420-2422); stage load at frame 2421, so pass = frame - 2421 and the port tick = pass - 66 (headless starts at pass 66)",
+      "elements": {
+        "banner": [161, 155, 545, 252],
+        "digits": [443, 160, 600, 258],
+        "top_plate": [255, 69, 614, 133],
+        "name_plate": [229, 329, 640, 372]
+      }
     },
     {
       "name": "puzzle_pause_entry_8",

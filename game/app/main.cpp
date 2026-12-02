@@ -370,7 +370,7 @@ struct App {
     int stageSet = 0;     // puzzle stage group: 0 = the 100 main stages, 1 = the 2,466 further GBA stages
     uint32_t clr[4] = {0, 0, 0, 0}, tutDone = 0; bool clrLoaded = false;   // VMU puzzle-cleared bits: word = stage / 25, bit = stage % 25 (VMU::isPuzzleCleared 0x37154); persisted in <assets>/progress.bin
     uint32_t challengeMask = 0; bool challengeMaskLoaded = false;
-    Sheet dcPuzzleResult, dcPuzzleSelect, dcPuzzleSaved;
+    Sheet dcPuzzleResult, dcPuzzleIntro, dcPuzzleSelect, dcPuzzleSaved;
     void loadProgress() { if (clrLoaded) return; clrLoaded = true; if (FILE* f = fopen((saveDir + "/progress.bin").c_str(), "rb")) { if (fread(clr, 4, 4, f) != 4) memset(clr, 0, sizeof clr); else { uint32_t t = 0; if (fread(&t, 4, 1, f) == 1) tutDone = t; } fclose(f); }   // fifth word: VMU::isTutorialCleared (0x37008, VMU +4); older 16-byte files read as not cleared
         if (getenv("CCR_CLEAR_ALL")) for (int i = 0; i < 4; i++) clr[i] = 0x1ffffff;
         if (const char* g = getenv("CCR_CLEAR_GROUPS")) { const int m = atoi(g); for (int i = 0; i < 4; i++) clr[i] = (m >> i) & 1 ? 0x1ffffff : 0; } }   // headless: bit i clears Puzzle group i
@@ -479,7 +479,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 16;   // tools/extract_all.py writes dc_assets_version.txt; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 17;   // tools/extract_all.py writes dc_assets_version.txt; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -534,6 +534,7 @@ struct App {
         freeSheet(dcPuzzleStage); loadSheet(dir + "dc_puzzle_stage", dcPuzzleStage);
         freeSheet(dcPuzzleDigits); loadSheet(dir + "dc_puzzle_digits", dcPuzzleDigits);
         freeSheet(dcPuzzleResult); loadSheet(dir + "dc_puzzle_result", dcPuzzleResult);
+        freeSheet(dcPuzzleIntro); loadSheet(dir + "dc_puzzle_intro", dcPuzzleIntro);
         freeSheet(dcPuzzleSaved); loadSheet(dir + "dc_puzzle_saved", dcPuzzleSaved);
         freeSheet(dcPuzzleSelect); loadSheet(dir + "dc_puzzle_select", dcPuzzleSelect);
         freeSheet(dcPuzzlePlate); loadSheet(dir + "dc_puzzle_plate", dcPuzzlePlate);
@@ -2283,7 +2284,7 @@ struct DcEditMode : Screen {
             auto text = [&](const char* value, int x, int y) {
                 // No BIOS does not mean no text: dc_bios_ansi normally holds the generated Roboto Mono fallback, then font57mixed covers a missing atlas.
                 const bool hasFont = a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95 &&
-                    ((a.dcBiosAnsi.w == 1140 && a.dcBiosAnsi.h == 24) || (a.dcBiosAnsi.w == 2280 && a.dcBiosAnsi.h == 48));
+                    ((a.dcBiosAnsi.fr[0].w == 12 && a.dcBiosAnsi.fr[0].h == 24) || (a.dcBiosAnsi.fr[0].w == 24 && a.dcBiosAnsi.fr[0].h == 48));   // the cell size, not the sheet size: padded sheets are re-packed
                 if (hasFont) {
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
                     for (const unsigned char* c = (const unsigned char*)value; *c; ++c, x += 12)
@@ -4039,7 +4040,10 @@ struct PuzzleMode : Screen {
     ccr::Tutorial tut; int tutTicks = 0, tutPrevState = 0; bool basics = false;   // The Basics (HD 1.0 PuzzleGameScreen tutorial; core/tutorial.hpp)
     void tutGo() { if (tut.enabled && tut.mode == 2) tut.trigger(true, false); }   // handleInput 0x13050-0x1316a: the Go press sets flag 1 and, in a wait-for-Go step (mode 2), starts the next step
     bool tutIntro() const { return tut.enabled && tutTicks <= 0x77; }   // `puzzlestage_endflag` (0x105154) is 0 until the stage intro ends: handleInput (0x1305a) ignores input and render (0x13590) skips the dialog until then; PuzzleStageControll ends it at counter > 0x77 (the tap shortcut, flag 4, is not wired)
-    bool goBlocked() const { return tut.enabled && ((tut.mask & 1) != 0 || tutIntro()); }   // handleInput: the Go button is ignored while step flag 1 is set
+    // Dreamcast stage intro (task 0x8c02c9e0, created by 0x8c02cb36): for the first 120 passes after a stage load the game shows the big "Stage NN" banner with the group plate above and the stage-name plate below (Flycast, Normal 02 after Next: shots 2423-2541, 119 frames; static quads). Go is ignored meanwhile.
+    int introAge = 66;   // passes since the stage load; the headless captures start at tick 0 = pass 66 (see skyPasses)
+    bool dcIntroActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
+    bool goBlocked() const { return dcIntroActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // handleInput: the Go button is ignored while step flag 1 is set
     bool launchSoundStarted = false;
     ccr::PuzzleAudioRequests puzzleAudioRequests;
     std::array<DcRocketLid, kCols * kRows> launchLids{};
@@ -4108,10 +4112,11 @@ struct PuzzleMode : Screen {
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
     bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
     ccr::PuzzlePauseState pauseState;
-    void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
-    void reset() {
+    void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(false); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
+    void reset(bool newStage = true) {
         cursorTrail = {}; staffRoll = rollNext = rollPlain = false;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
+        if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; }   // the sky and intro tasks are recreated with the stage; a run restart (Cancel while running) keeps them
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
         paused = false; pconf = false; pauseQuit = false; domePulse = domePulsePrev = 1.0f; pauseState.resume(); mousePose = 0;
         for (auto& e : sim.ents) if (e.mouse) totalMice++;
@@ -4302,6 +4307,7 @@ struct PuzzleMode : Screen {
         if (paused) ++dcPauseAge; else dcPauseAge = 0;
         if (paused && pauseState.freeze) return;
         cticks++;
+        if (introAge < 120) ++introAge;
         skyPasses += (running && dash) ? 2 : 1;   // the task server runs twice per frame under Dash, so the sky task (0x8c01f272) does too
         if (pauseState.ticks >= 0) {
             const bool held = pad && gApp && SDL_GameControllerGetButton(pad, static_cast<SDL_GameControllerButton>(gApp->padMap.pause));
@@ -4501,12 +4507,13 @@ struct PuzzleMode : Screen {
         }
         SDL_RenderSetViewport(a.ren, nullptr);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
-        if (dcLeft) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = cur % 25 + 1;
+        const bool intro = dcLeft && dcIntroActive();
+        if (dcLeft && !intro) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = cur % 25 + 1;
             if (a.dcPuzzleDigits.tex) {   // real draw list: 51 x 51 quads at x 38.2 and 68.2, y 375.2 of 640 x 480 (the glyphs are PUZZLECLEAR_new0..9)
                 const float g = 64.0f * 255.0f / 256.0f, x0 = (n / 10) * 64.0f, x1 = (n % 10) * 64.0f; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
                 a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x0, 0.0f, x0 + g, g, dst0f); a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x1, 0.0f, x1 + g, g, dst1f);
             } else { a.blit(a.hdStageNum, n / 10, 102.0f, 641.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 150.0f, 641.0f, 1.3f); } }
-        else
+        else if (!dcLeft)
         { int n = cur % 25 + 1; a.blit(a.hdPhud, 1, 90.0f, 520.0f, 1.3f); a.blit(a.hdStageNum, n / 10, 70.0f, 584.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 120.0f, 584.0f, 1.3f); }   // renderPuzzleHudiPad: "stage" label (0x5c frame 1) at (90, 520) and the number (image 0x84, (stage mod 25) + 1, tens at (70, 584), ones at (120, 584)), all at scale 1.3; the stage-name frame and text are not drawn yet
         if (phonePuzzleHudAvailable(a)) {
             // Android renderPuzzleHudLeft subtracts the caller's 4px inset from (30, 40).
@@ -4560,7 +4567,7 @@ struct PuzzleMode : Screen {
                 std::string lower = *levelName; for (char& c : lower) c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
                 for (int k = 0; k < 5; ++k) if (lower.find(kinds[k]) != std::string::npos) labelRow = k;
             } else { static const int groupRow[4] = {0, 1, 4, 2}; labelRow = groupRow[cur / 25]; }
-            if (labelRow >= 0) {
+            if (labelRow >= 0 && !intro) {
                 // Flycast frame 2390 (0x1a08f63, 0x1a09003): plate quad (3.05, 278.3)-(233.45, 323.1) of 640 x 480 for the 512 x 64 texture (the 44 exported rows are 44 x 0.7 = 30.8 tall), label quad (15.4, 283.5)-(194.6, 305.9).
                 const SDL_FRect plateDst{3.05f * 1.6f, 278.3f * 1.6f, 230.4f * 1.6f, 30.8f * 1.6f}, labelDst{15.4f * 1.6f, 283.5f * 1.6f, 179.2f * 1.6f, 22.4f * 1.6f}; const SDL_Rect labelSrc{0, labelRow * 32, 256, 32};
                 a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, plateDst); a.copyTexels(a.dcPuzzleLabels.tex, a.dcPuzzleLabels.w, a.dcPuzzleLabels.h, (float)labelSrc.x, (float)labelSrc.y, labelSrc.x + 256.0f * 255.0f / 256.0f, labelSrc.y + 32.0f * 255.0f / 256.0f, labelDst);
@@ -4568,7 +4575,9 @@ struct PuzzleMode : Screen {
         }
         if (labelRow < 0) a.drawFrame5(90, 410, 180);
         const bool dcBubble = dcLeft && a.dcPuzzlePlate.tex;   // the hint bubble reuses the plate texture at x 316-828, y 365.2-416.4 of 640 x 480 (the full 512 x 64 texture, so rows 0-43 span 35 px); the text is a separate 512 x 256 sprite at (336, 370)
-        if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
+        const float bubbleX = intro ? 249.0f : 336.0f, bubbleY = intro ? 338.0f : 370.0f;   // intro: plate at (229, 329) 512 x 64 1:1, text at (249, 338)
+        if (dcBubble && intro) { const SDL_FRect bubble{229.0f * 1.6f, 329.0f * 1.6f, 512.0f * 1.6f, 44.0f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }
+        else if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
         else a.drawFrame5(720, 650, 440);   // name frames (renderPuzzleHudiPad: drawFrame(5, 90, 410, 180) for the level name, drawFrame(5, 720, 650, 440) for the stage name); the text itself (printString, original font) is not drawn yet
         if (!(gApp && gApp->stageSet != 0) && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); the y offset +10 applies only when AppData+0x664 == 5 (UTF-16 language branch). Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
             const std::string* lv = a.hdString(0x1ab + (cur / 25 <= 3 ? cur / 25 : 0)); if (lv && labelRow < 0) a.printString(*lv, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
@@ -4584,18 +4593,29 @@ struct PuzzleMode : Screen {
                         const uint16_t code = (uint16_t)(c << 8 | (unsigned char)hint[++k]);
                         const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
                         if (a.dcBiosSjis.tex && it != a.dcSjisCodes.end() && *it == code && (size_t)(it - a.dcSjisCodes.begin()) < a.dcBiosSjis.fr.size()) {
-                            const SDL_FRect d{(336 + 12 * col) * 1.6f, 370 * 1.6f, 24 * 1.6f, 24 * 1.6f}; SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d); }
+                            const SDL_FRect d{(bubbleX + 12 * col) * 1.6f, bubbleY * 1.6f, 24 * 1.6f, 24 * 1.6f}; SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d); }
                         col += 2; continue; }
-                    const int kcol = col++; if (c <= 0x20 || c > 0x7e) continue; const bool exactCell = a.dcBiosAnsi.h == 24;   // the BIOS ROM atlas has 12 x 24 cells, drawn 1:1 by the game; the 2x look-alike atlas keeps its tuned rectangle
-                    const SDL_FRect d = exactCell ? SDL_FRect{(336 + 12 * kcol) * 1.6f, 370 * 1.6f, 12 * 1.6f, 24 * 1.6f} : SDL_FRect{(float)std::lround((336 + 12 * kcol) * 1.6), (float)std::lround(370 * 1.6), 20.0f, 39.0f};
+                    const int kcol = col++; if (c <= 0x20 || c > 0x7e) continue; const bool exactCell = a.dcBiosAnsi.fr[0].h == 24;   // the BIOS ROM atlas has 12 x 24 cells, drawn 1:1 by the game; the 2x look-alike atlas keeps its tuned rectangle
+                    const SDL_FRect d = exactCell ? SDL_FRect{(bubbleX + 12 * kcol) * 1.6f, bubbleY * 1.6f, 12 * 1.6f, 24 * 1.6f} : SDL_FRect{(float)std::lround((bubbleX + 12 * kcol) * 1.6), (float)std::lround(bubbleY * 1.6), 20.0f, 39.0f};
                     SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); }
                 SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
             } else if (discNames) {   // no BIOS font: mixed-case 5 x 7 glyphs, left-aligned where the original draws its text, navy, heavier strokes, 18 px advance (the original's 12 px x 1.6 is 19)
                 SDL_SetRenderDrawColor(a.ren, 32, 32, 64, 255);
                 for (size_t k = 0; k < hint.size() && k < 59; ++k) if (const uint8_t* g = font57mixed((unsigned char)hint[k]))
-                    for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col) if (g[row] >> (4 - col) & 1) { const SDL_Rect d{(int)std::lround(336 * 1.6) + (int)k * 18 + col * 3, (int)std::lround(370 * 1.6) + 4 + row * 5, 4, 5}; SDL_RenderFillRect(a.ren, &d); }
+                    for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col) if (g[row] >> (4 - col) & 1) { const SDL_Rect d{(int)std::lround(bubbleX * 1.6) + (int)k * 18 + col * 3, (int)std::lround(bubbleY * 1.6) + 4 + row * 5, 4, 5}; SDL_RenderFillRect(a.ren, &d); }
             }
             const std::string* nm = (biosHint || discNames) ? nullptr : a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, dcBubble ? 727.0f : 720.0f, dcBubble ? 613.0f : 650.0f, 0, 0, 0, 255, 1.0f, 0, true); }   // Dreamcast: centred in the bubble with the port's font (the original renders the string left-aligned in its own bitmap font)
+        if (intro) {   // Flycast Normal 02 after Next, shots 2423-2541 (raw TA capture): plate (255.3, 69) 358.4 x 64, group label (282, 75) 256 x 32, "Stage" = left 254 texels of the 512 x 64 banner sheet at 1.5 x (161, 155.5) 384 x 96, digits 96 x 96 at x 443.5 and 503.5, y 161.5
+            const SDL_Rect* fr = a.dcPuzzleResult.fr.data(); const Sheet& rs = a.dcPuzzleResult; const int number = cur % 25 + 1;
+            auto quad = [&](int frame, float u0, float v0, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(rs.tex, rs.w, rs.h, fr[frame].x + u0, fr[frame].y + v0, fr[frame].x + u1, fr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
+            quad(19, 0, 0, 512.0f * 255 / 256, 64.0f * 255 / 256, 255.3f, 69.0f, 358.4f, 64.0f);
+            quad(14 + std::min(3, cur / 25), 0, 0, 256.0f * 255 / 256, 32.0f * 255 / 256, 282.0f, 75.0f, 256.0f, 32.0f);
+            const Sheet& is = a.dcPuzzleIntro; const SDL_Rect* ifr = is.fr.data();   // raw tiles, sampled over UV 0..255/256 (banner 0..0.4961) like the PowerVR
+            auto iquad = [&](int frame, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(is.tex, is.w, is.h, (float)ifr[frame].x, (float)ifr[frame].y, ifr[frame].x + u1, ifr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
+            iquad(0, 512.0f * 0.4961f, 64.0f * 255 / 256, 161.0f, 155.5f, 384.0f, 96.0f);
+            iquad(1 + number / 10, 64.0f * 255 / 256, 64.0f * 255 / 256, 443.5f, 161.5f, 96.0f, 96.0f);
+            iquad(1 + number % 10, 64.0f * 255 / 256, 64.0f * 255 / 256, 503.5f, 161.5f, 96.0f, 96.0f);
+        }
         const bool phonePause = phonePauseAvailable(a);
         if (phonePause) a.blit(a.phonePauseButton, 5, phoneX + 58, phoneY + 616, 2.0f);
         else if (ipadPauseAvailable(a) && !dcPanelDrawn) a.blit(a.hdHud68, 5, 92.0f, 690.0f);   // the real Dreamcast Puzzle screen has no Pause plate

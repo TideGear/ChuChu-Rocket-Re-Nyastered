@@ -203,6 +203,9 @@ def export_puzzle_result(prs_png, out):
         tiles[i] = tile.transform(tile.size, Image.Transform.AFFINE,
                                  (255 / 256, 0, 0, 0, 255 / 256, 0), Image.Resampling.BILINEAR)
     export_atlas(out, 'dc_puzzle_result', tiles)
+    # The stage intro draws the banner (left 254 texels of the 512 x 64 sheet at 1.5 x) and the two digits at 1.5 x straight from the textures (Flycast, Normal 02 after Next), so it takes the raw tiles: frame 0 the banner sheet, frames 1-10 the digits 0-9.
+    raw = [Image.open(p).convert('RGBA') for p in paths]
+    export_atlas(out, 'dc_puzzle_intro', [raw[0]] + [raw[4 + i].transpose(Image.Transpose.TRANSPOSE) for i in range(10)])
     # s00320.state packet 0x19be17b uses full 0..1 UVs, unlike the
     # banner's 0..255/256 range. Preserve the full texture coordinate range.
     saved = Image.open(os.path.join(prs_png, 'PUZZLECLEAR_saving.png')).convert('RGBA')
