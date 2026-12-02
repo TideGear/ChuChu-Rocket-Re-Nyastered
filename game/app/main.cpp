@@ -759,6 +759,7 @@ struct App {
         SDL_UnlockAudioDevice(adev);
     }
     void playSfx(int id) {
+        { static const bool logSfx = getenv("CCR_SFX_LOG") != nullptr; if (logSfx) fprintf(stderr, "sfx cue %d at globalTime %u\n", id, (unsigned)globalTime); }   // CCR_SFX_LOG: request log for timing comparisons against Flycast captures
         if (id == 7) {   // 1ST_READ FUN_8c01203a @ 8c01203a: every request refreshes the global-frame reference, even when suppressed
             const uint32_t previous = lastCue7Time;
             lastCue7Time = globalTime;
