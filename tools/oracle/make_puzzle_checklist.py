@@ -42,7 +42,7 @@ T = [
  ('0x8c01c258','task created 4 times by 0x8c01c77e (draw 0x8c01b97a)','open','same creator as 0x8c01c140; trigger and mode unknown'),
  ('0x8c01d280','task created by 0x8c01d3a0 (draw 0x8c01d340)','open','creator has no static caller; cues 10-12 sit in this family; trigger unknown'),
  ('0x8c02c9e0','task created by 0x8c02cb36 (modes 14 and 15 only)','open','Challenge/Puzzle result area; creator has no static caller; trigger unknown'),
- ('0x8c0125a4','task creator in the Puzzle reach, owner unidentified','open','static reach only'),
+ ('0x8c0125a4','audio-level fade task (created by 0x8c01247c; its body 0x8c0125ae ends by requesting music 127 at 0x8c012656)','open','linked 2026-12-02: the creator 0x8c01247c is called through pointers from 0x8c01dca2, 0x8c01dd42, 0x8c0278cc, 0x8c028066 and 0x8c057f20 (final win, documented in HANDOFF); which of them runs in Puzzle (the 0x8c01d280 family at 0x8c01dca2/0x8c01dd42 is the candidate) is not traced'),
  ('0x8c01322e','task creator in the Puzzle reach, owner unidentified','open','static reach only'),
  ('0x8c013e5e','Battle player tag','not-in-mode','Battle and Team only (constructor 0x8c013e20)'),
  ('0x8c056ba4','phrase/result task family (0x8c056xxx to 0x8c057xxx)','open','statically reachable; Battle result and phrase tasks, confirm absent from Puzzle'),
@@ -65,7 +65,7 @@ S = [
  ('S-cue10-12','cues 10, 11, 12 (0x8c01d7aa, 0x8c01d85c, 0x8c01d932, 0x8c01d1c4)','open','task 0x8c01d280 family never seen live'),
  ('S-cue8','cue 8 arrival of a mouse whose task +8 is 1','not-in-mode','Puzzle mice read 0 (hd5, tip2, puzzle-clear)'),
  ('S-cue22','cue 22 (0x8c056ab4)','not-in-mode','Battle phrase task family'),
- ('S-music127','music request 127 (0x8c012656)','open','shared audio-control path; effect in Puzzle not traced'),
+ ('S-music127','music request 127 (0x8c012656, end of the fade task 0x8c0125a4)','open','same task as row T0x8c0125a4: the Puzzle trigger (0x8c01dca2/0x8c01dd42 path) is not traced; the port has no music stop at that point to compare'),
  ('S-voices','SFX voice rendering of all 128 CHU2_SE cues','verified','sample-exact vs isolated Flycast capture for 128/128 cues (not Puzzle-specific)'),
 ]
 for i, w, st, ev in S: R(i, 'sound', w, st, ev)
