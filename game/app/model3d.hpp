@@ -12,6 +12,8 @@
 #include <array>
 #include <string>
 #include <vector>
+#include <functional>
+#include <utility>
 #include <map>
 struct Model3D {
     struct V { float x, y, z, u, v, nx, ny, nz; };
@@ -32,6 +34,9 @@ struct ModelPack {
     mutable std::map<int, std::vector<std::pair<SDL_Point, std::vector<uint8_t>>>> mipCache;   // softRender mip chains (level 0 first), built on first use
     std::vector<SDL_Point> cpuSize;   // RGBA bytes of every texture, for the software rasteriser (softRender)
     mutable std::vector<float> sceneDepth;
+    // Raster scale cap (pixels per logical pixel), pinned by CCR_3D_SCALE for benchmarks. A cap below the output scale draws the scene smaller and upscales it; that path
+    // measured no faster than full resolution except far below 1.0, so nothing lowers it automatically.
+    mutable float scaleCap = 100.0f;
     mutable int sceneWidth = 0, sceneHeight = 0;
     void beginDepthScene(SDL_Renderer* ren) const {
         SDL_GetRendererOutputSize(ren, &sceneWidth, &sceneHeight);
@@ -200,7 +205,9 @@ public:
         if (tris.empty()) return;
         int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
         if (!lw || !lh) { lw = ow; lh = oh; }
-        const float sc = std::max(0.25f, std::min(ow / (float)lw, oh / (float)lh));
+        const float outputScale = std::max(0.25f, std::min(ow / (float)lw, oh / (float)lh));
+        const float sc = std::max(0.25f, std::min(outputScale, scaleCap));
+        const bool upscaled = sc < outputScale - 1e-3f;
         float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
         for (const auto& t : tris) for (int k = 0; k < 3; ++k) { minx = std::min(minx, t.p[k].x); maxx = std::max(maxx, t.p[k].x); miny = std::min(miny, t.p[k].y); maxy = std::max(maxy, t.p[k].y); }
         minx = std::max(minx, 0.0f); miny = std::max(miny, 0.0f); maxx = std::min(maxx, (float)lw); maxy = std::min(maxy, (float)lh);   // only the screen is rendered: geometry that surrounds the eye (the sky sphere) projects far past it
@@ -208,7 +215,15 @@ public:
         const int x0 = (int)std::floor(minx * sc) - 1, y0 = (int)std::floor(miny * sc) - 1, W = (int)std::ceil(maxx * sc) + 1 - x0, H = (int)std::ceil(maxy * sc) + 1 - y0;
         if (W <= 0 || H <= 0 || W > 4096 || H > 4096) return;
         static std::vector<uint32_t> color, added; static std::vector<float> depth;
-        color.assign((size_t)W * H, 0u); added.assign((size_t)W * H, 0u); bool hasAdditive = false; depth.assign((size_t)W * H, -1.0f);
+        // The three work buffers are sized here and cleared band by band inside the workers (clearing 18 MB serially cost more than rasterising a band).
+        // `added` is only touched by additive and translucent triangles, and the local depth only when the draw reaches outside the shared scene depth.
+        bool hasAdditive = false, needAdded = false;
+        for (const auto& t : tris) if (t.additive || t.translucent) { needAdded = true; break; }
+        const bool needDepth = !(sceneWidth > 0 && x0 >= 0 && y0 >= 0 && x0 + W <= sceneWidth && y0 + H <= sceneHeight);
+        const size_t cells = (size_t)W * H;
+        if (color.size() < cells) color.resize(cells);
+        if (needAdded && added.size() < cells) added.resize(cells);
+        if (needDepth && depth.size() < cells) depth.resize(cells);
         // Mipmapped textures (PowerVR tex word bit 31, e.g. the Puzzle sky 0x880a6800): box-filtered levels built on first use; the level is chosen per pixel
         // from the screen-space UV step (log2 of the larger texel footprint), then sampled bilinearly like level 0.
         auto mipLevel = [&](int tex, int level) -> const std::pair<SDL_Point, std::vector<uint8_t>>* {
@@ -224,8 +239,9 @@ public:
             }
             return &chain[std::min(level, (int)chain.size() - 1)];
         };
-        auto sampleLevel = [&](int tex, int level, float u, float v, bool wrap, float out[4]) {
-            const auto* lv = mipLevel(tex, level); const int tw = lv->first.x, th = lv->first.y; const uint8_t* px = lv->second.data();
+        using MipChain = std::vector<std::pair<SDL_Point, std::vector<uint8_t>>>;
+        auto sampleLevel = [&](const MipChain& chain, int level, float u, float v, bool wrap, float out[4]) {   // the chain is built beforehand; the per-pixel map lookup is gone
+            const auto* lv = &chain[(size_t)std::min(level, (int)chain.size() - 1)]; const int tw = lv->first.x, th = lv->first.y; const uint8_t* px = lv->second.data();
             const float fx = u * tw - 0.5f, fy = v * th - 0.5f; const int ix = (int)std::floor(fx), iy = (int)std::floor(fy); const float ax = fx - ix, ay = fy - iy;
             int xs[2] = {ix, ix + 1}, ys[2] = {iy, iy + 1};   // texel taps resolved once, not once per channel (same arithmetic per channel, so the output is unchanged)
             for (int k = 0; k < 2; ++k) { if (wrap) { xs[k] = ((xs[k] % tw) + tw) % tw; ys[k] = ((ys[k] % th) + th) % th; } else { xs[k] = std::max(0, std::min(tw - 1, xs[k])); ys[k] = std::max(0, std::min(th - 1, ys[k])); } }
@@ -250,9 +266,14 @@ public:
         // 2026-12-01: Puzzle ran at about 6 fps at 1920x1080 when this was one thread).
         for (const auto& t : tris) if (t.mip && t.tex >= 0 && t.tex < (int)cpuPixels.size()) mipLevel(t.tex, 64);
         auto renderBand = [&](int bandStart, int bandEnd, bool& bandAdditive) {
+        { const size_t from = (size_t)bandStart * W, to = (size_t)bandEnd * W;
+          std::fill(color.begin() + from, color.begin() + to, 0u);
+          if (needAdded) std::fill(added.begin() + from, added.begin() + to, 0u);
+          if (needDepth) std::fill(depth.begin() + from, depth.begin() + to, -1.0f); }
         for (int pass = 0; pass < 2; ++pass) {
             for (const auto& t : tris) {
                 if (t.translucent != (pass == 1)) continue;
+                const MipChain* mipChain = t.mip && t.tex >= 0 && t.tex < (int)cpuPixels.size() ? &mipCache[t.tex] : nullptr;
                 float X[3], Y[3]; for (int k = 0; k < 3; ++k) { X[k] = t.p[k].x * sc - x0; Y[k] = t.p[k].y * sc - y0; }
                 const float det = (X[1] - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (Y[1] - Y[0]);
                 if (std::fabs(det) < 1e-6f) continue;
@@ -280,7 +301,7 @@ public:
                         const float tw = (float)cpuSize[t.tex].x, th = (float)cpuSize[t.tex].y;
                         const float fx = std::hypot((ux - u) * tw, (vx - v) * th), fy = std::hypot((uy - u) * tw, (vy - v) * th);
                         const int level = std::max(0, (int)std::floor(std::log2(std::max(1.0f, std::max(fx, fy))) + 0.5f));
-                        sampleLevel(t.tex, level, u, v, t.wrap, c);
+                        sampleLevel(*mipChain, level, u, v, t.wrap, c);
                     } else sample(t.tex, u, v, t.wrap, c);
                     uint32_t& dst = color[(size_t)y * W + x];
                     float lr = lum, lg = lum, lb = lum;
@@ -311,15 +332,39 @@ public:
         }
         };
         {
-            const int bands = (long long)W * H < 120000 ? 1 : std::max(1, std::min({H / 24, 16, (int)SDL_GetCPUCount()}));   // thread start-up costs about as much as a small model
-            struct Job { decltype(renderBand)* run; int a, b; bool additive; SDL_Thread* th; };
-            std::vector<Job> jobs((size_t)bands);
-            for (int k = 0; k < bands; ++k) { jobs[(size_t)k] = {&renderBand, (int)((long long)H * k / bands), (int)((long long)H * (k + 1) / bands), false, nullptr}; }
-            for (int k = 1; k < bands; ++k)
-                jobs[(size_t)k].th = SDL_CreateThread([](void* p) -> int { Job* j = (Job*)p; (*j->run)(j->a, j->b, j->additive); return 0; }, "softRender", &jobs[(size_t)k]);
-            renderBand(jobs[0].a, jobs[0].b, jobs[0].additive);   // this thread takes the first band
-            for (int k = 1; k < bands; ++k) { if (jobs[(size_t)k].th) SDL_WaitThread(jobs[(size_t)k].th, nullptr); else renderBand(jobs[(size_t)k].a, jobs[(size_t)k].b, jobs[(size_t)k].additive); }
-            for (const auto& j : jobs) hasAdditive = hasAdditive || j.additive;
+            // A persistent worker pool pulls thin strips of rows from a shared counter, so a strip crowded with triangles does not leave the other threads idle
+            // (equal-sized bands left the sky/floor draws waiting on their busiest band). Each strip is still rendered in full triangle order.
+            const bool parallel = (long long)W * H >= 4000;
+            const int strips = parallel ? std::max(1, std::min(H / 6, 128)) : 1;
+            std::vector<char> additive((size_t)strips, 0);
+            auto runStrip = [&](int k) { bool add = false; renderBand((int)((long long)H * k / strips), (int)((long long)H * (k + 1) / strips), add); additive[(size_t)k] = add; };
+            if (!parallel) runStrip(0);
+            else {
+                struct Pool {
+                    std::vector<SDL_sem*> go; SDL_sem* done = nullptr; std::function<void()> job;
+                    struct Arg { Pool* pool; int id; };
+                    static int worker(void* p) {   // a named function: SDL_CreateThread is a macro on Windows and cannot take a lambda with commas
+                        Arg* me = static_cast<Arg*>(p);
+                        for (;;) { SDL_SemWait(me->pool->go[(size_t)me->id - 1]); me->pool->job(); SDL_SemPost(me->pool->done); }
+                        return 0;
+                    }
+                    void ensure(int workers) {
+                        if (!done) done = SDL_CreateSemaphore(0);
+                        while ((int)go.size() < workers) {
+                            const int id = (int)go.size() + 1; go.push_back(SDL_CreateSemaphore(0));
+                            Arg* arg = new Arg{this, id}; SDL_Thread* t = SDL_CreateThread(worker, "softRender", arg);
+                            if (t) SDL_DetachThread(t);
+                        }
+                    }
+                };
+                static Pool pool; const int workers = std::max(1, std::min(31, (int)SDL_GetCPUCount() - 1)); pool.ensure(workers);
+                SDL_atomic_t next; SDL_AtomicSet(&next, 0);
+                pool.job = [&]() { for (;;) { const int k = SDL_AtomicAdd(&next, 1); if (k >= strips) break; runStrip(k); } };
+                for (int k = 0; k < workers; ++k) SDL_SemPost(pool.go[(size_t)k]);
+                pool.job();
+                for (int k = 0; k < workers; ++k) SDL_SemWait(pool.done);
+            }
+            for (char c : additive) hasAdditive = hasAdditive || c;
         }
         static SDL_Texture* buffer = nullptr; static int bw = 0, bh = 0;
         if (!buffer || bw < W || bh < H) {
@@ -329,9 +374,15 @@ public:
             if (!buffer) { bw = bh = 0; return; }
             SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
         }
-        SDL_SetTextureScaleMode(buffer, SDL_ScaleModeNearest);
+        // Nearest keeps the exact pixels when drawn 1:1; an upscaled (capped) scene is smoothed, with premultiplied colour so transparent edges do not darken.
+        SDL_SetTextureScaleMode(buffer, upscaled ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+        if (upscaled) {
+            for (size_t ci = 0; ci < cells; ++ci) { uint32_t& c = color[ci]; const uint32_t al = c >> 24; if (al != 255) c = (((c & 255) * al + 127) / 255) | ((((c >> 8) & 255) * al + 127) / 255) << 8 | ((((c >> 16) & 255) * al + 127) / 255) << 16 | al << 24; }
+            SDL_SetTextureBlendMode(buffer, SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD));
+        }
         const SDL_Rect src{0, 0, W, H}; SDL_UpdateTexture(buffer, &src, color.data(), W * 4);
         const SDL_FRect dst{x0 / sc, y0 / sc, W / sc, H / sc}; SDL_RenderCopyF(ren, buffer, &src, &dst);
+        if (upscaled) SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
         if (hasAdditive) {
             SDL_UpdateTexture(buffer, &src, added.data(), W * 4); SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_ADD);
             SDL_RenderCopyF(ren, buffer, &src, &dst); SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
