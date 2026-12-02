@@ -245,6 +245,13 @@ int main(int argc, char** argv) {
         check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "keyboard Enter confirms the Dreamcast VMU picker with cue 2");
 
+        check(DcModeSelect::catFrame(0) == DcModeSelect::Cat &&
+              DcModeSelect::catFrame(19) == DcModeSelect::Cat &&
+              DcModeSelect::catFrame(20) == DcModeSelect::Cat + 1 &&
+              DcModeSelect::catFrame(39) == DcModeSelect::Cat + 1 &&
+              DcModeSelect::catFrame(40) == DcModeSelect::Cat,
+              "Dreamcast Mode Select cat animation follows the original 40-tick frame cycle");
+
         DcModeSelect menu;
         app.voices.clear(); pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; menu.event(app, pad);
         pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_UP; menu.event(app, pad);

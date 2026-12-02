@@ -67,7 +67,7 @@ Counts items this table lists, not the game's full content (many screens have se
 | Title flying rocket | animation | partial (age-352 crop above limit) | crop 0.6361–1.3284, 4/5 pass; shift (0,0), no off-edge pixels >8 |
 | Title logo shadows newtitle1 + newtittle2 | screen | verified | age 72: crops 0.711 and 0.757; shift (0,0), no off-edge pixels >8 |
 | Title attract demo | animation | open | - |
-| Mode Select | screen | partial: keyboard repeat is ignored for navigation/confirm to match the original pressed-word update at `0x8c022fbc`; regression covers repeated navigation/confirm events. Animation-phase clock remains open; retained frame-1512/1518/1520 RAM snapshots do not provide a usable progression for draw counters `0x8c0b6bd8`/`0x8c0b6bdc`. | 0.91 (CCR_GPU=1, 640x480, one frame, animation phase not aligned) |
+| Mode Select | screen | partial: keyboard repeat is ignored for navigation/confirm to match the original pressed-word update at `0x8c022fbc`; regression covers repeated navigation/confirm events. Cat draw now follows `0x8c0233e0`: global counter `0x8c0b6bd8` increments each draw and selects frame 27/28 by `% 40 >= 20`; regression covers the 19/20/39/40 boundaries. Exact visual phase and cursor animation counter `0x8c0b6bdc` remain open; retained captures do not show usable counter progression. | 0.91 (CCR_GPU=1, 640x480, one frame, animation phase not aligned) |
 | Challenge select (A1, B1, B2) | screen | verified | 2.2-3.0 |
 | Challenge select clock, clear marks | screen | partial | 0 px / 1.2 |
 | Challenge intro cards A1, B2 | screen | partial | A1 0.81 full frame (CCR_GPU=1, disc-only): card 0.81, timer panel 0.41, rocket gauge 0.50 pass the element rule, board crop 1.15 with 58 off-edge px; B2 not re-measured |
