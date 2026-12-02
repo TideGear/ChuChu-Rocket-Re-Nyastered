@@ -775,6 +775,7 @@
         "CCR_AIM": "385,117",
         "CCR_KEYS": "U ",
         "CCR_GLOBAL_TIME": "1887",
+        "CCR_SKY_OFFSET": "261",
         "CCR_TICKS": "{1521+age}"
       },
       "elements": {

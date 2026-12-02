@@ -4469,7 +4469,7 @@ struct PuzzleMode : Screen {
         SDL_RenderClear(a.ren);
         a.stars.draw(a);
         if (dcBackdrop) if (const Model3D* sky = a.models3d.find("sky")) {   // background sky task 0x8c01f272 / 0x8c01f2a0 (audit.md Puzzle task inventory): angles +8 / +16 / +8 per pass since the task's creation, which the Puzzle table's phases 0/1 (0x8c02baf2 / 0x8c02bba0) do when the stage loads; the Hard 05 run reads 266 passes at the frame matching tick 200, so the stage load is 66 passes before the port's tick 0
-            const int n = skyPasses; const int ang[3] = {8 * n, 16 * n, 8 * n};
+            static const int skyOff = getenv("CCR_SKY_OFFSET") ? atoi(getenv("CCR_SKY_OFFSET")) : 0; const int n = skyPasses + skyOff; const int ang[3] = {8 * n, 16 * n, 8 * n};
             const FieldLayout field = pf(a);
             a.models3d.drawDcSky(a.ren, *sky, {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)}, {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f);
         }
