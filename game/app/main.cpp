@@ -1174,14 +1174,15 @@ struct App {
         if (!dcPause.tex) return;
         struct Part { SDL_Rect src; float x, y, w, h; bool flip; };
         // QUIT highlighted (Flycast Puzzle pause after RIGHT, local/quit 2340): the orange box and its cap move to the QUIT side and the blue ones to RESUME, mirrored.
+        // The exported board pieces have a transparent bottom row. Excluding it avoids filtered alpha tinting the HUD underneath at non-integer output scales.
         static const Part quitParts[] = {
-            {{0, 0, 256, 256}, 132, 144, 256, 256, false}, {{256, 0, 128, 256}, 388, 144, 128, 256, false},
+            {{0, 0, 256, 255}, 132, 144, 256, 255, false}, {{256, 0, 128, 255}, 388, 144, 128, 255, false},
             {{128, 256, 128, 64}, 133, 199, 128, 64, true}, {{416, 128, 32, 64}, 255, 199, 32, 64, false},
             {{0, 256, 128, 64}, 379, 199, 128, 64, true}, {{384, 128, 32, 64}, 353, 199, 32, 64, true},
             {{384, 0, 64, 128}, 285, 196, 64, 128, true},
             {{256, 256, 128, 32}, 144, 205, 128, 32, false}, {{384, 256, 128, 32}, 400, 205, 128, 32, false}};
         static const Part parts[] = {
-            {{0, 0, 256, 256}, 132, 144, 256, 256, false}, {{256, 0, 128, 256}, 388, 144, 128, 256, false},
+            {{0, 0, 256, 255}, 132, 144, 256, 255, false}, {{256, 0, 128, 255}, 388, 144, 128, 255, false},
             {{0, 256, 128, 64}, 133, 199, 128, 64, false}, {{384, 128, 32, 64}, 255, 199, 32, 64, false},
             {{128, 256, 128, 64}, 379, 199, 128, 64, false}, {{416, 128, 32, 64}, 353, 199, 32, 64, true},
             {{384, 0, 64, 128}, 285, 196, 64, 128, true},
