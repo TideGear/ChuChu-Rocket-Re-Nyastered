@@ -3704,6 +3704,7 @@ struct DcModeSelect : Screen {
     static constexpr int descriptions[kCount] = {0, 1, 2, 3, 4, 5, 6, 8, 7};
     static constexpr int catFrame(unsigned counter) { return Cat + ((counter % 40) >= 20 ? 1 : 0); } // 0x8c0233e0: counter % 40 selects draw frame 27/28 at 20.
     static constexpr int cursorFrame(unsigned counter) { return (counter / 4) % 12; } // 0x8c023460 shifts the counter right twice, then takes % 12.
+    static int nextCursorFrame(App& a) { return cursorFrame(++a.dcModeSelectCursorDraws); }
     static constexpr const char* destinations[kCount] = {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", nullptr, nullptr, "OPTIONS"
     };
@@ -3794,7 +3795,7 @@ struct DcModeSelect : Screen {
         for (int i = 0; i < kCount; ++i) draw(Label + i, labelX[i], labelY[i]);
         draw(Description + descriptions[selected], 419, 125);
         draw(catFrame(++a.dcModeSelectCatDraws), 518, 172);
-        draw(Cursor + cursorFrame(++a.dcModeSelectCursorDraws), x[selected] - 90, y[selected] - 16);
+        draw(Cursor + nextCursorFrame(a), x[selected] - 90, y[selected] - 16);
     }
 };
 
@@ -4838,7 +4839,8 @@ struct ChallengeMode : Screen {
         draw(failureChoice == 1 ? 0 : 1, 256, 300);
         draw(3, 285, 263); draw(4, 267, 306); draw(5, 16, 382);
         if (a.dcModeSelect.fr.size() == DcModeSelect::FrameCount) {
-            const SDL_Rect& src = a.dcModeSelect.fr[DcModeSelect::Cursor + (cticks / 3) % 12];
+            const SDL_Rect& src = a.dcModeSelect.fr[DcModeSelect::Cursor +
+                DcModeSelect::nextCursorFrame(a)];
             const SDL_Rect dst{166, failureChoice == 0 ? 240 : 284, src.w, src.h};
             SDL_RenderCopy(a.ren, a.dcModeSelect.tex, &src, &dst);
         }
