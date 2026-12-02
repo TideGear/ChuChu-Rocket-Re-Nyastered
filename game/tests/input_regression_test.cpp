@@ -258,6 +258,17 @@ int main(int argc, char** argv) {
         app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; unavailableMenu.event(app, pad);
         check(unavailableMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "Dreamcast Mode Select unavailable rows still request original confirm cue 2");
+
+        DcModeSelect heldKeyMenu;
+        app.voices.clear(); SDL_Event heldKey{}; heldKey.type = SDL_KEYDOWN; heldKey.key.keysym.sym = SDLK_DOWN;
+        heldKeyMenu.event(app, heldKey); heldKey.key.repeat = 1; heldKeyMenu.event(app, heldKey);
+        check(heldKeyMenu.selected == 2 && app.voices.size() == 1 && app.voices[0].d == &app.sfx[0],
+              "Dreamcast Mode Select ignores repeated keyboard navigation events");
+        DcModeSelect heldConfirmMenu; heldConfirmMenu.selected = 6;
+        app.voices.clear(); heldKey.key.repeat = 0; heldKey.key.keysym.sym = SDLK_RETURN; heldConfirmMenu.event(app, heldKey);
+        heldKey.key.repeat = 1; heldConfirmMenu.event(app, heldKey);
+        check(heldConfirmMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "Dreamcast Mode Select ignores repeated keyboard confirmations");
         SDL_CloseAudioDevice(app.adev); app.adev = 0;
         app.voices = std::move(oldVoices); app.sfx = std::move(oldSfx);
     }

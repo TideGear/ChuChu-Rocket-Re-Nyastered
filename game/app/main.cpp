@@ -3735,7 +3735,7 @@ struct DcModeSelect : Screen {
     }
 
     void event(App& a, const SDL_Event& e) override {
-        if (e.type == SDL_KEYDOWN) {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             switch (e.key.keysym.sym) {
             case SDLK_UP: select(a, (selected + kCount - 1) % kCount, true); break;
             case SDLK_DOWN: select(a, (selected + 1) % kCount, true); break;
