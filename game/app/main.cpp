@@ -4482,7 +4482,7 @@ struct PuzzleMode : Screen {
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
         if (dcLeft) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; SDL_RenderCopyF(a.ren, a.dcPuzzleStage.tex, nullptr, &dst); int n = cur % 25 + 1;
             if (a.dcPuzzleDigits.tex) {   // real draw list: 51 x 51 quads at x 38.2 and 68.2, y 375.2 of 640 x 480 (the glyphs are PUZZLECLEAR_new0..9)
-                const SDL_Rect src0{(n / 10) * 64, 0, 64, 64}, src1{(n % 10) * 64, 0, 64, 64}; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.0f * 1.6f, 51.0f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.0f * 1.6f, 51.0f * 1.6f};
+                const SDL_Rect src0{(n / 10) * 64, 0, 64, 64}, src1{(n % 10) * 64, 0, 64, 64}; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
                 SDL_RenderCopyF(a.ren, a.dcPuzzleDigits.tex, &src0, &dst0f); SDL_RenderCopyF(a.ren, a.dcPuzzleDigits.tex, &src1, &dst1f);
             } else { a.blit(a.hdStageNum, n / 10, 102.0f, 641.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 150.0f, 641.0f, 1.3f); } }
         else
