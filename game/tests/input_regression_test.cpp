@@ -251,6 +251,10 @@ int main(int argc, char** argv) {
               DcModeSelect::catFrame(39) == DcModeSelect::Cat + 1 &&
               DcModeSelect::catFrame(40) == DcModeSelect::Cat,
               "Dreamcast Mode Select cat animation follows the original 40-tick frame cycle");
+        check(DcModeSelect::cursorFrame(0) == 0 && DcModeSelect::cursorFrame(3) == 0 &&
+              DcModeSelect::cursorFrame(4) == 1 && DcModeSelect::cursorFrame(47) == 11 &&
+              DcModeSelect::cursorFrame(48) == 0,
+              "Dreamcast Mode Select cursor effect advances every four draws and wraps after 12 frames");
 
         DcModeSelect menu;
         app.voices.clear(); pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; menu.event(app, pad);

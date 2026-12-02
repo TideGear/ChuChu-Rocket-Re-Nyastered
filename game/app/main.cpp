@@ -304,6 +304,7 @@ struct StarBackground {
 struct App {
     uint32_t globalTime = 0; // 0x8c016cc8: once per outer task pass, including menus
     uint32_t dcModeSelectCatDraws = 0; // 0x8c0b6bd8: global draw counter; Mode Select cat uses its remainder modulo 40.
+    uint32_t dcModeSelectCursorDraws = 0; // 0x8c0b6bdc: selected-row effect counter; frame = (counter / 4) % 12.
     bool dcTitleInputGateOpened = false; // Original RAM latch 0x8c0b8ae4: first Title callback opens it at age 72; no reset at menu return.
     StarBackground stars;
     SDL_Window* win = nullptr; SDL_Renderer* ren = nullptr; std::string root, saveDir; RotatingLog log; PadMap padMap; QuitHold quitHold; DreamcastTitleChord titleChord; Settings settings; ModelPack models3d; bool models3dTried = false, mobileSheetsMissing = false;
@@ -3702,11 +3703,12 @@ struct DcModeSelect : Screen {
     static constexpr int labelY[kCount] = {84, 128, 168, 208, 248, 288, 328, 368, 417};
     static constexpr int descriptions[kCount] = {0, 1, 2, 3, 4, 5, 6, 8, 7};
     static constexpr int catFrame(unsigned counter) { return Cat + ((counter % 40) >= 20 ? 1 : 0); } // 0x8c0233e0: counter % 40 selects draw frame 27/28 at 20.
+    static constexpr int cursorFrame(unsigned counter) { return (counter / 4) % 12; } // 0x8c023460 shifts the counter right twice, then takes % 12.
     static constexpr const char* destinations[kCount] = {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", nullptr, nullptr, "OPTIONS"
     };
     int selected = 1;
-    unsigned frame = 0, idleTicks = 0;
+    unsigned idleTicks = 0;
     const char* destination = nullptr;
 
     static bool available(const App& a) {
@@ -3715,7 +3717,6 @@ struct DcModeSelect : Screen {
 
     int music() override { return 0; }
     void tick(App&) override {
-        ++frame;
         if (++idleTicks > 1800) destination = "DC_TITLE"; // 0x8c022e76 returns to mode 2 after counter 0x8c0b69c8 exceeds 0x708.
     }
 
@@ -3793,7 +3794,7 @@ struct DcModeSelect : Screen {
         for (int i = 0; i < kCount; ++i) draw(Label + i, labelX[i], labelY[i]);
         draw(Description + descriptions[selected], 419, 125);
         draw(catFrame(++a.dcModeSelectCatDraws), 518, 172);
-        draw(Cursor + (frame / 3) % 12, x[selected] - 90, y[selected] - 16);
+        draw(Cursor + cursorFrame(++a.dcModeSelectCursorDraws), x[selected] - 90, y[selected] - 16);
     }
 };
 
