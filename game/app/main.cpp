@@ -4660,7 +4660,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (phase() == ChallengeGame::Failure && a.dcChallengeFailure.tex) {
-            if (e.type == SDL_KEYDOWN) {
+            if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 const auto key = e.key.keysym.sym;
                 if (key == SDLK_UP || key == SDLK_DOWN) { failureChoice ^= 1; a.playSfx(0); }
                 else if (key == SDLK_RETURN || key == SDLK_SPACE) finishFailure(a);

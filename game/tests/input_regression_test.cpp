@@ -1179,6 +1179,23 @@ int main(int argc, char** argv) {
         app.dcPuzzleCancel.tex = oldCancel;
     }
     {
+        const bool oldDcLook = app.dcLook;
+        SDL_Texture* oldFailure = app.dcChallengeFailure.tex;
+        app.dcLook = true;
+        app.dcChallengeFailure.tex = reinterpret_cast<SDL_Texture*>(1);
+        ChallengeMode failureInput;
+        failureInput.game.phase = ChallengeGame::Failure;
+        SDL_Event down{}; down.type = SDL_KEYDOWN; down.key.keysym.sym = SDLK_DOWN;
+        down.key.repeat = 1; failureInput.event(app, down);
+        check(failureInput.failureChoice == 0,
+              "Dreamcast Challenge failure ignores repeated keyboard navigation");
+        down.key.repeat = 0; failureInput.event(app, down);
+        check(failureInput.failureChoice == 1,
+              "Dreamcast Challenge failure accepts a fresh keyboard navigation press");
+        app.dcChallengeFailure.tex = oldFailure;
+        app.dcLook = oldDcLook;
+    }
+    {
         ChallengeMode challenge;
         check(challenge.load(app.root, 4), "Team Battle Challenge stage load");
         check(challenge.battle && challenge.bgame.game.teamMode,
