@@ -4,7 +4,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 
 | id | kind | what | status | evidence |
 |---|---|---|---|---|
-| P01 | screen | Puzzle stage select (Normal 01 selected), board preview | partial | parity puzzle_select_2050: full frame 1.54; preview crop 2.66 and six dome crops 1.22-3.08 fail the element bar (dome/texture residue), 0 off-edge >8 |
+| P01 | screen | Puzzle stage select (Normal 01 selected), board preview | partial | parity puzzle_select_2050: full frame 1.12 after the preview aperture fix (rows 243-431, walls clipped, 2026-12-02); preview crop 0.72 passes; grid crop 1.24 and six dome crops 1.2-2.1 still over the element bar (dome/texture residue), 0 off-edge >8 |
 | P02 | screen | Placing phase: HUD, arrows, cursor, Available panels | partial | 8 parity cases full frame 0.95-1.96; element crops, cat shading and label/model edge sampling open |
 | P03 | screen | Run (Start) and Dash | partial | puzzle01_run_2450 1.01, puzzle01_dash_2450 1.28 full frame; Dash cue and 2-pass loop traced |
 | P04 | screen | Pause menu: overlay, Resume/Quit selection, accept routes | partial | puzzle_pause_2500 full frame 1.03 after fixes; A/Start only, B/Y ignored (0x8c01a364); 8 original-loop input fixtures pass |
