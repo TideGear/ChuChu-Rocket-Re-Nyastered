@@ -13,6 +13,7 @@ Working rules
 - Port-only UI is labelled as the port's, kept out of audited frames, noted in the audit.
 - Progress = totals printed by tools/audit_totals.py from code-derived checklists (docs/checklists/); quote them when asked and update the checklist in the same commit as the work.
 - Run setup end to end as a new user would (setup.cmd, --prepare, RecompLauncher) against a throwaway config folder; record the result with the date.
+- Every release must support RecompLauncher: an archive per OS (Windows, Linux, macOS arm64/x64) named with its OS word, recomplauncher.json and ccr at the archive root, setup tools included. Check the assets and a launcher setup before announcing; tell players when the cache needs a setup rerun.
 - Timing/benchmarks run through tools/quiet.ps1 (shared PC); never record TAINTED runs. Test rates above 60 Hz headless.
 - View the image before naming a sprite or reporting a gap. Audit per-frame screen code (input gates, phase machines), not only the sim.
 - Working style: each update gives new findings (frame, address, error) and the next step, and says what is blocked and why. Close visible gaps before residue; record negatives in one line. Fix a recurring tooling chore once in tools/.
