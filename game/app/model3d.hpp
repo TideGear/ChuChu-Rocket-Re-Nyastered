@@ -172,7 +172,7 @@ public:
                     out.p[i] = {cameraCenter.x + (floorPosition.x - cameraCenter.x + x * pixelsPerUnit) * perspective,
                                 cameraCenter.y + (floorPosition.y - cameraCenter.y + z * pixelsPerUnit) * perspective};
                     out.iw[i] = 1.0f / depth;
-                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : diffuse * (0.3f + std::max(0.0f, 0.5f * v.ny - 0.25f * nz));
+                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : 0.3f + diffuse * std::max(0.0f, 0.5f * v.ny - 0.25f * nz);   // the ambient 0.3 is not scaled by the diffuse factor: the launched body's TA intensities run 0.3..0.642 = 0.3 + (178/255) x 0.49 (Flycast raw TA capture, launch ages 10-77)
                     out.u[i] = 1.0f - v.v; out.v[i] = v.u;
                 }
                 if (!clipped) projected.push_back(out);
