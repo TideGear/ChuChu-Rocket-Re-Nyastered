@@ -9,8 +9,14 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# A newer push cancels the older run of the same branch (many small commits queued dozens of builds, and the macOS arm64 hosted runner is often not
+# acquired at all, which cancelled the job and sent a failure email although no step had run). Tags are never cancelled so a release always builds.
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
 jobs:
   native:
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
