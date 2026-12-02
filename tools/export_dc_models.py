@@ -35,7 +35,9 @@ MODELS = [('cat', 0x778c4, CAT_TEX)] + [('mouse%d' % i, o, MOUSE_TEX) for i, o i
 # above add y=9.5 and are different draw inputs; retain them for other callers.
 MODELS += [(name, off, BATTLE_TEX) for name, off in (
     ('launch_blue', 0x9a328), ('launch_orange', 0x9b478),
-    ('launch_red', 0x9c5c8), ('launch_green', 0x9d718), ('launch_base', 0x98438))]
+    ('launch_red', 0x9c5c8), ('launch_green', 0x9d718), ('launch_base', 0x98438),
+    # 0x8c01b77c: in game modes 1 and 2 (Team Battle, Stage Challenge; word 0x8c1ae8b8) the launched body is table entry 4 + (task param & 1), not the player colour entry
+    ('launch_team_a', 0x9e8a4), ('launch_team_b', 0x9fa30))]
 
 # Puzzle failure focus ring (task 0x8c02c600: update 0x8c02c4e0 retires at age 180; draw 0x8c02c4f8 translates to the killed mouse (0x8c019d8e) or the cat in
 # the rocket (0x8c011998) at height 8.0, njScale(16 - 0.5 * age, 1, same) below age 30, material colour (1, 1, 0.3, 0.3) from 0x8c080528): object 0x8c0bdeb0,

@@ -479,7 +479,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 17;   // tools/extract_all.py writes dc_assets_version.txt; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 18;   // tools/extract_all.py writes dc_assets_version.txt; 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -1659,10 +1659,9 @@ struct App {
                         if (launchLids && !DcRocketLid::visibleAtLaunchAge(launchAge)) continue;
                         models3d.drawDcRocketDome(ren, *lid, {x, z}, {GW / 2.0f, GH / 2.0f},
                                                  field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, partnerLid && partnerLid[i] >= 0 ? models3d.find(lids[partnerLid[i]]) : nullptr,
-                                                 opening, launchAge >= 0 ? models3d.find("launch_blue") : nullptr, lidLaunchAge,
+                                                 opening, launchAge >= 0 ? (partnerLid && partnerLid[i] >= 0 && models3d.find("launch_team_a") ? models3d.find("launch_team_a") : models3d.find("launch_blue")) : nullptr, lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
                                                  launchAge >= 0 ? models3d.find("launch_base") : nullptr, models3d.find("fire"), launchLids ? &(*launchLids)[cell].smokeBirths : nullptr,
-                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f, false,
-                                                 launchAge >= 0 && partnerLid && partnerLid[i] >= 0 ? models3d.find(std::array<const char*, 4>{"launch_blue", "launch_orange", "launch_red", "launch_green"}[partnerLid[i]]) : nullptr);
+                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
                         continue;
                     }
                 }
