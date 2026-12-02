@@ -154,8 +154,11 @@ public:
             }
         }
         auto emit = [&](const Model3D* model, float height, int yawUnits, float diffuse, bool shadow, bool additive, int frame, bool translucent = false, bool unlit = false) {
-            // The launched body's diffuse term is stronger right after the launch: the Flycast raw TA stream (launch ages 6-50) has its highest base intensity at 0.854 / 0.856 / 0.821 / 0.762 / 0.713 / 0.665 / 0.642 at ages 6 / 10 / 15 / 20 / 25 / 30 / 35+, i.e. the 0.49 maximum of the normal term scaled by 1.62 / 1.63 / 1.52 / 1.35 / 1.21 / 1.07 / 1.0. A linear ramp 1 + 0.0285 (32.3 - age), clamped to 1..1.63, follows those numbers; its cause (an animated Ninja scale on the lighting normals) is not traced yet.
-            const float bodyGain = diffuse < 1.0f ? std::clamp(1.0f + 0.0285f * (32.3f - height), 1.0f, 1.63f) : 1.0f;
+            // The launched body is drawn without a light setup of its own, so its diffuse term follows the lid's rotation: the Flycast raw TA stream (launch ages -0.5..92)
+            // has its highest base intensity at 0.859 (to age 10), 0.839 / 0.811 / 0.775 / 0.737 / 0.702 / 0.672 / 0.652 at ages 13 / 16 / 19 / 23 / 26 / 29 / 32 and 0.642 from 35, i.e. the 0.49 normal term
+            // scaled by 1.63 / 1.58 / 1.49 / 1.39 / 1.28 / 1.17 / 1.09 / 1.03 / 1.00. That follows 1 + 0.713 cos(lid angle) (the lid angle rises 2.8125 degrees per tick to 90 degrees at age 32),
+            // capped at 1.63; cos(angle) = sqrt(1 - opening^2) while the lid opens. After age 64 the lid closes again and the body is long gone, so the gain stays 1.
+            const float bodyGain = (diffuse < 1.0f && launchAge <= 64) ? std::min(1.63f, 1.0f + 0.713f * std::sqrt(std::max(0.0f, 1.0f - opening * opening))) : 1.0f;
             if (!model) return;
             const float yaw = yawUnits * (6.283185307f / 65536.0f), cy = std::cos(yaw), sy = std::sin(yaw);
             const std::vector<float>* pose = frame >= 0 && !model->frames.empty() ? &model->frames[frame % model->frames.size()] : nullptr;
