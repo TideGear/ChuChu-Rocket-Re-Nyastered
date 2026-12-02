@@ -1465,6 +1465,9 @@ struct App {
     // Turn animation exactly as the original (Core::adjustAngle/diffAngle, entity fields +0x20 current angle, +0x24 target = heading << 14, +0x28 step = int(speed * 32768 / 12)):
     // the sprite sheets are 32-angle turntables, frame = angle >> 11. Called once per simulation tick.
     std::vector<int> angs, fallPose; std::vector<float> cphase; int gtime = 0;   // cat walk phase (+0.45 per tick, wraps at 20.0: FUN_00028ffc), global tick for the mouse walk frame (TI_GetGlobalTime mod 11: FUN_000353e0)
+    // Per-entity draw state is indexed by Sim::ents and must start empty with every new board; a stale entry gives a new entity the previous
+    // occupant's facing (it then turns toward its real heading while already moving) or walk phase / held pose.
+    void resetEntityAnim() { angs.clear(); fallPose.clear(); cphase.clear(); }
     void stepCatWalk(const Sim& sim) {
         while (cphase.size() < sim.ents.size()) cphase.push_back(useModels3d() ? -0.25f : 0.0f);   // CatControl initialises +0x30, then CatWalkExe 0x8c0113f0 advances it by 0.25
         for (size_t i = 0; i < sim.ents.size(); i++) {
@@ -2080,7 +2083,7 @@ struct DcEditMode : Screen {
     // Buttons 0..3 = Dreamcast A, B, X, Y. Rockets (tool 6) and Holes (7): A sets the tile on the cursor cell, B deletes it (Flycast local/modecap/ed3). Walls (2): the four
     // Facing buttons toggle the south, east, west and north wall edge of the cursor cell (local/modecap/wl: RAM lattice words flip 0 <-> 1, a repeat A clears the south wall).
     // Mice (3) and Cats (4): Facing places a start tile in that direction; Solution (5) places an arrow. Repeating the same facing removes it. Original object caps are enforced (FUN_8c031f0a; error strings 0x8c0bff52..ffc9).
-    void startPlay() { if (!editorHasMouse(st.tiles)) { fileScreen = 6; if (gApp) gApp->playSfx(4); if (gApp && gApp->headless && getenv("CCR_EDIT_TRACE")) puts("edit play rejected: no mouse"); return; } sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); playing = true; playTicks = 0; }   // tool 1, Dreamcast A: original Puzzle Edit rejects Play with no mouse (text 0x8c0bff0c; edit handler FUN_8c031f0a)
+    void startPlay() { if (!editorHasMouse(st.tiles)) { fileScreen = 6; if (gApp) gApp->playSfx(4); if (gApp && gApp->headless && getenv("CCR_EDIT_TRACE")) puts("edit play rejected: no mouse"); return; } sim.load(st); if (gApp) gApp->resetEntityAnim(); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); playing = true; playTicks = 0; }   // tool 1, Dreamcast A: original Puzzle Edit rejects Play with no mouse (text 0x8c0bff0c; edit handler FUN_8c031f0a)
     void stopPlay() { playing = false; endAge = failureAge = -1; lids = {}; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); }   // Dreamcast B; clear and failure phases also restore the editor
     void refreshPuzzleFiles(bool includeImports = false) {
         savedPuzzles.clear(); puzzlePaths.clear(); puzzleSlots.clear(); if (!gApp) return;
@@ -4052,7 +4055,7 @@ struct PuzzleMode : Screen {
     void reset() {
         cursorTrail = {}; staffRoll = rollNext = rollPlain = false;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
-        sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->angs.clear(); running = false; state = 0; totalMice = 0;
+        sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
         paused = false; pconf = false; pauseQuit = false; domePulse = 1.0f; pauseState.resume(); mousePose = 0;
         for (auto& e : sim.ents) if (e.mouse) totalMice++;
         for (int d = 0; d < 4; d++) stock[d] = stages.list[cur].stock[d];
@@ -4595,7 +4598,7 @@ struct ChallengeMode : Screen {
     bool load(const std::string& root, int stage) { if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
-    void begin(int stage) { paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         prev.clear(); }
     int phase() const { return battle ? bgame.phase : game.phase; }
@@ -5594,7 +5597,7 @@ struct BattleMode : Screen {
                                      (dcProjection ? 20.0f : 35.0f)};
         }
         prev.clear();
-        if (gApp) gApp->angs.clear();
+        if (gApp) gApp->resetEntityAnim();
     }
     // Android Battle music (FUN_0003c56c / FUN_0003c534 / FUN_0003c828) selects roulette songs and an urgent song in the final 30 seconds.
     // Dreamcast Battle queues only CD track 5 during setup, then track 17 at match end; it has no roulette or 30-second BGM request.
@@ -5906,7 +5909,7 @@ struct DcAttractMode : BattleMode {
         for (int& level : lv) level = -1;
         game.dreamcastRng = true;
         if (!load(a.root, 0, 0xdead0cabu, nullptr, 0)) return false;
-        a.angs.clear(); a.cphase.clear();
+        a.resetEntityAnim();
         game.rotateOwn = false; // original arrow manager flag at 0x8c186171 is zero
         game.gtOff = -1; // first roll: original TI_GetGameTime 309, simulation frame 310
         return true;

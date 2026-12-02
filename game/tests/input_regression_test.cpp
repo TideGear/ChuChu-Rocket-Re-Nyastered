@@ -1211,6 +1211,15 @@ int main(int argc, char** argv) {
         challenge.begin(24);
         check(challenge.battle && challenge.bgame.game.teamMode,
               "final Challenge battle also enables Team Battle lid pairing");
+        for (int stage : {0, 24}) {   // a new board must not inherit the previous board's per-entity facing (user report 2026-12-01: Challenge mice faced wrong ways)
+            app.angs.assign(256, 0x8000); app.cphase.assign(256, 7.0f); app.fallPose.assign(256, 3);
+            challenge.begin(stage);
+            check(app.angs.empty() && app.cphase.empty() && app.fallPose.empty(), "Challenge stage start clears per-entity draw state");
+            const Sim& sim = challenge.simRef(); app.stepAngles(sim, true);
+            bool aligned = true;
+            for (size_t i = 0; i < sim.ents.size(); ++i) aligned = aligned && app.angs[i] == (sim.ents[i].heading << 14);
+            check(aligned, "Challenge entities start facing their simulation heading");
+        }
         {
             namespace fs = std::filesystem;
             const bool oldDcLook = app.dcLook, oldTestRun = app.testRun;
