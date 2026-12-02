@@ -154,11 +154,8 @@ public:
             }
         }
         auto emit = [&](const Model3D* model, float height, int yawUnits, float diffuse, bool shadow, bool additive, int frame, bool translucent = false, bool unlit = false) {
-            // The launched body is drawn without a light setup of its own, so its diffuse term follows the lid's rotation: the Flycast raw TA stream (launch ages -0.5..92)
-            // has its highest base intensity at 0.859 (to age 10), 0.839 / 0.811 / 0.775 / 0.737 / 0.702 / 0.672 / 0.652 at ages 13 / 16 / 19 / 23 / 26 / 29 / 32 and 0.642 from 35, i.e. the 0.49 normal term
-            // scaled by 1.63 / 1.58 / 1.49 / 1.39 / 1.28 / 1.17 / 1.09 / 1.03 / 1.00. That follows 1 + 0.713 cos(lid angle) (the lid angle rises 2.8125 degrees per tick to 90 degrees at age 32),
-            // capped at 1.63; cos(angle) = sqrt(1 - opening^2) while the lid opens. After age 64 the lid closes again and the body is long gone, so the gain stays 1.
-            const float bodyGain = (diffuse < 1.0f && launchAge <= 64) ? std::min(1.63f, 1.0f + 0.713f * std::sqrt(std::max(0.0f, 1.0f - opening * opening))) : 1.0f;
+            // Raw TA stream of the launched body (Flycast Puzzle launch, polygons tex 0x80a7fb0 / 0x880a7e58, ages 1-76): base intensity = 0.3 + (0.5 ny - 0.25 nz) exactly
+            // (rms 1e-6 over 98 vertices; maximum 0.8 at every age), i.e. the body is lit with unit diffuse. The 1.63 -> 1.0 ramp fitted earlier belonged to the rotating lid halves (tex 0x80ac4f8), whose normals turn with the opening.
             if (!model) return;
             const float yaw = yawUnits * (6.283185307f / 65536.0f), cy = std::cos(yaw), sy = std::sin(yaw);
             const std::vector<float>* pose = frame >= 0 && !model->frames.empty() ? &model->frames[frame % model->frames.size()] : nullptr;
@@ -177,7 +174,7 @@ public:
                     out.p[i] = {cameraCenter.x + (floorPosition.x - cameraCenter.x + x * pixelsPerUnit) * perspective,
                                 cameraCenter.y + (floorPosition.y - cameraCenter.y + z * pixelsPerUnit) * perspective};
                     out.iw[i] = 1.0f / depth;
-                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : 0.3f + diffuse * bodyGain * std::max(0.0f, 0.5f * v.ny - 0.25f * nz);   // the ambient 0.3 is not scaled by the diffuse factor: the launched body's TA intensities run 0.3..0.642 = 0.3 + (178/255) x 0.49 (Flycast raw TA capture, launch ages 10-77)
+                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : 0.3f + diffuse * std::max(0.0f, 0.5f * v.ny - 0.25f * nz);   // the ambient 0.3 is not scaled by the diffuse factor: the launched body's TA intensities run 0.3..0.642 = 0.3 + (178/255) x 0.49 (Flycast raw TA capture, launch ages 10-77)
                     out.u[i] = 1.0f - v.v; out.v[i] = v.u;
                 }
                 if (!clipped) projected.push_back(out);
@@ -186,7 +183,7 @@ public:
         // Base wrapper 0x8c0e9d44 disables directional lights; material ambient is zero.
         if (launchAge >= 0) emit(launchBase, 0, 0, 1, true, false, -1);
         if (launchAge >= 0 && launchAge <= 200) {
-            emit(launchedBody, (float)launchAge, launchAge * 0x200, 178.0f / 255.0f, false, false, -1);
+            emit(launchedBody, (float)launchAge, launchAge * 0x200, 1.0f, false, false, -1);
             // 0x8c01b7e4: TranslateY(-7), 16-frame vertex morph. Real
             // packet TSP 0x3891a4db uses ONE / DST_ALPHA (additive on the opaque scene).
             emit(flame, launchAge - 7.0f, launchAge * 0x200, 1.0f, false, true, launchAge & 15);
