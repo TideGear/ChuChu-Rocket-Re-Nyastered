@@ -6045,6 +6045,16 @@ static int saveFrame(SDL_Renderer* renderer, const char* path) {
     return saved ? 0 : 1;
 }
 
+// Keeps the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count). `smoothed` is a running average of the draw time in ms.
+// Over 14 ms the scene is rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel, never above the output scale); under 9 ms it creeps back
+// to full size. Sizes that already fit never change; a pinned cap (CCR_3D_SCALE) disables this.
+static void adaptRasterScale(ModelPack& pack, double& smoothed, double sampleMs, bool pinned) {
+    smoothed += (sampleMs - smoothed) * 0.1;
+    if (pinned) return;
+    if (smoothed > 14.0 && pack.lastOutputScale > 1.25f) pack.scaleCap = std::max(1.2f, std::min(pack.scaleCap, pack.lastOutputScale) * 0.94f);
+    else if (smoothed < 9.0 && pack.scaleCap < 100.0f) pack.scaleCap = pack.scaleCap * 1.03f >= pack.lastOutputScale ? 100.0f : pack.scaleCap * 1.03f;
+}
+
 int main(int argc, char** argv) {
 #ifdef _WIN32
     if (argc > 1 && !strcmp(argv[1], "--prepare")) return prepareLauncherAssets();
@@ -6665,12 +6675,7 @@ int main(int argc, char** argv) {
           // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are
           // untouched, and CCR_3D_SCALE=<n> pins the cap and turns this off.
           static const char* pinned = getenv("CCR_3D_SCALE"); static double drawMs = 0;
-          drawMs += (1000.0 * (SDL_GetPerformanceCounter() - drawStart) / SDL_GetPerformanceFrequency() - drawMs) * 0.1;
-          ModelPack& m3 = app.models3d;
-          if (!pinned) {
-              if (drawMs > 14.0 && m3.lastOutputScale > 1.25f) m3.scaleCap = std::max(1.2f, std::min(m3.scaleCap, m3.lastOutputScale) * 0.94f);
-              else if (drawMs < 9.0 && m3.scaleCap < 100.0f) m3.scaleCap = m3.scaleCap * 1.03f >= m3.lastOutputScale ? 100.0f : m3.scaleCap * 1.03f;
-          } }
+          adaptRasterScale(app.models3d, drawMs, 1000.0 * (SDL_GetPerformanceCounter() - drawStart) / SDL_GetPerformanceFrequency(), pinned != nullptr); }
         SDL_RenderPresent(app.ren);
     };
 #ifdef __EMSCRIPTEN__

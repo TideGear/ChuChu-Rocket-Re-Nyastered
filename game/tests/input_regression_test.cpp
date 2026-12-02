@@ -943,6 +943,19 @@ int main(int argc, char** argv) {
         PuzzleMode puzzle;
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {   // adaptive 3D raster scale: backs off on big outputs only while drawing runs over budget, and returns when there is room
+            ModelPack big; big.lastOutputScale = 2.0f; double smoothed = 5.0;
+            for (int i = 0; i < 80; ++i) adaptRasterScale(big, smoothed, 30.0, false);
+            check(big.scaleCap >= 1.2f - 1e-4f && big.scaleCap <= 1.3f, "slow frames on a big output lower the raster scale to its 1.2 floor");
+            for (int i = 0; i < 400; ++i) adaptRasterScale(big, smoothed, 4.0, false);
+            check(big.scaleCap == 100.0f, "fast frames restore the full raster scale");
+            ModelPack fits; fits.lastOutputScale = 1.2f; smoothed = 5.0;
+            for (int i = 0; i < 80; ++i) adaptRasterScale(fits, smoothed, 30.0, false);
+            check(fits.scaleCap == 100.0f, "an output that already renders at 1.2 or less is never capped");
+            ModelPack pinned; pinned.lastOutputScale = 2.0f; pinned.scaleCap = 1.5f; smoothed = 5.0;
+            for (int i = 0; i < 80; ++i) adaptRasterScale(pinned, smoothed, 30.0, true);
+            check(pinned.scaleCap == 1.5f, "a pinned cap is left alone");
+        }
         {   // dome pulse (0x8c01cbc8 adds 0.2 per arrival, cap 1.5; 0x8c01c380 takes 0.05 per pass, floor 1): the same rise and fall on every arrival
             PuzzleMode pulse;
             check(pulse.load(app.root, 0), "dome pulse Puzzle load");
