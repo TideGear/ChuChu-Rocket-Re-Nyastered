@@ -943,6 +943,26 @@ int main(int argc, char** argv) {
         PuzzleMode puzzle;
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {   // dome pulse (0x8c01cbc8 adds 0.2 per arrival, cap 1.5; 0x8c01c380 takes 0.05 per pass, floor 1): the same rise and fall on every arrival
+            PuzzleMode pulse;
+            check(pulse.load(app.root, 0), "dome pulse Puzzle load");
+            Stage stage{};
+            stage.tiles[4 * kCols + 1] = T_MouseS + 3;     // heading east
+            stage.tiles[4 * kCols + 4] = T_Rocket;
+            stage.tiles[0] = T_CatS; stage.tiles[kCols * kRows - 1] = T_CatS;
+            pulse.stages.list[0].st = stage;
+            pulse.reset();
+            SDL_Event go{}; go.type = SDL_KEYDOWN; go.key.keysym.sym = SDLK_SPACE; pulse.event(app, go);
+            float peak = 1.0f, previous = 1.0f; bool rose = false, fellBy005 = false;
+            for (int i = 0; i < 400; ++i) {   // the clear state keeps decaying the pulse each pass
+                pulse.tick(app);
+                if (pulse.domePulse > previous + 0.14f) rose = true;   // +0.2 on the arrival pass, -0.05 in the same pass
+                if (rose && pulse.domePulse < previous && std::fabs((previous - pulse.domePulse) - 0.05f) < 1e-4f) fellBy005 = true;
+                peak = std::max(peak, pulse.domePulse); previous = pulse.domePulse;
+            }
+            check(rose && peak <= 1.5f + 1e-4f, "a mouse entering a rocket raises the dome pulse by 0.2 (cap 1.5)");
+            check(fellBy005, "the dome pulse then decays by 0.05 per pass");
+        }
         {   // keyboard-only play in the Dreamcast-style cursor model (user playtest 2026-12-01: arrow keys did nothing without the mouse)
             PuzzleMode keys;
             check(keys.load(app.root, 0), "keyboard Puzzle load");

@@ -6608,7 +6608,7 @@ int main(int argc, char** argv) {
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
         for (int f = 0; f < frames; f++) {
             a2 += 1.0 / hz; while (a2 >= dt) { mode->tick(app); ++app.globalTime; a2 -= dt; ticks++; }
-            Uint64 d0 = SDL_GetPerformanceCounter(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
+            Uint64 d0 = SDL_GetPerformanceCounter(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
         printf("output %dx%d simulated %.0f Hz: %d frames, %ld sim ticks (%.3f s simulated, %.1f ticks/s), draw %.2f ms/frame (%s renderer)\n", ow, oh, hz, frames, ticks, frames / hz, ticks / (frames / hz), drawMs / frames, getenv("CCR_GPU") ? "GPU" : "software");
@@ -6660,7 +6660,18 @@ int main(int argc, char** argv) {
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }
             mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
         app.pumpMusic(mode->music());
-        mode->draw(app, (float)(acc / dt)); SDL_RenderPresent(app.ren);
+        { const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
+          // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is
+          // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are
+          // untouched, and CCR_3D_SCALE=<n> pins the cap and turns this off.
+          static const char* pinned = getenv("CCR_3D_SCALE"); static double drawMs = 0;
+          drawMs += (1000.0 * (SDL_GetPerformanceCounter() - drawStart) / SDL_GetPerformanceFrequency() - drawMs) * 0.1;
+          ModelPack& m3 = app.models3d;
+          if (!pinned) {
+              if (drawMs > 14.0 && m3.lastOutputScale > 1.25f) m3.scaleCap = std::max(1.2f, std::min(m3.scaleCap, m3.lastOutputScale) * 0.94f);
+              else if (drawMs < 9.0 && m3.scaleCap < 100.0f) m3.scaleCap = m3.scaleCap * 1.03f >= m3.lastOutputScale ? 100.0f : m3.scaleCap * 1.03f;
+          } }
+        SDL_RenderPresent(app.ren);
     };
 #ifdef __EMSCRIPTEN__
     emscripten_set_main_loop_arg([](void* f) { (*(std::function<void()>*)f)(); }, &frame, 0, 1);   // browser drives the frames (requestAnimationFrame); never returns

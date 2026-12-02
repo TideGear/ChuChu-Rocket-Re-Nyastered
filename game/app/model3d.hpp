@@ -35,8 +35,8 @@ struct ModelPack {
     std::vector<SDL_Point> cpuSize;   // RGBA bytes of every texture, for the software rasteriser (softRender)
     mutable std::vector<float> sceneDepth;
     // Raster scale cap (pixels per logical pixel), pinned by CCR_3D_SCALE for benchmarks. A cap below the output scale draws the scene smaller and upscales it; that path
-    // measured no faster than full resolution except far below 1.0, so nothing lowers it automatically.
-    mutable float scaleCap = 100.0f;
+    // is lowered by the frame loop only while the CPU side of drawing runs over budget (3840x2160 took 42 ms; capped at 1.4 it takes 17).
+    mutable float scaleCap = 100.0f, lastOutputScale = 1.0f;   // lastOutputScale: the scale the last draw would use uncapped
     mutable int sceneWidth = 0, sceneHeight = 0;
     void beginDepthScene(SDL_Renderer* ren) const {
         SDL_GetRendererOutputSize(ren, &sceneWidth, &sceneHeight);
@@ -207,6 +207,7 @@ public:
         if (!lw || !lh) { lw = ow; lh = oh; }
         const float outputScale = std::max(0.25f, std::min(ow / (float)lw, oh / (float)lh));
         const float sc = std::max(0.25f, std::min(outputScale, scaleCap));
+        lastOutputScale = outputScale;
         const bool upscaled = sc < outputScale - 1e-3f;
         float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
         for (const auto& t : tris) for (int k = 0; k < 3; ++k) { minx = std::min(minx, t.p[k].x); maxx = std::max(maxx, t.p[k].x); miny = std::min(miny, t.p[k].y); maxy = std::max(maxy, t.p[k].y); }
