@@ -4651,6 +4651,8 @@ struct PuzzleMode : Screen {
 
 // ---------------------------------------------------------------- Stage Challenge (puzzle-based types 0 to 2; core/challenge.hpp, verified against the original's ChallengeLoop)
 struct ChallengeMode : Screen {
+    std::array<DcRocketLid, kCols * kRows> launchLids{}; int launchAge_ = -1;   // clear sequence of the solo puzzle types: the rocket launches during Success (210 frames) like Puzzle's 211-frame clear
+    PuzzleAudioRequests challengeAudio; float domePulse = 1.0f, domePulsePrev = 1.0f;   // solo Challenge shares Puzzle's rocket task 0x8c01c380 (dome pulse) and its mouse/cat arrival cues 6 and 7
     Stages stages; int cur = 0; ChallengeGame game; ChallengeBattleGame bgame; bool battle = false; MouseAim aim; bool mouseCursor = false, back = false, nextStageRequested = false, finalChallengeComplete = false, chaoRollQueued = false, rollNext = false; int lastDir = 0, cticks = 0, musicTicks_ = 0; bool challengeMusicStarted_ = false, introCuePending_ = false, saved_ = false, newBest = false; int bestSeconds = 0;
     std::vector<std::pair<float, float>> prev;
     SDL_GameController* controller = nullptr;
@@ -4697,7 +4699,7 @@ struct ChallengeMode : Screen {
     bool load(const std::string& root, int stage) { if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
-    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         prev.clear(); }
     int phase() const { return battle ? bgame.phase : game.phase; }
@@ -4787,7 +4789,7 @@ struct ChallengeMode : Screen {
             SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == e.cbutton.which) {
             mouseCursor = false;
             const int button = e.cbutton.button;
-            if (button == a.padMap.pause && phase() == ChallengeGame::Play) { paused = !paused; return; }
+            if (button == a.padMap.pause && phase() == ChallengeGame::Play) { paused = !paused; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }   // the shared pause helper 0x8c01a174 requests cue 4 on the press (Puzzle-verified); resume requests cue 2
             if (paused) return;
             if (phase() == ChallengeGame::Intro &&
                 (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause)) { skipIntro(a); return; }
@@ -4812,7 +4814,7 @@ struct ChallengeMode : Screen {
         }
         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             const SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_p && supportedNow() && phase() == ChallengeGame::Play) { paused = !paused; return; }
+            if (k == SDLK_p && supportedNow() && phase() == ChallengeGame::Play) { paused = !paused; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }
             if (paused) return;
             if (k == SDLK_ESCAPE) { if (fromStageSelect) a.nextStage = cur; back = true; return; }      // flag 2: quit
             if (phase() == ChallengeGame::Intro && (k == SDLK_RETURN || k == SDLK_SPACE)) skipIntro(a);
@@ -4867,7 +4869,17 @@ struct ChallengeMode : Screen {
             };
             bgame.tick();
         } else {
+            challengeAudio.beginFrame(); domePulsePrev = domePulse; game.sim.events.clear();
             game.tick();
+            if (game.sim.now != beforeSimNow && (before == ChallengeGame::Countdown || before == ChallengeGame::Play)) {
+                for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5 per mouse arrival
+                domePulse = std::max(1.0f, domePulse - 0.05f);   // 0x8c01c380: -0.05 per pass, floor 1
+                challengeAudio.afterSimulationPass(game.sim.events, [&](int cue) { playCue(a, cue); });
+            }
+            if (!battle && (phase() == ChallengeGame::Success || (phase() == ChallengeGame::Result && launchAge_ >= 0))) {
+                launchAge_ = (phase() == ChallengeGame::Success ? 0 : ChallengeGame::kSuccessFrames) + game.phaseFrame;
+                for (int cell = 0; cell < kCols * kRows; ++cell) if (stages.list[cur].st.tiles[cell] == T_Rocket) launchLids[cell].tick(a.globalTime, cell);
+            }
             if (before == ChallengeGame::Failure && failureFocusAge > 0 && failureFocusAge < 180) {
                 ++failureFocusAge;
                 ++game.sim.now;
@@ -5016,7 +5028,7 @@ struct ChallengeMode : Screen {
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
         for (auto& ar : simRef().arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
         a.mousePoseOverride = dc ? mousePose : -1;
-        { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play ? alpha : 1.0f, nullptr, field, dc, 0, nullptr, -1, partners); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
+        { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; const bool launching = dc && !battle && launchAge_ >= 0; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play ? alpha : 1.0f, nullptr, field, dc, 0, launching ? &launchLids : nullptr, launching ? launchAge_ : -1, partners, battle || launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (phase() == ChallengeGame::Play ? alpha : 1.0f)); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
         a.mousePoseOverride = -1;
         drawDcFailureFocus(a);
         if (fieldDepth) a.models3d.endDepthScene();
@@ -5072,7 +5084,7 @@ struct ChallengeMode : Screen {
             return;
         }
         const bool originalPlay = dc && ph == ChallengeGame::Play && !battle;
-        if (!originalPlay && (!dc || (ph != ChallengeGame::Intro && ph != ChallengeGame::Countdown))) a.text(line, dc ? 210 : 24, dc ? 660 : 14, 30);   // the real Dreamcast Challenge screen shows no text line; the port keeps one for score and results
+        if (!originalPlay && (!dc || (ph != ChallengeGame::Intro && ph != ChallengeGame::Countdown && ph != ChallengeGame::Success))) a.text(line, dc ? 210 : 24, dc ? 660 : 14, 30);   // the real Dreamcast Challenge screen shows no text line; the port keeps one for score and results
     }
 };
 
