@@ -4544,8 +4544,10 @@ struct PuzzleMode : Screen {
                 
                 // The two halves meet at logical x = 618, which is not a whole output pixel at most window sizes; with integer rects the software renderer
                 // left a one-pixel gap there (tools/seam_check.py, user report of seams 2026-12-01). The left half runs one logical pixel under the right half.
-                const SDL_FRect dst0{208.0f, 595.0f, 411.0f, 154.0f}, dst1{618.0f, 595.0f, 410.0f, 154.0f};
-                a.copyTexels(a.dcPuzzlePanel.tex, a.dcPuzzlePanel.w, a.dcPuzzlePanel.h, 0.0f, 0.0f, 255.0f, 95.0f, dst0);
+                // Exact Flycast quads (640 x 480: x 130 and 386, y 372, 256 x 96, UV 255/256 and 95/96 of the texture), so the label and the stock icons are not stretched or blurred;
+                // the overlap that hides the seam is the left half carried one logical pixel further with the same texel scale (its last column repeats).
+                const SDL_FRect dst0{208.0f, 595.2f, 410.6f, 153.6f}, dst1{617.6f, 595.2f, 409.6f, 153.6f};
+                a.copyTexels(a.dcPuzzlePanel.tex, a.dcPuzzlePanel.w, a.dcPuzzlePanel.h, 0.0f, 0.0f, 255.0f + 255.0f / 409.6f, 95.0f, dst0);
                 a.copyTexels(a.dcPuzzlePanel.tex, a.dcPuzzlePanel.w, a.dcPuzzlePanel.h, 0.0f, 96.0f, 255.0f, 191.0f, dst1);
                 dcPanelDrawn = true;
             }
