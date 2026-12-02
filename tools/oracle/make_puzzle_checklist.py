@@ -1,0 +1,78 @@
+import os
+rows = []
+def R(i, k, what, st, ev): rows.append((i, k, what, st, ev))
+
+R('P01','screen','Puzzle stage select (Normal 01 selected), board preview','partial','parity puzzle_select_2050: full frame 1.54; preview crop 2.66 and six dome crops 1.22-3.08 fail the element bar (dome/texture residue), 0 off-edge >8')
+R('P02','screen','Placing phase: HUD, arrows, cursor, Available panels','partial','8 parity cases full frame 0.95-1.96; element crops, cat shading and label/model edge sampling open')
+R('P03','screen','Run (Start) and Dash','partial','puzzle01_run_2450 1.01, puzzle01_dash_2450 1.28 full frame; Dash cue and 2-pass loop traced')
+R('P04','screen','Pause menu (enter, Resume/Quit, exit animation)','partial','puzzle_pause_2500 full frame 1.03 after fixes; entry/exit overlay animation open; A/Start only, B/Y ignored (0x8c01a364)')
+R('P05','screen','Failure: focus ring, freeze, 120-frame hold, restore','partial','hard05_fail 2780/2840 full frame 1.12/1.14; ring ported from 0x8c02c600; natural cat-hole and mouse-hole paths regression-tested')
+R('P06','screen','Clear: arrival, rocket launch, result banner','partial','90/90 launch ages full frame <=3; per-element launch parity at other ages open')
+R('P07','screen','Result screen (Next/Back, Save Completed)','partial','1.37 full frame; Save Completed notice element passes (0.145); banner, HUD and rocket elements open')
+R('P08','screen','Save and unlock lifecycle (pending 1/0/-1/-2, group clear, stage-25 gate)','partial','17 original-loop fixtures (arrival, clear mask, routes); natural clears of non-Normal-01 stages and persistence on a real VMU open')
+R('P09','screen','Replay and staff-roll routing after stage 25','partial','12 original-scheduler fixtures; final-stage natural clear and roll text pixels open')
+R('P10','screen','Hint text (BIOS font)','verified','0 differing pixels vs Flycast (needs a user BIOS; the no-BIOS substitute is documented as not exact)')
+R('P11','screen','Puzzle stage titles and Japanese titles (Shift-JIS)','partial','ASCII fallback verified headlessly; Japanese glyph parity needs the BIOS font')
+R('P12','screen','Hard, Special and Mania groups and the stage sets','partial','parity cases for Hard 01/05, Special 01, Mania 01 under the full-frame bar; element bar open')
+R('P13','screen','Costumes (Chao, Pian) in Puzzle','partial','puzzle01_chao 1.15, puzzle01_pian 1.24 full frame; per-element costume parity open')
+R('P14','input','Keyboard and mouse in the Dreamcast look (cursor, place, drag, pause, results)','partial','arrow keys move the cursor, WASD place, mouse drag and click place: viewed headlessly and regression-tested; not compared with a Flycast pad trace or watched in play')
+R('P15','input','Dreamcast pad: D-pad/stick cursor, A/B/X/Y place, Start pause, triggers Go/Cancel','partial','cursor task 0x8c014220 ported; moving-controller parity vs Flycast open')
+R('P16','perf','Frame pacing at 60 Hz (1080p and above)','partial','13 ms CPU draw at 1080p in the port benchmark (168 ms at the start); not measured on the user machine; adaptive scale tested as a function only')
+R('P17','visual','Texture seams at scaled output','partial','atlas gutters on all but two sheets; seam_check candidates viewed on Challenge Select and Puzzle select are art; the short unviewed ones remain')
+
+T = [
+ ('0x8c010494','placed arrows','partial','ported; half-width flag is Battle only and unchecked'),
+ ('0x8c0113f0','cat (walk, pose, light)','partial','walk and pose ported; cat shading open'),
+ ('0x8c014054','cursor trail task','partial','24-tick trail traced (0x8c014100); matched crops open'),
+ ('0x8c0145ee','cursor pointer and bracket','partial','ported; pulse tied to task passes'),
+ ('0x8c0191d4','eaten-mouse ghost','partial','ported (shared ghost)'),
+ ('0x8c019880','mouse run and entry','partial','run and entry ported; hole fall is its own row'),
+ ('0x8c01b8a0','rocket launch body, lid, flame','partial','90/90 launch ages full-frame measured; element parity open'),
+ ('0x8c01c26e','parked dome','partial','age -1 crops 0.30-0.43 shift (0,0) pass at that age only; other ages open'),
+ ('0x8c01c380','dome pulse decay plus add 0x8c01cbc8','partial','source and Flycast RAM (dome2 232/262) match; regression test; not watched in play'),
+ ('0x8c01cbfa','launch smoke puff','partial','ported (smokeBirths)'),
+ ('0x8c01f272','background sky','partial','ported; pause phase open'),
+ ('0x8c02b73a','Puzzle screen task (HUD texture lists)','partial','HUD ported; contents unchecked'),
+ ('0x8c02c4e0','failure focus ring','partial','ported 2026-11-25; crops open'),
+ ('0x8c02ccc0','Save Completed banner','partial','notice element passes; surrounding result elements open'),
+ ('0x8c01ac72','pause overlay task (draw 0x8c01ac88)','partial','identified 2026-12-01 from the code: created by 0x8c01acec <- 0x8c01a7c0 <- 0x8c01a300 <- pause controller 0x8c01a174 (also Battle congratulations 0x8c028360); the port draws the pause overlay, its entry and exit animation is open'),
+ ('0x8c01c140','task created 4 times by 0x8c01c77e (shares draw 0x8c01b97a with the launch lid)','open','creator has no static caller (reached through a table); trigger and mode unknown'),
+ ('0x8c01c258','task created 4 times by 0x8c01c77e (draw 0x8c01b97a)','open','same creator as 0x8c01c140; trigger and mode unknown'),
+ ('0x8c01d280','task created by 0x8c01d3a0 (draw 0x8c01d340)','open','creator has no static caller; cues 10-12 sit in this family; trigger unknown'),
+ ('0x8c02c9e0','task created by 0x8c02cb36 (modes 14 and 15 only)','open','Challenge/Puzzle result area; creator has no static caller; trigger unknown'),
+ ('0x8c0125a4','task creator in the Puzzle reach, owner unidentified','open','static reach only'),
+ ('0x8c01322e','task creator in the Puzzle reach, owner unidentified','open','static reach only'),
+ ('0x8c013e5e','Battle player tag','not-in-mode','Battle and Team only (constructor 0x8c013e20)'),
+ ('0x8c056ba4','phrase/result task family (0x8c056xxx to 0x8c057xxx)','open','statically reachable; Battle result and phrase tasks, confirm absent from Puzzle'),
+]
+for a, w, st, ev in T: R('T' + a[2:], 'task', a + ' ' + w, st, ev)
+R('T-hole','animation','Mouse hole fall (state 0x8c01952e: spin +0x1000, scale -0.00667 per pass, pose frozen)','verified','verified 2026-11-25 vs Flycast local/hole RAM; crop parity recorded in the audit')
+R('T-entry','animation','Mouse rocket entry (state 0x8c0195d4, held pose, shrink)','partial','source-traced, pose and scale ported; Puzzle clear frames measured; a dedicated Flycast entry crop is open')
+
+S = [
+ ('S-music13','music 13 on the Puzzle screen (0x8c02b9d8)','partial','track selected at tick 0 in the real pump; Flycast WAV loop and fade comparison open'),
+ ('S-cue2','cue 2 run start and pause accept (0x8c02bd04, 0x8c01a36a)','partial','requested at the traced boundary; audio vs Flycast open'),
+ ('S-cue21-28','cues 21 and 28: all mice in, each launch (0x8c02bd5c, 0x8c01bd52)','partial','requested; timing vs Flycast WAV open'),
+ ('S-cue4','cue 4 pause (0x8c01a262)','partial','requested on the press; audio open'),
+ ('S-cue0','cue 0 pause-menu move (0x8c01a32c, 0x8c01a34c)','partial','one per press, wraps'),
+ ('S-cue6','cue 6 mouse arrival (0x8c019678), 5-request cap per frame','partial','Flycast burst at 223 matches; cap regression-tested'),
+ ('S-cue7','cue 7 cat enters a rocket (0x8c011532)','partial','added 2026-11-25; puzzle_audio_test'),
+ ('S-cue27','cue 27 failure (0x8c02be24)','partial','queued on the detection tick; audio timing open'),
+ ('S-cue1-19','cues 1 and 19 arrow place and reject (0x8c010668, 0x8c010618)','partial','requested; audio open'),
+ ('S-cue3','cue 3 (0x8c010722, 0x8c010b72, arrow family)','open','trigger not traced for Puzzle'),
+ ('S-cue10-12','cues 10, 11, 12 (0x8c01d7aa, 0x8c01d85c, 0x8c01d932, 0x8c01d1c4)','open','task 0x8c01d280 family never seen live'),
+ ('S-cue8','cue 8 arrival of a mouse whose task +8 is 1','not-in-mode','Puzzle mice read 0 (hd5, tip2, puzzle-clear)'),
+ ('S-cue22','cue 22 (0x8c056ab4)','not-in-mode','Battle phrase task family'),
+ ('S-music127','music request 127 (0x8c012656)','open','shared audio-control path; effect in Puzzle not traced'),
+ ('S-voices','SFX voice rendering of all 128 CHU2_SE cues','verified','sample-exact vs isolated Flycast capture for 128/128 cues (not Puzzle-specific)'),
+]
+for i, w, st, ev in S: R(i, 'sound', w, st, ev)
+
+out = ['# Dreamcast Puzzle checklist (current milestone, generated 2026-12-01)', '',
+ 'Done = every row is verified, accepted, untestable or not-in-mode, each with its reason (goal.md). Rows come from the code inventory (`tools/oracle/mode_inventory.py --json`, mode 15 reach: 32 task callbacks, 17 distinct SE cues, 2 music requests) plus the screens and phases of Puzzle play. Static reach is an upper bound: a row stays open until it is traced or exercised. Statuses: verified (within the parity bar, evidence named), accepted (residue with a named cause), partial, open, untestable, not-in-mode. `py -3.12 tools/audit_totals.py` prints the totals.', '',
+ '| id | kind | what | status | evidence |', '|---|---|---|---|---|']
+for r in rows: out.append('| ' + ' | '.join(x.replace('|', '/') for x in r) + ' |')
+root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+os.makedirs(os.path.join(root, 'docs', 'checklists'), exist_ok=True)
+open(os.path.join(root, 'docs', 'checklists', 'dc_puzzle.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+print(len(rows))
