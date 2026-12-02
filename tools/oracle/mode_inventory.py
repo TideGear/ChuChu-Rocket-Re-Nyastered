@@ -116,6 +116,14 @@ def main():
         return
     sites = [(t, s_, owner(s_), a) for t, s_, f, a in scan(d, set(SE) | {MUSIC} | set(CREATE) | {SWAP})]
     fmt = lambda v: '-' if v is None else hex(v) if isinstance(v, int) and v > 0xffff else str(v)
+    if '--json' in sys.argv:   # machine-readable reach for tools/audit_totals.py: per mode, every SE / music call site and task creation it reaches
+        import json
+        kind = lambda t: 'se' if t in SE else 'music' if t == MUSIC else 'task' if t in CREATE else 'swap'
+        out = {str(m): {'only': len([f for f in reach[m] if count[f] == 1]), 'all': len(reach[m]),
+                        'sites': sorted(({'kind': kind(t), 'site': hex(s_), 'func': hex(f), 'args': [fmt(x) for x in a[:2]]}
+                                         for t, s_, f, a in sites if f in reach[m]), key=lambda e: e['site'])} for m in range(NMODES)}
+        json.dump(out, sys.stdout, indent=0)
+        return
     def cues(fs, kinds):
         return sorted({fmt(a[0]) for t, s_, f, a in sites if t in kinds and f in fs}, key=lambda x: (not x.lstrip('-').isdigit(), int(x) if x.lstrip('-').isdigit() else 0, x))
     def tasks(fs):
