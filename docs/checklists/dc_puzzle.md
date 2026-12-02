@@ -57,7 +57,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | S-cue7 | sound | cue 7 cat enters a rocket (0x8c011532) | partial | added 2026-11-25; puzzle_audio_test |
 | S-cue27 | sound | cue 27 failure (0x8c02be24) | partial | queued on the detection tick; audio timing open |
 | S-cue1-19 | sound | cues 1 and 19 arrow place and reject (0x8c010668, 0x8c010618) | partial | requested; audio open |
-| S-cue3 | sound | cue 3 (0x8c010722, 0x8c010b72, arrow family) | open | trigger not traced for Puzzle |
+| S-cue3 | sound | cue 3 Cancel pops the newest arrow (0x8c010b72 via 0x8c02bd14; 0x8c010722 is Battle game type 3 only) | partial | traced 2026-12-02 from the Puzzle screen task: L trigger or button 0x1 in the placing phase; ported (Q/Backspace, L, left trigger, Cancel click) with a regression test; audio vs Flycast and pad-bit mapping unverified |
 | S-cue10-12 | sound | cues 10, 11, 12 (0x8c01d7aa, 0x8c01d85c, 0x8c01d932, 0x8c01d1c4) | open | task 0x8c01d280 family never seen live |
 | S-cue8 | sound | cue 8 arrival of a mouse whose task +8 is 1 | not-in-mode | Puzzle mice read 0 (hd5, tip2, puzzle-clear) |
 | S-cue22 | sound | cue 22 (0x8c056ab4) | not-in-mode | Battle phrase task family |

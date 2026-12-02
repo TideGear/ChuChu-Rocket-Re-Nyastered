@@ -4097,6 +4097,12 @@ struct PuzzleMode : Screen {
         sim.removeArrow(cx, cy); bool ok = false; if (d >= 0 && used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
         if (tut.enabled) { tut.f74 = true; if (ok && tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }   // AR_PutArrowPzSp (line 15717): a placed arrow in a wait-for-arrow step starts the next step
         return ok; }   // AR_PutArrowPzSp: an arrow already there is deleted first; a direction without stock places nothing
+    // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
+    bool undoLastArrow(App& a) {
+        if (state != 0 || paused) return false;
+        for (int i = (int)sim.arrows.size() - 1; i >= 0; --i) if (sim.arrows[i].live) { sim.removeArrow(sim.arrows[i].x, sim.arrows[i].y); a.playSfx(3); return true; }
+        return false; }
+    bool lTrigDown = false;
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
     bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
@@ -4152,6 +4158,7 @@ struct PuzzleMode : Screen {
                 return;
             }
             if (!a.headless && arrowKey(k) >= 0) aim.update(a, 0, 0, pf(a));
+            if (dreamcastPuzzleControls(a) && !e.key.repeat && (k == SDLK_q || k == SDLK_BACKSPACE)) { undoLastArrow(a); return; }
             if (k == SDLK_SPACE) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* a cleared stage leads to the next one */
             else if (k == SDLK_p) {
                 if (state == 3) return;   // failure transition disables pause (Dreamcast 0x8c02be0a / mobile FUN_0002fb54)
@@ -4194,10 +4201,15 @@ struct PuzzleMode : Screen {
                 if (state == 0 && !dreamcastPuzzleControls(a)) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }   // Dreamcast: Start only pauses (see the key path)
                 if (dreamcastPuzzleControls(a)) { pauseState.pressNow(); paused = true; pauseQuit = false; a.playSfx(4); }   // 0x8c01a174 pauses on the press and requests cue 4 (0x8c01203a(4, 0))
                 else pauseState.press();
+            } else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER && dreamcastPuzzleControls(a)) { undoLastArrow(a);
             } else if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {
                 if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }
                 else if (running && !dash) { dash = true; a.playSfx(0xc); }
             } }
+        }
+        else if (e.type == SDL_CONTROLLERAXISMOTION && pad && e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERLEFT && dreamcastPuzzleControls(a) &&
+                 SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.caxis.which) {
+            const bool down = e.caxis.value > 16000; if (down && !lTrigDown) undoLastArrow(a); lTrigDown = down;
         }
         else if (e.type == SDL_CONTROLLERAXISMOTION && pad && e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.caxis.which && e.caxis.value > 16000 && !paused) {
@@ -4273,7 +4285,7 @@ struct PuzzleMode : Screen {
         const bool dcControls = dreamcastPuzzleControls(a);
         auto inRect = [&](const SDL_Rect& r) { return in(r.x, r.y, r.x + r.w, r.y + r.h); };
         if (dcControls ? inRect(dcStartRect) : phoneHud ? handset(0, 0, 56, 40) : in(18, 88, 160, 190)) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } return true; }   // PuzzleLoop: placing -> start (sound 2); running -> Dash (sound 0xc, two simulation steps per frame)
-        if (dcControls ? inRect(dcCancelRect) : phoneHud ? handset(0, 39, 56, 84) : in(21, 229, 159, 275)) { if (state == 0) { std::vector<std::pair<int,int>> cells; for (auto& ar : sim.arrows) if (ar.live) cells.push_back({ar.x, ar.y}); for (auto& c : cells) sim.removeArrow(c.first, c.second); }   // placing: AR_DeleteArrowPz (all arrows removed)
+        if (dcControls ? inRect(dcCancelRect) : phoneHud ? handset(0, 39, 56, 84) : in(21, 229, 159, 275)) { if (state == 0 && dcControls) undoLastArrow(a); else if (state == 0) { std::vector<std::pair<int,int>> cells; for (auto& ar : sim.arrows) if (ar.live) cells.push_back({ar.x, ar.y}); for (auto& c : cells) sim.removeArrow(c.first, c.second); }   // placing: AR_DeleteArrowPz (all arrows removed)
                                      else if (running) { a.playSfx(3); restartRun(); } return true; }   // running: sound 3, the stage restarts with the arrows kept (phase 1: AR_RestartArrowPzManager)
         return false;
     }

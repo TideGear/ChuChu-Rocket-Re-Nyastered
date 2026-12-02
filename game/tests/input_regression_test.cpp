@@ -1033,6 +1033,15 @@ int main(int argc, char** argv) {
             bool onCursorCell = false;
             for (const auto& arrow : keys.sim.arrows) if (arrow.live && arrow.x == keys.padAim.cellX() && arrow.y == keys.padAim.cellY()) onCursorCell = true;
             check(onCursorCell, "WASD places an arrow on the keyboard cursor's cell without the mouse");
+            {   // Dreamcast Cancel (0x8c02bce0 -> 0x8c010b38): pops only the newest placed arrow
+                keys.reset();
+                const bool a1 = keys.putAt(2, 3, 0), a2 = keys.putAt(4, 5, 1);
+                auto live = [&](int x, int y) { for (const auto& ar : keys.sim.arrows) if (ar.live && ar.x == x && ar.y == y) return true; return false; };
+                check(a1 && a2 && live(2, 3) && live(4, 5), "two arrows placed for the Cancel check");
+                check(keys.undoLastArrow(app) && live(2, 3) && !live(4, 5), "Cancel removes only the newest arrow");
+                check(keys.undoLastArrow(app) && !live(2, 3), "a second Cancel removes the next newest arrow");
+                check(!keys.undoLastArrow(app), "Cancel with no arrows does nothing");
+            }
         }
         {
             PuzzleMode catHolePuzzle;
