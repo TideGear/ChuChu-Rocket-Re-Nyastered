@@ -227,20 +227,22 @@ public:
         auto sampleLevel = [&](int tex, int level, float u, float v, bool wrap, float out[4]) {
             const auto* lv = mipLevel(tex, level); const int tw = lv->first.x, th = lv->first.y; const uint8_t* px = lv->second.data();
             const float fx = u * tw - 0.5f, fy = v * th - 0.5f; const int ix = (int)std::floor(fx), iy = (int)std::floor(fy); const float ax = fx - ix, ay = fy - iy;
-            for (int c = 0; c < 4; ++c) {
-                auto at = [&](int x, int y) { if (wrap) { x = ((x % tw) + tw) % tw; y = ((y % th) + th) % th; } else { x = std::max(0, std::min(tw - 1, x)); y = std::max(0, std::min(th - 1, y)); } return (float)px[((size_t)y * tw + x) * 4 + c]; };
-                out[c] = (at(ix, iy) * (1 - ax) + at(ix + 1, iy) * ax) * (1 - ay) + (at(ix, iy + 1) * (1 - ax) + at(ix + 1, iy + 1) * ax) * ay;
-            }
+            int xs[2] = {ix, ix + 1}, ys[2] = {iy, iy + 1};   // texel taps resolved once, not once per channel (same arithmetic per channel, so the output is unchanged)
+            for (int k = 0; k < 2; ++k) { if (wrap) { xs[k] = ((xs[k] % tw) + tw) % tw; ys[k] = ((ys[k] % th) + th) % th; } else { xs[k] = std::max(0, std::min(tw - 1, xs[k])); ys[k] = std::max(0, std::min(th - 1, ys[k])); } }
+            const uint8_t* p00 = px + ((size_t)ys[0] * tw + xs[0]) * 4; const uint8_t* p10 = px + ((size_t)ys[0] * tw + xs[1]) * 4;
+            const uint8_t* p01 = px + ((size_t)ys[1] * tw + xs[0]) * 4; const uint8_t* p11 = px + ((size_t)ys[1] * tw + xs[1]) * 4;
+            for (int c = 0; c < 4; ++c) out[c] = ((float)p00[c] * (1 - ax) + (float)p10[c] * ax) * (1 - ay) + ((float)p01[c] * (1 - ax) + (float)p11[c] * ax) * ay;
         };
         auto sample = [&](int tex, float u, float v, bool wrap, float out[4]) {
             if (tex == -2) { out[0] = out[1] = out[2] = 255; out[3] = 255; return; }   // untextured strip: white, lit by the vertex intensity
             if (tex < 0 || tex >= (int)cpuPixels.size()) { out[0] = out[1] = out[2] = 0; out[3] = 255; return; }
             const int tw = cpuSize[tex].x, th = cpuSize[tex].y; const uint8_t* px = cpuPixels[tex].data();
             const float fx = u * tw - 0.5f, fy = v * th - 0.5f; const int ix = (int)std::floor(fx), iy = (int)std::floor(fy); const float ax = fx - ix, ay = fy - iy;
-            for (int c = 0; c < 4; ++c) {
-                auto at = [&](int x, int y) { if (wrap) { x = ((x % tw) + tw) % tw; y = ((y % th) + th) % th; } else { x = std::max(0, std::min(tw - 1, x)); y = std::max(0, std::min(th - 1, y)); } return (float)px[((size_t)y * tw + x) * 4 + c]; };
-                out[c] = (at(ix, iy) * (1 - ax) + at(ix + 1, iy) * ax) * (1 - ay) + (at(ix, iy + 1) * (1 - ax) + at(ix + 1, iy + 1) * ax) * ay;
-            }
+            int xs[2] = {ix, ix + 1}, ys[2] = {iy, iy + 1};   // texel taps resolved once, not once per channel (same arithmetic per channel, so the output is unchanged)
+            for (int k = 0; k < 2; ++k) { if (wrap) { xs[k] = ((xs[k] % tw) + tw) % tw; ys[k] = ((ys[k] % th) + th) % th; } else { xs[k] = std::max(0, std::min(tw - 1, xs[k])); ys[k] = std::max(0, std::min(th - 1, ys[k])); } }
+            const uint8_t* p00 = px + ((size_t)ys[0] * tw + xs[0]) * 4; const uint8_t* p10 = px + ((size_t)ys[0] * tw + xs[1]) * 4;
+            const uint8_t* p01 = px + ((size_t)ys[1] * tw + xs[0]) * 4; const uint8_t* p11 = px + ((size_t)ys[1] * tw + xs[1]) * 4;
+            for (int c = 0; c < 4; ++c) out[c] = ((float)p00[c] * (1 - ax) + (float)p10[c] * ax) * (1 - ay) + ((float)p01[c] * (1 - ax) + (float)p11[c] * ax) * ay;
         };
         // Rasterise in horizontal bands on worker threads. Every band runs the complete triangle list in the same order over its own rows, and a
         // pixel belongs to exactly one band, so the output is bit-identical to a single pass (no shared writes: colour, additive and depth are

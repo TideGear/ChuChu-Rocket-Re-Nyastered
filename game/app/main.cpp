@@ -555,14 +555,38 @@ struct App {
         s.w = (int)wh[0]; s.h = (int)wh[1]; std::vector<uint8_t> px((size_t)s.w * s.h * 4);
         if (fread(px.data(), 1, px.size(), f) != px.size()) { fclose(f); return false; }
         fclose(f);
-        s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
-        SDL_UpdateTexture(s.tex, nullptr, px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
         f = fopen((base + ".frames.bin").c_str(), "rb"); if (!f) return false;
         uint32_t n; if (fread(&n, 4, 1, f) != 1) { fclose(f); return false; }
         std::vector<float> fl(n * 9); if (fread(fl.data(), 4, fl.size(), f) != fl.size()) { fclose(f); return false; } fclose(f);
         for (uint32_t i = 0; i < n; i++) { const float* e = &fl[i * 9];
             s.fr.push_back({(int)std::lround(e[0] * s.w), (int)std::lround(e[1] * s.h), (int)std::lround((e[2] - e[0]) * s.w), (int)std::lround((e[3] - e[1]) * s.h)});
             int16_t v[10]; memcpy(v, &e[4], 20); s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back({v[0], v[1]}); }
+        // Atlas bleed: frames sit edge to edge in the sheet, and when the 640x480 screen is scaled to the window the sampler reads the texel row/column just outside a
+        // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
+        // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
+        // pixel outward, the same clamp the original gets from one texture per sprite. Frame rectangles keep their size, so drawing and 640x480 output are unchanged.
+        if (n > 1 && base.find("/dc_") != std::string::npos && !getenv("CCR_NO_ATLAS_PAD")) {
+            const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0, atlasH = 0; std::vector<SDL_Point> cells;
+            for (const SDL_Rect& r : s.fr) {
+                if (r.w <= 0 || r.h <= 0 || r.w + 2 > atlasW) { cells.clear(); break; }
+                if (cx + r.w + 2 > atlasW) { cx = 0; cy += rowH; rowH = 0; }
+                cells.push_back({cx, cy}); cx += r.w + 2; rowH = std::max(rowH, r.h + 2); atlasH = cy + rowH;
+            }
+            if (cells.size() == s.fr.size() && atlasH > 0 && atlasH <= 4096) {
+                std::vector<uint8_t> out((size_t)atlasW * atlasH * 4, 0);
+                for (size_t i = 0; i < s.fr.size(); ++i) {
+                    const SDL_Rect r = s.fr[i];
+                    for (int y = -1; y <= r.h; ++y) for (int x = -1; x <= r.w; ++x) {
+                        const int sx = std::clamp(r.x + std::clamp(x, 0, r.w - 1), 0, s.w - 1), sy = std::clamp(r.y + std::clamp(y, 0, r.h - 1), 0, s.h - 1);
+                        memcpy(&out[((size_t)(cells[i].y + 1 + y) * atlasW + (cells[i].x + 1 + x)) * 4], &px[((size_t)sy * s.w + sx) * 4], 4);
+                    }
+                    s.fr[i] = {cells[i].x + 1, cells[i].y + 1, r.w, r.h};
+                }
+                px.swap(out); s.w = atlasW; s.h = atlasH;
+            }
+        }
+        s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
+        SDL_UpdateTexture(s.tex, nullptr, px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
         return true;
     }
     bool init() {
@@ -3948,6 +3972,19 @@ struct CursorTrail {
     }
 };
 
+// Keyboard stand-in for the Dreamcast D-pad: the four arrow keys set the same held bits the pad words carry, so the cursor moves cell by cell exactly as
+// it does for the pad (DcCursor). Without this a keyboard-only player could not move the cursor at all in the Dreamcast look (user playtest 2026-12-01).
+struct KeyCursor {
+    uint32_t held = 0;
+    static uint32_t bit(SDL_Keycode k) { return k == SDLK_UP ? 0x10u : k == SDLK_DOWN ? 0x20u : k == SDLK_LEFT ? 0x40u : k == SDLK_RIGHT ? 0x80u : 0u; }
+    // `enabled` false (the mouse is steering) leaves the keys free to place arrows at the pointer, as before.
+    void event(const SDL_Event& e, bool enabled) {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat && enabled) held |= bit(e.key.keysym.sym);
+        else if (e.type == SDL_KEYUP) held &= ~bit(e.key.keysym.sym);
+        else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) held = 0;
+    }
+};
+
 struct PadAim : DcCursor {
     float previousX, previousY;
     PadAim(float px = 0, float py = 0) : DcCursor{px, py}, previousX(px), previousY(py) {}
@@ -3959,16 +3996,21 @@ struct PadAim : DcCursor {
     }
 
     // Dreamcast 1ST_READ.BIN at 0x8c014220.
-    void tick(SDL_GameController* pad) {
+    // `pad` may be null (keyboard only); `keyHeld` carries the keyboard arrows as the same D-pad bits the pad words use (0x10 up, 0x20 down, 0x40 left, 0x80 right).
+    void tick(SDL_GameController* pad, uint32_t keyHeld = 0) {
         previousX = x;
         previousY = y;
-        uint32_t held = 0;
-        if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) held |= 0x80;
-        if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) held |= 0x40;
-        if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) held |= 0x20;
-        if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP)) held |= 0x10;
-        DcCursor::tick(held, SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX) >> 8,
-                             SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY) >> 8);
+        uint32_t held = keyHeld;
+        int stickX = 0, stickY = 0;
+        if (pad) {
+            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) held |= 0x80;
+            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_LEFT)) held |= 0x40;
+            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN)) held |= 0x20;
+            if (SDL_GameControllerGetButton(pad, SDL_CONTROLLER_BUTTON_DPAD_UP)) held |= 0x10;
+            stickX = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTX) >> 8;
+            stickY = SDL_GameControllerGetAxis(pad, SDL_CONTROLLER_AXIS_LEFTY) >> 8;
+        }
+        DcCursor::tick(held, stickX, stickY);
     }
 
     void draw(App& app, int player, int ticks, float alpha, FieldLayout field = {}) const {
@@ -4038,7 +4080,7 @@ struct PuzzleMode : Screen {
         if ((cur + 1) % 25 == 0 || cur + 1 >= (int)stages.list.size()) { back = true; return; }
         ++cur; reset(); if (basics) { tut.reset(-1); tutTicks = 0; tutPrevState = 0; }   // next lesson = step (lesson << 8); the lesson source on stage change is inferred, see roadmap
     }
-    PadAim padAim{97.5f, 67.5f};   // Flycast Normal Puzzle 01 and 02: the pad cursor starts on cell (6, 4), its pointer at the cell centre
+    PadAim padAim{97.5f, 67.5f}; KeyCursor kb;   // Flycast Normal Puzzle 01 and 02: the pad cursor starts on cell (6, 4), its pointer at the cell centre
     Stages stages; int cur = 0; Sim sim; std::vector<std::pair<float, float>> prev; bool running = false; int state = 0;   // 0 planning, 1 running, 2 clear, 3 miss
     int stock[4] = {0, 0, 0, 0}; int totalMice = 0; bool back = false; DragGesture drag; int curX = 6, curY = 4; SDL_GameController* pad = nullptr;
     bool putAt(int cx, int cy, int d) {
@@ -4049,14 +4091,14 @@ struct PuzzleMode : Screen {
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
     bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
-    bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
+    bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
     ccr::PuzzlePauseState pauseState;
     void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
     void reset() {
         cursorTrail = {}; staffRoll = rollNext = rollPlain = false;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
-        paused = false; pconf = false; pauseQuit = false; domePulse = 1.0f; pauseState.resume(); mousePose = 0;
+        paused = false; pconf = false; pauseQuit = false; domePulse = domePulsePrev = 1.0f; pauseState.resume(); mousePose = 0;
         for (auto& e : sim.ents) if (e.mouse) totalMice++;
         for (int d = 0; d < 4; d++) stock[d] = stages.list[cur].stock[d];
     }
@@ -4065,6 +4107,7 @@ struct PuzzleMode : Screen {
     int used(int d) const { int n = 0; for (auto& a : sim.arrows) if (a.live && a.dir == d) n++; return n; }
     ~PuzzleMode() override { if (pad) SDL_GameControllerClose(pad); if (gApp) gApp->stopSong(); }
     void event(App& a, const SDL_Event& e) override {
+        kb.event(e, !(mouseCursor && aim.inside));
         if (state == 2) {
             if (!resultReady()) return;
             if (staffRoll) { const bool accept = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) || (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)); if (accept) { staffRoll = false; rollNext = true; } return; }   // pressed mask 0x0e (A, B, Start) at 0x8c02c15e queues mode 17
@@ -4111,9 +4154,10 @@ struct PuzzleMode : Screen {
             }
             else if (k == SDLK_r) reset(); else if (k == SDLK_ESCAPE) back = true;
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); reset(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); reset(); }
-            else if (state == 0 && !paused && !e.key.repeat && aim.inside && arrowKey(k) >= 0) {
-                mouseCursor = true;
-                if (putAt(aim.cellX(), aim.cellY(), arrowKey(k))) a.playSfx(1);
+            else if (state == 0 && !paused && !e.key.repeat && arrowKey(k) >= 0) {
+                // Mouse steering: every arrow/WASD key places at the pointer, as before. Otherwise the arrow keys move the keyboard cursor (KeyCursor) and WASD place on its cell.
+                if (mouseCursor && aim.inside) { if (putAt(aim.cellX(), aim.cellY(), arrowKey(k))) a.playSfx(1); }
+                else if (k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) { mouseCursor = false; if (putAt(curX, curY, arrowKey(k))) a.playSfx(1); }
             } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && tutorialNextHit(a, e)) {}   // handleInput 0x13050: Input rect 12
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && hudButton(a, e)) {}   // HD 1.0 PuzzleGameScreen::handleInput: rect 3 Start (flag 1), rect 4 Cancel (flag 2)
@@ -4240,8 +4284,8 @@ struct PuzzleMode : Screen {
         if (pauseState.freeze) return;
         if (tut.enabled) { ++tutTicks; tut.process(tutTicks == 0x78, state == 1 && tutPrevState == 0); tutPrevState = state; if (tut.deleteArrows) { tut.deleteArrows = false; std::vector<std::pair<int, int>> at; for (auto& ar : sim.arrows) if (ar.live) at.push_back({ar.x, ar.y}); for (auto& c : at) sim.removeArrow(c.first, c.second); } }   // step 4 calls AR_DeleteArrowsPuzzle (0x3d03c); PuzzleStageControll 0x3c108 sets the tap flag when its counter passes 0x77 (the tap shortcut, flag 4, is not wired); RO_GoGoRocketPz 0x16f58 sets the skip flag at launch
         mousePose = (int)((a.globalTime - 1) & 7);   // the previous pass's clock: fits Flycast Puzzle 2390/2500 (RAM clock 1826/1936) and the launch frames
-        if (pad && state == 0) {
-            padAim.tick(pad);
+        if (state == 0) {
+            padAim.tick(pad, kb.held);
             if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) mouseCursor = false;
             curX = padAim.cellX();
             curY = padAim.cellY();
@@ -4288,6 +4332,7 @@ struct PuzzleMode : Screen {
             domePulse = std::max(1.0f, domePulse - 0.05f);   // rocket task 0x8c01c380: every pulse slot at 0x8c1af1e4+20 loses 0.05 per pass, floor 1; it runs after the mouse tasks in the pass (launch ages -9..-7 in local/star-trace/lau match only in this order)
             puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { a.playSfx(cue); });
         };
+        domePulsePrev = domePulse;   // the draw interpolates the pulse between ticks like the entities, so it does not step on displays faster than 60 Hz
         tickPuzzleSimulation();
         if (dash) tickPuzzleSimulation();   // Dash: PuzzleLoop runs SmpColLoopInit/SmpTskExeServer/SmpColAnalyze twice per frame
         int alive = 0; for (auto& e : sim.ents) if (e.mouse && e.alive && !e.done) alive++;
@@ -4416,7 +4461,7 @@ struct PuzzleMode : Screen {
         if (hasBoardTasks) a.mousePoseOverride = mousePose;
         if (hasBoardTasks) a.drawFieldObjects(sim, prev, running ? alpha : 1.0f, nullptr, pf(a), dreamcastPuzzleControls(a), 0,
                                             state == 2 || prelaunch ? &launchLids : nullptr,
-                                            state == 2 ? clearFrames * (dash ? 2 : 1) : -1, nullptr, state == 2 || prelaunch ? 1.0f : domePulse);   // after the clear the launch tasks (0x8c01b8a0 / 0x8c01b9a0) draw the domes without the pulse (launch ages 1-3 lose 0.4-1.3 with it)
+                                            state == 2 ? clearFrames * (dash ? 2 : 1) : -1, nullptr, state == 2 || prelaunch ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (running ? alpha : 1.0f));   // after the clear the launch tasks (0x8c01b8a0 / 0x8c01b9a0) draw the domes without the pulse (launch ages 1-3 lose 0.4-1.3 with it)
         a.mousePoseOverride = -1;
         drawFailureFocus(a, true);   // inside the depth scene: the ring (height 8) hides the lower part of a dome and the dome's top shows through it (Flycast Normal 08 frame 2440, local/hole)
         if (fieldDepth) a.models3d.endDepthScene();
@@ -4460,9 +4505,11 @@ struct PuzzleMode : Screen {
             // The real Puzzle screen (Flycast frame 2390, docs/dreamcast_models.md) draws the bottom panel as two 256 x 96 quads of one texture at x 130 and 386, y 372 on a 640 x 480 screen; this view is 1.6 times that.
             if (a.dcPuzzlePanel.tex) {
                 const SDL_Rect src0{0, 0, 256, 96}, src1{0, 96, 256, 96};
-                const SDL_Rect dst0{208, 595, 410, 154}, dst1{618, 595, 410, 154};
-                SDL_RenderCopy(a.ren, a.dcPuzzlePanel.tex, &src0, &dst0);
-                SDL_RenderCopy(a.ren, a.dcPuzzlePanel.tex, &src1, &dst1);
+                // The two halves meet at logical x = 618, which is not a whole output pixel at most window sizes; with integer rects the software renderer
+                // left a one-pixel gap there (tools/seam_check.py, user report of seams 2026-12-01). The left half runs one logical pixel under the right half.
+                const SDL_FRect dst0{208.0f, 595.0f, 411.0f, 154.0f}, dst1{618.0f, 595.0f, 410.0f, 154.0f};
+                SDL_RenderCopyF(a.ren, a.dcPuzzlePanel.tex, &src0, &dst0);
+                SDL_RenderCopyF(a.ren, a.dcPuzzlePanel.tex, &src1, &dst1);
                 dcPanelDrawn = true;
             }
         } else {
@@ -4556,7 +4603,7 @@ struct ChallengeMode : Screen {
     std::vector<std::pair<float, float>> prev;
     SDL_GameController* controller = nullptr;
     std::function<void(int)> sfx;
-    PadAim padAim{5.5f * kCell, 3.5f * kCell};
+    PadAim padAim{5.5f * kCell, 3.5f * kCell}; KeyCursor kb;
 
     ~ChallengeMode() override {
         if (controller) SDL_GameControllerClose(controller);
@@ -4702,6 +4749,7 @@ struct ChallengeMode : Screen {
             }
             return;
         }
+        kb.event(e, !(mouseCursor && aim.inside));
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN) { aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a)); mouseCursor = true; }
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             if (phase() == ChallengeGame::Intro) skipIntro(a);                                 // flag 1: a tap skips the intro
@@ -4718,7 +4766,15 @@ struct ChallengeMode : Screen {
             if (phase() == ChallengeGame::Intro && (k == SDLK_RETURN || k == SDLK_SPACE)) skipIntro(a);
             else if (phase() == ChallengeGame::Failure && (k == SDLK_RETURN || k == SDLK_r)) { begin(cur); a.playSfx(2); }
             else if (phase() == ChallengeGame::Result && (k == SDLK_RETURN || k == SDLK_SPACE)) nextStageRequested = true;
-            else if (arrowKey(k) >= 0) { if (!a.headless) aim.update(a, 0, 0, pf(a)); place(a, arrowKey(k)); }
+            else if (arrowKey(k) >= 0) {
+                if (!a.headless) aim.update(a, 0, 0, pf(a));
+                if (mouseCursor && aim.inside) place(a, arrowKey(k));   // mouse steering: every key places at the pointer, as before
+                else if ((k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) && phase() == ChallengeGame::Play) {   // keyboard cursor: arrows move it (KeyCursor), WASD place on its cell
+                    mouseCursor = false;
+                    aim.x = padAim.logicalX(1.0f, pf(a)); aim.y = padAim.logicalY(1.0f, pf(a)); aim.field = pf(a); aim.inside = true;
+                    place(a, arrowKey(k));
+                }
+            }
         }
     }
     void tick(App& a) override {
@@ -4736,7 +4792,7 @@ struct ChallengeMode : Screen {
         if (paused) return;
         if (!challengeMusicStarted_ && ++musicTicks_ >= 120) challengeMusicStarted_ = true;
         ++cticks;
-        if (controller && phase() == ChallengeGame::Play) padAim.tick(controller);
+        if (phase() == ChallengeGame::Play) { padAim.tick(controller, kb.held); if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) mouseCursor = false; }
         Sim& sm = simRef();
         prev.resize(sm.ents.size());
         for (size_t i = 0; i < sm.ents.size(); i++) prev[i] = {sm.ents[i].x, sm.ents[i].z};
@@ -5440,7 +5496,7 @@ struct StageSelectMode : Screen {
 struct BattleMode : Screen {
     MouseAim aim;
     bool mouseCursor = false;
-    PadAim padAim[4]{{37.5f, 37.5f}, {142.5f, 37.5f}, {37.5f, 97.5f}, {142.5f, 97.5f}};
+    PadAim padAim[4]{{37.5f, 37.5f}, {142.5f, 37.5f}, {37.5f, 97.5f}, {142.5f, 97.5f}}; KeyCursor kb;
     std::array<CursorTrail, 4> cursorTrails;
     std::array<SDL_FPoint, 4> playerTagStart;
     FieldLayout field;
@@ -5506,9 +5562,10 @@ struct BattleMode : Screen {
     bool keyPlayer(const SDL_KeyboardEvent& key) {
         const int direction = arrowKey(key.keysym.sym);
         if (lv[0] >= 0 || direction < 0) return false;
-        if (!paused && !key.repeat && aim.inside) {
-            mouseCursor = true;
-            place(0, aim.cellX(), aim.cellY(), direction);
+        if (!paused && !key.repeat) {
+            // Mouse steering: every arrow/WASD key places at the pointer, as before. Otherwise the arrow keys move player 1's cursor (KeyCursor) and WASD place on its cell.
+            if (mouseCursor && aim.inside) place(0, aim.cellX(), aim.cellY(), direction);
+            else if (key.keysym.sym == SDLK_w || key.keysym.sym == SDLK_a || key.keysym.sym == SDLK_s || key.keysym.sym == SDLK_d) { mouseCursor = false; place(0, curX[0], curY[0], direction); }
         }
         return true;
     }
@@ -5609,6 +5666,7 @@ struct BattleMode : Screen {
         return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
     }
     void event(App& a, const SDL_Event& e) override {
+        kb.event(e, !(mouseCursor && aim.inside));
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                           e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, field);
@@ -5703,9 +5761,9 @@ struct BattleMode : Screen {
         if (mode == 2 && dcBattleSamplesPad(dcProjection, padIntroTick, intro >= 120,
                                              game.activeTaskMask(), game.rollPending())) {
             for (int p = 0; p < 4; ++p) {
-                if (!pads[p] || lv[p] >= 0) continue;
+                if (lv[p] >= 0 || (!pads[p] && p != 0)) continue;   // player 1 can also steer with the keyboard arrows
                 auto& pointer = padAim[p];
-                pointer.tick(pads[p]);
+                pointer.tick(pads[p], p == 0 ? kb.held : 0);
                 if (p == 0 && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) mouseCursor = false;
                 curX[p] = pointer.cellX();
                 curY[p] = pointer.cellY();

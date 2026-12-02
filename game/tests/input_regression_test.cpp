@@ -943,6 +943,28 @@ int main(int argc, char** argv) {
         PuzzleMode puzzle;
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {   // keyboard-only play in the Dreamcast-style cursor model (user playtest 2026-12-01: arrow keys did nothing without the mouse)
+            PuzzleMode keys;
+            check(keys.load(app.root, 0), "keyboard Puzzle load");
+            keys.mouseCursor = false; keys.aim.inside = false;
+            const int startCell = keys.padAim.cellX();
+            SDL_Event key{}; key.type = SDL_KEYDOWN; key.key.keysym.sym = SDLK_RIGHT; keys.event(app, key);
+            for (int i = 0; i < 40; ++i) keys.tick(app);
+            check(keys.padAim.cellX() > startCell, "held Right arrow moves the keyboard cursor");
+            key.type = SDL_KEYUP; keys.event(app, key);
+            for (int i = 0; i < 40; ++i) keys.tick(app);
+            const int stopped = keys.padAim.cellX();
+            for (int i = 0; i < 40; ++i) keys.tick(app);
+            check(keys.padAim.cellX() == stopped, "released arrow stops the keyboard cursor");
+            const size_t before = keys.sim.arrows.size();
+            for (SDL_Keycode place : {SDLK_w, SDLK_a, SDLK_s, SDLK_d}) {
+                SDL_Event wasd{}; wasd.type = SDL_KEYDOWN; wasd.key.keysym.sym = place; keys.event(app, wasd);
+                if (keys.sim.arrows.size() > before) break;
+            }
+            bool onCursorCell = false;
+            for (const auto& arrow : keys.sim.arrows) if (arrow.live && arrow.x == keys.padAim.cellX() && arrow.y == keys.padAim.cellY()) onCursorCell = true;
+            check(onCursorCell, "WASD places an arrow on the keyboard cursor's cell without the mouse");
+        }
         {
             PuzzleMode catHolePuzzle;
             check(catHolePuzzle.load(app.root, 0), "Puzzle cat-hole failure stage load");
