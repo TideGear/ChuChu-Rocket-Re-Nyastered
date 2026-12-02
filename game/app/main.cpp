@@ -4101,6 +4101,7 @@ struct PuzzleMode : Screen {
         if (dcIntroActive()) return false;   // Flycast: an X press at frame 2440 during the intro leaves the arrow count at 0, also after the intro ends
         if (tut.enabled && ((tut.mask & 4) || tutIntro())) return false;   // handleInput: no arrow input while step flag 4 is set
         sim.removeArrow(cx, cy); bool ok = false; if (d >= 0 && used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
+        else if (d >= 0 && gApp) gApp->playSfx(19);   // 0x8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13; Flycast Hard 05 B/Y/A (no stock) sound at the same frame as an X placement
         if (tut.enabled) { tut.f74 = true; if (ok && tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }   // AR_PutArrowPzSp (line 15717): a placed arrow in a wait-for-arrow step starts the next step
         return ok; }   // AR_PutArrowPzSp: an arrow already there is deleted first; a direction without stock places nothing
     // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
