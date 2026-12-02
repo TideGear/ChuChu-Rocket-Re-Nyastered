@@ -5238,8 +5238,8 @@ struct ChallengeSelectMode : Screen {
         clock(a, progress.best[selected], 309);
         clock(a, total, 357);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
-        const SDL_Rect aperture{364, 244, 252, 187};
-        SDL_RenderFillRect(a.ren, &aperture);
+        const SDL_Rect aperture{364, 243, 252, 189};   // rows 243..431 are black in the Flycast frame and the walls stop there
+        SDL_RenderFillRect(a.ren, &aperture); SDL_RenderSetClipRect(a.ren, &aperture);
         const Stage& stage = stages.list[selected].st;
         a.board(stage, 1, 1, preview);
         const Model3D* lids[] = {a.models3d.find("lid1"), a.models3d.find("lid2"),
@@ -5253,6 +5253,7 @@ struct ChallengeSelectMode : Screen {
             a.models3d.drawDcRocketDome(a.ren, *lids[tile - 1], {preview.x(col + 0.5f), preview.y(row + 0.5f)},
                                        preview.camera, preview.cell / 15.0f, 1.0f, preview.cameraDistance, other);
         }
+        SDL_RenderSetClipRect(a.ren, nullptr);
     }
 };
 
@@ -5460,14 +5461,15 @@ struct StageSelectMode : Screen {
                     const SDL_Rect dot{375 + (int)i * 12 + bit * 2, 183 + row * 2, 2, 2}; SDL_RenderFillRect(a.ren, &dot);
                 }
         }
-        const SDL_Rect aperture{364, 244, 252, 187};
-        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture);
+        const SDL_Rect aperture{364, 243, 252, 189};   // rows 243..431 are black in the Flycast frame and the walls stop there
+        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture); SDL_RenderSetClipRect(a.ren, &aperture);
         const auto& field = ChallengeSelectMode::preview; const Stage& stage = stages.list[cur].st;
         a.board(stage, 2, 2, field);   // the Dreamcast select preview keeps the tan and pink floor for every group (flyhost Hard select, 2026-11-24)
         if (const Model3D* lid = a.models3d.find("lid1"))
             for (int r = 0; r < kRows; ++r) for (int c = 0; c < kCols; ++c)
                 if (stage.tiles[r * kCols + c] == T_Rocket)
                     a.models3d.drawDcPuzzlePreviewDome(a.ren, *lid, {field.x(c + 0.5f), field.y(r + 0.5f)}, field.camera, field.cell / 15.0f, field.cameraDistance);
+        SDL_RenderSetClipRect(a.ren, nullptr);
     }
     int music() override { return dc() ? 5 : orig() ? (phase == 0x20 ? -1 : 5) : 0; }
     std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
