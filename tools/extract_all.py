@@ -223,7 +223,7 @@ def publish_dc_asset_version(assets, entry):
     version = Path(assets, 'ret_all', 'dc_assets_version.txt')
     version.parent.mkdir(parents=True, exist_ok=True)
     temporary = version.with_suffix('.tmp')
-    temporary.write_text('15', encoding='ascii')   # 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
+    temporary.write_text('16', encoding='ascii')   # 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
     os.replace(temporary, version)
     return True
 

@@ -479,7 +479,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 15;   // tools/extract_all.py writes dc_assets_version.txt; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 16;   // tools/extract_all.py writes dc_assets_version.txt; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -4489,10 +4489,10 @@ struct PuzzleMode : Screen {
         }
         SDL_RenderSetViewport(a.ren, nullptr);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
-        if (dcLeft) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; SDL_RenderCopyF(a.ren, a.dcPuzzleStage.tex, nullptr, &dst); int n = cur % 25 + 1;
+        if (dcLeft) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = cur % 25 + 1;
             if (a.dcPuzzleDigits.tex) {   // real draw list: 51 x 51 quads at x 38.2 and 68.2, y 375.2 of 640 x 480 (the glyphs are PUZZLECLEAR_new0..9)
-                const SDL_Rect src0{(n / 10) * 64, 0, 64, 64}, src1{(n % 10) * 64, 0, 64, 64}; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
-                SDL_RenderCopyF(a.ren, a.dcPuzzleDigits.tex, &src0, &dst0f); SDL_RenderCopyF(a.ren, a.dcPuzzleDigits.tex, &src1, &dst1f);
+                const float g = 64.0f * 255.0f / 256.0f, x0 = (n / 10) * 64.0f, x1 = (n % 10) * 64.0f; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
+                a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x0, 0.0f, x0 + g, g, dst0f); a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x1, 0.0f, x1 + g, g, dst1f);
             } else { a.blit(a.hdStageNum, n / 10, 102.0f, 641.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 150.0f, 641.0f, 1.3f); } }
         else
         { int n = cur % 25 + 1; a.blit(a.hdPhud, 1, 90.0f, 520.0f, 1.3f); a.blit(a.hdStageNum, n / 10, 70.0f, 584.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 120.0f, 584.0f, 1.3f); }   // renderPuzzleHudiPad: "stage" label (0x5c frame 1) at (90, 520) and the number (image 0x84, (stage mod 25) + 1, tens at (70, 584), ones at (120, 584)), all at scale 1.3; the stage-name frame and text are not drawn yet
@@ -4516,16 +4516,16 @@ struct PuzzleMode : Screen {
             const SDL_FRect startQuad{8.0f, 51.2f, 204.8f, 204.8f};
             // Older exports alpha-cropped Cancel to 126 x 73; keep the original 1.6x texel scale instead of stretching it square.
             const SDL_FRect cancelQuad{8.0f, 256.0f, a.dcPuzzleCancel.w * 1.6f, a.dcPuzzleCancel.h * 1.6f};
-            SDL_RenderCopyF(a.ren, a.dcPuzzleStart.tex, nullptr, &startQuad);
-            SDL_RenderCopyF(a.ren, a.dcPuzzleCancel.tex, nullptr, &cancelQuad);
+            a.copyTexels(a.dcPuzzleStart.tex, a.dcPuzzleStart.w, a.dcPuzzleStart.h, 0.0f, 0.0f, a.dcPuzzleStart.w * 255.0f / 256.0f, a.dcPuzzleStart.h * 255.0f / 256.0f, startQuad);
+            a.copyTexels(a.dcPuzzleCancel.tex, a.dcPuzzleCancel.w, a.dcPuzzleCancel.h, 0.0f, 0.0f, a.dcPuzzleCancel.w * 255.0f / 256.0f, a.dcPuzzleCancel.h * 255.0f / 256.0f, cancelQuad);
             // The real Puzzle screen (Flycast frame 2390, docs/dreamcast_models.md) draws the bottom panel as two 256 x 96 quads of one texture at x 130 and 386, y 372 on a 640 x 480 screen; this view is 1.6 times that.
             if (a.dcPuzzlePanel.tex) {
-                const SDL_Rect src0{0, 0, 256, 96}, src1{0, 96, 256, 96};
+                
                 // The two halves meet at logical x = 618, which is not a whole output pixel at most window sizes; with integer rects the software renderer
                 // left a one-pixel gap there (tools/seam_check.py, user report of seams 2026-12-01). The left half runs one logical pixel under the right half.
                 const SDL_FRect dst0{208.0f, 595.0f, 411.0f, 154.0f}, dst1{618.0f, 595.0f, 410.0f, 154.0f};
-                SDL_RenderCopyF(a.ren, a.dcPuzzlePanel.tex, &src0, &dst0);
-                SDL_RenderCopyF(a.ren, a.dcPuzzlePanel.tex, &src1, &dst1);
+                a.copyTexels(a.dcPuzzlePanel.tex, a.dcPuzzlePanel.w, a.dcPuzzlePanel.h, 0.0f, 0.0f, 255.0f, 95.0f, dst0);
+                a.copyTexels(a.dcPuzzlePanel.tex, a.dcPuzzlePanel.w, a.dcPuzzlePanel.h, 0.0f, 96.0f, 255.0f, 191.0f, dst1);
                 dcPanelDrawn = true;
             }
         } else {

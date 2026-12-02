@@ -523,10 +523,7 @@ def main(prs_png, out, png=None):
         # The bottom panel is two 256 x 96 quads of one texture (rows 0-95 and 96-191), so it keeps its full size.
         # The R/L Trigger panels are full 128 x 128 quads at (5, 32) and (5, 160) of 640 x 480 (Flycast frame 2390), so they keep their whole texture too.
         if name not in ('dc_puzzle_panel', 'dc_puzzle_stage', 'dc_puzzle_start', 'dc_puzzle_cancel'): im = im.crop(im.getbbox())
-        if name in ('dc_puzzle_start', 'dc_puzzle_cancel', 'dc_puzzle_stage'): im = uv_span(im)
-        elif name == 'dc_puzzle_panel':   # two 256 x 96 quads of rows 0-95 and 96-191, V 0..95/256 and 96/256..191/256
-            for top in (0, 96):
-                im.paste(uv_span(im.crop((0, top, 256, top + 96)), 255 / 256, 95 / 96), (0, top))
+        # Kept raw: the game samples these over UV 0..255/256 (panel halves 95/96 rows) itself with App::copyTexels, like the PowerVR, instead of a baked resample.
         w, h = im.size
         with open(os.path.join(out, name + '.tex.bin'), 'wb') as f: f.write(struct.pack('<2I', w, h)); f.write(im.tobytes())
         with open(os.path.join(out, name + '.frames.bin'), 'wb') as f: f.write(struct.pack('<I', 1)); f.write(struct.pack('<9f', 0, 0, 1, 1, 0, 0, 0, 0, 0))
@@ -537,7 +534,7 @@ def main(prs_png, out, png=None):
         atlas = Image.new('RGBA', (640, 64))
         for i, d in enumerate(digits):
             g = Image.open(d).convert('RGBA').transpose(Image.Transpose.ROTATE_270).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
-            atlas.paste(uv_span(g), (i * 64, 0))
+            atlas.paste(g, (i * 64, 0))
         with open(os.path.join(out, 'dc_puzzle_digits.tex.bin'), 'wb') as f: f.write(struct.pack('<2I', 640, 64)); f.write(atlas.tobytes())
         with open(os.path.join(out, 'dc_puzzle_digits.frames.bin'), 'wb') as f: f.write(struct.pack('<I', 1)); f.write(struct.pack('<9f', 0, 0, 1, 1, 0, 0, 0, 0, 0))
         print('dc_puzzle_digits 640x64')
