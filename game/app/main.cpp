@@ -4270,8 +4270,15 @@ struct PuzzleMode : Screen {
     }
     int cticks = 0, skyPasses = 66;   // skyPasses: sky task passes since the stage load (66 before tick 0, see the draw)
     int mousePose = 0;   // 0x8c019b0c stores global clock (0x8c1ae8d8) & 7 on each unpaused task pass; the Puzzle RAM dumps show the clock is not reset at stage start (2390: 1826, 2500: 1936)
+    // Dreamcast pause overlay timing, from Flycast (local/pause-entry-20261201, Start held in the placing phase): the paused byte 0x8c1af155 sets on the first pass after
+    // the press, the pause-menu state 0x8c01a308 starts one pass later with its counter at 0x8c1af168 stepping 2 per pass (2, 4, 6, ...), and the overlay first shows when
+    // that counter reaches 6, so no overlay is drawn on the first three passes after the press. dcPauseAge counts the passes since the press.
+    int dcPauseAge = 0;
+    static constexpr int kDcPauseOverlayAge = 4;
+    bool dcPauseOverlayVisible() const { return paused && dcPauseAge >= kDcPauseOverlayAge; }
     void tick(App& a) override {
         a.stars.tick(false);
+        if (paused) ++dcPauseAge; else dcPauseAge = 0;
         if (paused && pauseState.freeze) return;
         cticks++;
         skyPasses += (running && dash) ? 2 : 1;   // the task server runs twice per frame under Dash, so the sky task (0x8c01f272) does too
@@ -4574,7 +4581,7 @@ struct PuzzleMode : Screen {
         drawClearResult(a);
         drawFailureFocus(a);
         if (paused && dreamcastPuzzleControls(a) && a.dcPause.tex) {   // Flycast Puzzle pause frame (docs/dreamcast_models.md)
-            a.drawDcPause(0.0f, -1.0f, pauseQuit);
+            if (dcPauseOverlayVisible()) a.drawDcPause(0.0f, -1.0f, pauseQuit);
             return;
         }
         if (tut.enabled && tut.text >= 0 && !tutIntro()) drawTutorialDialog(a);

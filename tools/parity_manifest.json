@@ -2941,6 +2941,222 @@
         ]
       },
       "note": "Original live 84-mouse flock, cat age 2115; tasks born at 1950..2041. Individual mouse boxes project the executable meshes at each live task pose/position, clipped to the viewport (1-pixel border)."
+    },
+    {
+      "name": "puzzle_pause_entry_8",
+      "ref": "local/pause-entry-20261201/n__00008.bmp",
+      "args": [
+        "puzzle",
+        "0"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_KEYS": "p",
+        "CCR_KEY_TICK": "205",
+        "CCR_TICKS": "209",
+        "CCR_GLOBAL_TIME": "1631"
+      },
+      "note": "Pause entry from the unpaused placing state local/dc_ref/pz/p_02390.state (flyhost, Start@5-7, local/pause-entry-20261201): shot 8 = port tick 209 with the press at tick 205 (scene tick = Flycast frame - 2190 as in puzzle01_play); overlay first shows at shot 8 (RAM pause byte at 6, menu state 0x8c01a308 from 7, counter 0x1af168 = 6 at RAM 9)",
+      "elements": {
+        "paused_title": [
+          210,
+          145,
+          432,
+          192
+        ],
+        "resume_button": [
+          137,
+          200,
+          258,
+          243
+        ],
+        "quit_button": [
+          383,
+          200,
+          507,
+          243
+        ],
+        "cat_ring_centre": [
+          285,
+          195,
+          355,
+          280
+        ],
+        "r_trigger_panel": [
+          5,
+          32,
+          133,
+          160
+        ],
+        "mice_left_group": [
+          136,
+          60,
+          330,
+          140
+        ]
+      }
+    },
+    {
+      "name": "puzzle_pause_entry_9",
+      "ref": "local/pause-entry-20261201/n__00009.bmp",
+      "args": [
+        "puzzle",
+        "0"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_KEYS": "p",
+        "CCR_KEY_TICK": "205",
+        "CCR_TICKS": "210",
+        "CCR_GLOBAL_TIME": "1631"
+      },
+      "note": "Pause entry from the unpaused placing state local/dc_ref/pz/p_02390.state (flyhost, Start@5-7, local/pause-entry-20261201): shot 9 = port tick 210 with the press at tick 205 (scene tick = Flycast frame - 2190 as in puzzle01_play); overlay first shows at shot 8 (RAM pause byte at 6, menu state 0x8c01a308 from 7, counter 0x1af168 = 6 at RAM 9)",
+      "elements": {
+        "paused_title": [
+          210,
+          145,
+          432,
+          192
+        ],
+        "resume_button": [
+          137,
+          200,
+          258,
+          243
+        ],
+        "quit_button": [
+          383,
+          200,
+          507,
+          243
+        ],
+        "cat_ring_centre": [
+          285,
+          195,
+          355,
+          280
+        ],
+        "r_trigger_panel": [
+          5,
+          32,
+          133,
+          160
+        ],
+        "mice_left_group": [
+          136,
+          60,
+          330,
+          140
+        ]
+      }
+    },
+    {
+      "name": "puzzle_pause_entry_14",
+      "ref": "local/pause-entry-20261201/n__00014.bmp",
+      "args": [
+        "puzzle",
+        "0"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_KEYS": "p",
+        "CCR_KEY_TICK": "205",
+        "CCR_TICKS": "215",
+        "CCR_GLOBAL_TIME": "1631"
+      },
+      "note": "Pause entry from the unpaused placing state local/dc_ref/pz/p_02390.state (flyhost, Start@5-7, local/pause-entry-20261201): shot 14 = port tick 215 with the press at tick 205 (scene tick = Flycast frame - 2190 as in puzzle01_play); overlay first shows at shot 8 (RAM pause byte at 6, menu state 0x8c01a308 from 7, counter 0x1af168 = 6 at RAM 9)",
+      "elements": {
+        "paused_title": [
+          210,
+          145,
+          432,
+          192
+        ],
+        "resume_button": [
+          137,
+          200,
+          258,
+          243
+        ],
+        "quit_button": [
+          383,
+          200,
+          507,
+          243
+        ],
+        "cat_ring_centre": [
+          285,
+          195,
+          355,
+          280
+        ],
+        "r_trigger_panel": [
+          5,
+          32,
+          133,
+          160
+        ],
+        "mice_left_group": [
+          136,
+          60,
+          330,
+          140
+        ]
+      }
+    },
+    {
+      "name": "puzzle_pause_entry_34",
+      "ref": "local/pause-entry-20261201/n__00034.bmp",
+      "args": [
+        "puzzle",
+        "0"
+      ],
+      "env": {
+        "CCR_MODELS": "1",
+        "CCR_KEYS": "p",
+        "CCR_KEY_TICK": "205",
+        "CCR_TICKS": "235",
+        "CCR_GLOBAL_TIME": "1631"
+      },
+      "note": "Pause entry from the unpaused placing state local/dc_ref/pz/p_02390.state (flyhost, Start@5-7, local/pause-entry-20261201): shot 34 = port tick 235 with the press at tick 205 (scene tick = Flycast frame - 2190 as in puzzle01_play); overlay first shows at shot 8 (RAM pause byte at 6, menu state 0x8c01a308 from 7, counter 0x1af168 = 6 at RAM 9)",
+      "elements": {
+        "paused_title": [
+          210,
+          145,
+          432,
+          192
+        ],
+        "resume_button": [
+          137,
+          200,
+          258,
+          243
+        ],
+        "quit_button": [
+          383,
+          200,
+          507,
+          243
+        ],
+        "cat_ring_centre": [
+          285,
+          195,
+          355,
+          280
+        ],
+        "r_trigger_panel": [
+          5,
+          32,
+          133,
+          160
+        ],
+        "mice_left_group": [
+          136,
+          60,
+          330,
+          140
+        ]
+      }
     }
   ]
 }

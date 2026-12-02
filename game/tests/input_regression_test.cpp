@@ -962,6 +962,23 @@ int main(int argc, char** argv) {
             check(checked > 1000 && worst <= 0x4800, "drawn mouse facing stays within a right angle of the simulation heading on all 25 Challenge stages");
             printf("Challenge facing: %ld mouse-ticks checked, worst offset %d of 65536\n", checked, worst);
         }
+        {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press
+            const bool oldLook = app.dcLook; SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
+            app.dcLook = true; if (!app.dcPuzzleStart.tex) app.dcPuzzleStart.tex = reinterpret_cast<SDL_Texture*>(1); if (!app.dcPuzzleCancel.tex) app.dcPuzzleCancel.tex = reinterpret_cast<SDL_Texture*>(1);
+            PuzzleMode pause; check(pause.load(app.root, 0), "pause timing Puzzle load");
+            check(pause.dreamcastPuzzleControls(app), "Dreamcast Puzzle controls active for the pause timing test");
+            {
+                for (int i = 0; i < 40; ++i) pause.tick(app);
+                SDL_Event press{}; press.type = SDL_KEYDOWN; press.key.keysym.sym = SDLK_p; pause.event(app, press);
+                bool hidden = true;
+                for (int pass = 1; pass <= 3; ++pass) { pause.tick(app); hidden = hidden && pause.paused && !pause.dcPauseOverlayVisible(); }
+                pause.tick(app);
+                check(hidden && pause.dcPauseOverlayVisible(), "Dreamcast pause overlay first shows on the fourth pass after the press (Flycast shot 8)");
+                SDL_Event resume{}; resume.type = SDL_KEYDOWN; resume.key.keysym.sym = SDLK_RETURN; pause.event(app, resume); pause.tick(app);
+                check(!pause.paused && !pause.dcPauseOverlayVisible(), "the pause overlay leaves on the next pass after Resume (Flycast shot 31)");
+            }
+            app.dcLook = oldLook; app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel;
+        }
         {   // adaptive 3D raster scale: backs off on big outputs only while drawing runs over budget, and returns when there is room
             ModelPack big; big.lastOutputScale = 2.0f; double smoothed = 5.0;
             for (int i = 0; i < 80; ++i) adaptRasterScale(big, smoothed, 30.0, false);
