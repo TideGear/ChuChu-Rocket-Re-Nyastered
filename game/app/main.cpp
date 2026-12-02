@@ -565,7 +565,7 @@ struct App {
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
         // pixel outward, the same clamp the original gets from one texture per sprite. Frame rectangles keep their size, so drawing and 640x480 output are unchanged.
-        if (n > 1 && base.find("/dc_") != std::string::npos && !getenv("CCR_NO_ATLAS_PAD")) {
+        if (n > 1 && !getenv("CCR_NO_ATLAS_PAD") && base.find("hd_ss_arrows") == std::string::npos && base.find("hd_ss_panel") == std::string::npos && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {   // hd_ss_arrows and hd_ss_panel are drawn with source sizes that read past their frames: padding moves their pixels
             const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0, atlasH = 0; std::vector<SDL_Point> cells;
             for (const SDL_Rect& r : s.fr) {
                 if (r.w <= 0 || r.h <= 0 || r.w + 2 > atlasW) { cells.clear(); break; }
