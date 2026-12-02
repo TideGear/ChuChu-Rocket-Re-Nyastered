@@ -4887,6 +4887,7 @@ struct ChallengeMode : Screen {
                 a.stepAngles(game.sim, true);
             }
         }
+        if (before != ChallengeGame::Failure) a.stepAngles(sm, sm.now == beforeSimNow);   // the entity tasks' turn and cat walk phase advance once per simulation pass (Battle's verified rule, line ~5887); Challenge never called it, so the cat stayed in its first pose
         mousePose = dcMousePoseClock(sm.now != beforeSimNow, a.globalTime, mousePose);
         if (before == ChallengeGame::Intro && phase() == ChallengeGame::Countdown) playCue(a, 16);
         if (before == ChallengeGame::Play && !battleClock) {
