@@ -187,7 +187,7 @@ public:
         if (launchAge >= 0) emit(launchBase, 0, 0, 1, true, false, -1);
         if (launchAge >= 0 && launchAge <= 200) {
             emit(launchedBody, (float)launchAge, launchAge * 0x200, 178.0f / 255.0f, false, false, -1);
-            if (partnerBody) { static const int pAge = getenv("CCR_PARTNER_AGE") ? atoi(getenv("CCR_PARTNER_AGE")) : 0; static const int pYaw = getenv("CCR_PARTNER_YAW") ? atoi(getenv("CCR_PARTNER_YAW")) : 0; emit(partnerBody, (float)(launchAge + pAge), (launchAge + pAge) * 0x200 + pYaw, 178.0f / 255.0f, false, false, -1); }   // Challenge's dome is two rocket tasks (two lid colours); each runs creator 0x8c01c26e, so a second launch body of the partner colour rises with the first (Flycast Challenge A1 clear: two body textures, 105 and 111 vertices, in the launch frames)
+            if (partnerBody) emit(partnerBody, (float)launchAge, launchAge * 0x200, 178.0f / 255.0f, false, false, -1);   // Challenge's dome is two rocket tasks (two lid colours); each runs creator 0x8c01c26e, so a second launch body of the partner colour rises with the first (Flycast Challenge A1 clear: two body textures, 105 and 111 vertices, in the launch frames)
             // 0x8c01b7e4: TranslateY(-7), 16-frame vertex morph. Real
             // packet TSP 0x3891a4db uses ONE / DST_ALPHA (additive on the opaque scene).
             emit(flame, launchAge - 7.0f, launchAge * 0x200, 1.0f, false, true, launchAge & 15);
