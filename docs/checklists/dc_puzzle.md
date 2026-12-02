@@ -35,7 +35,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | T8c02b73a | task | 0x8c02b73a Puzzle screen task (HUD texture lists) | partial | HUD ported; contents unchecked |
 | T8c02c4e0 | task | 0x8c02c4e0 failure focus ring | partial | ported 2026-11-25; crops open |
 | T8c02ccc0 | task | 0x8c02ccc0 Save Completed banner | partial | notice element passes; surrounding result elements open |
-| T8c01ac72 | task | 0x8c01ac72 pause overlay task (draw 0x8c01ac88) | partial | identified 2026-12-01 from the code: created by 0x8c01acec <- 0x8c01a7c0 <- 0x8c01a300 <- pause controller 0x8c01a174 (also Battle congratulations 0x8c028360); the port draws the pause overlay, its entry and exit animation is open |
+| T8c01ac72 | task | 0x8c01ac72 15-pass sprite effect (update 0x8c01ac72 counts +44 to 15 then deletes; draw 0x8c01ac88 calls the sprite routine 0x8c0e4268) | open | created by 0x8c01acec from 0x8c01a7c0, whose only static callers are Battle congratulations code (0x8c028360, 0x8c0286b0, 0x8c058ff2, 0x8c059350); probably not Puzzle, unconfirmed. Corrects an earlier wrong reading as the pause overlay (a caller search through an incomplete function list) |
 | T8c01c140 | task | 0x8c01c140 task created 4 times by 0x8c01c77e (shares draw 0x8c01b97a with the launch lid) | open | creator has no static caller (reached through a table); trigger and mode unknown |
 | T8c01c258 | task | 0x8c01c258 task created 4 times by 0x8c01c77e (draw 0x8c01b97a) | open | same creator as 0x8c01c140; trigger and mode unknown |
 | T8c01d280 | task | 0x8c01d280 task created by 0x8c01d3a0 (draw 0x8c01d340) | open | creator has no static caller; cues 10-12 sit in this family; trigger unknown |
