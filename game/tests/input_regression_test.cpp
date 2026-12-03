@@ -1068,6 +1068,35 @@ int main(int argc, char** argv) {
                 check(reloaded && !live(2, 3) && !live(4, 5) && app.voices.size() == 2 &&
                       app.voices[0].d == &app.sfx[3] && app.voices[1].d == &app.sfx[3],
                       "controller removal clears L-trigger latch for the replacement pad");
+                {
+                    const auto oldRunCue = app.sfx[2], oldDashCue = app.sfx[12];
+                    app.sfx[2] = {202, 202}; app.sfx[12] = {1212, 1212}; app.voices.clear();
+                    cancel.reset(); cancel.introAge = 120;
+                    SDL_Event right{}; right.type = SDL_CONTROLLERAXISMOTION;
+                    right.caxis.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(cancel.pad));
+                    right.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT; right.caxis.value = 20000;
+                    cancel.event(app, right);
+                    right.caxis.value = 24000; cancel.event(app, right);
+                    check(cancel.running && !cancel.dash && app.voices.size() == 1 &&
+                          app.voices[0].d == &app.sfx[2],
+                          "one held Dreamcast R trigger starts Puzzle once without engaging Dash");
+                    right.caxis.value = 0; cancel.event(app, right);
+                    right.caxis.value = 20000; cancel.event(app, right);
+                    right.caxis.value = 24000; cancel.event(app, right);
+                    check(cancel.dash && app.voices.size() == 2 && app.voices[1].d == &app.sfx[12],
+                          "a fresh Dreamcast R-trigger press engages Dash once");
+                    SDL_Event removeRight{}; removeRight.type = SDL_CONTROLLERDEVICEREMOVED;
+                    removeRight.cdevice.which = right.caxis.which; cancel.event(app, removeRight);
+                    SDL_Event addRight{}; addRight.type = SDL_CONTROLLERDEVICEADDED;
+                    addRight.cdevice.which = device; cancel.event(app, addRight);
+                    cancel.reset(); cancel.introAge = 120; app.voices.clear();
+                    right.caxis.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(cancel.pad));
+                    right.caxis.value = 20000; cancel.event(app, right);
+                    check(cancel.running && !cancel.dash && app.voices.size() == 1 &&
+                          app.voices[0].d == &app.sfx[2],
+                          "controller removal clears the R-trigger latch for the replacement pad");
+                    app.voices.clear(); app.sfx[2] = oldRunCue; app.sfx[12] = oldDashCue;
+                }
                 cancel.reset(); cancel.introAge = 120; app.voices.clear();
                 const auto oldGoCue = app.sfx[2]; app.sfx[2] = {202, 202};
                 SDL_Event goKey{}; goKey.type = SDL_KEYDOWN; goKey.key.keysym.sym = SDLK_SPACE;

@@ -4148,7 +4148,7 @@ struct PuzzleMode : Screen {
         if (state != 0 || paused) return false;
         for (int i = (int)sim.arrows.size() - 1; i >= 0; --i) if (sim.arrows[i].live) { removePuzzleArrow(sim.arrows[i].x, sim.arrows[i].y); a.playSfx(3); return true; }
         return false; }
-    bool lTrigDown = false;
+    bool lTrigDown = false, rTrigDown = false;
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
     bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
@@ -4238,7 +4238,7 @@ struct PuzzleMode : Screen {
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cdevice.which) {
             SDL_GameControllerClose(pad);
             pad = nullptr;
-            lTrigDown = false;
+            lTrigDown = rTrigDown = false;
         }
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) { int b = e.cbutton.button;
@@ -4267,7 +4267,10 @@ struct PuzzleMode : Screen {
             const bool down = e.caxis.value > 16000; if (down && !lTrigDown) undoLastArrow(a); lTrigDown = down;
         }
         else if (e.type == SDL_CONTROLLERAXISMOTION && pad && e.caxis.axis == SDL_CONTROLLER_AXIS_TRIGGERRIGHT &&
-                 SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.caxis.which && e.caxis.value > 16000 && !paused) {
+                 SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.caxis.which) {
+            const bool down = e.caxis.value > 16000, pressed = down && !rTrigDown;
+            rTrigDown = down;
+            if (!pressed || paused) return;
             if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }
             else if (running && !dash) { dash = true; a.playSfx(0xc); }
         }
