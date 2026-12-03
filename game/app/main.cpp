@@ -4106,6 +4106,12 @@ struct PuzzleMode : Screen {
         else if (d >= 0 && gApp) gApp->playSfx(19);   // 0x8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13
         if (tut.enabled) { tut.f74 = true; if (ok && tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }
         return ok; }   // AR_PutArrowPzSp: an arrow already there is deleted first; a direction without stock places nothing
+    // Dreamcast Puzzle arrow records are compacted on delete (0x8c0106a0); Battle keeps its separate indexed slots.
+    void removePuzzleArrow(int cx, int cy) {
+        sim.removeArrow(cx, cy);
+        auto& arrows = sim.arrows;
+        arrows.erase(std::remove_if(arrows.begin(), arrows.end(), [](const Arrow& arrow) { return !arrow.live; }), arrows.end());
+    }
     // Dreamcast callback 0x8c0109b0: delete the arrow at the cell, and replace it only if its direction changed.
     bool putAtDreamcast(App& a, int cx, int cy, int d) {
         if (dcIntroActive()) return false;
@@ -4114,7 +4120,7 @@ struct PuzzleMode : Screen {
         for (const auto& arrow : sim.arrows)
             if (arrow.live && arrow.x == cx && arrow.y == cy) { oldDir = arrow.dir; break; }
         if (oldDir >= 0) {
-            sim.removeArrow(cx, cy); a.playSfx(3);   // FUN_8c0106a0
+            removePuzzleArrow(cx, cy); a.playSfx(3);   // FUN_8c0106a0 shifts the later arrow records down
             if (d < 0 || oldDir == d) return true;
         }
         if (d < 0) return false;
@@ -4140,7 +4146,7 @@ struct PuzzleMode : Screen {
     // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
     bool undoLastArrow(App& a) {
         if (state != 0 || paused) return false;
-        for (int i = (int)sim.arrows.size() - 1; i >= 0; --i) if (sim.arrows[i].live) { sim.removeArrow(sim.arrows[i].x, sim.arrows[i].y); a.playSfx(3); return true; }
+        for (int i = (int)sim.arrows.size() - 1; i >= 0; --i) if (sim.arrows[i].live) { removePuzzleArrow(sim.arrows[i].x, sim.arrows[i].y); a.playSfx(3); return true; }
         return false; }
     bool lTrigDown = false;
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9

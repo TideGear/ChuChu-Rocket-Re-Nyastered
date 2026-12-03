@@ -997,6 +997,15 @@ int main(int argc, char** argv) {
             if (cuesMatch) for (size_t i = 0; i < expectedCues.size(); ++i)
                 cuesMatch = cuesMatch && app.voices[i].d == &app.sfx[expectedCues[i]];
             check(cuesMatch, "Dreamcast arrow actions request cues 1/3; blocked cue 0 precedes valid-cell no-stock cue 19");
+            mousePuzzle.reset(); mousePuzzle.introAge = 120; mousePuzzle.stock[3] = 1;
+            bool compacted = true;
+            for (int i = 0; i < 100; ++i) {
+                compacted = mousePuzzle.putAtDreamcast(app, 3, 3, 3) && compacted;
+                compacted = mousePuzzle.putAtDreamcast(app, 3, 3, -1) && compacted;
+                compacted = compacted && mousePuzzle.sim.arrows.size() <= 12;
+            }
+            check(compacted && mousePuzzle.sim.arrows.empty(), "Dreamcast Puzzle arrow deletion compacts records across repeated place/delete cycles");
+            app.voices.clear();
             {   // Exercise the actual Dreamcast Cancel event routes, not only the shared undo helper.
                 PuzzleMode cancel;
                 check(cancel.load(app.root, 0), "Dreamcast Cancel event Puzzle load");
