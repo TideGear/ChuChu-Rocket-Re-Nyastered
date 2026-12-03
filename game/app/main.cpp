@@ -4199,6 +4199,8 @@ struct PuzzleMode : Screen {
             return;
         }
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            kb.held = 0;
+            padAim.targetX = padAim.targetY = -1;
             if (paused && dreamcastPuzzleControls(a)) {
                 drag.on = false;
                 if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) hudButton(a, e);

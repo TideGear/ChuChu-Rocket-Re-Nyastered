@@ -1111,6 +1111,23 @@ int main(int argc, char** argv) {
                     std::none_of(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 4 && arrow.y == 4; });
                 check(dragStarted && staleReleaseIgnored,
                       "window focus loss cancels a Puzzle mouse drag and ignores the stale release");
+                {
+                    PuzzleMode arbitration;
+                    check(arbitration.load(app.root, 0), "Puzzle mouse/keyboard handoff load");
+                    arbitration.introAge = 120; arbitration.mouseCursor = false;
+                    SDL_Event heldRight{}; heldRight.type = SDL_KEYDOWN; heldRight.key.keysym.sym = SDLK_RIGHT;
+                    arbitration.event(app, heldRight);
+                    for (int i = 0; i < 3; ++i) arbitration.tick(app);
+                    SDL_Event mouseMove{}; mouseMove.type = SDL_MOUSEMOTION;
+                    mouseMove.motion.x = (int)dcBattleField.x(2.5f);
+                    mouseMove.motion.y = (int)dcBattleField.y(2.5f);
+                    arbitration.event(app, mouseMove);
+                    const float handoffX = arbitration.padAim.x, handoffY = arbitration.padAim.y;
+                    for (int i = 0; i < 30; ++i) arbitration.tick(app);
+                    check(arbitration.kb.held == 0 && arbitration.padAim.targetX == -1 && arbitration.padAim.targetY == -1 &&
+                          arbitration.padAim.x == handoffX && arbitration.padAim.y == handoffY && arbitration.mouseCursor,
+                          "mouse steering cancels held keyboard cursor motion until keyboard input resumes");
+                }
                 cancel.reset(); cancel.introAge = 120; app.voices.clear();
                 const auto oldGoCue = app.sfx[2]; app.sfx[2] = {202, 202};
                 SDL_Event goKey{}; goKey.type = SDL_KEYDOWN; goKey.key.keysym.sym = SDLK_SPACE;
