@@ -2124,8 +2124,8 @@ struct DcEditMode : Screen {
     void tickPass(App& a) { if (playing && endAge < 0 && failureAge < 0) { ++playTicks; sim.events.clear(); sim.tick(); a.stepAngles(sim);
             puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { if (sfx) sfx(cue); else a.playSfx(cue); });   // original mouse/cat task calls at 0x8c019678 / 0x8c011532
             int alive = 0, mice = 0; for (auto& e : sim.ents) if (e.mouse) { ++mice; if (e.alive && !e.done) ++alive; }
-            if (mice && alive == 0 && sim.saved == mice && sim.killed == 0 && !sim.catLostInHole()) { endAge = 0; saved = true; a.playSfx(21); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit clear at play tick %d\n", playTicks); }   // all mice home: the Puzzle launch runs (0x8c01b8a0 / 0x8c01b9a0), then the editor restarts
-            else if (sim.killed > 0 || sim.catsInRocket > 0 || sim.catLostInHole()) { failureAge = 0; a.playSfx(27); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit failure at play tick %d\n", playTicks); }   // mode-8 failure branch 0x8c02de98: mouse/cat failure creates focus ring (0x8c02c600), cue 27
+            if (mice && alive == 0 && sim.saved == mice && sim.killed == 0) { endAge = 0; saved = true; a.playSfx(21); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit clear at play tick %d\n", playTicks); }   // all mice home: the Puzzle launch runs (0x8c01b8a0 / 0x8c01b9a0), then the editor restarts
+            else if (sim.killed > 0 || sim.catsInRocket > 0) { failureAge = 0; a.playSfx(27); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit failure at play tick %d\n", playTicks); }   // mode-8 failure branch 0x8c02df40: a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998) creates the focus ring (0x8c02c600), cue 27. A cat in a hole is not a failure (see PuzzleMode::tick)
         } else if (failureAge >= 0) {
             ++sim.now;
             sim.tickEffects();   // the original task server keeps the death/entry animation alive while Puzzle Edit holds the failure phase
@@ -2135,10 +2135,7 @@ struct DcEditMode : Screen {
         else if (endAge >= 0) { ++endAge; a.stepAngles(sim, true); for (int c = 0; c < kCols * kRows; ++c) if (st.tiles[c] == T_Rocket) lids[c].tick(a.globalTime, c); if (endAge >= kEndAge()) stopPlay(); } }
     int failureFocusTarget() const {
         if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
-        if (sim.lastCatInRocket >= 0) return sim.lastCatInRocket;
-        for (size_t i = 0; i < sim.ents.size(); ++i)
-            if (!sim.ents[i].mouse && sim.ents[i].catHoleFallTick >= 0) return (int)i;
-        return -1;
+        return sim.lastCatInRocket;
     }
     static int kFailureEndAge() { static const int v = getenv("CCR_EDIT_FAILURE_END") ? atoi(getenv("CCR_EDIT_FAILURE_END")) : 120; return v; }
     // restart age after the clear: between Flycast frames 3203 and 3207 (local/modecap/play2), i.e. 123-126; the code that ends it is unread
@@ -4080,7 +4077,7 @@ struct PuzzleMode : Screen {
     // Original Puzzle phase 4 (0x8c02bf00): 210 ticks, or 105 with Dash.
     bool resultReady() const { return state == 2 && clearFrames > (dash ? 105 : 210); }
     bool willClearNextFrame() const {
-        if (!running || sim.saved != totalMice - 1 || sim.killed || sim.catsInRocket || sim.catLostInHole()) return false;
+        if (!running || sim.saved != totalMice - 1 || sim.killed || sim.catsInRocket) return false;
         Sim preview = sim;
         preview.trace = false;
         for (int pass = 0; pass < (dash ? 2 : 1); ++pass) preview.tick();
@@ -4460,7 +4457,10 @@ struct PuzzleMode : Screen {
         tickPuzzleSimulation();
         if (dash) tickPuzzleSimulation();   // Dash: PuzzleLoop runs SmpColLoopInit/SmpTskExeServer/SmpColAnalyze twice per frame
         int alive = 0; for (auto& e : sim.ents) if (e.mouse && e.alive && !e.done) alive++;
-        if (sim.killed > 0 || sim.catsInRocket > 0 || sim.catLostInHole()) { a.playSfx(27); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (alive == 0 && sim.saved == totalMice) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
+        // Run phase 0x8c02bd28: all mice home is tested first (0x8c019d88), then a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998). The cat task 0x8c0113f0 keeps its rocket
+        // and hole flags apart (0x8c1864e0 +0 and +4) and only Challenge reads the hole one (0x8c0119e0, table 0x8c02aa10): the disc's own solutions to stages 79, 89, 93 and 96 drop cats in holes.
+        const bool allHome = alive == 0 && sim.saved == totalMice;
+        if (!allHome && (sim.killed > 0 || sim.catsInRocket > 0)) { a.playSfx(27); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (allHome) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
             if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE")) printf("puzzle clear stage %d tick %d saved %d\n", cur, cticks, sim.saved);
         }
     }
@@ -4496,10 +4496,7 @@ struct PuzzleMode : Screen {
     }
     int failureFocusTarget() const {
         if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
-        if (sim.lastCatInRocket >= 0) return sim.lastCatInRocket;
-        for (size_t i = 0; i < sim.ents.size(); ++i)
-            if (!sim.ents[i].mouse && sim.ents[i].catHoleFallTick >= 0) return (int)i;
-        return -1;
+        return sim.lastCatInRocket;
     }
     void drawFailureFocus(App& a, bool boardPass = false) const {   // boardPass: the Dreamcast ring is a board-scene model drawn under the HUD (Flycast Hard 05 2780: the HUD panels cover it)
         if (failureFrames <= 0 || failureFrames > kFailureHoldFrames) return;

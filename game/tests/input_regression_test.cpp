@@ -519,11 +519,9 @@ int main(int argc, char** argv) {
         catHoleFailure.st.tiles[1] = T_Hole;
         catHoleFailure.st.tiles[8 * kCols + 11] = T_MouseS;
         catHoleFailure.startPlay();
-        for (int i = 0; i < 40 && catHoleFailure.failureAge < 0; ++i) catHoleFailure.tickPass(app);
-        check(catHoleFailure.playing && catHoleFailure.failureAge == 0 && catHoleFailure.sim.catLostInHole() &&
-              catHoleFailure.sim.killed == 0 && catHoleFailure.sim.catsInRocket == 0 &&
-              catHoleFailure.failureFocusTarget() == 0,
-              "Puzzle Edit cat-hole loss triggers the 120-frame failure result and focuses the falling cat");
+        for (int i = 0; i < 40; ++i) catHoleFailure.tickPass(app);
+        check(catHoleFailure.playing && catHoleFailure.failureAge < 0 && catHoleFailure.sim.catLostInHole(),
+              "a cat falling in a hole does not fail a Puzzle Edit run (0x8c02df40 reads only the cat-in-rocket flag)");
     }
     {
         check(DcEditMode::editCue(5, false) == 1 && DcEditMode::editCue(5, true) == 4 &&
@@ -1364,6 +1362,12 @@ int main(int argc, char** argv) {
             catHolePuzzle.stages.list[0].st = stage;
             catHolePuzzle.reset();
             SDL_AudioSpec failureAudio{};
+            catHolePuzzle.state = 1; catHolePuzzle.running = true;
+            for (int i = 0; i < 40; ++i) catHolePuzzle.tick(app);
+            check(catHolePuzzle.state == 1 && catHolePuzzle.sim.catLostInHole(), "a cat falling in a hole does not fail a Puzzle run (0x8c02bdde reads only the cat-in-rocket flag)");
+            stage.tiles[1] = T_Rocket;   // the same cat reaching a rocket does fail it
+            catHolePuzzle.stages.list[0].st = stage;
+            catHolePuzzle.reset();
             failureAudio.freq = 44100; failureAudio.format = AUDIO_S16SYS;
             failureAudio.channels = 2; failureAudio.samples = 64;
             failureAudio.callback = App::audioCb; failureAudio.userdata = &app;
@@ -1376,10 +1380,9 @@ int main(int argc, char** argv) {
             app.voices.clear();
             catHolePuzzle.state = 1; catHolePuzzle.running = true;
             for (int i = 0; i < 40 && catHolePuzzle.state == 1; ++i) catHolePuzzle.tick(app);
-            check(catHolePuzzle.state == 3 && catHolePuzzle.sim.catLostInHole() &&
-                  catHolePuzzle.sim.killed == 0 && catHolePuzzle.sim.catsInRocket == 0 &&
+            check(catHolePuzzle.state == 3 && catHolePuzzle.sim.killed == 0 && catHolePuzzle.sim.catsInRocket == 1 &&
                   catHolePuzzle.failureFocusTarget() == 0,
-                  "Puzzle cat-hole loss triggers failure independently and focuses the falling cat");
+                  "a cat in a rocket fails a Puzzle run and is the focused entity");
             check(app.voices.size() == 1 && app.voices[0].d == &app.sfx[27],
                   "Puzzle failure requests cue 27 on the same tick the failure transition is detected");
             catHolePuzzle.tick(app);
