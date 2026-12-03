@@ -67,6 +67,11 @@ int main(int argc, char** argv) {
               interpolateLoopPhase(5.0f, 6.0f, -1.0f, 24.0f) == 5.0f &&
               interpolateLoopPhase(5.0f, 6.0f, 2.0f, 24.0f) == 6.0f,
               "cat morph phase interpolates across ticks and wraps on the source 24-frame loop");
+        App frozen; frozen.cphase = {3.25f}; frozen.cphasePrev = {3.0f}; frozen.cphaseSampleTime = 100;
+        frozen.globalTime = 101;   // the cat task ran on the latest tick
+        check(std::fabs(frozen.drawnCatPhase(0, 0.5f) - 3.125f) < 1e-6f, "a walking cat's pose is interpolated between task passes");
+        frozen.globalTime = 102;   // the latest tick did not run it (roulette spin)
+        check(frozen.drawnCatPhase(0, 0.0f) == 3.25f && frozen.drawnCatPhase(0, 0.9f) == 3.25f, "a frozen cat holds one pose at every display time");
     }
     {
         CursorTrail trail;
@@ -1234,16 +1239,22 @@ int main(int argc, char** argv) {
         {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
             ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
             int worstStep = 0; long checked = 0; bool stepsMatch = true;
+            long overQuarter = 0, unsettled = 0, quarterTurns = 0, aboutFaces = 0;   // what a player sees: a quarter turn never draws more than 90 degrees off, and every turn finishes within 8 passes (180 / 22.5)
             for (int stage = 0; stage < 25; ++stage) {
                 play.begin(stage); play.skipIntro(app);
+                std::vector<int> lastHeading, sinceTurn, turnKind;
                 for (int tick = 0; tick < 700; ++tick) {
                     const Sim& beforeSim = play.simRef();
                     const int beforeNow = beforeSim.now;
                     const int beforePhase = play.phase();
                     const std::vector<int> previousAngles = app.angs;
+                    if (lastHeading.size() > beforeSim.ents.size()) lastHeading.clear();   // the board was rebuilt
+                    sinceTurn.resize(lastHeading.size()); turnKind.resize(lastHeading.size());
+                    while (lastHeading.size() < beforeSim.ents.size()) { lastHeading.push_back(beforeSim.ents[lastHeading.size()].heading); sinceTurn.push_back(99); turnKind.push_back(0); }   // before the tick: a mouse that starts against a wall turns on its first pass
                     play.tick(app);
                     const Sim& sm = play.simRef();
-                    if (sm.now == beforeNow || beforePhase == ChallengeGame::Failure) continue;
+                    if (sm.now == beforeNow || beforePhase == ChallengeGame::Failure) { if (beforePhase == ChallengeGame::Failure) lastHeading.clear(); continue; }
+                    while (lastHeading.size() < sm.ents.size()) { lastHeading.push_back(sm.ents[lastHeading.size()].heading); sinceTurn.push_back(99); turnKind.push_back(0); }   // spawned during this pass
                     for (size_t i = 0; i < sm.ents.size() && i < app.angs.size() && i < previousAngles.size(); ++i) {
                         const Entity& e = sm.ents[i];
                         if (!e.mouse || !e.alive || e.rocketIn || e.fallingInHole() || e.done) continue;
@@ -1251,10 +1262,15 @@ int main(int argc, char** argv) {
                         const int step = diffAngle(previousAngles[i], app.angs[i]);
                         worstStep = std::max(worstStep, step); ++checked;
                         if (app.angs[i] != expected) stepsMatch = false;
+                        if (e.heading != lastHeading[i]) { turnKind[i] = (e.heading - lastHeading[i]) & 3; (turnKind[i] == 2 ? aboutFaces : quarterTurns)++; lastHeading[i] = e.heading; sinceTurn[i] = 0; } else ++sinceTurn[i];
+                        const int offset = diffAngle(app.angs[i], (e.heading << 14) & 0xffff);
+                        if (offset > 0x4000 && turnKind[i] != 2) ++overQuarter;
+                        if (offset && sinceTurn[i] >= 8) ++unsettled;
                     }
                 }
             }
             check(checked > 1000 && stepsMatch && worstStep <= 4096, "Challenge mouse turn updates match the Dreamcast task step on all 25 stages");
+            check(quarterTurns > 1000 && aboutFaces > 100 && overQuarter == 0 && unsettled == 0, "Challenge mice are drawn facing their heading within 8 passes of every turn");
             printf("Challenge turn step: %ld mouse-ticks checked, largest angular change %d of 65536\n", checked, worstStep);
         }
         {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press

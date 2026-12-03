@@ -1530,6 +1530,14 @@ struct App {
             if (cphase[i] >= (dcCat ? 24.0f : 20.0f)) cphase[i] -= dcCat ? 24.0f : 20.0f;
         }
     }
+    // The walk phase to draw: between the last two task passes. While the cat task is frozen (roulette spin, round end) no pass ran on the latest tick, so the
+    // held pose is drawn as it is; interpolating it would swing the cat between its last two poses on every displayed frame.
+    float drawnCatPhase(size_t i, float alpha) const {
+        const float current = i < cphase.size() ? std::max(0.0f, cphase[i]) : 0.0f;
+        const bool stepped = globalTime - cphaseSampleTime <= 1u;   // globalTime advances after each tick
+        if (!stepped || i >= cphasePrev.size()) return std::fmod(current, 24.0f);
+        return interpolateLoopPhase(std::max(0.0f, cphasePrev[i]), current, alpha, 24.0f);
+    }
     void stepAngles(const Sim& sim, bool effectsOnly = false) {
         if (!effectsOnly) {
             gtime++; stepCatWalk(sim);
@@ -1576,9 +1584,7 @@ struct App {
         static const float mouseLight[3] = {0.00913053f, 0.79143601f, 0.11638579f}, catLight[3] = {0.0f, 0.5f, -0.25f};   // cat parts use the shared Dreamcast light; the cat strip intensities in local/hd5/p_02390.state confirm 0.3 + max(0, 0.5*ny - 0.25*nz)
         float phase = 0.0f; int frame = -1;
         if (!en.mouse) {
-            const float current = i < cphase.size() ? std::max(0.0f, cphase[i]) : 0.0f;
-            const float previous = i < cphasePrev.size() ? std::max(0.0f, cphasePrev[i]) : current;
-            phase = interpolateLoopPhase(previous, current, poseAlpha, 24.0f);
+            phase = drawnCatPhase(i, poseAlpha);
             frame = static_cast<int>(phase) % 24; phase -= std::floor(phase);
         }
         else if (en.type == 1) frame = mouseFrame & 7;
