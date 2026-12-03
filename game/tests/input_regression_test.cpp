@@ -980,6 +980,7 @@ int main(int argc, char** argv) {
             drag(10); drag(-10);
             check(liveArrow() && liveArrow()->dir == 1, "dragging a different direction replaces the existing arrow");
             mousePuzzle.stock[3] = 0;
+            mousePuzzle.sim.coll[0][kCols - 1] = kGenerator;   // isolate the source collision query's 0xF00 generator bit (0x200)
             const bool blockedPlaced = mousePuzzle.putAtDreamcast(app, kCols - 1, 0, 3);
             const bool freeCellPlaced = mousePuzzle.putAtDreamcast(app, 4, 3, 3);
             check(!blockedPlaced && !freeCellPlaced, "Dreamcast blocked and no-stock cells reject the arrow");

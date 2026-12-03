@@ -4118,7 +4118,7 @@ struct PuzzleMode : Screen {
             if (d < 0 || oldDir == d) return true;
         }
         if (d < 0) return false;
-        if (sim.coll[cy][cx] & (kRocket | kHole | kArrow)) {
+        if (sim.coll[cy][cx] & 0xF00u) {
             a.playSfx(0);   // FUN_8c010582 checks collision mask 0xF00 before stock and requests cue 0 for blocked cells.
             return false;
         }
