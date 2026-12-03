@@ -1097,6 +1097,20 @@ int main(int argc, char** argv) {
                           "controller removal clears the R-trigger latch for the replacement pad");
                     app.voices.clear(); app.sfx[2] = oldRunCue; app.sfx[12] = oldDashCue;
                 }
+                cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
+                const int focusMouseX = (int)(dcBattleField.x(4.0f) + dcBattleField.cell * 0.5f);
+                const int focusMouseY = (int)(dcBattleField.y(4.0f) + dcBattleField.cell * 0.5f);
+                SDL_Event focusDown{}; focusDown.type = SDL_MOUSEBUTTONDOWN; focusDown.button.button = SDL_BUTTON_LEFT;
+                focusDown.button.x = focusMouseX; focusDown.button.y = focusMouseY; cancel.event(app, focusDown);
+                const bool dragStarted = cancel.drag.on;
+                SDL_Event focusLost{}; focusLost.type = SDL_WINDOWEVENT; focusLost.window.event = SDL_WINDOWEVENT_FOCUS_LOST;
+                cancel.event(app, focusLost);
+                SDL_Event focusRelease = focusDown; focusRelease.type = SDL_MOUSEBUTTONUP; focusRelease.button.x += 10;
+                cancel.event(app, focusRelease);
+                const bool staleReleaseIgnored = !cancel.drag.on &&
+                    std::none_of(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 4 && arrow.y == 4; });
+                check(dragStarted && staleReleaseIgnored,
+                      "window focus loss cancels a Puzzle mouse drag and ignores the stale release");
                 cancel.reset(); cancel.introAge = 120; app.voices.clear();
                 const auto oldGoCue = app.sfx[2]; app.sfx[2] = {202, 202};
                 SDL_Event goKey{}; goKey.type = SDL_KEYDOWN; goKey.key.keysym.sym = SDLK_SPACE;
