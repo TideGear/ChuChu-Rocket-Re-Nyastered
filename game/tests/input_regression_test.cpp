@@ -1052,6 +1052,30 @@ int main(int argc, char** argv) {
                 check(reloaded && !live(2, 3) && !live(4, 5) && app.voices.size() == 2 &&
                       app.voices[0].d == &app.sfx[3] && app.voices[1].d == &app.sfx[3],
                       "controller removal clears L-trigger latch for the replacement pad");
+                cancel.reset();
+                SDL_Event pauseKey{}; pauseKey.type = SDL_KEYDOWN; pauseKey.key.keysym.sym = SDLK_p;
+                cancel.event(app, pauseKey);
+                bool hidden = !cancel.dcPauseOverlayVisible();
+                for (int pass = 0; pass < 3; ++pass) { cancel.tick(app); hidden = hidden && !cancel.dcPauseOverlayVisible(); }
+                cancel.tick(app);
+                check(hidden && cancel.dcPauseOverlayVisible(), "Dreamcast pause overlay appears on fourth pass");
+                SDL_Event resume{}; resume.type = SDL_KEYDOWN; resume.key.keysym.sym = SDLK_RETURN;
+                cancel.event(app, resume);
+                pauseKey.key.keysym.sym = SDLK_p; cancel.event(app, pauseKey);
+                hidden = !cancel.dcPauseOverlayVisible();
+                for (int pass = 0; pass < 3; ++pass) { cancel.tick(app); hidden = hidden && !cancel.dcPauseOverlayVisible(); }
+                cancel.tick(app);
+                check(hidden && cancel.dcPauseOverlayVisible(), "rapid re-pause resets the overlay delay to four passes");
+                resume.key.keysym.sym = SDLK_RETURN; cancel.event(app, resume);
+                SDL_Event start{}; start.type = SDL_CONTROLLERBUTTONDOWN;
+                start.cbutton.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(cancel.pad));
+                start.cbutton.button = SDL_CONTROLLER_BUTTON_START; cancel.event(app, start);
+                check(cancel.paused && !cancel.dcPauseOverlayVisible(), "controller Start enters Puzzle pause");
+                hidden = true;
+                for (int pass = 0; pass < 3; ++pass) { cancel.tick(app); hidden = hidden && !cancel.dcPauseOverlayVisible(); }
+                check(hidden, "controller Start keeps pause overlay hidden for three passes");
+                cancel.tick(app);
+                check(cancel.dcPauseOverlayVisible(), "controller Start shows pause overlay on pass four");
             }
             app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
             app.sfx[0] = std::move(oldClips[0]); app.sfx[1] = std::move(oldClips[1]); app.sfx[3] = std::move(oldClips[2]); app.sfx[19] = std::move(oldClips[3]);
