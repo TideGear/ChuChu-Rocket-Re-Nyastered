@@ -4044,8 +4044,9 @@ struct PuzzleMode : Screen {
     bool tutIntro() const { return tut.enabled && tutTicks <= 0x77; }   // `puzzlestage_endflag` (0x105154) is 0 until the stage intro ends: handleInput (0x1305a) ignores input and render (0x13590) skips the dialog until then; PuzzleStageControll ends it at counter > 0x77 (the tap shortcut, flag 4, is not wired)
     // Dreamcast stage intro (task 0x8c02c9e0, created by 0x8c02cb36): for the first 120 passes after a stage load the game shows the big "Stage NN" banner with the group plate above and the stage-name plate below (Flycast, Normal 02 after Next: shots 2423-2541, 119 frames; static quads). Go is ignored meanwhile.
     int introAge = 66;   // passes since the stage load; the headless captures start at tick 0 = pass 66 (see skyPasses)
-    bool dcIntroActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
-    bool goBlocked() const { return dcIntroActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // handleInput: the Go button is ignored while step flag 1 is set
+    bool dcIntroTimerActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook; }
+    bool dcIntroActive() const { return dcIntroTimerActive() && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
+    bool goBlocked() const { return dcIntroTimerActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // Dreamcast phase gate is timer-based even when intro art is unavailable
     bool launchSoundStarted = false;
     ccr::PuzzleAudioRequests puzzleAudioRequests;
     std::array<DcRocketLid, kCols * kRows> launchLids{};
@@ -4100,7 +4101,7 @@ struct PuzzleMode : Screen {
     int stock[4] = {0, 0, 0, 0}; int totalMice = 0; bool back = false; DragGesture drag; int curX = 6, curY = 4; SDL_GameController* pad = nullptr;
     // Preserve the mobile input behavior; Dreamcast's FUN_8c0109b0 has distinct occupied-cell semantics and cues.
     bool putAt(int cx, int cy, int d) {
-        if (dcIntroActive()) return false;   // Flycast: an X press at frame 2440 during the intro leaves the arrow count at 0, also after the intro ends
+        if (dcIntroTimerActive()) return false;   // Original input gate follows the 120-pass task timer, independently of available intro art
         if (tut.enabled && ((tut.mask & 4) || tutIntro())) return false;   // handleInput: no arrow input while step flag 4 is set
         sim.removeArrow(cx, cy); bool ok = false; if (d >= 0 && used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
         else if (d >= 0 && gApp) gApp->playSfx(19);   // 0x8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13
@@ -4114,7 +4115,7 @@ struct PuzzleMode : Screen {
     }
     // Dreamcast callback 0x8c0109b0: delete the arrow at the cell, and replace it only if its direction changed.
     bool putAtDreamcast(App& a, int cx, int cy, int d) {
-        if (dcIntroActive()) return false;
+        if (dcIntroTimerActive()) return false;
         if (tut.enabled && ((tut.mask & 4) || tutIntro())) return false;
         int oldDir = -1;
         for (const auto& arrow : sim.arrows)
@@ -4380,7 +4381,7 @@ struct PuzzleMode : Screen {
         if (tut.enabled) { ++tutTicks; tut.process(tutTicks == 0x78, state == 1 && tutPrevState == 0); tutPrevState = state; if (tut.deleteArrows) { tut.deleteArrows = false; std::vector<std::pair<int, int>> at; for (auto& ar : sim.arrows) if (ar.live) at.push_back({ar.x, ar.y}); for (auto& c : at) sim.removeArrow(c.first, c.second); } }   // step 4 calls AR_DeleteArrowsPuzzle (0x3d03c); PuzzleStageControll 0x3c108 sets the tap flag when its counter passes 0x77 (the tap shortcut, flag 4, is not wired); RO_GoGoRocketPz 0x16f58 sets the skip flag at launch
         mousePose = (int)((a.globalTime - 1) & 7);   // the previous pass's clock: fits Flycast Puzzle 2390/2500 (RAM clock 1826/1936) and the launch frames
         if (state == 0) {
-            const bool introHold = dcIntroActive();   // Flycast: LEFT pressed during the intro changes nothing in RAM at frame 2560 (no cursor move)
+            const bool introHold = dcIntroTimerActive();   // Flycast: LEFT pressed during the intro changes nothing in RAM at frame 2560 (no cursor move)
             padAim.tick(introHold ? nullptr : pad, introHold ? 0u : kb.held);
             if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) mouseCursor = false;
             curX = padAim.cellX();
@@ -4547,7 +4548,7 @@ struct PuzzleMode : Screen {
         const bool fieldDepth = dreamcastPuzzleControls(a) && a.useModels3d();
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         const int aimX = mouseCursor ? aim.cellX() : curX, aimY = mouseCursor ? aim.cellY() : curY;
-        const bool showCursor = state == 0 && (!mouseCursor || aim.inside) && !dcIntroActive();
+        const bool showCursor = state == 0 && (!mouseCursor || aim.inside) && !dcIntroTimerActive();
         if (hasBoardTasks) {
             if (showCursor && ((dreamcastPuzzleControls(a) && !mouseCursor) || (sim.coll[aimY][aimX] & 0xF00))) a.queueBracket(aimX, aimY, 0, cticks, dreamcastPuzzleControls(a) && (sim.coll[aimY][aimX] & 0xF00), -53);   /* pulse origin: two flyhost runs with the moves 40 frames apart give the same phase (270 deg at RAM clock 1919 = port tick 293), i.e. the counter starts 53 ticks into the stage (mod 64), not on a move */   // Flycast Puzzle 01 and 02: the pad cursor's corner bracket; on a rocket it is dimmed like Battle's (flyhost frame 2485 on the column-5 rocket: vertex colour c0717171)
             const int set = gApp ? gApp->stageSet : 0;

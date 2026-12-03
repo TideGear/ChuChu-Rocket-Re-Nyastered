@@ -1138,6 +1138,22 @@ int main(int argc, char** argv) {
                 check(cancel.state == 1 && !cancel.dash && app.voices.size() == 1,
                       "repeated Dreamcast Go key neither dashes nor retriggers cue 2");
                 app.voices.clear(); app.sfx[2] = oldGoCue;
+                {
+                    const bool oldLook = app.dcLook;
+                    SDL_Texture* oldResult = app.dcPuzzleResult.tex;
+                    app.dcLook = true; app.dcPuzzleResult.tex = nullptr;
+                    PuzzleMode introGate; check(introGate.load(app.root, 0), "Puzzle intro gate load without result art");
+                    introGate.introAge = 100;
+                    const bool gatedWithoutArt = introGate.dcIntroTimerActive() && !introGate.dcIntroActive() && introGate.goBlocked();
+                    introGate.stock[3] = 1;
+                    const bool placementBlocked = !introGate.putAtDreamcast(app, 4, 4, 3);
+                    SDL_Event goDuringIntro{}; goDuringIntro.type = SDL_KEYDOWN; goDuringIntro.key.keysym.sym = SDLK_SPACE;
+                    introGate.event(app, goDuringIntro);
+                    const bool goBlocked = introGate.state == 0 && !introGate.running;
+                    app.dcPuzzleResult.tex = oldResult; app.dcLook = oldLook;
+                    check(gatedWithoutArt && placementBlocked && goBlocked,
+                          "Dreamcast Puzzle intro keeps gameplay input gated when presentation art is missing");
+                }
                 cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
                 check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");
                 const int pauseMouseX = (int)(dcBattleField.x(4.0f) + dcBattleField.cell * 0.5f);
