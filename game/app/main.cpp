@@ -256,6 +256,15 @@ static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
 }
+static float interpolateLoopPhase(float previous, float current, float alpha, float period) {
+    if (period <= 0.0f) return current;
+    float delta = current - previous;
+    if (delta < -period * 0.5f) delta += period;
+    else if (delta > period * 0.5f) delta -= period;
+    float phase = previous + delta * std::clamp(alpha, 0.0f, 1.0f);
+    phase = std::fmod(phase, period);
+    return phase < 0.0f ? phase + period : phase;
+}
 static std::string dcMouseModelName(int type, int frame, int style = 0) {
     if (type == 1) return "mouse_b";
     if (type == 2) return "mouse_a";
@@ -1500,12 +1509,19 @@ struct App {
     }
     // Turn animation exactly as the original (Core::adjustAngle/diffAngle, entity fields +0x20 current angle, +0x24 target = heading << 14, +0x28 step = int(speed * 32768 / 12)):
     // the sprite sheets are 32-angle turntables, frame = angle >> 11. Called once per simulation tick.
-    std::vector<int> angs, fallPose; std::vector<float> cphase; int gtime = 0;   // cat walk phase (+0.45 per tick, wraps at 20.0: FUN_00028ffc), global tick for the mouse walk frame (TI_GetGlobalTime mod 11: FUN_000353e0)
+    std::vector<int> angs, fallPose; std::vector<float> cphase, cphasePrev; uint32_t cphaseSampleTime = UINT32_MAX; int gtime = 0;   // cat walk phase (+0.45 per tick, wraps at 20.0: FUN_00028ffc), global tick for the mouse walk frame (TI_GetGlobalTime mod 11: FUN_000353e0)
     // Per-entity draw state is indexed by Sim::ents and must start empty with every new board; a stale entry gives a new entity the previous
     // occupant's facing (it then turns toward its real heading while already moving) or walk phase / held pose.
-    void resetEntityAnim() { angs.clear(); fallPose.clear(); cphase.clear(); }
+    void resetEntityAnim() { angs.clear(); fallPose.clear(); cphase.clear(); cphasePrev.clear(); cphaseSampleTime = UINT32_MAX; }
     void stepCatWalk(const Sim& sim) {
-        while (cphase.size() < sim.ents.size()) cphase.push_back(useModels3d() ? -0.25f : 0.0f);   // CatControl initialises +0x30, then CatWalkExe 0x8c0113f0 advances it by 0.25
+        while (cphase.size() < sim.ents.size()) {
+            cphase.push_back(useModels3d() ? -0.25f : 0.0f);   // CatControl initialises +0x30, then CatWalkExe 0x8c0113f0 advances it by 0.25
+            cphasePrev.push_back(cphase.back());
+        }
+        if (cphaseSampleTime != globalTime) {
+            for (size_t i = 0; i < cphase.size(); ++i) cphasePrev[i] = std::max(0.0f, cphase[i]);
+            cphaseSampleTime = globalTime;   // snapshot once per display task pass, even if Dash runs two simulation passes
+        }
         for (size_t i = 0; i < sim.ents.size(); i++) {
             const Entity& e = sim.ents[i];
             if (e.mouse || !e.alive || e.catRespawned || (e.catWalkScale >= 0.0f && !e.reg)) continue;
@@ -1546,7 +1562,7 @@ struct App {
     // Dreamcast 3D characters (docs/dreamcast_models.md): the basic mouse plays its eight keyframes by the low three bits of the shared clock (0x8c019b0c writes them, 0x8c019e26 draws the frame
     // directly); the cat plays its 24-frame walk cycle from the walk phase (provisional mapping). Orientation: the heading angle (heading << 14) turns the model about the vertical axis.
     bool draw3dCharacter(const Entity& en, size_t i, int ang, float x, float z,
-                         int mouseFrame, float cell, float fallScale = 1.0f, float height = 0.0f) {   // fallScale: the hole-fall draw 0x8c01946c passes the task's +44 to the mouse draw as its scale
+                         int mouseFrame, float cell, float fallScale = 1.0f, float height = 0.0f, float poseAlpha = 1.0f) {   // fallScale: the hole-fall draw 0x8c01946c passes the task's +44 to the mouse draw as its scale
         // Mouse dispatcher 0x8c019e26 kind 2: root 0x8c08e138 drawn with c_mouse02->c_mouse04 and c_mouse03->c_mouse05 (material slots 1->4, 2->3 of MOUSE_TEX). Static node pose only; motion routine not decoded.
         static const int kind2Remap[10] = {0, 4, 3, 3, 4, 5, 6, 7, 8, 9};
         const int costume = en.mouse && en.type == 0 ? dcCharacterStyle() : 0;
@@ -1559,7 +1575,12 @@ struct App {
         const float turn = (float)(ang & 0xffff) * (360.0f / 65536.0f);
         static const float mouseLight[3] = {0.00913053f, 0.79143601f, 0.11638579f}, catLight[3] = {0.0f, 0.5f, -0.25f};   // cat parts use the shared Dreamcast light; the cat strip intensities in local/hd5/p_02390.state confirm 0.3 + max(0, 0.5*ny - 0.25*nz)
         float phase = 0.0f; int frame = -1;
-        if (!en.mouse) { phase = (i < cphase.size() ? std::max(0.0f, cphase[i]) : 0.0f); frame = static_cast<int>(phase) % 24; phase -= std::floor(phase); }
+        if (!en.mouse) {
+            const float current = i < cphase.size() ? std::max(0.0f, cphase[i]) : 0.0f;
+            const float previous = i < cphasePrev.size() ? std::max(0.0f, cphasePrev[i]) : current;
+            phase = interpolateLoopPhase(previous, current, poseAlpha, 24.0f);
+            frame = static_cast<int>(phase) % 24; phase -= std::floor(phase);
+        }
         else if (en.type == 1) frame = mouseFrame & 7;
         const bool costumed = en.mouse && costume && m == models3d.find(dcMouseModelName(en.type, mouseFrame, costume));   // dispatcher 0x8c019e26 styles 1 and 2: njScale(1.3, 1.3, 1.3) (vector 0x8c0b4c18) before the Chao/Pian model
         models3d.drawDcCharacter(ren, *m, {x, z}, {GW / 2.0f, GH / 2.0f}, cell / 15.0f, -turn, en.mouse ? 3.0f : 2.5f, en.mouse ? mouseLight : catLight, frame, phase, en.mouse ? 1 : 0, costumed ? (costume == 1 ? 0x30u : 0x51u) : (en.mouse ? 1u : 2u),   /* costume materials whose textures carry alpha are blended: Chao c_chao03/c_chao08 (slots 4, 5), Pian chu_p01/p05/p07 (0, 4, 6); Flycast puzzle01_chao/pian 2.35/3.17 -> 2.08/2.48 */ en.type == 2 && specialMouse ? kind2Remap : nullptr, (en.mouse && !specialMouse) ? 178.0f / 255.0f : 1.0f, height, (costumed ? 1.3f : 1.0f) * fallScale);   // (njScale after the lift: only the model is scaled) second list in the real stream: the mouse's eyes (material 0, c_mouse01) and the cat's arms and body (material 1, tex 16385); drawn after everything opaque
@@ -1687,7 +1708,7 @@ struct App {
             if (useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Entry draw 0x8c01946c passes held task +52 pose and +44 shrink scale to 0x8c0193e0; task position +0x14 includes the vertical hop at +0x18.
             if (useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
-                draw3dCharacter(en, i, ang, x, z, mouseFrame, field.cell, 1.0f, drawHeight)) continue;
+                draw3dCharacter(en, i, ang, x, z, mouseFrame, field.cell, 1.0f, drawHeight, alpha)) continue;
             if (en.drawsHoleFall()) {
                 drawImage(0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * field.scale(), 255);
                 if (headless && getenv("CCR_CAT_HOLE_TRACE"))
@@ -2371,7 +2392,7 @@ struct DcEditMode : Screen {
         runScript();
         if (getenv("CCR_EDIT_DIALOG")) dialog = true;   // headless: show the Create dialog
         a.board(st, 2, 2, field);
-        { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); } }   // the editor's cats stand still
+        { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); a.cphasePrev = a.cphase; } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); a.cphasePrev = a.cphase; } }   // the editor's cats stand still
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)
         a.drawFieldObjects(sim, prev, 1.0f, nullptr, field, true, 0, endAge >= 0 ? &lids : nullptr, endAge >= 0 ? endAge : -1, nullptr, 1.0f);   // rocket domes from the edited stage; the launch after a clear
         if (failureAge >= 0 && failureAge < kFailureEndAge()) {
@@ -4556,7 +4577,7 @@ struct PuzzleMode : Screen {
             for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, pf(a));
         }
         if (hasBoardTasks) a.mousePoseOverride = mousePose;
-        if (hasBoardTasks) a.drawFieldObjects(sim, prev, running ? alpha : 1.0f, nullptr, pf(a), dreamcastPuzzleControls(a), 0,
+        if (hasBoardTasks) a.drawFieldObjects(sim, prev, state != 2 && !paused ? alpha : 1.0f, nullptr, pf(a), dreamcastPuzzleControls(a), 0,
                                             state == 2 || prelaunch ? &launchLids : nullptr,
                                             state == 2 ? clearFrames * (dash ? 2 : 1) : -1, nullptr, state == 2 || prelaunch ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (running ? alpha : 1.0f));   // after the clear the launch tasks (0x8c01b8a0 / 0x8c01b9a0) draw the domes without the pulse (launch ages 1-3 lose 0.4-1.3 with it)
         a.mousePoseOverride = -1;
@@ -5092,7 +5113,7 @@ struct ChallengeMode : Screen {
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
         for (auto& ar : simRef().arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
         a.mousePoseOverride = dc ? mousePose : -1;
-        { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; const bool launching = dc && !battle && launchAge_ >= 0; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play ? alpha : 1.0f, nullptr, field, dc, 0, launching ? &launchLids : nullptr, launching ? launchAge_ : -1, partners, battle || launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (phase() == ChallengeGame::Play ? alpha : 1.0f)); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
+        { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; const bool launching = dc && !battle && launchAge_ >= 0; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play && !paused ? alpha : 1.0f, nullptr, field, dc, 0, launching ? &launchLids : nullptr, launching ? launchAge_ : -1, partners, battle || launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (phase() == ChallengeGame::Play ? alpha : 1.0f)); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
         a.mousePoseOverride = -1;
         drawDcFailureFocus(a);
         if (fieldDepth) a.models3d.endDepthScene();

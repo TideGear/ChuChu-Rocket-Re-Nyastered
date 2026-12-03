@@ -62,6 +62,13 @@ int main(int argc, char** argv) {
           dcBattleSamplesPad(false, 121, true, 0, false),
           "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
     {
+        check(std::fabs(interpolateLoopPhase(2.0f, 3.0f, 0.5f, 24.0f) - 2.5f) < 1e-6f &&
+              std::fabs(interpolateLoopPhase(23.75f, 0.0f, 0.5f, 24.0f) - 23.875f) < 1e-6f &&
+              interpolateLoopPhase(5.0f, 6.0f, -1.0f, 24.0f) == 5.0f &&
+              interpolateLoopPhase(5.0f, 6.0f, 2.0f, 24.0f) == 6.0f,
+              "cat morph phase interpolates across ticks and wraps on the source 24-frame loop");
+    }
+    {
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
         trail.tick(11.0f, 20.0f, true, false);
