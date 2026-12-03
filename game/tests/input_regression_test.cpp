@@ -997,6 +997,48 @@ int main(int argc, char** argv) {
             if (cuesMatch) for (size_t i = 0; i < expectedCues.size(); ++i)
                 cuesMatch = cuesMatch && app.voices[i].d == &app.sfx[expectedCues[i]];
             check(cuesMatch, "Dreamcast arrow actions request cues 1/3; blocked cue 0 precedes valid-cell no-stock cue 19");
+            {   // Exercise the actual Dreamcast Cancel event routes, not only the shared undo helper.
+                PuzzleMode cancel;
+                check(cancel.load(app.root, 0), "Dreamcast Cancel event Puzzle load");
+                cancel.stages.list[0].st = mouseStage; cancel.reset(); cancel.introAge = 120;
+                cancel.stock[0] = cancel.stock[1] = cancel.stock[2] = cancel.stock[3] = 4;
+                auto placeTwo = [&]() {
+                    cancel.reset(); cancel.introAge = 120;
+                    cancel.stock[0] = cancel.stock[1] = cancel.stock[2] = cancel.stock[3] = 4;
+                    return cancel.putAtDreamcast(app, 2, 3, 0) && cancel.putAtDreamcast(app, 4, 5, 1);
+                };
+                auto live = [&](int x, int y) {
+                    for (const auto& arrow : cancel.sim.arrows)
+                        if (arrow.live && arrow.x == x && arrow.y == y) return true;
+                    return false;
+                };
+                auto checkCancel = [&](SDL_Event event, const char* label) {
+                    app.voices.clear();
+                    const bool placed = placeTwo(); app.voices.clear();
+                    cancel.event(app, event);
+                    const bool cue = app.voices.size() == 1 && app.voices[0].d == &app.sfx[3];
+                    check(placed && live(2, 3) && !live(4, 5) && cue, label);
+                };
+                SDL_Event cancelKey{}; cancelKey.type = SDL_KEYDOWN;
+                cancelKey.key.keysym.sym = SDLK_q;
+                checkCancel(cancelKey, "Q invokes Dreamcast Cancel through Puzzle event dispatch");
+                cancelKey.key.keysym.sym = SDLK_BACKSPACE;
+                checkCancel(cancelKey, "Backspace invokes Dreamcast Cancel through Puzzle event dispatch");
+                SDL_Event shoulder{}; shoulder.type = SDL_CONTROLLERBUTTONDOWN;
+                shoulder.cbutton.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(cancel.pad));
+                shoulder.cbutton.button = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
+                checkCancel(shoulder, "left shoulder invokes Dreamcast Cancel through Puzzle event dispatch");
+                SDL_Event trigger{}; trigger.type = SDL_CONTROLLERAXISMOTION;
+                trigger.caxis.which = shoulder.cbutton.which;
+                trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERLEFT; trigger.caxis.value = 20000;
+                app.voices.clear(); const bool placed = placeTwo(); app.voices.clear();
+                cancel.event(app, trigger); cancel.event(app, trigger);  // held trigger must not pop twice
+                bool onlyNewestPopped = placed && live(2, 3) && !live(4, 5) && app.voices.size() == 1 && app.voices[0].d == &app.sfx[3];
+                trigger.caxis.value = 0; cancel.event(app, trigger);
+                trigger.caxis.value = 20000; cancel.event(app, trigger);
+                check(onlyNewestPopped && !live(2, 3) && app.voices.size() == 2 && app.voices[1].d == &app.sfx[3],
+                      "L trigger Cancel is rising-edge gated and can pop the next arrow after release");
+            }
             app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
             app.sfx[0] = std::move(oldClips[0]); app.sfx[1] = std::move(oldClips[1]); app.sfx[3] = std::move(oldClips[2]); app.sfx[19] = std::move(oldClips[3]);
             app.sfx.resize(oldSfxSize);

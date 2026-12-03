@@ -4,6 +4,11 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-12-03
+
+- Puzzle Cancel event regression: exercised Q, Backspace, left shoulder and L-trigger through `PuzzleMode::event`, checking only the newest arrow is removed and cue 3 is requested. Repeated held L-trigger does not pop twice; release then repress removes the next arrow. Pinned Zig `input_regression_test` build succeeds and all new Puzzle checks pass; the executable subsequently exits at the pre-existing unrelated Challenge-facing assertion. No gameplay behavior changed; P14 remains partial pending live-play/original-loop parity.
+- Puzzle input probe calibration failed: on `local/dc_ref/pz/p_02390.state`, `flyhost` logs the scripted libretro Joypad mask (`RIGHT@3-7` gives `128`), but the watched Dreamcast pad record at `0x8c1aee88`, cursor record at `0x8c186cf0`, and all captured frames remain identical to control; Start on the same fixture likewise leaves the watched records unchanged. Reasserting controller devices after state restore did not alter this. No binding or game-loop conclusion follows; P14/P15 and trigger alignment stay partial. Temporary host edit was reverted.
+
 ## 2026-12-02
 
 - Dreamcast Puzzle placement rejection ordering: SH-4 `0x8c010582` calls collision query `0x8c01640c`, tests `0xF00` (including generator bit `0x200`), and requests cue 0 for blocked cells before checking directional stock / 12-arrow capacity (cue 19); success places and requests cue 1. Mouse callback `0x8c0109b0` removes occupied arrows with cue 3 and only replaces on direction change. `PuzzleMode::putAtDreamcast` now uses the literal source mask and enforces the 12-arrow cap; regression isolates generator-only `0x200`, plus occupied-cell semantics, cues 3/1, blocked cue 0 despite zero stock, free-cell cue 19 on zero stock, and thirteenth-arrow refusal. Pinned Zig build succeeds; these Puzzle assertions pass before the known unrelated Challenge-facing failure. Natural blocked/no-stock audio alignment remains open; no original-loop parity claim.
