@@ -1237,22 +1237,22 @@ int main(int argc, char** argv) {
         {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
             ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
             int worstStep = 0; long checked = 0; bool stepsMatch = true;
-            long overQuarter = 0, unsettled = 0, quarterTurns = 0, aboutFaces = 0;   // what a player sees: a quarter turn never draws more than 90 degrees off, and every turn finishes within 8 passes (180 / 22.5)
+            long overQuarter = 0, unsettled = 0, quarterTurns = 0, aboutFaces = 0;   // what a player sees: a quarter turn never draws more than 90 degrees off, and every turn finishes
             for (int stage = 0; stage < 25; ++stage) {
                 play.begin(stage); play.skipIntro(app);
-                std::vector<int> lastHeading, sinceTurn, turnKind;
+                std::vector<int> lastHeading, turnLeft, turnKind;   // turnLeft: angle still allowed for the current turn, reduced by each pass's own step (a slowed mouse turns slower)
                 for (int tick = 0; tick < 700; ++tick) {
                     const Sim& beforeSim = play.simRef();
                     const int beforeNow = beforeSim.now;
                     const int beforePhase = play.phase();
                     const std::vector<int> previousAngles = app.angs;
                     if (lastHeading.size() > beforeSim.ents.size()) lastHeading.clear();   // the board was rebuilt
-                    sinceTurn.resize(lastHeading.size()); turnKind.resize(lastHeading.size());
-                    while (lastHeading.size() < beforeSim.ents.size()) { lastHeading.push_back(beforeSim.ents[lastHeading.size()].heading); sinceTurn.push_back(99); turnKind.push_back(0); }   // before the tick: a mouse that starts against a wall turns on its first pass
+                    turnLeft.resize(lastHeading.size()); turnKind.resize(lastHeading.size());
+                    while (lastHeading.size() < beforeSim.ents.size()) { lastHeading.push_back(beforeSim.ents[lastHeading.size()].heading); turnLeft.push_back(0); turnKind.push_back(0); }   // before the tick: a mouse that starts against a wall turns on its first pass
                     play.tick(app);
                     const Sim& sm = play.simRef();
                     if (sm.now == beforeNow || beforePhase == ChallengeGame::Failure) { if (beforePhase == ChallengeGame::Failure) lastHeading.clear(); continue; }
-                    while (lastHeading.size() < sm.ents.size()) { lastHeading.push_back(sm.ents[lastHeading.size()].heading); sinceTurn.push_back(99); turnKind.push_back(0); }   // spawned during this pass
+                    while (lastHeading.size() < sm.ents.size()) { lastHeading.push_back(sm.ents[lastHeading.size()].heading); turnLeft.push_back(0); turnKind.push_back(0); }   // spawned during this pass
                     for (size_t i = 0; i < sm.ents.size() && i < app.angs.size() && i < previousAngles.size(); ++i) {
                         const Entity& e = sm.ents[i];
                         if (!e.mouse || !e.alive || e.rocketIn || e.fallingInHole() || e.done) continue;
@@ -1260,15 +1260,16 @@ int main(int argc, char** argv) {
                         const int step = diffAngle(previousAngles[i], app.angs[i]);
                         worstStep = std::max(worstStep, step); ++checked;
                         if (app.angs[i] != expected) stepsMatch = false;
-                        if (e.heading != lastHeading[i]) { turnKind[i] = (e.heading - lastHeading[i]) & 3; (turnKind[i] == 2 ? aboutFaces : quarterTurns)++; lastHeading[i] = e.heading; sinceTurn[i] = 0; } else ++sinceTurn[i];
+                        if (e.heading != lastHeading[i]) { turnKind[i] = (e.heading - lastHeading[i]) & 3; (turnKind[i] == 2 ? aboutFaces : quarterTurns)++; lastHeading[i] = e.heading; turnLeft[i] = 0x8000; }
+                        turnLeft[i] -= (int)(sm.mouseSpeed * 32768.0f / 12.0f);
                         const int offset = diffAngle(app.angs[i], (e.heading << 14) & 0xffff);
                         if (offset > 0x4000 && turnKind[i] != 2) ++overQuarter;
-                        if (offset && sinceTurn[i] >= 8) ++unsettled;
+                        if (offset && turnLeft[i] <= 0) ++unsettled;
                     }
                 }
             }
             check(checked > 1000 && stepsMatch && worstStep <= 4096, "Challenge mouse turn updates match the Dreamcast task step on all 25 stages");
-            check(quarterTurns > 1000 && aboutFaces > 100 && overQuarter == 0 && unsettled == 0, "Challenge mice are drawn facing their heading within 8 passes of every turn");
+            check(quarterTurns > 1000 && aboutFaces > 100 && overQuarter == 0 && unsettled == 0, "Challenge mice finish every turn and are drawn facing their heading");
             printf("Challenge turn step: %ld mouse-ticks checked, largest angular change %d of 65536\n", checked, worstStep);
         }
         {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press
@@ -1361,13 +1362,13 @@ int main(int argc, char** argv) {
             stage.tiles[8 * kCols + 11] = T_MouseS;
             catHolePuzzle.stages.list[0].st = stage;
             catHolePuzzle.reset();
-            SDL_AudioSpec failureAudio{};
             catHolePuzzle.state = 1; catHolePuzzle.running = true;
             for (int i = 0; i < 40; ++i) catHolePuzzle.tick(app);
             check(catHolePuzzle.state == 1 && catHolePuzzle.sim.catLostInHole(), "a cat falling in a hole does not fail a Puzzle run (0x8c02bdde reads only the cat-in-rocket flag)");
             stage.tiles[1] = T_Rocket;   // the same cat reaching a rocket does fail it
             catHolePuzzle.stages.list[0].st = stage;
             catHolePuzzle.reset();
+            SDL_AudioSpec failureAudio{};
             failureAudio.freq = 44100; failureAudio.format = AUDIO_S16SYS;
             failureAudio.channels = 2; failureAudio.samples = 64;
             failureAudio.callback = App::audioCb; failureAudio.userdata = &app;
@@ -1516,9 +1517,7 @@ int main(int argc, char** argv) {
         }
         puzzle.state = 1;
         puzzle.running = true;
-        puzzle.pauseState.press();
-        for (int i = 0; i < 5; ++i) puzzle.pauseState.tick(true);
-        puzzle.paused = true;
+        puzzle.openPause(app);
         SDL_Event click{};
         click.type = SDL_MOUSEBUTTONDOWN;
         click.button.button = SDL_BUTTON_LEFT;
@@ -1526,9 +1525,7 @@ int main(int argc, char** argv) {
         puzzle.hudButton(app, click);
         check(puzzle.pconf && puzzle.paused, "mouse opens resume confirmation");
         puzzle.hudButton(app, click);
-        check(!puzzle.paused && !puzzle.pconf && !puzzle.pauseState.freeze &&
-              !puzzle.pauseState.overlay && puzzle.pauseState.ticks < 0,
-              "mouse resume clears held-Start pause state");
+        check(!puzzle.paused && !puzzle.pconf && !puzzle.pauseState.freeze, "mouse resume releases the mobile pause");
         int before = puzzle.sim.now;
         puzzle.tick(app);
         check(puzzle.sim.now > before, "simulation advances after mouse resume");
@@ -1538,19 +1535,13 @@ int main(int argc, char** argv) {
         start.type = SDL_CONTROLLERBUTTONDOWN;
         start.cbutton.which = button.cbutton.which;
         start.cbutton.button = app.padMap.pause;
-        const int tapStartFrame = puzzle.sim.now;
+        const int pressFrame = puzzle.sim.now;
         puzzle.event(app, start);
-        for (int i = 0; i < 5; ++i) puzzle.tick(app);
-        const int tapOverlayFrame = puzzle.sim.now;
-        check(puzzle.paused && !puzzle.pauseState.freeze && tapOverlayFrame == tapStartFrame + 5,
-              "Start tap shows the overlay after five advancing Puzzle ticks");
-        puzzle.tick(app);
-        check(puzzle.sim.now > tapOverlayFrame,
-              "Puzzle board continues moving beneath the tap-triggered pause overlay");
+        for (int i = 0; i < 10; ++i) puzzle.tick(app);
+        check(puzzle.paused && puzzle.sim.now == pressFrame, "a mobile-look Start press pauses at once and holds the board (PA_PauseController gates PuzzleLoop)");
         puzzle.event(app, start);
         const int afterControllerResume = puzzle.sim.now;
-        check(!puzzle.paused && !puzzle.pauseState.freeze && !puzzle.pauseState.overlay,
-              "controller Start resumes the tap-triggered Puzzle overlay");
+        check(!puzzle.paused && !puzzle.pauseState.freeze, "controller Start resumes the mobile-look pause");
         puzzle.tick(app);
         check(puzzle.sim.now > afterControllerResume,
               "Puzzle simulation advances after controller resume");
@@ -1580,14 +1571,18 @@ int main(int argc, char** argv) {
         failureStartIgnored(false, keyboardStart, "Mobile keyboard pause is ignored during failure");
         app.dcLook = false;
         puzzle.state = 1; puzzle.running = true; puzzle.paused = false;
-        puzzle.pauseState.press();
-        for (int i = 0; i < 5; ++i) puzzle.pauseState.tick(false);
-        puzzle.paused = puzzle.pauseState.overlay;
-        puzzle.sim.killed = 1;
-        puzzle.tick(app);
-        check(puzzle.state == 3 && !puzzle.paused && !puzzle.pauseState.overlay &&
-              !puzzle.pauseState.freeze && puzzle.pauseState.ticks < 0,
-              "Puzzle failure transition cancels an already-open mobile pause overlay");
+        puzzle.state = 0; puzzle.running = false; puzzle.event(app, keyboardStart);
+        check(puzzle.paused && puzzle.state == 0, "mobile-look P pauses the placing board without starting the run");
+        puzzle.paused = false; puzzle.pauseState.resume(); puzzle.reset(); puzzle.introAge = 120; puzzle.stock[0] = 2;
+        SDL_Event cancelKey{}; cancelKey.type = SDL_KEYDOWN; cancelKey.key.keysym.sym = SDLK_BACKSPACE;
+        int cancelX = -1, cancelY = -1; for (int y = 0; y < kRows && cancelX < 0; ++y) for (int x = 0; x < kCols; ++x) if (!puzzle.sim.coll[y][x]) { cancelX = x; cancelY = y; break; }
+        check(cancelX >= 0 && puzzle.putAt(cancelX, cancelY, 0) && puzzle.arrowCount() == 1, "mobile-look arrow placed for the Cancel check");
+        puzzle.event(app, cancelKey);
+        check(puzzle.arrowCount() == 0, "mobile-look Backspace acts as the Cancel button");
+        SDL_Event cancelPad = start; cancelPad.cbutton.button = SDL_CONTROLLER_BUTTON_LEFTSHOULDER;
+        check(puzzle.putAt(cancelX, cancelY, 0), "mobile-look arrow placed for the pad Cancel check");
+        puzzle.event(app, cancelPad);
+        check(puzzle.arrowCount() == 0, "mobile-look left shoulder acts as the Cancel button");
         app.dcLook = oldDcLook;
         app.dcPuzzleStart.tex = oldStart;
         app.dcPuzzleCancel.tex = oldCancel;
