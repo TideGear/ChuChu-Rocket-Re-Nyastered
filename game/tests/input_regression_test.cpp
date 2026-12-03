@@ -941,9 +941,57 @@ int main(int argc, char** argv) {
     }
     {
         PuzzleMode puzzle;
+        {   // Dreamcast mouse arrow callback 0x8c0109b0: occupied tap deletes; same direction deletes only; a different direction deletes then places.
+            const bool oldLook = app.dcLook;
+            SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
+            app.dcLook = true;
+            app.dcPuzzleStart.tex = app.dcPuzzleCancel.tex = reinterpret_cast<SDL_Texture*>(uintptr_t{1});
+            SDL_RenderSetLogicalSize(app.ren, GW, GH);
+            SDL_AudioSpec mouseAudio{}; mouseAudio.freq = 44100; mouseAudio.format = AUDIO_S16SYS;
+            mouseAudio.channels = 2; mouseAudio.samples = 64; mouseAudio.callback = App::audioCb; mouseAudio.userdata = &app;
+            app.adev = SDL_OpenAudioDevice(nullptr, 0, &mouseAudio, nullptr, 0);
+            check(app.adev != 0, "dummy audio device for Dreamcast Puzzle mouse placement cues");
+            SDL_PauseAudioDevice(app.adev, 1);
+            const size_t oldSfxSize = app.sfx.size();
+            std::array<std::vector<int16_t>, 3> oldClips{};
+            if (app.sfx.size() < 20) app.sfx.resize(20);
+            for (int id : {1, 3, 19}) oldClips[id == 1 ? 0 : id == 3 ? 1 : 2] = app.sfx[id];
+            app.sfx[1] = {101, 101}; app.sfx[3] = {303, 303}; app.sfx[19] = {1919, 1919};
+            app.voices.clear();
+            PuzzleMode mousePuzzle;
+            check(mousePuzzle.load(app.root, 0), "mouse-input Puzzle load");
+            Stage mouseStage{}; mouseStage.tiles[0] = T_MouseS; mouseStage.tiles[kCols - 1] = T_Rocket;
+            mousePuzzle.stages.list[0].st = mouseStage; mousePuzzle.reset(); mousePuzzle.introAge = 120;
+            mousePuzzle.stock[0] = mousePuzzle.stock[1] = mousePuzzle.stock[2] = mousePuzzle.stock[3] = 4;
+            const float mx = dcBattleField.x(4.0f) + dcBattleField.cell * 0.5f;
+            const float my = dcBattleField.y(4.0f) + dcBattleField.cell * 0.5f;
+            auto mouseButton = [&](Uint32 type, int x, int y) {
+                SDL_Event event{}; event.type = type; event.button.button = SDL_BUTTON_LEFT; event.button.x = x; event.button.y = y;
+                mousePuzzle.event(app, event);
+            };
+            auto drag = [&](int dx) { mouseButton(SDL_MOUSEBUTTONDOWN, (int)mx, (int)my); mouseButton(SDL_MOUSEBUTTONUP, (int)mx + dx, (int)my); };
+            auto liveArrow = [&]() -> const Arrow* { for (const auto& arrow : mousePuzzle.sim.arrows) if (arrow.live && arrow.x == 4 && arrow.y == 4) return &arrow; return nullptr; };
+            drag(10);
+            check(liveArrow() && liveArrow()->dir == 3, "Dreamcast mouse drag places a right-pointing arrow on its origin cell");
+            mouseButton(SDL_MOUSEBUTTONDOWN, (int)mx, (int)my); mouseButton(SDL_MOUSEBUTTONUP, (int)mx, (int)my);
+            check(!liveArrow(), "Dreamcast mouse tap removes an arrow from its cell");
+            drag(10); drag(10);
+            check(!liveArrow(), "repeating a drag in the same direction deletes instead of replacing the arrow");
+            drag(10); drag(-10);
+            check(liveArrow() && liveArrow()->dir == 1, "dragging a different direction replaces the existing arrow");
+            const std::array<int, 7> expectedCues{1, 3, 1, 3, 1, 3, 1};
+            bool cuesMatch = app.voices.size() == expectedCues.size();
+            if (cuesMatch) for (size_t i = 0; i < expectedCues.size(); ++i)
+                cuesMatch = cuesMatch && app.voices[i].d == &app.sfx[expectedCues[i]];
+            check(cuesMatch, "Dreamcast mouse arrow actions request placement/delete cues in original order");
+            app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
+            app.sfx[1] = std::move(oldClips[0]); app.sfx[3] = std::move(oldClips[1]); app.sfx[19] = std::move(oldClips[2]);
+            app.sfx.resize(oldSfxSize);
+            app.dcLook = oldLook; app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel;
+        }
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
-        {   // Challenge facing through the real tick loop on all 25 stages: a drawn mouse is never turned more than a right angle away from its simulation heading
+        {   // Challenge facing through the real tick loop on all 25 stages: a drawn mouse is never turned more than a right angle away from the simulation heading
             ChallengeMode play; check(play.load(app.root, 0), "Challenge facing test load");
             int worst = 0; long checked = 0;
             for (int stage = 0; stage < 25; ++stage) {

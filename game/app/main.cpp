@@ -4098,13 +4098,41 @@ struct PuzzleMode : Screen {
     PadAim padAim{97.5f, 67.5f}; KeyCursor kb;   // Flycast Normal Puzzle 01 and 02: the pad cursor starts on cell (6, 4), its pointer at the cell centre
     Stages stages; int cur = 0; Sim sim; std::vector<std::pair<float, float>> prev; bool running = false; int state = 0;   // 0 planning, 1 running, 2 clear, 3 miss
     int stock[4] = {0, 0, 0, 0}; int totalMice = 0; bool back = false; DragGesture drag; int curX = 6, curY = 4; SDL_GameController* pad = nullptr;
+    // Preserve the mobile input behavior; Dreamcast's FUN_8c0109b0 has distinct occupied-cell semantics and cues.
     bool putAt(int cx, int cy, int d) {
         if (dcIntroActive()) return false;   // Flycast: an X press at frame 2440 during the intro leaves the arrow count at 0, also after the intro ends
         if (tut.enabled && ((tut.mask & 4) || tutIntro())) return false;   // handleInput: no arrow input while step flag 4 is set
         sim.removeArrow(cx, cy); bool ok = false; if (d >= 0 && used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
-        else if (d >= 0 && gApp) gApp->playSfx(19);   // 0x8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13; Flycast Hard 05 B/Y/A (no stock) sound at the same frame as an X placement
-        if (tut.enabled) { tut.f74 = true; if (ok && tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }   // AR_PutArrowPzSp (line 15717): a placed arrow in a wait-for-arrow step starts the next step
+        else if (d >= 0 && gApp) gApp->playSfx(19);   // 0x8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13
+        if (tut.enabled) { tut.f74 = true; if (ok && tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }
         return ok; }   // AR_PutArrowPzSp: an arrow already there is deleted first; a direction without stock places nothing
+    // Dreamcast callback 0x8c0109b0: delete the arrow at the cell, and replace it only if its direction changed.
+    bool putAtDreamcast(App& a, int cx, int cy, int d) {
+        if (dcIntroActive()) return false;
+        if (tut.enabled && ((tut.mask & 4) || tutIntro())) return false;
+        int oldDir = -1;
+        for (const auto& arrow : sim.arrows)
+            if (arrow.live && arrow.x == cx && arrow.y == cy) { oldDir = arrow.dir; break; }
+        if (oldDir >= 0) {
+            sim.removeArrow(cx, cy); a.playSfx(3);   // FUN_8c0106a0
+            if (d < 0 || oldDir == d) return true;
+        }
+        if (d < 0) return false;
+        bool ok = false;
+        if (used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
+        else a.playSfx(19);   // FUN_8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13
+        if (ok) {
+            a.playSfx(1);   // FUN_8c010582: accepted arrow
+            if (tut.enabled) { tut.f74 = true; if (tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }
+        }
+        return ok;
+    }
+    bool putArrowAt(App& a, int cx, int cy, int d) {
+        if (dreamcastPuzzleControls(a)) return putAtDreamcast(a, cx, cy, d);
+        const bool placed = putAt(cx, cy, d);
+        if (placed) a.playSfx(1);   // Preserve mobile placement cue behavior.
+        return placed;
+    }
     // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
     bool undoLastArrow(App& a) {
         if (state != 0 || paused) return false;
@@ -4181,13 +4209,13 @@ struct PuzzleMode : Screen {
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); reset(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); reset(); }
             else if (state == 0 && !paused && !e.key.repeat && arrowKey(k) >= 0) {
                 // Mouse steering: every arrow/WASD key places at the pointer, as before. Otherwise the arrow keys move the keyboard cursor (KeyCursor) and WASD place on its cell.
-                if (mouseCursor && aim.inside) { if (putAt(aim.cellX(), aim.cellY(), arrowKey(k))) a.playSfx(1); }
-                else if (k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) { mouseCursor = false; if (putAt(curX, curY, arrowKey(k))) a.playSfx(1); }
+                if (mouseCursor && aim.inside) putArrowAt(a, aim.cellX(), aim.cellY(), arrowKey(k));
+                else if (k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) { mouseCursor = false; putArrowAt(a, curX, curY, arrowKey(k)); }
             } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && tutorialNextHit(a, e)) {}   // handleInput 0x13050: Input rect 12
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && hudButton(a, e)) {}   // HD 1.0 PuzzleGameScreen::handleInput: rect 3 Start (flag 1), rect 4 Cancel (flag 2)
         else if (e.type == SDL_MOUSEBUTTONDOWN && state == 0 && e.button.button == SDL_BUTTON_LEFT) drag.begin(a, e, pf(a));
-        else if (e.type == SDL_MOUSEBUTTONUP && state == 0 && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (putAt(cx, cy, d)) a.playSfx(1); }   // a tap (d = -1) deletes the arrow on the cell
+        else if (e.type == SDL_MOUSEBUTTONUP && state == 0 && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); putArrowAt(a, cx, cy, d); }   // a tap (d = -1) deletes the arrow on the cell
         else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad) pad = SDL_GameControllerOpen(e.cdevice.which);
         else if (e.type == SDL_CONTROLLERDEVICEREMOVED && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cdevice.which) {
@@ -4204,7 +4232,7 @@ struct PuzzleMode : Screen {
                 return;
             }
             mouseCursor = false;
-            { const PadMap& pm = gApp->padMap; int d = -1; for (int k = 0; k < 4; k++) if (b == pm.arrow[k]) d = k; if (d >= 0) { if (state == 0 && putAt(curX, curY, d)) a.playSfx(1); }
+            { const PadMap& pm = gApp->padMap; int d = -1; for (int k = 0; k < 4; k++) if (b == pm.arrow[k]) d = k; if (d >= 0) { if (state == 0) putArrowAt(a, curX, curY, d); }
             else if (b == pm.pause) {
                 if (state == 3) return;   // failure transition disables pause (Dreamcast 0x8c02be0a / mobile FUN_0002fb54)
                 if (state == 0 && !dreamcastPuzzleControls(a)) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }   // Dreamcast: Start only pauses (see the key path)
