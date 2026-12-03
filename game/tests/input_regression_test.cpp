@@ -1038,6 +1038,20 @@ int main(int argc, char** argv) {
                 trigger.caxis.value = 20000; cancel.event(app, trigger);
                 check(onlyNewestPopped && !live(2, 3) && app.voices.size() == 2 && app.voices[1].d == &app.sfx[3],
                       "L trigger Cancel is rising-edge gated and can pop the next arrow after release");
+                trigger.caxis.value = 0; cancel.event(app, trigger);
+                const bool reloaded = placeTwo(); app.voices.clear();
+                trigger.caxis.value = 20000; cancel.event(app, trigger);  // latch L as held on the old controller
+                SDL_Event removed{}; removed.type = SDL_CONTROLLERDEVICEREMOVED;
+                removed.cdevice.which = trigger.caxis.which;
+                cancel.event(app, removed);
+                SDL_Event added{}; added.type = SDL_CONTROLLERDEVICEADDED;
+                added.cdevice.which = device;
+                cancel.event(app, added);
+                trigger.caxis.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(cancel.pad));
+                cancel.event(app, trigger);  // a held button on the replacement device is a fresh edge
+                check(reloaded && !live(2, 3) && !live(4, 5) && app.voices.size() == 2 &&
+                      app.voices[0].d == &app.sfx[3] && app.voices[1].d == &app.sfx[3],
+                      "controller removal clears L-trigger latch for the replacement pad");
             }
             app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
             app.sfx[0] = std::move(oldClips[0]); app.sfx[1] = std::move(oldClips[1]); app.sfx[3] = std::move(oldClips[2]); app.sfx[19] = std::move(oldClips[3]);

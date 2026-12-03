@@ -4226,6 +4226,7 @@ struct PuzzleMode : Screen {
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cdevice.which) {
             SDL_GameControllerClose(pad);
             pad = nullptr;
+            lTrigDown = false;
         }
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) { int b = e.cbutton.button;
