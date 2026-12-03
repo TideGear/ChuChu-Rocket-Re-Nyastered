@@ -1087,6 +1087,22 @@ int main(int argc, char** argv) {
                 const bool mouseFrozen = seededArrow != cancel.sim.arrows.end() && seededArrow->dir == 3 &&
                     std::none_of(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 5 && arrow.y == 4; });
                 check(mouseFrozen && !cancel.drag.on, "Dreamcast pause cancels an active mouse drag and ignores paused mouse edits");
+                SDL_Event resumeClick{}; resumeClick.type = SDL_MOUSEBUTTONDOWN; resumeClick.button.button = SDL_BUTTON_LEFT;
+                resumeClick.button.x = 300; resumeClick.button.y = 350;
+                cancel.event(app, resumeClick);
+                check(!cancel.paused, "Dreamcast pause Resume remains clickable while board mouse input is frozen");
+                cancel.reset(); SDL_Event pauseAgain = pauseKey; pauseAgain.key.repeat = 0; cancel.event(app, pauseAgain);
+                SDL_Event quitClick = resumeClick; quitClick.button.x = 740;
+                cancel.event(app, quitClick);
+                check(!cancel.paused && cancel.back, "Dreamcast pause Quit remains clickable while board mouse input is frozen");
+                cancel.back = false; cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
+                check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow reseeded after pause-menu click checks");
+                cancel.event(app, pauseKey);
+                pausedMouseDown = mouseDown; pausedMouseDown.button.x = pauseMouseX + (int)dcBattleField.cell; cancel.event(app, pausedMouseDown);
+                pausedMouseUp = pausedMouseDown; pausedMouseUp.type = SDL_MOUSEBUTTONUP; pausedMouseUp.button.x += 10; cancel.event(app, pausedMouseUp);
+                seededArrow = std::find_if(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 4 && arrow.y == 4; });
+                check(seededArrow != cancel.sim.arrows.end() && seededArrow->dir == 3 && !cancel.drag.on,
+                      "clicking the paused board still cannot edit arrows");
                 SDL_Event repeatedPause = pauseKey; repeatedPause.key.repeat = 1;
                 cancel.event(app, repeatedPause);
                 check(cancel.paused && !cancel.dcPauseOverlayVisible(), "repeated Dreamcast Start key does not resume pause");

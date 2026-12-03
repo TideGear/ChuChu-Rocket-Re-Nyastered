@@ -4193,7 +4193,11 @@ struct PuzzleMode : Screen {
             return;
         }
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
-            if (paused && dreamcastPuzzleControls(a)) { drag.on = false; return; }   // 0x8c018546 freezes the Dreamcast task pass while paused
+            if (paused && dreamcastPuzzleControls(a)) {
+                drag.on = false;
+                if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) hudButton(a, e);
+                return;   // 0x8c018546 freezes the Dreamcast task pass; only pause-menu clicks are handled
+            }
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                           e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a));
             mouseCursor = true;
