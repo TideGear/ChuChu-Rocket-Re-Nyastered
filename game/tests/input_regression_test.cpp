@@ -1055,6 +1055,9 @@ int main(int argc, char** argv) {
                 cancel.reset();
                 SDL_Event pauseKey{}; pauseKey.type = SDL_KEYDOWN; pauseKey.key.keysym.sym = SDLK_p;
                 cancel.event(app, pauseKey);
+                SDL_Event repeatedPause = pauseKey; repeatedPause.key.repeat = 1;
+                cancel.event(app, repeatedPause);
+                check(cancel.paused && !cancel.dcPauseOverlayVisible(), "repeated Dreamcast Start key does not resume pause");
                 bool hidden = !cancel.dcPauseOverlayVisible();
                 for (int pass = 0; pass < 3; ++pass) { cancel.tick(app); hidden = hidden && !cancel.dcPauseOverlayVisible(); }
                 cancel.tick(app);
