@@ -1058,6 +1058,12 @@ int main(int argc, char** argv) {
                 SDL_Event repeatedPause = pauseKey; repeatedPause.key.repeat = 1;
                 cancel.event(app, repeatedPause);
                 check(cancel.paused && !cancel.dcPauseOverlayVisible(), "repeated Dreamcast Start key does not resume pause");
+                cancel.pauseQuit = false;
+                SDL_Event repeatedLeft{}; repeatedLeft.type = SDL_KEYDOWN; repeatedLeft.key.keysym.sym = SDLK_LEFT; repeatedLeft.key.repeat = 1;
+                cancel.event(app, repeatedLeft);
+                SDL_Event repeatedAccept = repeatedLeft; repeatedAccept.key.keysym.sym = SDLK_RETURN;
+                cancel.event(app, repeatedAccept);
+                check(cancel.paused && !cancel.pauseQuit, "repeated Dreamcast pause navigation/accept leaves the menu unchanged");
                 bool hidden = !cancel.dcPauseOverlayVisible();
                 for (int pass = 0; pass < 3; ++pass) { cancel.tick(app); hidden = hidden && !cancel.dcPauseOverlayVisible(); }
                 cancel.tick(app);

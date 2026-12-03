@@ -4192,7 +4192,7 @@ struct PuzzleMode : Screen {
             mouseCursor = true;
         } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) aim.inside = false;
         if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (dreamcastPuzzleControls(a) && k == SDLK_p && e.key.repeat) return;   // 0x8c01a174 reacts to a newly pressed Start bit, not a held/repeated press
+            if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || paused)) return;   // 0x8c01a174 / 0x8c01a316 react to newly pressed Start/navigation/accept bits
             if (paused) {
                 if (dreamcastPuzzleControls(a) && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
                 if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
