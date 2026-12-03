@@ -1224,24 +1224,31 @@ int main(int argc, char** argv) {
         }
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
-        {   // Challenge facing through the real tick loop on all 25 stages: a drawn mouse is never turned more than a right angle away from the simulation heading
-            ChallengeMode play; check(play.load(app.root, 0), "Challenge facing test load");
-            int worst = 0; long checked = 0;
+        {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
+            ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
+            int worstStep = 0; long checked = 0; bool stepsMatch = true;
             for (int stage = 0; stage < 25; ++stage) {
                 play.begin(stage); play.skipIntro(app);
                 for (int tick = 0; tick < 700; ++tick) {
+                    const Sim& beforeSim = play.simRef();
+                    const int beforeNow = beforeSim.now;
+                    const int beforePhase = play.phase();
+                    const std::vector<int> previousAngles = app.angs;
                     play.tick(app);
                     const Sim& sm = play.simRef();
-                    for (size_t i = 0; i < sm.ents.size() && i < app.angs.size(); ++i) {
+                    if (sm.now == beforeNow || beforePhase == ChallengeGame::Failure) continue;
+                    for (size_t i = 0; i < sm.ents.size() && i < app.angs.size() && i < previousAngles.size(); ++i) {
                         const Entity& e = sm.ents[i];
                         if (!e.mouse || !e.alive || e.rocketIn || e.fallingInHole() || e.done) continue;
-                        int d = (app.angs[i] - (e.heading << 14)) & 0xffff; d = std::min(d, 0x10000 - d);
-                        worst = std::max(worst, d); ++checked;
+                        const int expected = stepAngle(previousAngles[i], e.heading, sm.mouseSpeed);
+                        const int step = diffAngle(previousAngles[i], app.angs[i]);
+                        worstStep = std::max(worstStep, step); ++checked;
+                        if (app.angs[i] != expected) stepsMatch = false;
                     }
                 }
             }
-            check(checked > 1000 && worst <= 0x4800, "drawn mouse facing stays within a right angle of the simulation heading on all 25 Challenge stages");
-            printf("Challenge facing: %ld mouse-ticks checked, worst offset %d of 65536\n", checked, worst);
+            check(checked > 1000 && stepsMatch && worstStep <= 4096, "Challenge mouse turn updates match the Dreamcast task step on all 25 stages");
+            printf("Challenge turn step: %ld mouse-ticks checked, largest angular change %d of 65536\n", checked, worstStep);
         }
         {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press
             const bool oldLook = app.dcLook; SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
@@ -1315,7 +1322,7 @@ int main(int argc, char** argv) {
             for (const auto& arrow : keys.sim.arrows) if (arrow.live && arrow.x == keys.padAim.cellX() && arrow.y == keys.padAim.cellY()) onCursorCell = true;
             check(onCursorCell, "WASD places an arrow on the keyboard cursor's cell without the mouse");
             {   // Dreamcast Cancel (0x8c02bce0 -> 0x8c010b38): pops only the newest placed arrow
-                keys.reset();
+                keys.reset(); keys.introAge = 120; keys.stock[0] = keys.stock[1] = 1;
                 const bool a1 = keys.putAt(2, 3, 0), a2 = keys.putAt(4, 5, 1);
                 auto live = [&](int x, int y) { for (const auto& ar : keys.sim.arrows) if (ar.live && ar.x == x && ar.y == y) return true; return false; };
                 check(a1 && a2 && live(2, 3) && live(4, 5), "two arrows placed for the Cancel check");
