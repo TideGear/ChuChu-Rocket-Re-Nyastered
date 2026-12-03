@@ -991,8 +991,15 @@ int main(int argc, char** argv) {
             check(filledToCap && mousePuzzle.arrowCount() == 12, "Dreamcast places twelve arrows before reaching the cap");
             const bool capPlaced = mousePuzzle.putAtDreamcast(app, 11, 3, 3);
             check(!capPlaced && mousePuzzle.arrowCount() == 12, "Dreamcast refuses a thirteenth arrow");
-            const std::array<int, 22> expectedCues{1, 3, 1, 3, 1, 3, 1, 0, 19,
-                1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 19};
+            const bool replacedAtCap = mousePuzzle.putAtDreamcast(app, 0, 2, 3);
+            const Arrow* capReplacement = nullptr;
+            for (const auto& arrow : mousePuzzle.sim.arrows)
+                if (arrow.live && arrow.x == 0 && arrow.y == 2) capReplacement = &arrow;
+            check(replacedAtCap && capReplacement && capReplacement->dir == 3 &&
+                  mousePuzzle.arrowCount() == 12 && mousePuzzle.used(0) == 11 && mousePuzzle.used(3) == 1,
+                  "Dreamcast can change an arrow direction while at the 12-arrow cap");
+            const std::array<int, 24> expectedCues{1, 3, 1, 3, 1, 3, 1, 0, 19,
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 19, 3, 1};
             bool cuesMatch = app.voices.size() == expectedCues.size();
             if (cuesMatch) for (size_t i = 0; i < expectedCues.size(); ++i)
                 cuesMatch = cuesMatch && app.voices[i].d == &app.sfx[expectedCues[i]];
