@@ -4193,6 +4193,7 @@ struct PuzzleMode : Screen {
             return;
         }
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            if (paused && dreamcastPuzzleControls(a)) { drag.on = false; return; }   // 0x8c018546 freezes the Dreamcast task pass while paused
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                           e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a));
             mouseCursor = true;
@@ -4214,7 +4215,7 @@ struct PuzzleMode : Screen {
                 // Dreamcast: Start only pauses (pause controller 0x8c01a174; Flycast pa1 frame 2500 shows the placing board idle under the overlay). The mobile
                 // look keeps the port's Start-runs-the-puzzle convenience for setups without a Start/Dash button.
                 if (state == 0 && !dreamcastPuzzleControls(a)) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; }
-                if (dreamcastPuzzleControls(a)) { pauseState.pressNow(); paused = true; dcPauseAge = 0; pauseQuit = false; a.playSfx(4); }   // 0x8c01a174 pauses on the press and requests cue 4 (0x8c01203a(4, 0))
+                if (dreamcastPuzzleControls(a)) { drag.on = false; pauseState.pressNow(); paused = true; dcPauseAge = 0; pauseQuit = false; a.playSfx(4); }   // 0x8c01a174 pauses on the press and requests cue 4 (0x8c01203a(4, 0))
                 else pauseState.press();
             }
             else if (k == SDLK_r) reset(); else if (k == SDLK_ESCAPE) back = true;
@@ -4249,7 +4250,7 @@ struct PuzzleMode : Screen {
             else if (b == pm.pause) {
                 if (state == 3) return;   // failure transition disables pause (Dreamcast 0x8c02be0a / mobile FUN_0002fb54)
                 if (state == 0 && !dreamcastPuzzleControls(a)) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }   // Dreamcast: Start only pauses (see the key path)
-                if (dreamcastPuzzleControls(a)) { pauseState.pressNow(); paused = true; dcPauseAge = 0; pauseQuit = false; a.playSfx(4); }   // 0x8c01a174 pauses on the press and requests cue 4 (0x8c01203a(4, 0))
+                if (dreamcastPuzzleControls(a)) { drag.on = false; pauseState.pressNow(); paused = true; dcPauseAge = 0; pauseQuit = false; a.playSfx(4); }   // 0x8c01a174 pauses on the press and requests cue 4 (0x8c01203a(4, 0))
                 else pauseState.press();
             } else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER && dreamcastPuzzleControls(a)) { undoLastArrow(a);
             } else if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {

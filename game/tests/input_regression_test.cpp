@@ -1061,9 +1061,22 @@ int main(int argc, char** argv) {
                 check(reloaded && !live(2, 3) && !live(4, 5) && app.voices.size() == 2 &&
                       app.voices[0].d == &app.sfx[3] && app.voices[1].d == &app.sfx[3],
                       "controller removal clears L-trigger latch for the replacement pad");
-                cancel.reset();
+                cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
+                check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");
+                const int pauseMouseX = (int)(dcBattleField.x(4.0f) + dcBattleField.cell * 0.5f);
+                const int pauseMouseY = (int)(dcBattleField.y(4.0f) + dcBattleField.cell * 0.5f);
+                SDL_Event mouseDown{}; mouseDown.type = SDL_MOUSEBUTTONDOWN; mouseDown.button.button = SDL_BUTTON_LEFT;
+                mouseDown.button.x = pauseMouseX; mouseDown.button.y = pauseMouseY; cancel.event(app, mouseDown);
                 SDL_Event pauseKey{}; pauseKey.type = SDL_KEYDOWN; pauseKey.key.keysym.sym = SDLK_p;
                 cancel.event(app, pauseKey);
+                SDL_Event staleMouseUp{}; staleMouseUp.type = SDL_MOUSEBUTTONUP; staleMouseUp.button.button = SDL_BUTTON_LEFT;
+                staleMouseUp.button.x = pauseMouseX - 10; staleMouseUp.button.y = pauseMouseY; cancel.event(app, staleMouseUp);
+                SDL_Event pausedMouseDown = mouseDown; pausedMouseDown.button.x = pauseMouseX + (int)dcBattleField.cell; cancel.event(app, pausedMouseDown);
+                SDL_Event pausedMouseUp = pausedMouseDown; pausedMouseUp.type = SDL_MOUSEBUTTONUP; pausedMouseUp.button.x += 10; cancel.event(app, pausedMouseUp);
+                auto seededArrow = std::find_if(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 4 && arrow.y == 4; });
+                const bool mouseFrozen = seededArrow != cancel.sim.arrows.end() && seededArrow->dir == 3 &&
+                    std::none_of(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 5 && arrow.y == 4; });
+                check(mouseFrozen && !cancel.drag.on, "Dreamcast pause cancels an active mouse drag and ignores paused mouse edits");
                 SDL_Event repeatedPause = pauseKey; repeatedPause.key.repeat = 1;
                 cancel.event(app, repeatedPause);
                 check(cancel.paused && !cancel.dcPauseOverlayVisible(), "repeated Dreamcast Start key does not resume pause");
