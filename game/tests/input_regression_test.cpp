@@ -953,10 +953,10 @@ int main(int argc, char** argv) {
             check(app.adev != 0, "dummy audio device for Dreamcast Puzzle mouse placement cues");
             SDL_PauseAudioDevice(app.adev, 1);
             const size_t oldSfxSize = app.sfx.size();
-            std::array<std::vector<int16_t>, 3> oldClips{};
+            std::array<std::vector<int16_t>, 4> oldClips{};
             if (app.sfx.size() < 20) app.sfx.resize(20);
-            for (int id : {1, 3, 19}) oldClips[id == 1 ? 0 : id == 3 ? 1 : 2] = app.sfx[id];
-            app.sfx[1] = {101, 101}; app.sfx[3] = {303, 303}; app.sfx[19] = {1919, 1919};
+            for (int id : {0, 1, 3, 19}) oldClips[id == 0 ? 0 : id == 1 ? 1 : id == 3 ? 2 : 3] = app.sfx[id];
+            app.sfx[0] = {0, 0}; app.sfx[1] = {101, 101}; app.sfx[3] = {303, 303}; app.sfx[19] = {1919, 1919};
             app.voices.clear();
             PuzzleMode mousePuzzle;
             check(mousePuzzle.load(app.root, 0), "mouse-input Puzzle load");
@@ -979,13 +979,25 @@ int main(int argc, char** argv) {
             check(!liveArrow(), "repeating a drag in the same direction deletes instead of replacing the arrow");
             drag(10); drag(-10);
             check(liveArrow() && liveArrow()->dir == 1, "dragging a different direction replaces the existing arrow");
-            const std::array<int, 7> expectedCues{1, 3, 1, 3, 1, 3, 1};
+            mousePuzzle.stock[3] = 0;
+            const bool blockedPlaced = mousePuzzle.putAtDreamcast(app, kCols - 1, 0, 3);
+            const bool freeCellPlaced = mousePuzzle.putAtDreamcast(app, 4, 3, 3);
+            check(!blockedPlaced && !freeCellPlaced, "Dreamcast blocked and no-stock cells reject the arrow");
+            mousePuzzle.reset(); mousePuzzle.introAge = 120;
+            mousePuzzle.stock[0] = 12; mousePuzzle.stock[3] = 4;
+            bool filledToCap = true;
+            for (int i = 0; i < 12; ++i) filledToCap = mousePuzzle.putAtDreamcast(app, i, 2, 0) && filledToCap;
+            check(filledToCap && mousePuzzle.arrowCount() == 12, "Dreamcast places twelve arrows before reaching the cap");
+            const bool capPlaced = mousePuzzle.putAtDreamcast(app, 11, 3, 3);
+            check(!capPlaced && mousePuzzle.arrowCount() == 12, "Dreamcast refuses a thirteenth arrow");
+            const std::array<int, 22> expectedCues{1, 3, 1, 3, 1, 3, 1, 0, 19,
+                1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 19};
             bool cuesMatch = app.voices.size() == expectedCues.size();
             if (cuesMatch) for (size_t i = 0; i < expectedCues.size(); ++i)
                 cuesMatch = cuesMatch && app.voices[i].d == &app.sfx[expectedCues[i]];
-            check(cuesMatch, "Dreamcast mouse arrow actions request placement/delete cues in original order");
+            check(cuesMatch, "Dreamcast arrow actions request cues 1/3; blocked cue 0 precedes valid-cell no-stock cue 19");
             app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
-            app.sfx[1] = std::move(oldClips[0]); app.sfx[3] = std::move(oldClips[1]); app.sfx[19] = std::move(oldClips[2]);
+            app.sfx[0] = std::move(oldClips[0]); app.sfx[1] = std::move(oldClips[1]); app.sfx[3] = std::move(oldClips[2]); app.sfx[19] = std::move(oldClips[3]);
             app.sfx.resize(oldSfxSize);
             app.dcLook = oldLook; app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel;
         }

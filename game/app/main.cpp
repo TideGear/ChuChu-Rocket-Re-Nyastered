@@ -4118,9 +4118,13 @@ struct PuzzleMode : Screen {
             if (d < 0 || oldDir == d) return true;
         }
         if (d < 0) return false;
+        if (sim.coll[cy][cx] & (kRocket | kHole | kArrow)) {
+            a.playSfx(0);   // FUN_8c010582 checks collision mask 0xF00 before stock and requests cue 0 for blocked cells.
+            return false;
+        }
         bool ok = false;
-        if (used(d) < stock[d]) ok = sim.placeArrow(cx, cy, d);
-        else a.playSfx(19);   // FUN_8c010582: no stock of that direction (or already 12 arrows) requests cue 0x13
+        if (used(d) < stock[d] && arrowCount() < 12) ok = sim.placeArrow(cx, cy, d);
+        else a.playSfx(19);   // FUN_8c010582: a valid cell with no stock (or 12 arrows) requests cue 0x13
         if (ok) {
             a.playSfx(1);   // FUN_8c010582: accepted arrow
             if (tut.enabled) { tut.f74 = true; if (tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }
@@ -4157,6 +4161,7 @@ struct PuzzleMode : Screen {
     // Dreamcast Puzzle uses the same measured floor plane as Battle (Flycast Normal Puzzle 01/02: floor quad x 136.929-594.606, y 22.604-365.861 of 640 x 480).
     FieldLayout pf(const App& a) const { return dreamcastPuzzleControls(a) ? dcBattleField : FieldLayout{}; }
     int used(int d) const { int n = 0; for (auto& a : sim.arrows) if (a.live && a.dir == d) n++; return n; }
+    int arrowCount() const { int n = 0; for (const auto& arrow : sim.arrows) n += arrow.live; return n; }
     ~PuzzleMode() override { if (pad) SDL_GameControllerClose(pad); if (gApp) gApp->stopSong(); }
     void event(App& a, const SDL_Event& e) override {
         kb.event(e, !(mouseCursor && aim.inside));
