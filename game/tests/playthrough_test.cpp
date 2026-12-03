@@ -31,7 +31,7 @@ static const char* kDeviceName[] = {"keyboard", "mouse", "pad"};
 
 struct Player {
     App& a; PuzzleMode& p; Device device; SDL_Joystick* stick; std::string tag, frameDir; bool timing = false; int tickNo = 0;
-    std::vector<double> frameMs; std::vector<int> lastHeading, sinceTurn; long facingChecks = 0, facingBad = 0;
+    std::vector<double> frameMs, withGpuMs, drawOnlyMs; size_t entityCount = 0; std::vector<int> lastHeading, sinceTurn; long facingChecks = 0, facingBad = 0;
     double drawMs = 0;
 
     void tick(int n = 1) {
@@ -48,11 +48,15 @@ struct Player {
                 if (sinceTurn[k] >= 8 && diffAngle(a.angs[k], (e.heading << 14) & 0xffff)) ++facingBad;
             }
             if (timing) {
-                p.draw(a, 1.0f); SDL_RenderPresent(a.ren);
-                Uint32 px; SDL_Rect one{0, 0, 1, 1}; SDL_RenderReadPixels(a.ren, &one, SDL_PIXELFORMAT_ARGB8888, &px, 4);   // wait for the GPU
-                const double ms = 1000.0 * (SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency();
-                adaptRasterScale(a.models3d, drawMs, ms, getenv("CCR_3D_SCALE") != nullptr);   // as the main loop does
-                frameMs.push_back(ms);
+                const auto since = [](Uint64 from) { return 1000.0 * (SDL_GetPerformanceCounter() - from) / SDL_GetPerformanceFrequency(); };
+                const Uint64 drawStart = SDL_GetPerformanceCounter();
+                if (const char* cap = getenv("CCR_3D_SCALE")) a.models3d.scaleCap = (float)atof(cap);   // the same pin main() applies
+                p.draw(a, 1.0f);
+                entityCount = std::max(entityCount, p.sim.ents.size()); drawOnlyMs.push_back(since(drawStart)); adaptRasterScale(a.models3d, drawMs, since(drawStart), getenv("CCR_3D_SCALE") != nullptr);   // the main loop's own rule and timing
+                frameMs.push_back(since(t0));   // what must fit in 16.7 ms: simulation and drawing on the CPU; the GPU works on the previous frame meanwhile
+                SDL_RenderPresent(a.ren);
+                Uint32 px; SDL_Rect one{0, 0, 1, 1}; SDL_RenderReadPixels(a.ren, &one, SDL_PIXELFORMAT_ARGB8888, &px, 4);   // waits for the GPU
+                withGpuMs.push_back(since(t0));
             }
         }
     }
@@ -180,7 +184,11 @@ int main(int argc, char** argv) {
                     std::vector<double> steady(all.begin() + std::min<size_t>(all.size(), 30), all.end()); std::sort(steady.begin(), steady.end());
                     const auto at = [&](double q) { return steady.empty() ? 0.0 : steady[std::min(steady.size() - 1, (size_t)(q * steady.size()))]; };
                     const long late = std::count_if(steady.begin(), steady.end(), [](double ms) { return ms > 1000.0 / 60.0; });
-                    printf("; %zu frames, median %.2f ms, 99%% %.2f, worst %.2f, over 16.7 ms: %ld (first 30 frames worst %.1f)", steady.size(), at(0.5), at(0.99), steady.empty() ? 0.0 : steady.back(), late, first);
+                    printf("; %zu frames, CPU median %.2f ms, 99%% %.2f, worst %.2f, over 16.7 ms: %ld (stage load worst %.1f)", steady.size(), at(0.5), at(0.99), steady.empty() ? 0.0 : steady.back(), late, first);
+                    std::vector<double> gpu(you.withGpuMs.begin() + std::min<size_t>(you.withGpuMs.size(), 30), you.withGpuMs.end()); std::sort(gpu.begin(), gpu.end());
+                    std::vector<double> dr(you.drawOnlyMs.begin() + std::min<size_t>(you.drawOnlyMs.size(), 30), you.drawOnlyMs.end()); std::sort(dr.begin(), dr.end());
+                    if (!dr.empty()) printf("; draw alone median %.2f (%zu entities)", dr[dr.size() / 2], you.entityCount);
+                    if (!gpu.empty()) printf("; waiting for the GPU every frame: median %.2f, 99%% %.2f", gpu[gpu.size() / 2], gpu[std::min(gpu.size() - 1, (size_t)(0.99 * gpu.size()))]);
                 }
                 printf("\n"); fflush(stdout);
             }

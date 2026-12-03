@@ -5,10 +5,10 @@
 #                                                wait for quiet (default 300 s, otherwise exit 3 = NOT RUN), run the command while sampling load every
 #                                                second, then print CLEAN or TAINTED; the command's output and exit code are passed through
 # Thresholds (parameters): CPU above 25 %, GPU above 15 % (during a run only the GPU use of OTHER processes counts, per-process engine counters).
-# Our own process names are ignored: ccr, cl, clang, ninja, zig, py, python, powershell, pwsh, bash, conhost, node, claude.
+# Our own process names are ignored: ccr, cl, clang, ninja, zig, py, python, powershell, pwsh, bash, conhost, node, claude, playthrough_test.
 param([switch]$Check, [int]$Wait = 0, [string]$Run = '', [string]$Label = '', [int]$CpuMax = 25, [int]$GpuMax = 15, [int]$QuietSamples = 5)
 $ErrorActionPreference = 'SilentlyContinue'
-$own = @('ccr', 'cl', 'clang', 'clang++', 'ninja', 'zig', 'py', 'python', 'powershell', 'pwsh', 'bash', 'conhost', 'node', 'claude')
+$own = @('ccr', 'cl', 'clang', 'clang++', 'ninja', 'zig', 'py', 'python', 'powershell', 'pwsh', 'bash', 'conhost', 'node', 'claude', 'playthrough_test')
 
 function Get-ForeignGpu {
     $mine = @(Get-Process | Where-Object { $own -contains $_.ProcessName } | ForEach-Object { $_.Id })
