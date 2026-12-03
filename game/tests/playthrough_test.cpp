@@ -3,7 +3,7 @@
 // answers, the drawn facing of every live mouse settles on its simulation heading, and the stage clears. Port-side check only: it says nothing about original parity.
 //
 // usage: playthrough_test <assets> [--stages 0,1,25] [--look dreamcast|mobile] [--device keyboard|mouse|pad] [--frames <dir>] [--time]
-//   --frames <dir>  save BMP frames of the moving board, the launch and the result (tools/playthrough.py scans them for seams)
+//   --frames <dir>  save BMP frames of the moving board, the launch and the result (scan them with tools/seam_check.py; a wrapper script is not written yet)
 //   --time          draw and present every tick and report the frame times; only meaningful with CCR_GPU=1 and through tools/quiet.ps1
 #define main ccrApplicationMain
 #include "../app/main.cpp"
