@@ -1061,6 +1061,16 @@ int main(int argc, char** argv) {
                 check(reloaded && !live(2, 3) && !live(4, 5) && app.voices.size() == 2 &&
                       app.voices[0].d == &app.sfx[3] && app.voices[1].d == &app.sfx[3],
                       "controller removal clears L-trigger latch for the replacement pad");
+                cancel.reset(); cancel.introAge = 120; app.voices.clear();
+                const auto oldGoCue = app.sfx[2]; app.sfx[2] = {202, 202};
+                SDL_Event goKey{}; goKey.type = SDL_KEYDOWN; goKey.key.keysym.sym = SDLK_SPACE;
+                cancel.event(app, goKey);
+                check(cancel.state == 1 && cancel.running && !cancel.dash && app.voices.size() == 1 &&
+                      app.voices[0].d == &app.sfx[2], "Dreamcast keyboard Go starts the run and requests cue 2");
+                goKey.key.repeat = 1; cancel.event(app, goKey);
+                check(cancel.state == 1 && !cancel.dash && app.voices.size() == 1,
+                      "repeated Dreamcast Go key neither dashes nor retriggers cue 2");
+                app.voices.clear(); app.sfx[2] = oldGoCue;
                 cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
                 check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");
                 const int pauseMouseX = (int)(dcBattleField.x(4.0f) + dcBattleField.cell * 0.5f);

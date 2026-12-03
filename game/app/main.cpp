@@ -4199,7 +4199,7 @@ struct PuzzleMode : Screen {
             mouseCursor = true;
         } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) aim.inside = false;
         if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || paused)) return;   // 0x8c01a174 / 0x8c01a316 react to newly pressed Start/navigation/accept bits
+            if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || k == SDLK_SPACE || paused)) return;   // Dreamcast Start/Go/Dash and pause handlers consume newly pressed bits
             if (paused) {
                 if (dreamcastPuzzleControls(a) && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
                 if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
@@ -4209,7 +4209,7 @@ struct PuzzleMode : Screen {
             }
             if (!a.headless && arrowKey(k) >= 0) aim.update(a, 0, 0, pf(a));
             if (dreamcastPuzzleControls(a) && !e.key.repeat && (k == SDLK_q || k == SDLK_BACKSPACE)) { undoLastArrow(a); return; }
-            if (k == SDLK_SPACE) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* a cleared stage leads to the next one */
+            if (k == SDLK_SPACE) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); if (dreamcastPuzzleControls(a)) a.playSfx(2); } } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* DC Go cue 2 at 0x8c02bd04; a cleared stage leads to the next one */
             else if (k == SDLK_p) {
                 if (state == 3) return;   // failure transition disables pause (Dreamcast 0x8c02be0a / mobile FUN_0002fb54)
                 // Dreamcast: Start only pauses (pause controller 0x8c01a174; Flycast pa1 frame 2500 shows the placing board idle under the overlay). The mobile
