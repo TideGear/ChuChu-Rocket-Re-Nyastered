@@ -1159,10 +1159,24 @@ int main(int argc, char** argv) {
                     const bool placementBlocked = !introGate.putAtDreamcast(app, 4, 4, 3);
                     SDL_Event goDuringIntro{}; goDuringIntro.type = SDL_KEYDOWN; goDuringIntro.key.keysym.sym = SDLK_SPACE;
                     introGate.event(app, goDuringIntro);
-                    const bool goBlocked = introGate.state == 0 && !introGate.running;
+                    bool goBlocked = introGate.state == 0 && !introGate.running && app.voices.empty();
+                    SDL_Event goPad{}; goPad.type = SDL_CONTROLLERBUTTONDOWN;
+                    goPad.cbutton.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(introGate.pad));
+                    goPad.cbutton.button = SDL_CONTROLLER_BUTTON_RIGHTSHOULDER;
+                    introGate.event(app, goPad);
+                    goBlocked = goBlocked && introGate.state == 0 && !introGate.running && app.voices.empty();
+                    SDL_Event goTrigger{}; goTrigger.type = SDL_CONTROLLERAXISMOTION;
+                    goTrigger.caxis.which = goPad.cbutton.which; goTrigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT; goTrigger.caxis.value = 20000;
+                    introGate.event(app, goTrigger);
+                    goBlocked = goBlocked && introGate.state == 0 && !introGate.running && app.voices.empty();
+                    SDL_Event goClick{}; goClick.type = SDL_MOUSEBUTTONDOWN; goClick.button.button = SDL_BUTTON_LEFT;
+                    goClick.button.x = (int)(PuzzleMode::dcStartRect.x + PuzzleMode::dcStartRect.w / 2.0f);
+                    goClick.button.y = (int)(PuzzleMode::dcStartRect.y + PuzzleMode::dcStartRect.h / 2.0f);
+                    introGate.event(app, goClick);
+                    goBlocked = goBlocked && introGate.state == 0 && !introGate.running && app.voices.empty();
                     app.dcPuzzleResult.tex = oldResult; app.dcLook = oldLook;
                     check(gatedWithoutArt && placementBlocked && goBlocked,
-                          "Dreamcast Puzzle intro keeps gameplay input gated when presentation art is missing");
+                          "Dreamcast Puzzle intro blocks Go and cue 2 across keyboard, pad, trigger and mouse without presentation art");
                 }
                 cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
                 check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");

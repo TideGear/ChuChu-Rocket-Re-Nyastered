@@ -4071,6 +4071,7 @@ struct PuzzleMode : Screen {
     bool dcIntroTimerActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook; }
     bool dcIntroActive() const { return dcIntroTimerActive() && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
     bool goBlocked() const { return dcIntroTimerActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // Dreamcast phase gate is timer-based even when intro art is unavailable
+    bool startRun() { if (state != 0 || goBlocked()) return false; state = 1; running = true; tutGo(); return true; }
     bool launchSoundStarted = false;
     ccr::PuzzleAudioRequests puzzleAudioRequests;
     std::array<DcRocketLid, kCols * kRows> launchLids{};
@@ -4257,7 +4258,7 @@ struct PuzzleMode : Screen {
             }
             if (!a.headless && arrowKey(k) >= 0) aim.update(a, 0, 0, pf(a));
             if (!e.key.repeat && (k == SDLK_q || k == SDLK_BACKSPACE)) { if (dreamcastPuzzleControls(a)) undoLastArrow(a); else mobileCancel(a); return; }
-            if (k == SDLK_SPACE) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); if (dreamcastPuzzleControls(a)) a.playSfx(2); } } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* DC Go cue 2 at 0x8c02bd04; a cleared stage leads to the next one */
+            if (k == SDLK_SPACE) { if (state == 0) { if (startRun() && dreamcastPuzzleControls(a)) a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* DC Go cue 2 at 0x8c02bd04; a cleared stage leads to the next one */
             else if (k == SDLK_p) {
                 if (state == 3) return;   // failure transition disables pause (Dreamcast 0x8c02be0a / mobile FUN_0002fb54)
                 openPause(a);
@@ -4296,7 +4297,7 @@ struct PuzzleMode : Screen {
                 openPause(a);
             } else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) { if (dreamcastPuzzleControls(a)) undoLastArrow(a); else mobileCancel(a);
             } else if (b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) {
-                if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }
+                if (state == 0) { if (!startRun()) return; dash = false; a.playSfx(2); }
                 else if (running && !dash) { dash = true; a.playSfx(0xc); }
             } }
         }
@@ -4309,7 +4310,7 @@ struct PuzzleMode : Screen {
             const bool down = e.caxis.value > 16000, pressed = down && !rTrigDown;
             rTrigDown = down;
             if (!pressed || paused) return;
-            if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); }
+            if (state == 0) { if (!startRun()) return; dash = false; a.playSfx(2); }
             else if (running && !dash) { dash = true; a.playSfx(0xc); }
         }
     }
@@ -4380,7 +4381,7 @@ struct PuzzleMode : Screen {
         const bool phoneHud = phonePuzzleHudAvailable(a);
         const bool dcControls = dreamcastPuzzleControls(a);
         auto inRect = [&](const SDL_Rect& r) { return in(r.x, r.y, r.x + r.w, r.y + r.h); };
-        if (dcControls ? inRect(dcStartRect) : phoneHud ? handset(0, 0, 56, 40) : in(18, 88, 160, 190)) { if (state == 0) { if (!goBlocked()) { state = 1; running = true; tutGo(); } dash = false; a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } return true; }   // PuzzleLoop: placing -> start (sound 2); running -> Dash (sound 0xc, two simulation steps per frame)
+        if (dcControls ? inRect(dcStartRect) : phoneHud ? handset(0, 0, 56, 40) : in(18, 88, 160, 190)) { if (state == 0) { if (!startRun()) return true; dash = false; a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } return true; }   // PuzzleLoop: placing -> start (sound 2); running -> Dash (sound 0xc, two simulation steps per frame)
         if (dcControls ? inRect(dcCancelRect) : phoneHud ? handset(0, 39, 56, 84) : in(21, 229, 159, 275)) { if (state == 0 && dcControls) undoLastArrow(a); else mobileCancel(a); return true; }
         return false;
     }
