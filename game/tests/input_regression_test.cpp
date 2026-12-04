@@ -1248,6 +1248,28 @@ int main(int argc, char** argv) {
         }
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {   // FUN_8c0113f0 advances the cat's 24-frame morph phase every task pass, including Puzzle's frozen clear/result hold.
+            const bool oldLook = app.dcLook;
+            const auto oldAngs = app.angs; const auto oldFallPose = app.fallPose;
+            const auto oldCphase = app.cphase; const auto oldCphasePrev = app.cphasePrev;
+            const uint32_t oldCphaseSampleTime = app.cphaseSampleTime;
+            app.dcLook = true;
+            const float step = app.useModels3d() ? 0.25f : 0.45f;
+            PuzzleMode resultHold; resultHold.stages = puzzle.stages; resultHold.state = 2;
+            resultHold.launchSoundStarted = true; resultHold.sim.ents.clear();
+            Entity cat; cat.mouse = false; resultHold.sim.ents.push_back(cat);
+            app.cphase = {2.0f}; app.cphasePrev = {2.0f}; app.cphaseSampleTime = app.globalTime;
+            resultHold.tick(app);
+            check(std::fabs(app.cphase[0] - (2.0f + step)) < 1e-6f,
+                  "Puzzle clear hold advances the cat morph once per task pass");
+            resultHold.dash = true;
+            resultHold.tick(app);
+            check(std::fabs(app.cphase[0] - (2.0f + 3.0f * step)) < 1e-6f,
+                  "Puzzle clear hold advances the cat morph on both Dash task passes");
+            app.angs = oldAngs; app.fallPose = oldFallPose;
+            app.cphase = oldCphase; app.cphasePrev = oldCphasePrev;
+            app.cphaseSampleTime = oldCphaseSampleTime; app.dcLook = oldLook;
+        }
         {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
             ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
             int worstStep = 0; long checked = 0; bool stepsMatch = true;

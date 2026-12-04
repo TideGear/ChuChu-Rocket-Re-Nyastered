@@ -4436,9 +4436,9 @@ struct PuzzleMode : Screen {
             // Keep character effects ticking while the result holds the board.
             ++sim.now;
             sim.tickEffects();
-            if (state == 3) a.stepCatWalk(sim);   // Dreamcast cat task keeps morphing during Puzzle failure freeze; cat phase remains live in Flycast RAM after the mouse is eaten (frames 2782..2842).
+            a.stepCatWalk(sim);   // Dreamcast CatWalkExe advances its 24-frame phase every task pass (0x8c01170c..1730), including the clear/result hold as well as failure.
             a.stepAngles(sim, true);
-            if (dash) { ++sim.now; sim.tickEffects(); if (state == 3) a.stepCatWalk(sim); a.stepAngles(sim, true); }
+            if (dash) { ++sim.now; sim.tickEffects(); a.stepCatWalk(sim); a.stepAngles(sim, true); }
             for (int pass = 0; pass < (dash ? 2 : 1); ++pass) domePulse = std::max(1.0f, domePulse - 0.05f);
             return;
         }
