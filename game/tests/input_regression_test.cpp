@@ -1201,8 +1201,12 @@ int main(int argc, char** argv) {
                     const bool skipAt119 = introGate.skipDcIntro() && introGate.introAge == 120;
                     introGate.introAge = 120;
                     const bool noSkipAfterEnd = !introGate.skipDcIntro() && introGate.introAge == 120;
-                    check(skipTooEarly && skipAtFive && skipAt119 && noSkipAfterEnd,
-                          "Dreamcast A skips the Puzzle intro only from passes 5 through 119 without starting or placing");
+                    introGate.introAge = 5; introGate.paused = false; introGate.state = 0;
+                    skipIntro.cbutton.button = SDL_CONTROLLER_BUTTON_START; introGate.event(app, skipIntro);
+                    const bool startSkipsAndPauses = introGate.introAge == 120 && introGate.paused && introGate.state == 0 &&
+                        introGate.arrowCount() == 0 && !introGate.mouseCursor && app.voices.size() == 1 && app.voices[0].d == &app.sfx[4];
+                    check(skipTooEarly && skipAtFive && skipAt119 && noSkipAfterEnd && startSkipsAndPauses,
+                          "Dreamcast A skips Puzzle intro; Start skips and then pauses, only from passes 5 through 119");
                     introGate.introAge = 120; introGate.stock[3] = 1;
                     const bool arrowSeeded = introGate.putAtDreamcast(app, 4, 4, 3);
                     app.voices.clear();
