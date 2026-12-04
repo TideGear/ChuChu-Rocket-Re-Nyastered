@@ -1191,6 +1191,18 @@ int main(int argc, char** argv) {
                     app.dcPuzzleResult.tex = oldResult; app.dcLook = oldLook;
                     check(gatedWithoutArt && placementBlocked && goBlocked,
                           "Dreamcast Puzzle intro blocks Go and cue 2 across keyboard, pad, trigger and mouse without presentation art");
+                    introGate.introAge = 4;
+                    const bool skipTooEarly = !introGate.skipDcIntro() && introGate.introAge == 4;
+                    SDL_Event skipIntro{}; skipIntro.type = SDL_CONTROLLERBUTTONDOWN;
+                    skipIntro.cbutton.which = goPad.cbutton.which; skipIntro.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+                    introGate.introAge = 5; introGate.event(app, skipIntro);
+                    const bool skipAtFive = introGate.introAge == 120 && introGate.state == 0 && introGate.arrowCount() == 0 && app.voices.empty();
+                    introGate.introAge = 119;
+                    const bool skipAt119 = introGate.skipDcIntro() && introGate.introAge == 120;
+                    introGate.introAge = 120;
+                    const bool noSkipAfterEnd = !introGate.skipDcIntro() && introGate.introAge == 120;
+                    check(skipTooEarly && skipAtFive && skipAt119 && noSkipAfterEnd,
+                          "Dreamcast A skips the Puzzle intro only from passes 5 through 119 without starting or placing");
                     introGate.introAge = 120; introGate.stock[3] = 1;
                     const bool arrowSeeded = introGate.putAtDreamcast(app, 4, 4, 3);
                     app.voices.clear();

@@ -4073,6 +4073,7 @@ struct PuzzleMode : Screen {
     // Dreamcast stage intro (task 0x8c02c9e0, created by 0x8c02cb36): for the first 120 passes after a stage load the game shows the big "Stage NN" banner with the group plate above and the stage-name plate below (Flycast, Normal 02 after Next: shots 2423-2541, 119 frames; static quads). Go is ignored meanwhile.
     int introAge = 66;   // passes since the stage load; the headless captures start at tick 0 = pass 66 (see skyPasses)
     bool dcIntroTimerActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook; }
+    bool skipDcIntro() { if (!dcIntroTimerActive() || introAge < 5) return false; introAge = 120; return true; }
     bool dcIntroActive() const { return dcIntroTimerActive() && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
     bool goBlocked() const { return dcIntroTimerActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // Dreamcast phase gate is timer-based even when intro art is unavailable
     bool startRun() { if (state != 0 || goBlocked()) return false; state = 1; running = true; tutGo(); return true; }
@@ -4288,6 +4289,7 @@ struct PuzzleMode : Screen {
         }
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) { int b = e.cbutton.button;
+            if (!paused && state == 0 && b == SDL_CONTROLLER_BUTTON_A && skipDcIntro()) return; // 0x8c02c9e0: new A press ends the banner task from pass 5 through 119
             if (paused) {
                 if (dreamcastPuzzleControls(a) && (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
                 if ((b == SDL_CONTROLLER_BUTTON_A || b == (gApp ? gApp->padMap.pause : 6)) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }
