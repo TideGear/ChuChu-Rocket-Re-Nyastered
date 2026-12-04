@@ -408,8 +408,12 @@ struct App {
     bool testRun = false;   // headless captures and tests: progress changes stay in memory, so a test never writes save data into the asset cache it runs from
     bool setCleared(int s) {
         loadProgress(); if (s < 0 || s >= 100) return false;
-        clr[s / 25] |= 1u << (s % 25);
-        return saveProgress();
+        uint32_t& group = clr[s / 25];
+        const uint32_t previous = group;
+        group |= 1u << (s % 25);
+        if (saveProgress()) return true;
+        group = previous;
+        return false;
     }
     bool isTutorialCleared() { loadProgress(); return tutDone != 0 || settings.unlockAll || getenv("CCR_CLEAR_ALL"); }   // The gate on Puzzle / Challenge / Battle (MenuScreen::handleInput 0xf584); Options > unlock-all bypasses it
     bool setTutorialCleared() {   // VMU::setTutorialCleared 0x3701c
@@ -4100,8 +4104,9 @@ struct PuzzleMode : Screen {
         // current-group check at 0x8c02bdae..bdd8. That path sets -1,
         // suppressing the otherwise pending-0 unlock roll on A/B/Start.
         const bool silent = lastUncleared(3) && lastUncleared(2);
-        staffRoll = dreamcastPuzzleControls(a) && a.dcStaffRoll.tex && !silent && lastUncleared(cur / 25);
+        const bool completesGroup = lastUncleared(cur / 25);
         clearSaved = a.setCleared(cur);
+        staffRoll = clearSaved && dreamcastPuzzleControls(a) && a.dcStaffRoll.tex && !silent && completesGroup;
     }
     bool dcCompletedReplayGroup() const {
         if (!gApp || basics || gApp->stageSet != 0 || !dreamcastPuzzleControls(*gApp)) return false;

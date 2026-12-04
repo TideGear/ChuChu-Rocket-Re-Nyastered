@@ -621,9 +621,23 @@ int main(int argc, char** argv) {
         const fs::path progressPath = dir / "progress.bin";
         { FILE* f = fopen(progressPath.string().c_str(), "wb"); if (f) { fwrite("prior-progress", 1, 14, f); fclose(f); } }
         fs::create_directory(progressPath.string() + ".tmp", ec);
-        check(!app.setCleared(0), "progress save reports atomic temp-file failure");
+        check(!app.setCleared(0) && app.clr[0] == 0,
+              "failed clear save reports failure without exposing unsaved progress in memory");
         std::string priorProgress; check(readFile(progressPath.string(), priorProgress) && priorProgress == "prior-progress",
               "failed clear save preserves the existing progress file");
+        {
+            const bool oldLook = app.dcLook; const int oldStageSet = app.stageSet;
+            SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
+            SDL_Texture* oldRoll = app.dcStaffRoll.tex;
+            app.dcLook = true; app.stageSet = 0;
+            app.dcPuzzleStart.tex = app.dcPuzzleCancel.tex = app.dcStaffRoll.tex = reinterpret_cast<SDL_Texture*>(1);
+            app.clr[0] = 0x1fffffe; app.clr[1] = app.clr[2] = app.clr[3] = 0;
+            PuzzleMode failedClear; failedClear.cur = 24; failedClear.recordClear(app);
+            check(!failedClear.clearSaved && !failedClear.staffRoll && app.clr[0] == 0x1fffffe,
+                  "failed group-clear save neither commits progress nor queues an unlock roll");
+            app.dcLook = oldLook; app.stageSet = oldStageSet;
+            app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel; app.dcStaffRoll.tex = oldRoll;
+        }
         fs::remove_all(progressPath.string() + ".tmp", ec);
         memcpy(app.clr, oldClear, sizeof oldClear); app.tutDone = oldTutorial; app.clrLoaded = oldClrLoaded; app.testRun = oldTestRun;
         DcEditMode emptyEditor;
