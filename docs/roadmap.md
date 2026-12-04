@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-12-04
+
+- P16 threshold experiment: stage 92 at 1920x1080/GPU-on/vsync-off, timed through `tools/quiet.ps1`. Clean 4,000-cell baseline: 588 frames, draw median 15.29 ms, 141 over 16.7 ms. Raising the serial/parallel cutoff to 16,384 produced 25.60 ms median (585 over budget); 8,192 produced 22.76 ms (553 over budget). Both guarded runs reported CLEAN. A saved stage-92 result BMP from the 16,384 build is pixel-identical to baseline. Reverted both threshold trials; no change retained. P16 remains open; batching would need preserve character order and depth.
+
 ## 2026-12-03
 
 - Puzzle Go gate/audio consistency: source stage timer `0x8c02c9e0` gates start through pass 120. Keyboard Space already checked that gate, but shoulder, right trigger and HUD Go still requested cue 2 (`0x8c02bd04`) when the run was blocked. Centralized the state/gate check in `PuzzleMode::startRun`; every path now requests Go audio only after acceptance. Expanded the missing-art intro regression at age 100 across keyboard, pad shoulder, trigger and mouse HUD; confirms no run and no queued voice. Pinned Zig build, focused input regression and full suite pass (31/31). P03 remains partial; original-loop Go/audio timing is open.
