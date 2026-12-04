@@ -4171,7 +4171,7 @@ struct PuzzleMode : Screen {
     }
     // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
     bool undoLastArrow(App& a) {
-        if (state != 0 || paused) return false;
+        if (state != 0 || paused || dcIntroTimerActive()) return false;
         for (int i = (int)sim.arrows.size() - 1; i >= 0; --i) if (sim.arrows[i].live) { removePuzzleArrow(sim.arrows[i].x, sim.arrows[i].y); a.playSfx(3); return true; }
         return false; }
     // The mobile Cancel button (HUD rect 4, Android PuzzleLoop 0x33bbc flag 2): placing removes every arrow (AR_DeleteArrowPz); running restarts the stage with the arrows kept (sound 3, AR_RestartArrowPzManager).

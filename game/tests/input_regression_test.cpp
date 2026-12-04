@@ -1177,6 +1177,16 @@ int main(int argc, char** argv) {
                     app.dcPuzzleResult.tex = oldResult; app.dcLook = oldLook;
                     check(gatedWithoutArt && placementBlocked && goBlocked,
                           "Dreamcast Puzzle intro blocks Go and cue 2 across keyboard, pad, trigger and mouse without presentation art");
+                    introGate.introAge = 120; introGate.stock[3] = 1;
+                    const bool arrowSeeded = introGate.putAtDreamcast(app, 4, 4, 3);
+                    app.voices.clear();
+                    introGate.introAge = 100;
+                    const bool cancelBlocked = !introGate.undoLastArrow(app) && introGate.arrowCount() == 1 && app.voices.empty();
+                    introGate.introAge = 120;
+                    const bool cancelWorks = introGate.undoLastArrow(app) && introGate.arrowCount() == 0 &&
+                        app.voices.size() == 1 && app.voices[0].d == &app.sfx[3];
+                    check(arrowSeeded && cancelBlocked && cancelWorks,
+                          "Dreamcast Puzzle intro blocks Cancel edits until the 120-pass input gate ends");
                 }
                 cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
                 check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");
