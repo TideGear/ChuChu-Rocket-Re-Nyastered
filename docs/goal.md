@@ -26,6 +26,7 @@ Phases A-G (presentation/UI, rules/modes, version differences, content/options, 
 Dreamcast-only acceptance: in a clean data directory with only the disc image (no BIOS, no mobile files), setup completes and audited screens run; compare sound against Flycast's recorded WAV. Full releases may retain documented unfinished work.
 Documentation
 
+- `README.md` is the user-facing project entry point. Keep its feature, status, platform, setup and release claims aligned with the code and verification; update it when those materially change. Put detailed evidence in the audit, roadmap, verification and topic docs, and link to them rather than duplicating logs.
 - Status: goal.md, HANDOFF.md (state, next tasks, blocked tasks, capture commands; not a log), audit.md (owns coverage), roadmap.md (evidence), verification.md.
 - Topic docs live in docs/; keep each current.
 
