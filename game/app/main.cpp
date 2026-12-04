@@ -4289,7 +4289,7 @@ struct PuzzleMode : Screen {
         }
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) { int b = e.cbutton.button;
-            if (!paused && state == 0 && b == SDL_CONTROLLER_BUTTON_A && skipDcIntro()) return; // 0x8c02c9e0: new A press ends the banner task from pass 5 through 119
+            if (!paused && state == 0 && b == SDL_CONTROLLER_BUTTON_A && skipDcIntro()) { mouseCursor = false; return; } // 0x8c02c9e0: new A press ends the banner task from pass 5 through 119
             if (paused) {
                 if (dreamcastPuzzleControls(a) && (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
                 if ((b == SDL_CONTROLLER_BUTTON_A || b == (gApp ? gApp->padMap.pause : 6)) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }

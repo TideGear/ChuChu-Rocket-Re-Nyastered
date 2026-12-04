@@ -1195,8 +1195,8 @@ int main(int argc, char** argv) {
                     const bool skipTooEarly = !introGate.skipDcIntro() && introGate.introAge == 4;
                     SDL_Event skipIntro{}; skipIntro.type = SDL_CONTROLLERBUTTONDOWN;
                     skipIntro.cbutton.which = goPad.cbutton.which; skipIntro.cbutton.button = SDL_CONTROLLER_BUTTON_A;
-                    introGate.introAge = 5; introGate.event(app, skipIntro);
-                    const bool skipAtFive = introGate.introAge == 120 && introGate.state == 0 && introGate.arrowCount() == 0 && app.voices.empty();
+                    introGate.introAge = 5; introGate.mouseCursor = true; introGate.event(app, skipIntro);
+                    const bool skipAtFive = introGate.introAge == 120 && introGate.state == 0 && introGate.arrowCount() == 0 && !introGate.mouseCursor && app.voices.empty();
                     introGate.introAge = 119;
                     const bool skipAt119 = introGate.skipDcIntro() && introGate.introAge == 120;
                     introGate.introAge = 120;
