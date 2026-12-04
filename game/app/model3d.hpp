@@ -445,7 +445,11 @@ public:
         const float ox = (planePos.x - camera.x) / pixelsPerUnit, oz = (planePos.y - camera.y) / pixelsPerUnit + translateZ;
         const std::vector<float>* a = (frame >= 0 && !m.frames.empty()) ? &m.frames[frame % (int)m.frames.size()] : nullptr;
         const std::vector<float>* b = (frame >= 0 && !m.frames.empty() && blend > 0.0f) ? &m.frames[(frame + 1) % (int)m.frames.size()] : nullptr;
-        std::vector<SoftTri> out; out.reserve(m.tris.size());
+        // Characters are drawn one at a time, but repeatedly allocating a triangle vector for every live entity
+        // adds churn on crowded boards. Rendering is synchronous on this thread, so reuse its scratch storage.
+        static thread_local std::vector<SoftTri> out;
+        out.clear();
+        if (out.capacity() < m.tris.size()) out.reserve(m.tris.size());
         for (size_t ti = 0; ti < m.tris.size(); ++ti) {
             const auto& tri = m.tris[ti]; SoftTri o{}; const size_t mat = (texRemap && tri.mat < 10) ? (size_t)texRemap[tri.mat] : (size_t)tri.mat; o.tex = tri.untextured ? -2 : (mat < m.matTex.size()) ? (int)m.matTex[mat] : -1; o.translucent = (m.hasStripAlpha && (m.name.rfind("chao", 0) == 0 || m.name.rfind("pian", 0) == 0)) ? tri.alphaStrip : ((translucentMaterials >> (tri.mat & 31)) & 1u);   /* costumes: per strip (strips without use-alpha are opaque even on alpha textures: the Pian's white piece); the cat and mice keep their verified material masks (the cat's second-list blend is not the strip flag) */
             o.depthWrite = translucentDepthWrite;
