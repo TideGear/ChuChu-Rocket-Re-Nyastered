@@ -1524,6 +1524,18 @@ int main(int argc, char** argv) {
         }
         puzzle.state = 2;
         puzzle.clearFrames = 211;
+        {
+            PuzzleMode bannerAge;
+            bannerAge.state = 2; bannerAge.clearFrames = 211;
+            check(bannerAge.resultReady() && bannerAge.saveCompletedAge() == 1,
+                  "Dreamcast Save Completed age advances once per normal result task pass");
+            bannerAge.dash = true; bannerAge.clearFrames = 106;
+            check(bannerAge.resultReady() && bannerAge.saveCompletedAge() == 2,
+                  "Dreamcast Dash Save Completed age counts both task passes on the first result frame");
+            ++bannerAge.clearFrames;
+            check(bannerAge.saveCompletedAge() == 4,
+                  "Dreamcast Dash Save Completed blink and expiry age advances twice per display frame");
+        }
         SDL_Event accept{};
         accept.type = SDL_CONTROLLERBUTTONDOWN;
         accept.cbutton.which = button.cbutton.which;

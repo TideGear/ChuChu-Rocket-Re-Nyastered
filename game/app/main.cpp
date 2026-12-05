@@ -4090,6 +4090,10 @@ struct PuzzleMode : Screen {
     std::array<DcRocketLid, kCols * kRows> launchLids{};
     // Original Puzzle phase 4 (0x8c02bf00): 210 ticks, or 105 with Dash.
     bool resultReady() const { return state == 2 && clearFrames > (dash ? 105 : 210); }
+    int saveCompletedAge() const {
+        const int framesAfterResult = clearFrames - (dash ? 105 : 210);
+        return framesAfterResult * (dash ? 2 : 1);   // task 0x8c02ccc0 ages once per task pass; Puzzle Dash runs two passes per display frame
+    }
     bool willClearNextFrame() const {
         if (!running || sim.saved != totalMice - 1 || sim.killed || sim.catsInRocket) return false;
         Sim preview = sim;
@@ -4503,7 +4507,7 @@ struct PuzzleMode : Screen {
         part(3, 32, 382);
         // 0x8c02ccf6 creates this only after a successful save. Its task
         // lasts 300 passes and draws for 40 of each 60 (0x8c02ccc0/ccd8).
-        const int saveAge = clearFrames - (dash ? 105 : 210);
+        const int saveAge = saveCompletedAge();
         if (clearSaved && saveAge < 300 && saveAge % 60 < 40 && a.dcPuzzleSaved.tex && !a.dcPuzzleSaved.fr.empty()) {
             const SDL_Rect& src = a.dcPuzzleSaved.fr[0];
             const SDL_FRect dst{200, 30, (float)src.w, (float)src.h};
