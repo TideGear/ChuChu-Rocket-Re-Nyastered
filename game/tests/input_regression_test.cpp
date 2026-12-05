@@ -1336,6 +1336,13 @@ int main(int argc, char** argv) {
             app.stepCatWalk(rocketEntry);
             check(app.cphase[0] == 7.5f && app.drawnCatPhase(0, 0.75f) == 7.5f,
                   "Dreamcast cat holds its walk morph after switching to rocket-entry callbacks");
+            Sim unregisteredRespawn;
+            Entity respawnedCat; respawnedCat.mouse = false; respawnedCat.catWalkScale = 0.1f;
+            unregisteredRespawn.ents.push_back(respawnedCat);
+            app.cphase = {7.5f}; app.cphasePrev = {7.5f}; app.cphaseSampleTime = app.globalTime;
+            app.stepCatWalk(unregisteredRespawn);
+            check(std::fabs(app.cphase[0] - 7.75f) < 1e-6f,
+                  "Dreamcast cat morph advances when respawned but not yet movement-registered");
             App mobileAnim; mobileAnim.settings.models3d = false;
             Sim mobileEntry;
             Entity mobileCat; mobileCat.mouse = false; mobileCat.rocketIn = true;
@@ -1344,6 +1351,13 @@ int main(int argc, char** argv) {
             mobileAnim.stepCatWalk(mobileEntry);
             check(std::fabs(mobileAnim.cphase[0] - 7.95f) < 1e-5f,
                   "mobile cat phase keeps advancing during rocket shrink");
+            Sim mobileUnregistered;
+            Entity mobileRespawn; mobileRespawn.mouse = false; mobileRespawn.catWalkScale = 0.1f;
+            mobileUnregistered.ents.push_back(mobileRespawn);
+            mobileAnim.cphase = {7.5f}; mobileAnim.cphasePrev = {7.5f};
+            mobileAnim.stepCatWalk(mobileUnregistered);
+            check(mobileAnim.cphase[0] == 7.5f,
+                  "mobile cat retains its registration hold after respawn");
             app.angs = oldAngs; app.fallPose = oldFallPose;
             app.cphase = oldCphase; app.cphasePrev = oldCphasePrev;
             app.cphaseSampleTime = oldCphaseSampleTime; app.dcLook = oldLook;
