@@ -256,6 +256,8 @@ static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
 }
+// Entry callback 0x8c0195d4 leaves task+52 at the prior walk pose; draw 0x8c01946c consumes it.
+static int dcMouseEntryPoseFromWalkPose(int walkPose) { return (walkPose + 7) & 7; }
 static float interpolateLoopPhase(float previous, float current, float alpha, float period) {
     if (period <= 0.0f) return current;
     float delta = current - previous;
@@ -1715,7 +1717,7 @@ struct App {
             const bool rocketEntry = en.drawsRocketEntry();
             if (!holeFall && !rocketEntry) fallPose[i] = -1;
             else if (fallPose[i] < 0) {
-                fallPose[i] = holeFall ? ((mouseFrame - (sim.now - en.catHoleFallTick) - 1) % 8 + 8) & 7 : ((mouseFrame + 7) & 7);
+                fallPose[i] = holeFall ? ((mouseFrame - (sim.now - en.catHoleFallTick) - 1) % 8 + 8) & 7 : dcMouseEntryPoseFromWalkPose(mouseFrame);
                 if (holeFall && headless && getenv("CCR_FALL_TRACE"))
                     printf("fall ent %zu passes %d live %d pose %d scale %.4f ang %x\n", i, sim.now - en.catHoleFallTick, mouseFrame, fallPose[i], en.rocketCounter, ang);
             }

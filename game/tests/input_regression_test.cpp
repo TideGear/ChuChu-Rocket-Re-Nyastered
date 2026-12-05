@@ -16,6 +16,7 @@ int main(int argc, char** argv) {
           dcMouseFrameForDraw(true, -1, 3033, 0) == 0 &&
           dcMouseFrameForDraw(false, -1, 3034, 6) == 5 &&
           dcMouseFrameForDraw(true, 14, 3034, 0) == 6 &&
+          dcMouseEntryPoseFromWalkPose(6) == 5 && dcMouseEntryPoseFromWalkPose(0) == 7 &&
           dcMousePoseClock(true, 3034, 0) == 2 &&
           dcMousePoseClock(false, 3035, 2) == 2 &&
           dcMousePoseClock(true, 3035, 2) == 3 &&
