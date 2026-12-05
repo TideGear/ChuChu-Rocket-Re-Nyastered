@@ -339,7 +339,7 @@ public:
             // (equal-sized bands left the sky/floor draws waiting on their busiest band). Each strip is still rendered in full triangle order.
             const bool parallel = (long long)W * H >= 4000;
             const int strips = parallel ? std::max(1, std::min(H / 6, 128)) : 1;
-            std::vector<char> additive((size_t)strips, 0);
+            std::array<char, 128> additive{};   // strips is capped at 128; keep per-render flags on the stack instead of allocating per character
             auto runStrip = [&](int k) { bool add = false; renderBand((int)((long long)H * k / strips), (int)((long long)H * (k + 1) / strips), add); additive[(size_t)k] = add; };
             if (!parallel) runStrip(0);
             else {
@@ -367,7 +367,7 @@ public:
                 pool.job();
                 for (int k = 0; k < workers; ++k) SDL_SemWait(pool.done);
             }
-            for (char c : additive) hasAdditive = hasAdditive || c;
+            for (int k = 0; k < strips; ++k) hasAdditive = hasAdditive || additive[(size_t)k];
         }
         static SDL_Texture* buffer = nullptr; static int bw = 0, bh = 0;
         if (!buffer || bw < W || bh < H) {

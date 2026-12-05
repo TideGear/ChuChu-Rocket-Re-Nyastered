@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-12-05
+
+- P16 narrow allocation change: Dreamcast character wrappers `0x8c0193e0` (mouse) and `0x8c011060` (cat) continue through separate per-character raster calls; `softRender` allocated a small `vector<char>` for strip completion flags on every call. Replaced it with a zero-initialized 128-byte stack array, matching the existing 128-strip cap; raster order and pixel path are unchanged. On version-18 `local/cache/assets`, five Stage-92 BMPs are byte-identical before/after and the full suite passes 31/31. Two CLEAN `quiet.ps1` runs at 1920x1080/GPU measured 15.41 ms median / 123 of 588 over 16.7 ms before, 15.27 ms / 129 over after: inconclusive, no speedup claim; P16 remains open.
+
 ## 2026-12-04
 
 - Dreamcast Puzzle pause cursor state: global pause skips the task pass (`0x8c018546`), but SDL mouse events cleared held keyboard input and pending `DcCursor` targets before the pause-menu check. Moved that mouse-control handoff after the paused branch; active drags still cancel, board edits stay blocked, and Resume/Quit clicks remain available. Regression verifies the cursor position/target/held state remain frozen during mouse motion and continue after resume. Pinned Zig app/input build and full suite pass (31/31) on `local/cache-bios/assets`. Source-backed port state handling; no new Flycast parity claim.
