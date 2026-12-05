@@ -322,6 +322,27 @@ int main(int argc, char** argv) {
         const SDL_JoystickID id = SDL_JoystickGetDeviceInstanceID(device);
         check(opened.find(id) && SDL_GameControllerFromInstanceID(id),
               "startup controller discovery opens a connected Dreamcast pad before gameplay screens");
+        {
+            SDL_GameController* stickPad = SDL_GameControllerFromInstanceID(id);
+            SDL_Joystick* stickJoystick = SDL_GameControllerGetJoystick(stickPad);
+            PadAim stickAim(90.0f, 67.5f);
+            check(SDL_JoystickSetVirtualAxis(stickJoystick, SDL_CONTROLLER_AXIS_LEFTX, -768) == 0,
+                  "virtual controller sets the negative dead-zone boundary axis");
+            SDL_JoystickUpdate();
+            check(SDL_GameControllerGetAxis(stickPad, SDL_CONTROLLER_AXIS_LEFTX) == -768,
+                  "virtual controller exposes the expected signed SDL axis sample");
+            stickAim.tick(stickPad);
+            check(stickAim.x == 90.0f && stickAim.y == 67.5f,
+                  "Dreamcast PadAim ignores negative bin 3 after SDL axis conversion");
+            check(SDL_JoystickSetVirtualAxis(stickJoystick, SDL_CONTROLLER_AXIS_LEFTX, -1024) == 0,
+                  "virtual controller sets the first accepted negative axis bin");
+            SDL_JoystickUpdate();
+            stickAim.tick(stickPad);
+            check(std::fabs(stickAim.x - (90.0f - 4.0f * 256.0f * 0.00009f)) < 1e-6f && stickAim.y == 67.5f,
+                  "Dreamcast PadAim accepts negative bin 4 through SDL axis conversion");
+            SDL_JoystickSetVirtualAxis(stickJoystick, SDL_CONTROLLER_AXIS_LEFTX, 0);
+            SDL_JoystickUpdate();
+        }
         DcModeSelect menu;
         SDL_Event down{}; down.type = SDL_CONTROLLERBUTTONDOWN; down.cbutton.which = id;
         down.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; menu.event(app, down);
