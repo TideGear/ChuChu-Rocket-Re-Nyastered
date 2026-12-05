@@ -74,6 +74,12 @@ int main(int argc, char** argv) {
         check(frozen.drawnCatPhase(0, 0.0f) == 3.25f && frozen.drawnCatPhase(0, 0.9f) == 3.25f, "a frozen cat holds one pose at every display time");
     }
     {
+        check(CursorTrail::opacityAtAge(0) == 64 &&
+              CursorTrail::opacityAtAge(2) == 58 &&
+              CursorTrail::opacityAtAge(9) == 40 &&
+              CursorTrail::opacityAtAge(23) == 2 &&
+              CursorTrail::opacityAtAge(24) == 0,
+              "Dreamcast cursor trail alpha follows the source age curve and truncation");
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
         trail.tick(11.0f, 20.0f, true, false);

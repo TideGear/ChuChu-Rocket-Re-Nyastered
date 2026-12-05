@@ -3972,6 +3972,13 @@ struct MouseAim {
 
 struct CursorTrail {
     static constexpr int lifetime = 24;
+    // 0x8c01406a passes (24-age)/24 to 0x8c013f7e, which multiplies it by
+    // 64 and truncates to the trail quad's alpha; the quad itself stays fixed-size.
+    static constexpr Uint8 opacityAtAge(int age) {
+        if (age < 0) age = 0;
+        if (age >= lifetime) return 0;
+        return static_cast<Uint8>(((lifetime - age) * 64) / lifetime);
+    }
     struct Sample {
         float x = 0, y = 0;
         bool visible = false;
@@ -3996,6 +4003,7 @@ struct CursorTrail {
         for (int i = 0; i < lifetime; ++i) {
             const auto& sample = history[(next + i) % lifetime];
             if (!sample.visible) continue;
+            const Uint8 opacity = opacityAtAge(lifetime - 1 - i);
             if (dcBattle && !sample.mouse) {
                 // The trail is a board-plane quad at depth 212, anchored by
                 // its top left. The floor position is at depth 218.
@@ -4003,10 +4011,10 @@ struct CursorTrail {
                 const float size = cell * scale;
                 const float x = GW / 2.0f + (sample.x - GW / 2.0f) * scale;
                 const float y = GH / 2.0f + (sample.y - GH / 2.0f) * scale;
-                app.cursorGhost(x + size / 2, y + size / 2, player, (i + 1) * 64 / lifetime, size);
+                app.cursorGhost(x + size / 2, y + size / 2, player, opacity, size);
             } else {
                 const float half = sample.mouse ? cell / 2 : 0.0f;
-                app.cursorGhost(sample.x + half, sample.y + half, player, (i + 1) * 64 / lifetime, cell);
+                app.cursorGhost(sample.x + half, sample.y + half, player, opacity, cell);
             }
         }
     }
