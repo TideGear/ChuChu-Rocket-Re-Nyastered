@@ -62,6 +62,11 @@ int main(int argc, char** argv) {
           !dcBattleSamplesPad(false, 121, true, 0, true) &&
           dcBattleSamplesPad(false, 121, true, 0, false),
           "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
+    check(dcMouseFrameForEntity(true, true, true, true, 2, 5, -1) == 2 &&
+          dcMouseFrameForEntity(true, true, true, false, 2, 5, -1) == 5 &&
+          dcMouseFrameForEntity(true, true, false, true, 2, 5, -1) == 5 &&
+          dcMouseFrameForEntity(true, true, true, true, 2, 5, 7) == 7,
+          "Dreamcast rendering uses the held per-mouse frame only for a blocked mouse unless a frame override is forced");
     {
         check(std::fabs(interpolateLoopPhase(2.0f, 3.0f, 0.5f, 24.0f) - 2.5f) < 1e-6f &&
               std::fabs(interpolateLoopPhase(23.75f, 0.0f, 0.5f, 24.0f) - 23.875f) < 1e-6f &&
@@ -1536,6 +1541,31 @@ int main(int argc, char** argv) {
                 check(keys.undoLastArrow(app) && !live(2, 3), "a second Cancel removes the next newest arrow");
                 check(!keys.undoLastArrow(app), "Cancel with no arrows does nothing");
             }
+        }
+        {
+            PuzzleMode walkFrames;
+            check(walkFrames.load(app.root, 0), "Puzzle mouse pose-hold stage load");
+            Stage blocked{};
+            blocked.tiles[0] = T_MouseS + East;
+            blocked.tiles[2] = T_MouseS + East;
+            blocked.hw[0] = blocked.hw[kCols] = 1;
+            blocked.vw[0] = blocked.vw[1] = 1;
+            walkFrames.stages.list[0].st = blocked;
+            walkFrames.reset();
+            walkFrames.state = 1; walkFrames.running = true; walkFrames.introAge = 120;
+            const uint32_t oldGlobalTime = app.globalTime;
+            app.globalTime = 100; walkFrames.tick(app);
+            check(walkFrames.sim.ents[0].walkFrameHeld && walkFrames.sim.ents[0].walkFrame == 0 &&
+                  !walkFrames.sim.ents[1].walkFrameHeld && walkFrames.sim.ents[1].walkFrame == 3,
+                  "all-walls-blocked mouse holds its last pose while an unblocked mouse samples the shared clock");
+            app.globalTime = 101; walkFrames.tick(app);
+            check(walkFrames.sim.ents[0].walkFrame == 0 && walkFrames.sim.ents[1].walkFrame == 4,
+                  "a held mouse pose stays local as the shared walk frame advances");
+            walkFrames.sim.coll[0][0] = 0;
+            app.globalTime = 102; walkFrames.tick(app);
+            check(!walkFrames.sim.ents[0].walkFrameHeld && walkFrames.sim.ents[0].walkFrame == 5,
+                  "mouse resumes sampling its walk frame after the blocked cell opens");
+            app.globalTime = oldGlobalTime;
         }
         {
             Stage entryStage{};

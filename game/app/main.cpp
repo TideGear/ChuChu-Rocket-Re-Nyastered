@@ -256,6 +256,11 @@ static int dcMouseFrameForDraw(bool dcProjection, int modePoseOverride, uint32_t
     if (modePoseOverride >= 0) return modePoseOverride & 7;
     return dcProjection ? static_cast<int>((globalTime - 1u) & 7u) : (std::max(0, simNow - 1) & 7);
 }
+static int dcMouseFrameForEntity(bool dcProjection, bool modePoseOverride, bool mouse,
+                                 bool frameHeld, int heldFrame, int sharedFrame, int forcedFrame) {
+    if (forcedFrame >= 0) return forcedFrame & 7;
+    return dcProjection && modePoseOverride && mouse && frameHeld ? heldFrame & 7 : sharedFrame & 7;
+}
 // Entry callback 0x8c0195d4 leaves task+52 at the prior walk pose; draw 0x8c01946c consumes it.
 static int dcMouseEntryPoseFromWalkPose(int walkPose) { return (walkPose + 7) & 7; }
 static float interpolateLoopPhase(float previous, float current, float alpha, float period) {
@@ -1710,23 +1715,24 @@ struct App {
                 continue;
             }
             const Entity& en = sim.ents[i];
+            const int entityMouseFrame = dcMouseFrameForEntity(dcProjection, mousePoseOverride >= 0, en.mouse, en.walkFrameHeld, en.walkFrame, mouseFrame, mouseFrameOverride);
             int ang = (i < angs.size() ? angs[i] : en.heading << 14);
-            if (headless && getenv("CCR_ENT_TRACE")) printf("ent %zu %s type %d world %.2f %.2f ang %04x frame %d phase %.3f\n", i, en.mouse ? "mouse" : "cat", en.type, object.x / kCell * 15.0f, object.z / kCell * 15.0f, ang & 0xffff, mouseFrame, i < cphase.size() ? cphase[i] : -1.0f);
+            if (headless && getenv("CCR_ENT_TRACE")) printf("ent %zu %s type %d world %.2f %.2f ang %04x frame %d phase %.3f\n", i, en.mouse ? "mouse" : "cat", en.type, object.x / kCell * 15.0f, object.z / kCell * 15.0f, ang & 0xffff, entityMouseFrame, i < cphase.size() ? cphase[i] : -1.0f);
             if (fallPose.size() < sim.ents.size()) fallPose.resize(sim.ents.size(), -1);
             const bool holeFall = en.drawsHoleFall();
             const bool rocketEntry = en.drawsRocketEntry();
             if (!holeFall && !rocketEntry) fallPose[i] = -1;
             else if (fallPose[i] < 0) {
-                fallPose[i] = holeFall ? ((mouseFrame - (sim.now - en.catHoleFallTick) - 1) % 8 + 8) & 7 : dcMouseEntryPoseFromWalkPose(mouseFrame);
+                fallPose[i] = holeFall ? ((entityMouseFrame - (sim.now - en.catHoleFallTick) - 1) % 8 + 8) & 7 : dcMouseEntryPoseFromWalkPose(entityMouseFrame);
                 if (holeFall && headless && getenv("CCR_FALL_TRACE"))
-                    printf("fall ent %zu passes %d live %d pose %d scale %.4f ang %x\n", i, sim.now - en.catHoleFallTick, mouseFrame, fallPose[i], en.rocketCounter, ang);
+                    printf("fall ent %zu passes %d live %d pose %d scale %.4f ang %x\n", i, sim.now - en.catHoleFallTick, entityMouseFrame, fallPose[i], en.rocketCounter, ang);
             }
             const float drawHeight = sim.dreamcastMouseHop && en.mouse
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
             if (useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
             if (useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
-                draw3dCharacter(en, i, ang, x, z, mouseFrame, field.cell, 1.0f, drawHeight, alpha)) continue;
+                draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, 1.0f, drawHeight, alpha)) continue;
             if (en.drawsHoleFall()) {
                 drawImage(0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * field.scale(), 255);
                 if (headless && getenv("CCR_CAT_HOLE_TRACE"))
@@ -4484,7 +4490,9 @@ struct PuzzleMode : Screen {
         if (!running) { if (!paused && cticks > 31) a.stepAngles(sim, false); return; }   // the cat task keeps animating while the arrows are placed (Flycast Hard 05, shots 2300-2418: the cat walks in place)
         auto tickPuzzleSimulation = [&] {
             sim.events.clear();
-            sim.tick(); a.stepAngles(sim);
+            sim.tick();
+            for (auto& entity : sim.ents) if (entity.mouse && !entity.walkFrameHeld) entity.walkFrame = mousePose;
+            a.stepAngles(sim);
             for (const auto& ev : sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5, on the rocket owner's slot; Puzzle's domes are all player 0's, so they swell together (Flycast local/dome2 232, 262)
             domePulse = std::max(1.0f, domePulse - 0.05f);   // rocket task 0x8c01c380: every pulse slot at 0x8c1af1e4+20 loses 0.05 per pass, floor 1; it runs after the mouse tasks in the pass (launch ages -9..-7 in local/star-trace/lau match only in this order)
             puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { a.playSfx(cue); });

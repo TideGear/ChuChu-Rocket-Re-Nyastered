@@ -54,6 +54,7 @@ struct Entity {
     int type = 0;               // battle mouse type: 0 normal, 1 golden (50 points), 2 roulette
     int heading = 0;            // Dir
     int gx = 0, gy = 0;         // clamped grid cell
+    int walkFrame = 0; bool walkFrameHeld = false;   // Dreamcast mouse: all exits blocked returns before the +52 pose write (0x8c019a00 -> 0x8c019b0c)
     int execs = 0;   // executions of the mouse task so far (the first one is its initialisation and does not read the contact flag; verification switch Sim::firstExecSkipsHit)
     bool jime = false; int angle = 0;   // Mouse Monopoly (MO_MouseJimeExe): the mouse flies toward the roller's rocket; angle = the task's +0x24 heading angle (16-bit circle)
 };
@@ -339,6 +340,7 @@ private:
         e.x += njSin(e.angle) * -2.5f; e.z += njCos(e.angle) * 2.5f; gridOf(e.x, e.z, e.gx, e.gy); e.reg = false;
     }
     void step(Entity& e) {
+        e.walkFrameHeld = false;
         e.catHoleFallTick = -1;
         e.catRespawned = false;
         if (e.mouse && e.jime) { jimeStep(e); return; }
@@ -374,7 +376,7 @@ private:
                 if (((e.heading + 2) & 3) == (int)(f & 3)) strikeArrow(e.gx, e.gy);   // note: the turn below still uses the flags read before the strike (as the original does)
             }
             const int before = e.heading;
-            if (correct(f, e.heading)) return;                   // dead end: no movement this tick
+            if (correct(f, e.heading)) { e.walkFrameHeld = e.mouse; return; }   // source 0x8c019a00 bypasses the mouse pose write at 0x8c019b0c when all exits are blocked
             if (e.heading != before) { e.x = cx; e.z = cz; }     // turning snaps to the cell centre
         }
         e.x += -speed * sinv[e.heading];                         // original: x += -speed*sin(h), z += speed*cos(h)
