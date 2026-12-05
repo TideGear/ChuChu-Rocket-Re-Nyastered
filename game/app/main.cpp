@@ -4449,8 +4449,10 @@ struct PuzzleMode : Screen {
             curX = padAim.cellX();
             curY = padAim.cellY();
         }
-        cursorTrail.tick(mouseCursor ? aim.x : padAim.logicalX(1.0f, pf(a)), mouseCursor ? aim.y : padAim.logicalY(1.0f, pf(a)),
-                         state == 0 && (!mouseCursor || aim.inside), mouseCursor);
+        // PuzzleLoop 0x8c02c376 repeats its task-server cycle under Dash; trail task 0x8c014054 ages once per pass.
+        for (int pass = 0; pass < (dash ? 2 : 1); ++pass)
+            cursorTrail.tick(mouseCursor ? aim.x : padAim.logicalX(1.0f, pf(a)), mouseCursor ? aim.y : padAim.logicalY(1.0f, pf(a)),
+                             state == 0 && (!mouseCursor || aim.inside), mouseCursor);
         for (size_t i = 0; i < sim.ents.size() && i < prev.size(); i++) prev[i] = {sim.ents[i].x, sim.ents[i].z};
         if (state == 3) {
             if (failureFrames > kFailureHoldFrames) {

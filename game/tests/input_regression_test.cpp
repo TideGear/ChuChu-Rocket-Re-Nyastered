@@ -189,6 +189,23 @@ int main(int argc, char** argv) {
     app.root = argv[1];
     gApp = &app;
     {
+        PuzzleMode dashTrail;
+        dashTrail.state = 1; dashTrail.running = true; dashTrail.dash = true; dashTrail.totalMice = 1;
+        dashTrail.cursorTrail.previous = {0.0f, 0.0f, true, false};
+        dashTrail.cursorTrail.tick(1.0f, 0.0f, true, false);
+        check(dashTrail.cursorTrail.history[0].visible && dashTrail.cursorTrail.next == 1,
+              "Puzzle trail seed creates one visible ghost");
+        dashTrail.tick(app);
+        check(dashTrail.cursorTrail.next == 3 && dashTrail.cursorTrail.history[0].visible,
+              "Puzzle Dash advances the cursor trail twice per outer tick (0x8c02c376)");
+        for (int i = 0; i < 10; ++i) dashTrail.tick(app);
+        check(dashTrail.cursorTrail.history[0].visible,
+              "Puzzle Dash cursor trail remains visible through age 22");
+        dashTrail.tick(app);
+        check(!dashTrail.cursorTrail.history[0].visible,
+              "Puzzle Dash cursor trail expires after 24 task passes");
+    }
+    {
         SDL_Event pad{}; pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_A;
         DcStartupMode sonic; sonic.phase = 1; sonic.t = 40;
         sonic.event(app, pad);
