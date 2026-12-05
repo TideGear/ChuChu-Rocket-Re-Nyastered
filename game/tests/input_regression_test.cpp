@@ -96,6 +96,10 @@ int main(int argc, char** argv) {
               CursorTrail::opacityAtAge(23) == 2 &&
               CursorTrail::opacityAtAge(24) == 0,
               "Dreamcast cursor trail alpha follows the source age curve and truncation");
+        const auto padTrail = CursorTrail::projectPadQuad(dcBattleField.x(5.0f), dcBattleField.y(3.0f), dcBattleField.cell);
+        check(std::fabs(padTrail.size / 1.6f - 39.22f) < 0.01f &&
+              std::fabs(padTrail.centerX - (GW / 2.0f + (dcBattleField.x(5.0f) - GW / 2.0f) * (218.0f / 212.0f) + padTrail.size / 2.0f)) < 1e-4f,
+              "Dreamcast Puzzle pad trail uses the source 218-to-212 depth projection and 39.22-pixel quad");
         CursorTrail trail;
         trail.tick(10.0f, 20.0f, true, false);
         trail.tick(11.0f, 20.0f, true, false);

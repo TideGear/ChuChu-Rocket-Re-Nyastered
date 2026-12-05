@@ -4013,21 +4013,24 @@ struct CursorTrail {
         previous = {x, y, visible, mouse};
     }
 
-    void draw(App& app, int player, float cell = CELL, bool dcBattle = false) const {
+    struct ProjectedPadQuad { float centerX, centerY, size; };
+    static ProjectedPadQuad projectPadQuad(float x, float y, float cell) {
+        constexpr float scale = 218.0f / 212.0f;   // original board floor depth 218 to cursor-trail plane depth 212
+        const float size = cell * scale;
+        x = GW / 2.0f + (x - GW / 2.0f) * scale;
+        y = GH / 2.0f + (y - GH / 2.0f) * scale;
+        return {x + size / 2.0f, y + size / 2.0f, size};
+    }
+    void draw(App& app, int player, float cell = CELL, bool dcProjection = false) const {
         if (!app.dcCursorTrail.tex || app.dcCursorTrail.fr.size() != 4 || !app.useDcCursors()) return;
         // The original submits the oldest task first and truncates the fade to a byte.
         for (int i = 0; i < lifetime; ++i) {
             const auto& sample = history[(next + i) % lifetime];
             if (!sample.visible) continue;
             const Uint8 opacity = opacityAtAge(lifetime - 1 - i);
-            if (dcBattle && !sample.mouse) {
-                // The trail is a board-plane quad at depth 212, anchored by
-                // its top left. The floor position is at depth 218.
-                constexpr float scale = 218.0f / 212.0f;
-                const float size = cell * scale;
-                const float x = GW / 2.0f + (sample.x - GW / 2.0f) * scale;
-                const float y = GH / 2.0f + (sample.y - GH / 2.0f) * scale;
-                app.cursorGhost(x + size / 2, y + size / 2, player, opacity, size);
+            if (dcProjection && !sample.mouse) {
+                const auto quad = projectPadQuad(sample.x, sample.y, cell);
+                app.cursorGhost(quad.centerX, quad.centerY, player, opacity, quad.size);
             } else {
                 const float half = sample.mouse ? cell / 2 : 0.0f;
                 app.cursorGhost(sample.x + half, sample.y + half, player, opacity, cell);
@@ -4633,7 +4636,7 @@ struct PuzzleMode : Screen {
         drawFailureFocus(a, true);   // inside the depth scene: the ring (height 8) hides the lower part of a dome and the dome's top shows through it (Flycast Normal 08 frame 2440, local/hole)
         if (fieldDepth) a.models3d.endDepthScene();
         if (showCursor) {
-            cursorTrail.draw(a, 0);
+            cursorTrail.draw(a, 0, pf(a).cell, dreamcastPuzzleControls(a));
             if (mouseCursor) a.mouseCursorAt(aim.x, aim.y, 0, cticks, pf(a).scale());
             else if (dreamcastPuzzleControls(a)) { const float fraction = paused ? 1.0f : alpha; a.drawDcBattlePadCursor(padAim.logicalX(fraction, pf(a)), padAim.logicalY(fraction, pf(a)), 0, cticks); }   // same corner-anchored pad cursor as Battle (Flycast Puzzle frames show it that way)
             else padAim.draw(a, 0, cticks, paused ? 1.0f : alpha, pf(a));
