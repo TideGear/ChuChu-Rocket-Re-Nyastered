@@ -1329,6 +1329,21 @@ int main(int argc, char** argv) {
             resultHold.tick(app);
             check(std::fabs(app.cphase[0] - (2.0f + 3.0f * step)) < 1e-6f,
                   "Puzzle clear hold advances the cat morph on both Dash task passes");
+            Sim rocketEntry;
+            Entity enteringCat; enteringCat.mouse = false; enteringCat.rocketIn = true;
+            rocketEntry.ents.push_back(enteringCat);
+            app.cphase = {7.5f}; app.cphasePrev = {7.5f}; app.cphaseSampleTime = app.globalTime;
+            app.stepCatWalk(rocketEntry);
+            check(app.cphase[0] == 7.5f && app.drawnCatPhase(0, 0.75f) == 7.5f,
+                  "Dreamcast cat holds its walk morph after switching to rocket-entry callbacks");
+            App mobileAnim; mobileAnim.settings.models3d = false;
+            Sim mobileEntry;
+            Entity mobileCat; mobileCat.mouse = false; mobileCat.rocketIn = true;
+            mobileEntry.ents.push_back(mobileCat);
+            mobileAnim.cphase = {7.5f}; mobileAnim.cphasePrev = {7.5f};
+            mobileAnim.stepCatWalk(mobileEntry);
+            check(std::fabs(mobileAnim.cphase[0] - 7.95f) < 1e-5f,
+                  "mobile cat phase keeps advancing during rocket shrink");
             app.angs = oldAngs; app.fallPose = oldFallPose;
             app.cphase = oldCphase; app.cphasePrev = oldCphasePrev;
             app.cphaseSampleTime = oldCphaseSampleTime; app.dcLook = oldLook;

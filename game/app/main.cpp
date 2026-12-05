@@ -1530,6 +1530,8 @@ struct App {
             const Entity& e = sim.ents[i];
             if (e.mouse || !e.alive || e.catRespawned || (e.catWalkScale >= 0.0f && !e.reg)) continue;
             const bool dcCat = useModels3d();
+            // In Dreamcast model mode CatWalkExe swaps to 0x8c011340/0x8c011200 at 0x8c011552 and skips its +0x30 phase increment.
+            if (dcCat && e.rocketIn) continue;
             cphase[i] += dcCat ? 0.25f : 0.45f;
             if (cphase[i] >= (dcCat ? 24.0f : 20.0f)) cphase[i] -= dcCat ? 24.0f : 20.0f;
         }
