@@ -1254,6 +1254,19 @@ int main(int argc, char** argv) {
                 seededArrow = std::find_if(cancel.sim.arrows.begin(), cancel.sim.arrows.end(), [](const Arrow& arrow) { return arrow.live && arrow.x == 4 && arrow.y == 4; });
                 check(seededArrow != cancel.sim.arrows.end() && seededArrow->dir == 3 && !cancel.drag.on,
                       "clicking the paused board still cannot edit arrows");
+                cancel.reset(); cancel.introAge = 120; cancel.mouseCursor = false;
+                cancel.padAim.x = cancel.padAim.previousX = 97.5f; cancel.padAim.targetX = 7;
+                cancel.padAim.targetY = -1; cancel.kb.held = 0x80;
+                cancel.openPause(app);
+                SDL_Event pausedMotion{}; pausedMotion.type = SDL_MOUSEMOTION; pausedMotion.motion.x = pauseMouseX;
+                pausedMotion.motion.y = pauseMouseY; cancel.event(app, pausedMotion);
+                const bool cursorFrozen = cancel.padAim.x == 97.5f && cancel.padAim.targetX == 7 && cancel.kb.held == 0x80;
+                cancel.tick(app);
+                SDL_Event resumeCursor{}; resumeCursor.type = SDL_KEYDOWN; resumeCursor.key.keysym.sym = SDLK_RETURN;
+                cancel.event(app, resumeCursor); cancel.tick(app);
+                check(cursorFrozen && !cancel.paused && cancel.padAim.x > 97.5f && cancel.padAim.targetX == 7,
+                      "Dreamcast pause mouse movement preserves the frozen cursor task until resume");
+                cancel.reset(); cancel.introAge = 120; cancel.event(app, pauseKey);
                 SDL_Event repeatedPause = pauseKey; repeatedPause.key.repeat = 1;
                 cancel.event(app, repeatedPause);
                 check(cancel.paused && !cancel.dcPauseOverlayVisible(), "repeated Dreamcast Start key does not resume pause");
