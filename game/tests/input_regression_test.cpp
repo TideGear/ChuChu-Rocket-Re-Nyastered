@@ -62,6 +62,16 @@ int main(int argc, char** argv) {
           !dcBattleSamplesPad(false, 121, true, 0, true) &&
           dcBattleSamplesPad(false, 121, true, 0, false),
           "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
+    {
+        ccr::DcCursor stick;
+        stick.x = 45.0f; stick.y = 60.0f;
+        stick.tick(0, 3, 0);   // 3 * 256 * 0.00009 = 0.06912, below 0.09 at 0x8c014220
+        check(stick.x == 45.0f && stick.y == 60.0f,
+              "Dreamcast analog cursor ignores the last axis bin below the source dead zone");
+        stick.tick(0, 4, 0);   // 4 * 256 * 0.00009 = 0.09216, the first accepted axis bin
+        check(std::fabs(stick.x - (45.0f + 4.0f * 256.0f * 0.00009f)) < 1e-6f && stick.y == 60.0f,
+              "Dreamcast analog cursor accepts the first axis bin above the source dead zone");
+    }
     check(dcMouseFrameForEntity(true, true, true, true, 2, 5, -1) == 2 &&
           dcMouseFrameForEntity(true, true, true, false, 2, 5, -1) == 5 &&
           dcMouseFrameForEntity(true, true, false, true, 2, 5, -1) == 5 &&
