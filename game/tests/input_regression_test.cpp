@@ -1182,6 +1182,22 @@ int main(int argc, char** argv) {
                     check(arbitration.kb.held == 0 && arbitration.padAim.targetX == -1 && arbitration.padAim.targetY == -1 &&
                           arbitration.padAim.x == handoffX && arbitration.padAim.y == handoffY && arbitration.mouseCursor,
                           "mouse steering cancels held keyboard cursor motion until keyboard input resumes");
+                    const bool oldCursorLook = app.dcLook;
+                    app.dcLook = true;
+                    PuzzleMode keyRelease;
+                    check(keyRelease.load(app.root, 0), "keyboard release Puzzle load");
+                    keyRelease.introAge = 120;
+                    SDL_Event cursorRight{}; cursorRight.type = SDL_KEYDOWN; cursorRight.key.keysym.sym = SDLK_RIGHT;
+                    keyRelease.event(app, cursorRight); keyRelease.tick(app);
+                    SDL_Event cursorRightUp{}; cursorRightUp.type = SDL_KEYUP; cursorRightUp.key.keysym.sym = SDLK_RIGHT;
+                    keyRelease.event(app, cursorRightUp);
+                    for (int i = 0; i < 20; ++i) keyRelease.tick(app);
+                    const float stoppedX = keyRelease.padAim.x;
+                    for (int i = 0; i < 20; ++i) keyRelease.tick(app);
+                    check(keyRelease.kb.held == 0 && keyRelease.padAim.cellX() == 7 && keyRelease.padAim.targetX == -1 &&
+                          keyRelease.padAim.x == stoppedX,
+                          "keyboard key-up completes one cursor cell step without repeating into the next cell");
+                    app.dcLook = oldCursorLook;
                 }
                 cancel.reset(); cancel.introAge = 120; app.voices.clear();
                 const auto oldGoCue = app.sfx[2]; app.sfx[2] = {202, 202};
