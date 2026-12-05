@@ -1,7 +1,7 @@
 // Re-Nyastered game app (vertical slice, in progress): menu, puzzle mode and battle mode vs CPU players with extracted iOS art.
 // usage: ccr <cache assets dir> [mode: menu|puzzle|battle] [stage] [seed] [cpu levels e.g. 3,3,3]
 // Simulation: fixed 60 Hz (verified against the original); drawing is interpolated and resolution independent (logical 768x640 scaled to the window).
-// Env: CCR_SIZE=3840x2160 CCR_FULLSCREEN=1 CCR_VSYNC=0 CCR_FILTER=nearest|linear CCR_MINUTES=1..3; CCR_SHOT=<bmp> CCR_TICKS=n renders headlessly (dummy video/audio, software renderer).
+// Env: CCR_SIZE=3840x2160 CCR_FULLSCREEN=1 CCR_VSYNC=0 CCR_FILTER=nearest|linear CCR_MINUTES=1..3; CCR_SHOT=<bmp> CCR_TICKS=n renders headlessly (dummy video/audio, software renderer). CCR_KEYS_UP at CCR_KEYUP_TICK releases scripted keys.
 #define SDL_MAIN_HANDLED
 #include <SDL.h>
 #include "../core/battle.hpp"
@@ -6767,12 +6767,12 @@ int main(int argc, char** argv) {
             e.type = SDL_MOUSEMOTION;
             if (sscanf(aim, "%d,%d", &e.motion.x, &e.motion.y) == 2) mode->event(app, e);
         }
-        auto sendKeys = [&](const char* var = "CCR_KEYS") {   // CCR_KEYS at CCR_KEY_TICK; CCR_KEYS2 at CCR_KEY_TICK2 (a later press, e.g. Puzzle Dash after the start)
+        auto sendKeys = [&](const char* var = "CCR_KEYS", Uint32 eventType = SDL_KEYDOWN) {   // CCR_KEYS at CCR_KEY_TICK; CCR_KEYS2 at CCR_KEY_TICK2; CCR_KEYS_UP can release keys at CCR_KEYUP_TICK
             const char* keys = getenv(var);
             if (!keys) return;
             for (const char* p = keys; *p; p++) {
                 SDL_Event e{};
-                e.type = SDL_KEYDOWN;
+                e.type = eventType;
                 switch (*p) {
                 case 'D': e.key.keysym.sym = SDLK_DOWN; break;
                 case 'T': e.key.keysym.sym = SDLK_TAB; break;
@@ -6790,11 +6790,13 @@ int main(int argc, char** argv) {
         const int keyTick = keyTickOption ? atoi(keyTickOption) : -1;
         if (keyTick < 0) sendKeys();
         const int keyTick2 = getenv("CCR_KEY_TICK2") ? atoi(getenv("CCR_KEY_TICK2")) : -1;
+        const int keyUpTick = getenv("CCR_KEYUP_TICK") ? atoi(getenv("CCR_KEYUP_TICK")) : -1;
         std::vector<std::array<int, 5>> clicks; if (const char* c = getenv("CCR_CLICKS")) { int t, x, y, n; const char* p = c; while (sscanf(p, "%d:%d,%d%n", &t, &x, &y, &n) == 3) { p += n; int x2 = x, y2 = y; if (*p == '>' && sscanf(p + 1, "%d,%d%n", &x2, &y2, &n) == 2) p += 1 + n; clicks.push_back({t, x, y, x2, y2}); if (*p == ';') p++; else break; } }   // headless test input: tick:x,y[>x2,y2];... (window pixels; ">" releases elsewhere = a swipe)
         if (const char* clock = getenv("CCR_GLOBAL_TIME")) app.globalTime = (uint32_t)strtoul(clock, nullptr, 0);
         int lastSong = -2; for (int i = 0; i < ticks; i++) {
             if (i == keyTick) sendKeys();
             if (i == keyTick2) sendKeys("CCR_KEYS2");
+            if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
             for (auto& ck : clicks) if (ck[0] == i && ck[1] < 0) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); }   // x < 0: a Return key press
             for (auto& ck : clicks) if (ck[0] == i && ck[1] >= 0) for (int ty : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) { SDL_Event e{}; e.type = ty; e.button.button = SDL_BUTTON_LEFT; e.button.x = ty == SDL_MOUSEBUTTONUP ? ck[3] : ck[1]; e.button.y = ty == SDL_MOUSEBUTTONUP ? ck[4] : ck[2]; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); } mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
         mode->draw(app, 1.0f);
