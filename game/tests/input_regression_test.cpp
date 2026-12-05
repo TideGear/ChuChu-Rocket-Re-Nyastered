@@ -1365,6 +1365,21 @@ int main(int argc, char** argv) {
             check(quarterTurns > 1000 && aboutFaces > 100 && overQuarter == 0 && unsettled == 0, "Challenge mice finish every turn and are drawn facing their heading");
             printf("Challenge turn step: %ld mouse-ticks checked, largest angular change %d of 65536\n", checked, worstStep);
         }
+        {   // Puzzle pause holds the task-driven background until resume (source pause gate: `0x8c018546`).
+            const bool oldLook = app.dcLook; const StarBackground oldStars = app.stars;
+            app.dcLook = false;
+            PuzzleMode pausedStars; check(pausedStars.load(app.root, 0), "Puzzle background-pause load");
+            const float starX = app.stars.stars[0].x;
+            const int twinkleAge = app.stars.twinkles[0].remaining;
+            SDL_Event pauseStars{}; pauseStars.type = SDL_KEYDOWN; pauseStars.key.keysym.sym = SDLK_p;
+            pausedStars.event(app, pauseStars); pausedStars.tick(app);
+            const bool backgroundFrozen = pausedStars.paused && app.stars.stars[0].x == starX &&
+                                          app.stars.twinkles[0].remaining == twinkleAge;
+            pausedStars.event(app, pauseStars); pausedStars.tick(app);
+            check(backgroundFrozen && !pausedStars.paused && app.stars.stars[0].x != starX,
+                  "Puzzle pause freezes background animation and resumes it after unpause");
+            app.dcLook = oldLook; app.stars = oldStars;
+        }
         {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press
             const bool oldLook = app.dcLook; SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
             app.dcLook = true; if (!app.dcPuzzleStart.tex) app.dcPuzzleStart.tex = reinterpret_cast<SDL_Texture*>(1); if (!app.dcPuzzleCancel.tex) app.dcPuzzleCancel.tex = reinterpret_cast<SDL_Texture*>(1);

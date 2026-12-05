@@ -4405,9 +4405,9 @@ struct PuzzleMode : Screen {
     static constexpr int kDcPauseOverlayAge = 4;
     bool dcPauseOverlayVisible() const { return paused && dcPauseAge >= kDcPauseOverlayAge; }
     void tick(App& a) override {
-        a.stars.tick(false);
         if (paused) ++dcPauseAge; else dcPauseAge = 0;
-        if (paused && pauseState.freeze) return;
+        if (paused && pauseState.freeze) return;   // The pause controller skips task passes (`0x8c018546`); keep even the presentation background frozen.
+        a.stars.tick(false);
         cticks++;
         if (introAge < 120) ++introAge;
         skyPasses += (running && dash) ? 2 : 1;   // the task server runs twice per frame under Dash, so the sky task (0x8c01f272) does too
