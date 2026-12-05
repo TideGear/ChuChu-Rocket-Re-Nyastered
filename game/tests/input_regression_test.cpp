@@ -66,7 +66,7 @@ int main(int argc, char** argv) {
           dcMouseFrameForEntity(true, true, true, false, 2, 5, -1) == 5 &&
           dcMouseFrameForEntity(true, true, false, true, 2, 5, -1) == 5 &&
           dcMouseFrameForEntity(true, true, true, true, 2, 5, 7) == 7,
-          "Dreamcast rendering uses the held per-mouse frame only for a blocked mouse unless a frame override is forced");
+          "Dreamcast rendering uses a held per-mouse frame for blocked/entry states unless a frame override is forced");
     {
         check(std::fabs(interpolateLoopPhase(2.0f, 3.0f, 0.5f, 24.0f) - 2.5f) < 1e-6f &&
               std::fabs(interpolateLoopPhase(23.75f, 0.0f, 0.5f, 24.0f) - 23.875f) < 1e-6f &&
@@ -1573,14 +1573,26 @@ int main(int argc, char** argv) {
                 entryStage.tiles[1] = T_Rocket;
                 Sim mouseEntry;
                 mouseEntry.load(entryStage);
-                for (int i = 0; i < 20 && mouseEntry.saved == 0; ++i) mouseEntry.tick();
+                int sharedPose = 0;
+                for (int i = 0; i < 20 && mouseEntry.saved == 0; ++i) {
+                    mouseEntry.tick();
+                    for (auto& entity : mouseEntry.ents)
+                        if (entity.mouse && !entity.walkFrameHeld) entity.walkFrame = sharedPose & 7;
+                    ++sharedPose;
+                }
+                const int entryPose = mouseEntry.ents[0].walkFrame;
                 check(mouseEntry.saved == 1 && mouseEntry.ents[0].puzzleRocketEntryPending &&
+                      mouseEntry.ents[0].walkFrameHeld && mouseEntry.ents[0].walkFrame == entryPose &&
+                      dcMouseFrameForEntity(true, true, true, mouseEntry.ents[0].walkFrameHeld, entryPose, sharedPose & 7, -1) == entryPose &&
                       mouseEntry.ents[0].drawsRocketEntry() && !mouseEntry.ents[0].done &&
                       std::none_of(mouseEntry.events.begin(), mouseEntry.events.end(), [](const Event& event) { return event.kind == Event::PuzzleRocketCue; }),
-                      "Puzzle mouse holds its last pose after contact; cue waits for the next-pass finalizer (0x8c019880 -> 0x8c0195d4)");
+                      "Puzzle mouse holds its last written pose after rocket contact; cue waits for the next-pass finalizer (0x8c019986 -> 0x8c0195d4)");
                 mouseEntry.events.clear();
                 mouseEntry.tick();
+                for (auto& entity : mouseEntry.ents)
+                    if (entity.mouse && !entity.walkFrameHeld) entity.walkFrame = sharedPose & 7;
                 check(mouseEntry.saved == 1 && mouseEntry.ents[0].done && !mouseEntry.ents[0].drawsRocketEntry() &&
+                      mouseEntry.ents[0].walkFrameHeld && mouseEntry.ents[0].walkFrame == entryPose &&
                       std::any_of(mouseEntry.events.begin(), mouseEntry.events.end(), [](const Event& event) { return event.kind == Event::PuzzleRocketCue; }),
                       "Puzzle mouse finalizer requests cue 6 and deletes it on the next task pass (0x8c019678, 0x8c01f0ec)");
             PuzzleMode catHolePuzzle;
