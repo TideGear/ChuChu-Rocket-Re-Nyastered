@@ -4226,8 +4226,9 @@ struct PuzzleMode : Screen {
             if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 if (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN) nextPuzzle();
                 else if (e.key.keysym.sym == SDLK_ESCAPE) back = true;
-            } else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
-                       SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) {
+            } else if (e.type == SDL_CONTROLLERBUTTONDOWN &&
+                       (dreamcastPuzzleControls(a) || (pad &&
+                        SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which))) {
                 if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A ||
                     (dreamcastPuzzleControls(a) ? e.cbutton.button == SDL_CONTROLLER_BUTTON_START
                                                 : e.cbutton.button == SDL_CONTROLLER_BUTTON_Y)) nextPuzzle(); // DC result handler 0x8c02c306: Start/A next, B back; Y is ignored

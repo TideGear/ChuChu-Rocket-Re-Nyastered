@@ -1188,9 +1188,12 @@ int main(int argc, char** argv) {
                     goClick.button.y = (int)(PuzzleMode::dcStartRect.y + PuzzleMode::dcStartRect.h / 2.0f);
                     introGate.event(app, goClick);
                     goBlocked = goBlocked && introGate.state == 0 && !introGate.running && app.voices.empty();
-                    app.dcPuzzleResult.tex = oldResult; app.dcLook = oldLook;
+                    app.dcPuzzleResult.tex = oldResult;
                     check(gatedWithoutArt && placementBlocked && goBlocked,
                           "Dreamcast Puzzle intro blocks Go and cue 2 across keyboard, pad, trigger and mouse without presentation art");
+                    const std::vector<int16_t> oldPauseCue = app.sfx[4];
+                    const std::vector<int16_t> oldCancelCue = app.sfx[3];
+                    app.sfx[4] = {404, 404}; app.sfx[3] = {303, 303}; app.voices.clear();
                     introGate.introAge = 4;
                     const bool skipTooEarly = !introGate.skipDcIntro() && introGate.introAge == 4;
                     SDL_Event skipIntro{}; skipIntro.type = SDL_CONTROLLERBUTTONDOWN;
@@ -1207,7 +1210,7 @@ int main(int argc, char** argv) {
                         introGate.arrowCount() == 0 && !introGate.mouseCursor && app.voices.size() == 1 && app.voices[0].d == &app.sfx[4];
                     check(skipTooEarly && skipAtFive && skipAt119 && noSkipAfterEnd && startSkipsAndPauses,
                           "Dreamcast A skips Puzzle intro; Start skips and then pauses, only from passes 5 through 119");
-                    introGate.introAge = 120; introGate.stock[3] = 1;
+                    introGate.introAge = 120; introGate.paused = false; introGate.pauseState.resume(); introGate.stock[3] = 1;
                     const bool arrowSeeded = introGate.putAtDreamcast(app, 4, 4, 3);
                     app.voices.clear();
                     introGate.introAge = 100;
@@ -1217,6 +1220,7 @@ int main(int argc, char** argv) {
                         app.voices.size() == 1 && app.voices[0].d == &app.sfx[3];
                     check(arrowSeeded && cancelBlocked && cancelWorks,
                           "Dreamcast Puzzle intro blocks Cancel edits until the 120-pass input gate ends");
+                    app.sfx[4] = oldPauseCue; app.sfx[3] = oldCancelCue; app.dcLook = oldLook;
                 }
                 cancel.reset(); cancel.introAge = 120; cancel.stock[3] = 1;
                 check(cancel.putAtDreamcast(app, 4, 4, 3), "Puzzle arrow seeded before pause mouse freeze check");
@@ -1535,6 +1539,26 @@ int main(int argc, char** argv) {
             accept.cbutton.button = SDL_CONTROLLER_BUTTON_B; puzzle.event(app, accept);
             check(puzzle.back, "mobile Puzzle pause retains B-to-leave convenience");
             app.dcLook = true; puzzle.paused = false; puzzle.pauseQuit = false; puzzle.pauseState.resume();
+            {
+                const int secondDevice = SDL_JoystickAttachVirtual(SDL_JOYSTICK_TYPE_GAMECONTROLLER,
+                    SDL_CONTROLLER_AXIS_MAX, SDL_CONTROLLER_BUTTON_MAX, 0);
+                SDL_GameController* secondPad = secondDevice >= 0 ? SDL_GameControllerOpen(secondDevice) : nullptr;
+                check(secondPad != nullptr, "second virtual controller for Dreamcast result input");
+                accept.cbutton.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(secondPad));
+                puzzle.staffRoll = false; puzzle.back = false; puzzle.cur = 0;
+                puzzle.state = 2; puzzle.clearFrames = 211;
+                accept.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+                puzzle.event(app, accept);
+                check(puzzle.cur == 1, "Dreamcast Puzzle result accepts A from a second controller");
+                puzzle.cur = 0; puzzle.back = false;
+                puzzle.state = 2; puzzle.clearFrames = 211;
+                accept.cbutton.button = SDL_CONTROLLER_BUTTON_B;
+                puzzle.event(app, accept);
+                check(puzzle.back, "Dreamcast Puzzle result accepts B from a second controller");
+                SDL_GameControllerClose(secondPad);
+                SDL_JoystickDetachVirtual(secondDevice);
+                accept.cbutton.which = button.cbutton.which;
+            }
             puzzle.staffRoll = false; puzzle.back = false; puzzle.cur = 0;
             puzzle.state = 2; puzzle.clearFrames = 211;
             accept.cbutton.button = SDL_CONTROLLER_BUTTON_Y;
