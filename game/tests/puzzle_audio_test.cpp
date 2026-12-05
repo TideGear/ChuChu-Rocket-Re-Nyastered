@@ -31,6 +31,11 @@ static std::vector<int> arrive(bool dash) {
         }
     }
     check(sim.saved == 1, dash ? "Dash mouse reaches rocket" : "mouse reaches rocket");
+    if (sim.ents[0].puzzleRocketEntryPending) {
+        sim.events.clear();
+        sim.tick();
+        audio.afterSimulationPass(sim.events, [&](int cue) { cues.push_back(cue); });
+    }
     return cues;
 }
 
@@ -50,8 +55,11 @@ int main() {
         std::vector<int> cues;
         audio.beginFrame();
         audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
+        check(cues.empty(), "Puzzle rocket contact event raises the dome pulse before the finalizer cue");
+        arrivals.assign(7, Event{Event::PuzzleRocketCue, 0, 0});
+        audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
         check(cues == std::vector<int>({6, 6, 6, 6, 6}),
-              "Dreamcast accepts at most five Puzzle rocket-arrival cues in one frame");
+              "Dreamcast accepts at most five Puzzle rocket-finalizer cues in one frame");
         arrivals.resize(1);
         audio.afterSimulationPass(arrivals, [&](int cue) { cues.push_back(cue); });
         check(cues.size() == 5, "Dash second simulation pass shares the same five-cue budget");

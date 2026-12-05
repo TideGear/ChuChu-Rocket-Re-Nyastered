@@ -2137,8 +2137,10 @@ struct DcEditMode : Screen {
             if (mice && alive == 0 && sim.saved == mice && sim.killed == 0) { endAge = 0; saved = true; a.playSfx(21); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit clear at play tick %d\n", playTicks); }   // all mice home: the Puzzle launch runs (0x8c01b8a0 / 0x8c01b9a0), then the editor restarts
             else if (sim.killed > 0 || sim.catsInRocket > 0) { failureAge = 0; a.playSfx(27); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit failure at play tick %d\n", playTicks); }   // mode-8 failure branch 0x8c02df40: a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998) creates the focus ring (0x8c02c600), cue 27. A cat in a hole is not a failure (see PuzzleMode::tick)
         } else if (failureAge >= 0) {
+            sim.events.clear();
             ++sim.now;
             sim.tickEffects();   // the original task server keeps the death/entry animation alive while Puzzle Edit holds the failure phase
+            puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { if (sfx) sfx(cue); else a.playSfx(cue); });
             a.stepAngles(sim, true);   // death spin/held pose continues without advancing gameplay or the global character clock
             if (++failureAge >= kFailureEndAge()) stopPlay();
         }
@@ -4425,6 +4427,7 @@ struct PuzzleMode : Screen {
     void tick(App& a) override {
         if (paused) ++dcPauseAge; else dcPauseAge = 0;
         if (paused && pauseState.freeze) return;   // The pause controller skips task passes (`0x8c018546`); keep even the presentation background frozen.
+        puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once per outer game-loop pass, including result holds.
         a.stars.tick(false);
         cticks++;
         if (introAge < 120) ++introAge;
@@ -4462,17 +4465,21 @@ struct PuzzleMode : Screen {
                 if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE") && resultReady() && clearFrames == (dash ? 106 : 211))
                     printf("puzzle result stage %d tick %d clear-age %d\n", cur, cticks, clearFrames);
             }
-            // Keep character effects ticking while the result holds the board.
-            ++sim.now;
-            sim.tickEffects();
-            a.stepCatWalk(sim);   // Dreamcast CatWalkExe advances its 24-frame phase every task pass (0x8c01170c..1730), including the clear/result hold as well as failure.
-            a.stepAngles(sim, true);
-            if (dash) { ++sim.now; sim.tickEffects(); a.stepCatWalk(sim); a.stepAngles(sim, true); }
+            // Keep character effects and task-finalizer audio ticking while the result holds the board.
+            auto tickEffectsPass = [&] {
+                sim.events.clear();
+                ++sim.now;
+                sim.tickEffects();
+                puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { a.playSfx(cue); });
+                a.stepCatWalk(sim);   // Dreamcast CatWalkExe advances its 24-frame phase every task pass (0x8c01170c..1730), including the clear/result hold as well as failure.
+                a.stepAngles(sim, true);
+            };
+            tickEffectsPass();
+            if (dash) tickEffectsPass();
             for (int pass = 0; pass < (dash ? 2 : 1); ++pass) domePulse = std::max(1.0f, domePulse - 0.05f);
             return;
         }
         if (!running) { if (!paused && cticks > 31) a.stepAngles(sim, false); return; }   // the cat task keeps animating while the arrows are placed (Flycast Hard 05, shots 2300-2418: the cat walks in place)
-        puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once before its one/two simulation passes.
         auto tickPuzzleSimulation = [&] {
             sim.events.clear();
             sim.tick(); a.stepAngles(sim);

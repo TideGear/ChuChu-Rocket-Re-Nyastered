@@ -469,9 +469,18 @@ int main(int argc, char** argv) {
             DcEditMode mouseEntry; mouseEntry.tool = 1; mouseEntry.st.tiles[0] = T_MouseS + East; mouseEntry.st.tiles[2] = T_Rocket;
             mouseEntry.arrows.push_back({1, 0, East}); mouseEntry.startPlay();
             std::vector<int> cues; mouseEntry.sfx = [&](int cue) { cues.push_back(cue); };
-            for (int i = 0; i < 40 && mouseEntry.sim.saved == 0; ++i) mouseEntry.tickPass(app);
+            for (int i = 0; i < 42 && (mouseEntry.sim.saved == 0 || cues.empty()); ++i) mouseEntry.tickPass(app);
             check(mouseEntry.sim.saved == 1 && cues == std::vector<int>{6},
                   "Puzzle Edit Play dispatches the original cue 6 when a mouse enters a rocket (0x8c019678)");
+        }
+        {
+            DcEditMode failedEntry; failedEntry.playing = true; failedEntry.failureAge = 0;
+            Entity pending; pending.mouse = true; pending.rocketIn = true; pending.puzzleRocketEntryPending = true;
+            failedEntry.sim.ents.push_back(pending);
+            std::vector<int> cues; failedEntry.sfx = [&](int cue) { cues.push_back(cue); };
+            failedEntry.tickPass(app);
+            check(failedEntry.sim.ents[0].done && cues == std::vector<int>{6},
+                  "Puzzle Edit failure hold still dispatches a pending rocket finalizer cue");
         }
         {
             DcEditMode catEntry; catEntry.tool = 1; catEntry.st.tiles[0] = T_CatS + East; catEntry.st.tiles[2] = T_Rocket; catEntry.st.tiles[8 * kCols + 11] = T_MouseS;
@@ -1512,6 +1521,21 @@ int main(int argc, char** argv) {
             }
         }
         {
+            Stage entryStage{};
+                entryStage.tiles[0] = T_MouseS + 3;
+                entryStage.tiles[1] = T_Rocket;
+                Sim mouseEntry;
+                mouseEntry.load(entryStage);
+                for (int i = 0; i < 20 && mouseEntry.saved == 0; ++i) mouseEntry.tick();
+                check(mouseEntry.saved == 1 && mouseEntry.ents[0].puzzleRocketEntryPending &&
+                      mouseEntry.ents[0].drawsRocketEntry() && !mouseEntry.ents[0].done &&
+                      std::none_of(mouseEntry.events.begin(), mouseEntry.events.end(), [](const Event& event) { return event.kind == Event::PuzzleRocketCue; }),
+                      "Puzzle mouse holds its last pose after contact; cue waits for the next-pass finalizer (0x8c019880 -> 0x8c0195d4)");
+                mouseEntry.events.clear();
+                mouseEntry.tick();
+                check(mouseEntry.saved == 1 && mouseEntry.ents[0].done && !mouseEntry.ents[0].drawsRocketEntry() &&
+                      std::any_of(mouseEntry.events.begin(), mouseEntry.events.end(), [](const Event& event) { return event.kind == Event::PuzzleRocketCue; }),
+                      "Puzzle mouse finalizer requests cue 6 and deletes it on the next task pass (0x8c019678, 0x8c01f0ec)");
             PuzzleMode catHolePuzzle;
             check(catHolePuzzle.load(app.root, 0), "Puzzle cat-hole failure stage load");
             Stage stage{};
@@ -1544,9 +1568,16 @@ int main(int argc, char** argv) {
                   "a cat in a rocket fails a Puzzle run and is the focused entity");
             check(app.voices.size() == 1 && app.voices[0].d == &app.sfx[27],
                   "Puzzle failure requests cue 27 on the same tick the failure transition is detected");
+            const std::vector<int16_t> oldArrivalCue = app.sfx[6];
+            app.sfx[6] = {201, 202, 203, 204};
+            Entity pendingEntry; pendingEntry.mouse = true; pendingEntry.rocketIn = true; pendingEntry.puzzleRocketEntryPending = true;
+            catHolePuzzle.sim.ents.push_back(pendingEntry);
             catHolePuzzle.tick(app);
-            check(app.voices.size() == 1, "Puzzle failure hold does not request cue 27 again");
-            app.voices.clear(); app.sfx[27] = oldFailureCue;
+            check(app.voices.size() == 2 && app.voices[1].d == &app.sfx[6] && catHolePuzzle.sim.ents.back().done,
+                  "Puzzle failure hold dispatches the pending next-pass rocket cue");
+            catHolePuzzle.tick(app);
+            check(app.voices.size() == 2, "Puzzle failure hold does not repeat failure or rocket cues");
+            app.voices.clear(); app.sfx[27] = oldFailureCue; app.sfx[6] = oldArrivalCue;
             SDL_CloseAudioDevice(app.adev); app.adev = 0;
         }
         puzzle.curX = 4; puzzle.curY = 4;

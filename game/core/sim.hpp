@@ -41,6 +41,7 @@ struct Entity {
     float height = 0.0f, previousHeight = 0.0f, verticalVelocity = 0.0f; // Dreamcast Battle mouse task position +0x18 and velocity +0x30
     bool rocketIn = false; float rocketCounter = 1.0f;   // cat exit animation scale; Battle respawns when it reaches zero
     int catHoleFallTick = -1;
+    bool puzzleRocketEntryPending = false;  // source update installs 0x8c0195d4, which deletes the mouse on the next task pass
     bool catRespawned = false;  // the generator snap happened on this tick
     float catWalkScale = -1.0f;  // negative until the original scaled walking task is selected
     bool fallingInHole() const { return catHoleFallTick >= 0 && (rocketIn || !alive); }
@@ -57,8 +58,8 @@ struct Entity {
     bool jime = false; int angle = 0;   // Mouse Monopoly (MO_MouseJimeExe): the mouse flies toward the roller's rocket; angle = the task's +0x24 heading angle (16-bit circle)
 };
 
-// Events produced in battle mode (consumed by BattleGame).
-struct Event { enum Kind { MouseRocket, PuzzleRocket, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; };   // slot: pool slot of the task that raised it
+// Events produced by Sim (consumed by BattleGame or Puzzle audio routing).
+struct Event { enum Kind { MouseRocket, PuzzleRocket, PuzzleRocketCue, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; };   // slot: pool slot of the task that raised it
 
 struct Result { int mice = 0, saved = 0, killed = 0, cats = 0; bool stuck = false; int ticks = 0; int byCat = 0, byHole = 0, catRocket = 0, broken = 0; };
 
@@ -67,7 +68,7 @@ struct PuzzleAudioRequests {
     void beginFrame() { mouseArrivalsThisFrame = 0; }   // FUN_8c018426 resets the 0x8c1af150 request counter once per outer game-loop pass.
     template<class Play> void afterSimulationPass(const std::vector<Event>& events, Play play) {
         for (const Event& event : events) {
-            if (event.kind == Event::PuzzleRocket && mouseArrivalsThisFrame < 5) {
+            if (event.kind == Event::PuzzleRocketCue && mouseArrivalsThisFrame < 5) {
                 ++mouseArrivalsThisFrame;
                 play(6);   // mouse entry uses 0x8c0120d4(6) at 0x8c019678; that dispatcher accepts at most five requests per outer pass.
             }
@@ -114,6 +115,13 @@ public:
         if (poolModel || effect) pendingFree.push_back({static_cast<int>(ent), when, effect});
     }
     void tickEffects() {
+        // Puzzle's normal mouse callback swaps to 0x8c0195d4 on rocket contact; that finalizer runs and deletes the task on the next pass.
+        for (auto& e : ents) if (e.puzzleRocketEntryPending) {
+            e.puzzleRocketEntryPending = false;
+            e.rocketIn = false;
+            e.done = true;
+            events.push_back({Event::PuzzleRocketCue, 0, e.type});
+        }
         if (!battle) {
             // Puzzle cat rocket/hole callbacks (0x8c011340, installed at 0x8c011552/0x8c0115c0)
             // and mouse hole callback (0x8c01952e) both use the mode's 0.2 factor times 1/30.
@@ -352,7 +360,7 @@ private:
                 if (e.mouse) scheduleFree(&e - ents.data(), now + 1, false);       // mouse: removed; cat: rocket-in animation then respawn (FUN_000292c0)
                 return;
             }
-            if (f & kRocket) { if (e.mouse) { saved++; saveTicks.push_back(now); endTicks.push_back(now); events.push_back({Event::PuzzleRocket, 0, e.type}); if (trace) printf("SAVED t=%d n=%d" "\n", now, saved); } else { catsInRocket++; events.push_back({Event::CatRocket, 0, 0}); lastCatInRocket = static_cast<int>(&e - ents.data()); e.rocketIn = true; if (trace) printf("t=%d cat enters rocket at (%d,%d)\n", now, e.gx, e.gy); } e.done = true; return; }
+            if (f & kRocket) { if (e.mouse) { saved++; saveTicks.push_back(now); endTicks.push_back(now); events.push_back({Event::PuzzleRocket, 0, e.type}); e.rocketIn = true; e.puzzleRocketEntryPending = true; if (trace) printf("SAVED t=%d n=%d" "\n", now, saved); } else { catsInRocket++; events.push_back({Event::CatRocket, 0, 0}); lastCatInRocket = static_cast<int>(&e - ents.data()); e.rocketIn = true; if (trace) printf("t=%d cat enters rocket at (%d,%d)\n", now, e.gx, e.gy); e.done = true; } return; }
             if (battle && (f & kHole)) { events.push_back(e.mouse ? Event{Event::MouseHole, 0, e.type} : Event{Event::CatRocket, -1, 0});
                 if (e.mouse || !rnd) e.alive = false;
                 else {
