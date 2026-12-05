@@ -516,18 +516,33 @@ int main(int argc, char** argv) {
         const float catEntryScale = catRocketFailure.sim.ents[1].rocketCounter;
         const float catEntryX = catRocketFailure.sim.ents[1].x;
         const int catEntryAngle = app.angs[1];
-        for (int i = 0; i < 10; ++i) catRocketFailure.tickPass(app);
-        check(catRocketFailure.failureAge == 10 && catRocketFailure.sim.ents[1].rocketCounter < catEntryScale &&
+        float rocketStep;
+        const uint32_t rocketStepBits = kRocketStepBits;
+        std::memcpy(&rocketStep, &rocketStepBits, sizeof rocketStep);
+        const float puzzleCatStep = 0.2f * rocketStep;
+        float expectedCatScale = catEntryScale;
+        for (int i = 0; i < 10; ++i) {
+            expectedCatScale = std::max(0.0f, expectedCatScale + puzzleCatStep);
+            catRocketFailure.tickPass(app);
+        }
+        check(catRocketFailure.failureAge == 10 && catRocketFailure.sim.ents[1].rocketCounter == expectedCatScale &&
               catRocketFailure.sim.ents[1].x == catEntryX && app.angs[1] != catEntryAngle,
-              "Puzzle Edit failure hold continues the cat's shrinking, spinning rocket-entry animation");
+              "Puzzle cat rocket entry shrinks by the source mode factor 0.2/30 per pass and spins during failure hold");
         DcEditMode catHoleFailure; catHoleFailure.tool = 1;
         catHoleFailure.st.tiles[0] = T_CatS + 3;
         catHoleFailure.st.tiles[1] = T_Hole;
         catHoleFailure.st.tiles[8 * kCols + 11] = T_MouseS;
         catHoleFailure.startPlay();
-        for (int i = 0; i < 40; ++i) catHoleFailure.tickPass(app);
+        for (int i = 0; i < 40 && !catHoleFailure.sim.catLostInHole(); ++i) catHoleFailure.tickPass(app);
         check(catHoleFailure.playing && catHoleFailure.failureAge < 0 && catHoleFailure.sim.catLostInHole(),
               "a cat falling in a hole does not fail a Puzzle Edit run (0x8c02df40 reads only the cat-in-rocket flag)");
+        float expectedHoleScale = catHoleFailure.sim.ents[0].rocketCounter;
+        for (int i = 0; i < 10; ++i) {
+            expectedHoleScale = std::max(0.0f, expectedHoleScale + puzzleCatStep);
+            catHoleFailure.tickPass(app);
+        }
+        check(catHoleFailure.sim.catLostInHole() && catHoleFailure.sim.ents[0].rocketCounter == expectedHoleScale,
+              "Puzzle cat hole fall uses CatWalkExe's shared 0.2/30 shrink callback (0x8c0115c0 -> 0x8c011340)");
     }
     {
         check(DcEditMode::editCue(5, false) == 1 && DcEditMode::editCue(5, true) == 4 &&

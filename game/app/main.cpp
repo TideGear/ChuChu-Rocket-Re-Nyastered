@@ -1533,7 +1533,8 @@ struct App {
             // CatWalkExe still reaches its +0x30 phase update at 0x8c01170c when movement/collision registration is absent.
             // Keep the old registration hold for the mobile fallback, whose scale/phase mapping is separate.
             if (!dcCat && e.catWalkScale >= 0.0f && !e.reg) continue;
-            // In Dreamcast model mode CatWalkExe swaps to 0x8c011340/0x8c011200 at 0x8c011552 and skips its +0x30 phase increment.
+            // Rocket entry swaps callbacks at 0x8c011552; hole entry does the same at 0x8c0115c0.
+            // Both Dreamcast callbacks bypass the +0x30 phase increment; hole-fallen cats are already excluded above.
             if (dcCat && e.rocketIn) continue;
             cphase[i] += dcCat ? 0.25f : 0.45f;
             if (cphase[i] >= (dcCat ? 24.0f : 20.0f)) cphase[i] -= dcCat ? 24.0f : 20.0f;
@@ -1721,7 +1722,7 @@ struct App {
             const float drawHeight = sim.dreamcastMouseHop && en.mouse
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
             if (useModels3d() && (holeFall || rocketEntry) &&
-                draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Entry draw 0x8c01946c passes held task +52 pose and +44 shrink scale to 0x8c0193e0; task position +0x14 includes the vertical hop at +0x18.
+                draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
             if (useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
                 draw3dCharacter(en, i, ang, x, z, mouseFrame, field.cell, 1.0f, drawHeight, alpha)) continue;
             if (en.drawsHoleFall()) {

@@ -115,6 +115,8 @@ public:
     }
     void tickEffects() {
         if (!battle) {
+            // Puzzle cat rocket/hole callbacks (0x8c011340, installed at 0x8c011552/0x8c0115c0)
+            // and mouse hole callback (0x8c01952e) both use the mode's 0.2 factor times 1/30.
             const float fallStep = 0.2f * bitsToFloat(kRocketStepBits);
             for (auto& cat : ents) {
                 if (!(cat.drawsHoleFall() || cat.drawsRocketEntry())) continue;
@@ -359,7 +361,7 @@ private:
                     e.rocketCounter = e.catWalkScale < 0.0f ? 1.0f : e.catWalkScale;
                 }
                 return; }   // cat lost in a hole: player -1, no score
-            if (f & kHole)   { if (e.mouse) { killed++; killedByHole++; lastKilledMouse = static_cast<int>(&e - ents.data()); endTicks.push_back(now); e.catHoleFallTick = now; e.rocketCounter = 1.0f; if (trace) printf("t=%d mouse falls in hole at (%d,%d)\n", now, e.gx, e.gy); }   /* the mouse task swaps to update 0x8c01952e / draw 0x8c01946c (0x8c0199a8): it spins 0x1000 per pass while its scale (+44, from 1) loses 0.0333 x 0.2 per pass in Puzzle (0x8c0194e0), 150 passes */ else e.catHoleFallTick = now; e.alive = false; return; }
+            if (f & kHole)   { if (e.mouse) { killed++; killedByHole++; lastKilledMouse = static_cast<int>(&e - ents.data()); endTicks.push_back(now); e.catHoleFallTick = now; e.rocketCounter = 1.0f; if (trace) printf("t=%d mouse falls in hole at (%d,%d)\n", now, e.gx, e.gy); }   /* mouse task swaps to update 0x8c01952e / draw 0x8c01946c (0x8c0199a8): it spins 0x1000 and shrinks by 0.2 * 1/30 per Puzzle pass; cat hole uses the cat callback 0x8c011340 too */ else e.catHoleFallTick = now; e.alive = false; return; }
             if (!e.mouse && (f & kArrow)) {                      // cat arriving head-on to an arrow strikes it
                 if (((e.heading + 2) & 3) == (int)(f & 3)) strikeArrow(e.gx, e.gy);   // note: the turn below still uses the flags read before the strike (as the original does)
             }
