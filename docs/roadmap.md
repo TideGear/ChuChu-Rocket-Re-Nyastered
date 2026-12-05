@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-12-06
+
+- Dreamcast cat morph boundary: `0x8c01170c..1730` advances 0.25 per pass and wraps at frame 24. Added a regression from phase 23.75 to 0, checking interpolation at the wrap (23.875 at alpha 0.5); coverage only, no runtime change or original-loop parity claim.
+
 ## 2026-12-05
 
 - Dreamcast Puzzle pad-trail projection: Puzzle used `CursorTrail::draw` defaults while Battle passed its `FieldLayout.cell` and the source-derived floor-to-trail transform. Puzzle shares `dcBattleField`; it now passes that pitch and enables the 218→212 depth projection from `0x8c013f7e`. Regression checks a 39.22 px quad at the 640×480 reference scale. Pinned Zig/Ninja app/input build and focused regression pass; full asset-backed suite passes 31/31. Matched Puzzle trail pixels remain open.

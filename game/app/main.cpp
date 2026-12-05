@@ -1585,7 +1585,7 @@ struct App {
     std::vector<PendingMarker> pendingMarkers;
     void flushMarkers() { for (const auto& m : pendingMarkers) models3d.drawMarkerQuad(ren, *m.model, m.centre, m.size, 6.75f); pendingMarkers.clear(); }
     // Dreamcast 3D characters (docs/dreamcast_models.md): the basic mouse plays its eight keyframes by the low three bits of the shared clock (0x8c019b0c writes them, 0x8c019e26 draws the frame
-    // directly); the cat plays its 24-frame walk cycle from the walk phase (provisional mapping). Orientation: the heading angle (heading << 14) turns the model about the vertical axis.
+    // directly); the cat advances its 24-frame morph by 0.25 per task pass and wraps at 24 (0x8c01170c..1730). Matched original-loop cat-pose parity remains open. Orientation: heading << 14 turns the model about Y.
     bool draw3dCharacter(const Entity& en, size_t i, int ang, float x, float z,
                          int mouseFrame, float cell, float fallScale = 1.0f, float height = 0.0f, float poseAlpha = 1.0f) {   // fallScale: the hole-fall draw 0x8c01946c passes the task's +44 to the mouse draw as its scale
         // Mouse dispatcher 0x8c019e26 kind 2: root 0x8c08e138 drawn with c_mouse02->c_mouse04 and c_mouse03->c_mouse05 (material slots 1->4, 2->3 of MOUSE_TEX). Static node pose only; motion routine not decoded.
@@ -1596,7 +1596,7 @@ struct App {
         const bool specialMouse = en.mouse && (en.type == 1 || en.type == 2);
         if (!m) return false;
         // Exact transform, light and scale read from the real PowerVR vertices (docs/dreamcast_models.md, 2026-11-17): scale 1.0 model unit per world unit, yaw -angle, tilt -45 about X,
-        // translate z 3.0 (mouse) or 2.5 (cat), perspective 218 / (218 - height). The cat's phase rule is still provisional (the original blends two head morph frames by the fractional phase).
+        // translate z 3.0 (mouse) or 2.5 (cat), perspective 218 / (218 - height). Cat cadence/wrap and adjacent-frame blend are source-derived; matched original-loop pose parity remains open.
         const float turn = (float)(ang & 0xffff) * (360.0f / 65536.0f);
         static const float mouseLight[3] = {0.00913053f, 0.79143601f, 0.11638579f}, catLight[3] = {0.0f, 0.5f, -0.25f};   // cat parts use the shared Dreamcast light; the cat strip intensities in local/hd5/p_02390.state confirm 0.3 + max(0, 0.5*ny - 0.25*nz)
         float phase = 0.0f; int frame = -1;

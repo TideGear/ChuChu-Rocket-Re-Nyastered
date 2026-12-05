@@ -1414,6 +1414,7 @@ int main(int argc, char** argv) {
             const auto oldAngs = app.angs; const auto oldFallPose = app.fallPose;
             const auto oldCphase = app.cphase; const auto oldCphasePrev = app.cphasePrev;
             const uint32_t oldCphaseSampleTime = app.cphaseSampleTime;
+            const uint32_t oldGlobalTime = app.globalTime;
             app.dcLook = true;
             const float step = app.useModels3d() ? 0.25f : 0.45f;
             PuzzleMode resultHold; resultHold.stages = puzzle.stages; resultHold.state = 2;
@@ -1434,6 +1435,12 @@ int main(int argc, char** argv) {
             app.stepCatWalk(rocketEntry);
             check(app.cphase[0] == 7.5f && app.drawnCatPhase(0, 0.75f) == 7.5f,
                   "Dreamcast cat holds its walk morph after switching to rocket-entry callbacks");
+            app.globalTime = 101; app.cphase = {23.75f}; app.cphasePrev = {23.5f}; app.cphaseSampleTime = 100;
+            Sim wrapping; Entity walkingCat; walkingCat.mouse = false; wrapping.ents.push_back(walkingCat);
+            app.stepCatWalk(wrapping);
+            check(app.cphase[0] == 0.0f && app.cphasePrev[0] == 23.75f &&
+                  std::fabs(app.drawnCatPhase(0, 0.5f) - 23.875f) < 1e-6f,
+                  "Dreamcast cat advances through 23.75 to the source 24-frame wrap and interpolates across it");
             Sim unregisteredRespawn;
             Entity respawnedCat; respawnedCat.mouse = false; respawnedCat.catWalkScale = 0.1f;
             unregisteredRespawn.ents.push_back(respawnedCat);
@@ -1458,7 +1465,7 @@ int main(int argc, char** argv) {
                   "mobile cat retains its registration hold after respawn");
             app.angs = oldAngs; app.fallPose = oldFallPose;
             app.cphase = oldCphase; app.cphasePrev = oldCphasePrev;
-            app.cphaseSampleTime = oldCphaseSampleTime; app.dcLook = oldLook;
+            app.cphaseSampleTime = oldCphaseSampleTime; app.globalTime = oldGlobalTime; app.dcLook = oldLook;
         }
         {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
             ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
