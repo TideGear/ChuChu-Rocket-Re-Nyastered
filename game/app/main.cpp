@@ -232,7 +232,9 @@ static int dcMousePoseClock(bool taskPass, uint32_t globalTime, int previousPose
     return taskPass ? static_cast<int>(globalTime & 7u) : (previousPose & 7);
 }
 static int dcBattleCursorAngle(int player, int taskPasses) {
-    return ((player << 14) + taskPasses * 0x1000) & 0xffff;
+    const uint32_t angle = (static_cast<uint32_t>(player) << 14) +
+                           static_cast<uint32_t>(taskPasses) * 0x1000u;
+    return static_cast<int>(angle & 0xffffu);
 }
 static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame) {
     return dreamcastBattle ? taskPasses : frame;

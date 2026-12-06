@@ -6,6 +6,7 @@ The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, ad
 
 ## 2026-12-06
 
+- Dreamcast cursor angle wrap: disassembly `0x8c0146d0..d6` increments the cursor task angle by `0x1000` per pass; it is a 16-bit phase. `dcBattleCursorAngle` used signed multiplication, which overflowed after 524,287 passes. Switched to unsigned wraparound and added boundary checks through `INT_MAX`. Pinned Zig/Ninja build, focused input regression and full asset-backed suite pass (31/31). Source-backed arithmetic regression only; matched Puzzle cursor/bracket pixels remain open.
 - Dreamcast cat morph boundary: `0x8c01170c..1730` advances 0.25 per pass and wraps at frame 24. Added a regression from phase 23.75 to 0, checking interpolation at the wrap (23.875 at alpha 0.5); coverage only, no runtime change or original-loop parity claim.
 
 ## 2026-12-05

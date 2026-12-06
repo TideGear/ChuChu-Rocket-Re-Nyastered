@@ -22,6 +22,9 @@ int main(int argc, char** argv) {
           dcMousePoseClock(true, 3035, 2) == 3 &&
           dcBattleCursorAngle(0, 0) == 0 && dcBattleCursorAngle(1, 0) == 0x4000 &&
           dcBattleCursorAngle(2, 1) == 0x9000 && dcBattleCursorAngle(3, 3) == 0xf000 &&
+          dcBattleCursorAngle(0, 524288) == 0 &&
+          dcBattleCursorAngle(1, 524289) == 0x5000 &&
+          dcBattleCursorAngle(3, 0x7fffffff) == 0xb000 &&
           dcBattleCursorIntroPass(0) == false &&
           dcBattleCursorIntroPass(24) == false &&
           dcBattleCursorIntroPass(25) == true &&
