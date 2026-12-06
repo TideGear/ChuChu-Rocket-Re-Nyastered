@@ -1520,6 +1520,21 @@ int main(int argc, char** argv) {
                   "Puzzle pause freezes background animation and resumes it after unpause");
             app.dcLook = oldLook; app.stars = oldStars;
         }
+        {   // Sky task 0x8c01f272 ages once per Puzzle pass, twice under Dash (0x8c02c376), and freezes with the task server while paused (0x8c018546).
+            const StarBackground oldStars = app.stars;
+            PuzzleMode skyPass; check(skyPass.load(app.root, 0), "Puzzle sky-pass load");
+            const int initial = skyPass.skyPasses;
+            skyPass.tick(app);
+            const bool normalPass = skyPass.skyPasses == initial + 1;
+            skyPass.running = true; skyPass.dash = true;
+            skyPass.tick(app);
+            const bool dashPasses = skyPass.skyPasses == initial + 3;
+            skyPass.paused = true; skyPass.pauseState.freeze = true;
+            skyPass.tick(app);
+            check(normalPass && dashPasses && skyPass.skyPasses == initial + 3,
+                  "Puzzle sky task advances once normally, twice under Dash, and freezes while paused");
+            app.stars = oldStars;
+        }
         {   // Dreamcast Puzzle pause overlay timing from Flycast (local/pause-entry-20261201): nothing is drawn on the first three passes after the press
             const bool oldLook = app.dcLook; SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
             app.dcLook = true; if (!app.dcPuzzleStart.tex) app.dcPuzzleStart.tex = reinterpret_cast<SDL_Texture*>(1); if (!app.dcPuzzleCancel.tex) app.dcPuzzleCancel.tex = reinterpret_cast<SDL_Texture*>(1);

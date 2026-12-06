@@ -33,7 +33,7 @@ Done = every row is verified, accepted, untestable or not-in-mode, each with its
 | T8c01c26e | task | 0x8c01c26e parked dome | partial | age -1 dome crops pass (0.30-0.43, shift (0,0)); 2026-12-02 BIOS sweep still has age -9 all-dome crop residue and rocket_4 overlap at -8..-2; source-value pulse A/B did not improve it |
 | T8c01c380 | task | 0x8c01c380 dome pulse decay plus add 0x8c01cbc8 | partial | source and Flycast RAM (dome2 232/262) match; regression test; not watched in play |
 | T8c01cbfa | task | 0x8c01cbfa launch smoke puff | partial | ported (smokeBirths) |
-| T8c01f272 | task | 0x8c01f272 background sky | partial | ported; pause phase open |
+| T8c01f272 | task | 0x8c01f272 background sky | partial | ported; input regression checks one/two task passes for normal/Dash and freeze while paused (`0x8c02c376`, `0x8c018546`); visual phase parity remains open |
 | T8c02b73a | task | 0x8c02b73a Puzzle screen task (HUD texture lists) | partial | HUD ported; contents unchecked |
 | T8c02c4e0 | task | 0x8c02c4e0 failure focus ring | partial | ported 2026-11-25; crops open |
 | T8c02ccc0 | task | 0x8c02ccc0 Save Completed banner | partial | notice element passes; port age now counts both task passes per display frame under Dash for the 300-pass lifetime and 40/60 blink; regression covers normal and Dash aging. Surrounding result elements and original-loop Dash parity remain open |
