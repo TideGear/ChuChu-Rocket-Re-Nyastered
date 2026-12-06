@@ -236,6 +236,7 @@ static int dcBattleCursorAngle(int player, int taskPasses) {
                            static_cast<uint32_t>(taskPasses) * 0x1000u;
     return static_cast<int>(angle & 0xffffu);
 }
+static int dcPuzzleCursorNextPasses(int taskPasses, bool dash) { return taskPasses + (dash ? 2 : 1); }
 static int dcFailureFocusAge(int failureFrames, bool dash) {
     return failureFrames * (dash ? 2 : 1);   // Puzzle Dash executes two task-server passes per displayed frame
 }
@@ -4252,7 +4253,7 @@ struct PuzzleMode : Screen {
     void reset(bool newStage = true) {
         cursorTrail = {}; staffRoll = rollNext = rollPlain = false;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
-        if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; }   // the sky and intro tasks are recreated with the stage; a run restart (Cancel while running) keeps them
+        if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; cursorTaskPasses = 0; }   // the sky, intro and cursor tasks are recreated with the stage; a run restart keeps them
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
         paused = false; pconf = false; pauseQuit = false; domePulse = domePulsePrev = 1.0f; pauseState.resume(); mousePose = 0;
         for (auto& e : sim.ents) if (e.mouse) totalMice++;
@@ -4447,7 +4448,7 @@ struct PuzzleMode : Screen {
         if (dcControls ? inRect(dcCancelRect) : phoneHud ? handset(0, 39, 56, 84) : in(21, 229, 159, 275)) { if (state == 0 && dcControls) undoLastArrow(a); else mobileCancel(a); return true; }
         return false;
     }
-    int cticks = 0, skyPasses = 66;   // skyPasses: sky task passes since the stage load (66 before tick 0, see the draw)
+    int cticks = 0, cursorTaskPasses = 0, skyPasses = 66;   // cursor angle advances per permitted task-server pass (0x8c0145ee); skyPasses starts 66 before headless tick 0
     int mousePose = 0;   // 0x8c019b0c stores global clock (0x8c1ae8d8) & 7 on each unpaused task pass; the Puzzle RAM dumps show the clock is not reset at stage start (2390: 1826, 2500: 1936)
     // Dreamcast pause overlay timing, from Flycast (local/pause-entry-20261201, Start held in the placing phase): the paused byte 0x8c1af155 sets on the first pass after
     // the press, the pause-menu state 0x8c01a308 starts one pass later with its counter at 0x8c1af168 stepping 2 per pass (2, 4, 6, ...), and the overlay first shows when
@@ -4461,6 +4462,7 @@ struct PuzzleMode : Screen {
         puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once per outer game-loop pass, including result holds.
         a.stars.tick(false);
         cticks++;
+        cursorTaskPasses = dcPuzzleCursorNextPasses(cursorTaskPasses, running && dash);   // Puzzle's active Dash loop executes two task-server passes per displayed frame (`0x8c02c376`)
         if (introAge < 120) ++introAge;
         skyPasses += (running && dash) ? 2 : 1;   // the task server runs twice per frame under Dash, so the sky task (0x8c01f272) does too
         if (tut.enabled) { ++tutTicks; tut.process(tutTicks == 0x78, state == 1 && tutPrevState == 0); tutPrevState = state; if (tut.deleteArrows) { tut.deleteArrows = false; std::vector<std::pair<int, int>> at; for (auto& ar : sim.arrows) if (ar.live) at.push_back({ar.x, ar.y}); for (auto& c : at) sim.removeArrow(c.first, c.second); } }   // step 4 calls AR_DeleteArrowsPuzzle (0x3d03c); PuzzleStageControll 0x3c108 sets the tap flag when its counter passes 0x77 (the tap shortcut, flag 4, is not wired); RO_GoGoRocketPz 0x16f58 sets the skip flag at launch
@@ -4640,9 +4642,10 @@ struct PuzzleMode : Screen {
         const bool fieldDepth = dreamcastPuzzleControls(a) && a.useModels3d();
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         const int aimX = mouseCursor ? aim.cellX() : curX, aimY = mouseCursor ? aim.cellY() : curY;
+        const int cursorTicks = dreamcastPuzzleControls(a) ? cursorTaskPasses : cticks;
         const bool showCursor = state == 0 && (!mouseCursor || aim.inside) && !dcIntroTimerActive();
         if (hasBoardTasks) {
-            if (showCursor && ((dreamcastPuzzleControls(a) && !mouseCursor) || (sim.coll[aimY][aimX] & 0xF00))) a.queueBracket(aimX, aimY, 0, cticks, dreamcastPuzzleControls(a) && (sim.coll[aimY][aimX] & 0xF00), -53);   /* pulse origin: two flyhost runs with the moves 40 frames apart give the same phase (270 deg at RAM clock 1919 = port tick 293), i.e. the counter starts 53 ticks into the stage (mod 64), not on a move */   // Flycast Puzzle 01 and 02: the pad cursor's corner bracket; on a rocket it is dimmed like Battle's (flyhost frame 2485 on the column-5 rocket: vertex colour c0717171)
+            if (showCursor && ((dreamcastPuzzleControls(a) && !mouseCursor) || (sim.coll[aimY][aimX] & 0xF00))) a.queueBracket(aimX, aimY, 0, cursorTicks, dreamcastPuzzleControls(a) && (sim.coll[aimY][aimX] & 0xF00), -53);   /* pulse origin: two flyhost runs with the moves 40 frames apart give the same phase (270 deg at RAM clock 1919 = port tick 293), i.e. the counter starts 53 ticks into the stage (mod 64), not on a move */   // Flycast Puzzle 01 and 02: the pad cursor's corner bracket; on a rocket it is dimmed like Battle's (flyhost frame 2485 on the column-5 rocket: vertex colour c0717171)
             const int set = gApp ? gApp->stageSet : 0;
             a.board(stages.list[cur].st, set == 1 ? 1 : a.useModels3d() ? 2 : (cur & 3) + 2, set == 1 ? 1 : 2, pf(a));   /* Dreamcast: every group keeps the tan and pink floor (flyhost Hard/Special/Mania 01, 2026-11-24) */   // Dreamcast 3D board: the real Normal 01 and 02 both show yuka03 (tan and pink), so the floor follows the group of 25, not the stage number (other groups unverified)
             for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, pf(a));
@@ -4657,7 +4660,7 @@ struct PuzzleMode : Screen {
         if (showCursor) {
             cursorTrail.draw(a, 0, pf(a).cell, dreamcastPuzzleControls(a));
             if (mouseCursor) a.mouseCursorAt(aim.x, aim.y, 0, cticks, pf(a).scale());
-            else if (dreamcastPuzzleControls(a)) { const float fraction = paused ? 1.0f : alpha; a.drawDcBattlePadCursor(padAim.logicalX(fraction, pf(a)), padAim.logicalY(fraction, pf(a)), 0, cticks); }   // same corner-anchored pad cursor as Battle (Flycast Puzzle frames show it that way)
+            else if (dreamcastPuzzleControls(a)) { const float fraction = paused ? 1.0f : alpha; a.drawDcBattlePadCursor(padAim.logicalX(fraction, pf(a)), padAim.logicalY(fraction, pf(a)), 0, cursorTicks); }   // same corner-anchored pad cursor as Battle; source cursor task advances on each Puzzle task pass
             else padAim.draw(a, 0, cticks, paused ? 1.0f : alpha, pf(a));
         }
         SDL_RenderSetViewport(a.ren, nullptr);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;

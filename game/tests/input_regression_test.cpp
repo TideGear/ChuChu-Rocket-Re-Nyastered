@@ -25,6 +25,9 @@ int main(int argc, char** argv) {
           dcBattleCursorAngle(0, 524288) == 0 &&
           dcBattleCursorAngle(1, 524289) == 0x5000 &&
           dcBattleCursorAngle(3, 0x7fffffff) == 0xb000 &&
+          dcPuzzleCursorNextPasses(0, false) == 1 &&
+          dcPuzzleCursorNextPasses(1, true) == 3 &&
+          dcBattleCursorAngle(0, dcPuzzleCursorNextPasses(1, true)) == 0x3000 &&
           dcFailureFocusAge(1, false) == 1 && dcFailureFocusAge(1, true) == 2 &&
           dcFailureFocusScale(0) == 16.0f && dcFailureFocusScale(29) == 1.5f && dcFailureFocusScale(30) == 1.0f &&
           dcFailureFocusVisible(1, false) && dcFailureFocusVisible(89, true) &&
@@ -1452,6 +1455,19 @@ int main(int argc, char** argv) {
         }
         check(puzzle.load(app.root, 0), "Puzzle load");
         check(puzzle.pad != nullptr, "Puzzle adopts an already-connected controller");
+        {
+            PuzzleMode cursorClock; check(cursorClock.load(app.root, 0), "Puzzle cursor task clock load");
+            cursorClock.tick(app);
+            check(cursorClock.cursorTaskPasses == 1, "Puzzle cursor task advances once on a normal task-server pass");
+            cursorClock.running = true; cursorClock.dash = true; cursorClock.tick(app);
+            check(cursorClock.cursorTaskPasses == 3 && dcBattleCursorAngle(0, cursorClock.cursorTaskPasses) == 0x3000,
+                  "Puzzle cursor pulse follows both task-server passes during Dash");
+            cursorClock.paused = true; cursorClock.pauseState.freeze = true;
+            cursorClock.tick(app);
+            check(cursorClock.cursorTaskPasses == 3, "Puzzle cursor task phase freezes with the paused task server");
+            cursorClock.paused = false; cursorClock.pauseState.resume(); cursorClock.reset();
+            check(cursorClock.cursorTaskPasses == 0, "Puzzle stage recreation resets its cursor task phase");
+        }
         {   // FUN_8c0113f0 advances the cat's 24-frame morph phase every task pass, including Puzzle's frozen clear/result hold.
             const bool oldLook = app.dcLook;
             const auto oldAngs = app.angs; const auto oldFallPose = app.fallPose;
