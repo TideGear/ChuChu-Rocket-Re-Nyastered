@@ -49,13 +49,13 @@ MODELS += [('sky', 0xa36f0, BATTLE_TEX)]
 
 # Mouse draw dispatcher 0x8c019e26 part trees (roots 0x8c08e138 kind 2, 0x8c0960ec kind 1, 0x8c096be8 chain); texture slots as MOUSE_TEX
 MODELS += [('mouse_a', 0x7e138, MOUSE_TEX), ('mouse_b', 0x860ec, MOUSE_TEX), ('mouse_c', 0x86be8, MOUSE_TEX), ('ghost', 0x87e44, MOUSE_TEX)]   # ghost: object 0x8c097e44 + motion 0x8c0988a0 (8 frames), drawn by 0x8c0192e0 with texture list 0x8c085d18
-# Special type-1/2 mice use separate Chao/Pian object trees and motions in 0x8c019e26, not the ordinary chaoN/pianN walk meshes.
+# Chao style's special type-1/2 mice use separate object trees and motions in 0x8c019e26.
+# Pian style instead selects one of its eight `pianN` frame meshes for every mouse type.
 MOUSE_COSTUME_MOTIONS = {
-    'chao_gold': (0x8c0a26cc, 10), 'pian_gold': (0x8c0a26cc, 10),
-    'chao_roulette': (0x8c0a20c0, 10), 'pian_roulette': (0x8c0a20c0, 10),
+    'chao_gold': (0x8c0a26cc, 10),
+    'chao_roulette': (0x8c0a20c0, 10),
 }
-MODELS += [('chao_gold', 0x8962c, CHAO_TEX), ('pian_gold', 0x8962c, PIAN_TEX),
-           ('chao_roulette', 0x8a59c, CHAO_TEX), ('pian_roulette', 0x8a59c, PIAN_TEX)]
+MODELS += [('chao_gold', 0x8962c, CHAO_TEX), ('chao_roulette', 0x8a59c, CHAO_TEX)]
 MODELS += [('chao%d' % i, 0x8c818 + 0xb98 * i, CHAO_TEX) for i in range(8)]
 MODELS += [('pian%d' % i, 0x93230 + 0xb8c * i, PIAN_TEX) for i in range(8)]
 MODELS += [('h_%x' % o, o, HUD_TEX) for o in HUD_OFFS]

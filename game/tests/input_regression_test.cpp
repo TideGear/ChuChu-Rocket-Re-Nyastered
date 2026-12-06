@@ -840,9 +840,9 @@ int main(int argc, char** argv) {
           dcMouseModelName(0, 3, 1) == "chao3" &&
           dcMouseModelName(0, 3, 2) == "pian3" &&
           dcMouseModelName(1, 3, 1) == "chao_gold" &&
-          dcMouseModelName(1, 3, 2) == "pian_gold" &&
+          dcMouseModelName(1, 3, 2) == "pian3" &&
           dcMouseModelName(2, 3, 1) == "chao_roulette" &&
-          dcMouseModelName(2, 3, 2) == "pian_roulette",
+          dcMouseModelName(2, 3, 2) == "pian3",
           "Dreamcast 3D mouse type and costume select the expected model");
     check(dcCharacterChoices(false, false) == std::vector<int>{0} &&
           dcCharacterChoices(true, false) == (std::vector<int>{0, 1}) &&
@@ -905,10 +905,10 @@ int main(int argc, char** argv) {
             }
             check(allPoses, "Dreamcast model pack contains all eight Chao/Pian poses with the disc mesh sizes");
             bool specialMousePoses = true;
-            const char* specialNames[] = {"chao_gold", "pian_gold", "chao_roulette", "pian_roulette"};
-            const size_t specialTriangles[] = {104, 104, 100, 100};
-            const size_t specialFrames[] = {9, 9, 8, 8};
-            for (size_t i = 0; i < 4; ++i) {
+            const char* specialNames[] = {"chao_gold", "chao_roulette"};
+            const size_t specialTriangles[] = {104, 100};
+            const size_t specialFrames[] = {9, 8};
+            for (size_t i = 0; i < 2; ++i) {
                 const Model3D* model = costumeModels.find(specialNames[i]);
                 bool varying = false;
                 if (model) for (size_t frame = 1; frame < model->frames.size(); ++frame)
@@ -916,7 +916,7 @@ int main(int argc, char** argv) {
                 specialMousePoses = specialMousePoses && model && model->tris.size() == specialTriangles[i] &&
                     model->frames.size() == specialFrames[i] && varying;
             }
-            check(specialMousePoses, "Dreamcast Chao/Pian golden and roulette mice export their animated disc models");
+            check(specialMousePoses, "Dreamcast Chao golden and roulette mice export their animated disc models");
         }
     }
     {

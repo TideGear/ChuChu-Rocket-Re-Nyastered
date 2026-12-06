@@ -153,6 +153,24 @@ def verify_mouse_draw(binary):
     print('Dreamcast mouse draw matched 256 costume, type, frame, and heading cases')
 
 
+def verify_hierarchy_pose_coverage(pack, order, poses, expected_models):
+    assert [node['mp'] for node in order] == expected_models
+    part_counts = []
+    for target in range(len(order)):
+        visible = [dict(node) for node in order]
+        for index, node in enumerate(visible):
+            if index != target:
+                node['fl'] |= 8  # hide its mesh; preserve its transform in descendants
+        part_counts.append(len(pack.assemble(visible)))
+    assert sum(part_counts) == len(poses[0])
+    start = 0
+    for model, count in zip(expected_models, part_counts):
+        end = start + count
+        assert count > 0 and any(pose[start:end] != poses[0][start:end] for pose in poses[1:]), (
+            hex(model), count)
+        start = end
+
+
 def verify_golden_mouse_motion(binary):
     pack = dc_models.Pack.__new__(dc_models.Pack)
     pack.d = binary
@@ -160,12 +178,13 @@ def verify_golden_mouse_motion(binary):
                    for off, _, _, vertices, polygons in dc_models.M.find_models(binary, dc_models.BASE)}
     golden_order = pack.tree(0x860ec)
     roulette_order = pack.tree(0x7e138)
+    chao_gold_order = pack.tree(0x8962c)
+    chao_roulette_order = pack.tree(0x8a59c)
     golden = dc_models.golden_mouse_frames(pack, golden_order)
     roulette = dc_models.roulette_mouse_frames(pack, roulette_order)
-    chao_gold = dc_models.mouse_motion_frames(pack, pack.tree(0x8962c), 0x8c0a26cc, 10, 0x30007, 9)
-    chao_roulette = dc_models.mouse_motion_frames(pack, pack.tree(0x8a59c), 0x8c0a20c0, 10, 0x20003, 8)
-    cases = ((golden, 8), (roulette, 8), (chao_gold, 9), (chao_gold, 9),
-             (chao_roulette, 8), (chao_roulette, 8))
+    chao_gold = dc_models.mouse_motion_frames(pack, chao_gold_order, 0x8c0a26cc, 10, 0x30007, 9)
+    chao_roulette = dc_models.mouse_motion_frames(pack, chao_roulette_order, 0x8c0a20c0, 10, 0x20003, 8)
+    cases = ((golden, 8), (roulette, 8), (chao_gold, 9), (chao_roulette, 8))
     for poses, frame_count in cases:
         assert len(poses) == frame_count and all(pose for pose in poses)
         assert all(all(value == value and abs(value) < 1e6
@@ -174,7 +193,16 @@ def verify_golden_mouse_motion(binary):
         assert any(poses[frame] != poses[0] for frame in range(1, len(poses)))
     assert len(golden[0]) == 92 and len(roulette[0]) == 120
     assert golden[0] == golden[4] and golden[1] == golden[3]
-    print('Dreamcast golden, roulette, Chao and Pian special mice export finite, varying motion poses')
+    verify_hierarchy_pose_coverage(pack, roulette_order, roulette, [
+        0x8c08e120, 0x8c08dcf8, 0x8c08db28, 0x8c08d958,
+        0x8c08d6e0, 0x8c08d468, 0x8c08d30c, 0x8c08d1b0])
+    verify_hierarchy_pose_coverage(pack, chao_gold_order, chao_gold, [
+        0x8c099614, 0x8c099440, 0x8c099354, 0x8c09921c, 0x8c099120,
+        0x8c099040, 0x8c098f1c, 0x8c098e20, 0x8c098ce4, 0x8c098bf8])
+    verify_hierarchy_pose_coverage(pack, chao_roulette_order, chao_roulette, [
+        0x8c09a584, 0x8c09a308, 0x8c09a21c, 0x8c09a0b4, 0x8c099f98,
+        0x8c099e3c, 0x8c099d44, 0x8c099990, 0x8c099874, 0x8c099700])
+    print('Dreamcast golden, roulette and Chao special mice export finite, varying, full-hierarchy motion poses; Pian frame selection is checked in the dispatcher')
 
 
 def verify_mouse_frame_callers(binary):
