@@ -1600,7 +1600,7 @@ struct App {
     // directly); the cat advances its 24-frame morph by 0.25 per task pass and wraps at 24 (0x8c01170c..1730). Matched original-loop cat-pose parity remains open. Orientation: heading << 14 turns the model about Y.
     bool draw3dCharacter(const Entity& en, size_t i, int ang, float x, float z,
                          int mouseFrame, float cell, float fallScale = 1.0f, float height = 0.0f, float poseAlpha = 1.0f) {   // fallScale: the hole-fall draw 0x8c01946c passes the task's +44 to the mouse draw as its scale
-        // Mouse dispatcher 0x8c019e26 kind 2: root 0x8c08e138 drawn with c_mouse02->c_mouse04 and c_mouse03->c_mouse05 (material slots 1->4, 2->3 of MOUSE_TEX). Static node pose only; motion routine not decoded.
+        // Mouse dispatcher 0x8c019e26: kind 1 uses motion 0x8c09661c; kind 2 uses the eight-node POS|ANG motion 0x8c0963d0 on root 0x8c08e138, plus c_mouse02->c_mouse04 and c_mouse03->c_mouse05 (material slots 1->4, 2->3 of MOUSE_TEX). Both sample the supplied 0..7 frame.
         static const int kind2Remap[10] = {0, 4, 3, 3, 4, 5, 6, 7, 8, 9};
         const int costume = en.mouse && en.type == 0 ? dcCharacterStyle() : 0;
         const Model3D* m = en.mouse ? models3d.find(dcMouseModelName(en.type, mouseFrame, costume)) : models3d.find("cat");
@@ -1616,7 +1616,7 @@ struct App {
             phase = drawnCatPhase(i, poseAlpha);
             frame = static_cast<int>(phase) % 24; phase -= std::floor(phase);
         }
-        else if (en.type == 1) frame = mouseFrame & 7;
+        else if (en.type == 1 || en.type == 2) frame = mouseFrame & 7;
         const bool costumed = en.mouse && costume && m == models3d.find(dcMouseModelName(en.type, mouseFrame, costume));   // dispatcher 0x8c019e26 styles 1 and 2: njScale(1.3, 1.3, 1.3) (vector 0x8c0b4c18) before the Chao/Pian model
         models3d.drawDcCharacter(ren, *m, {x, z}, {GW / 2.0f, GH / 2.0f}, cell / 15.0f, -turn, en.mouse ? 3.0f : 2.5f, en.mouse ? mouseLight : catLight, frame, phase, en.mouse ? 1 : 0, costumed ? (costume == 1 ? 0x30u : 0x51u) : (en.mouse ? 1u : 2u),   /* costume materials whose textures carry alpha are blended: Chao c_chao03/c_chao08 (slots 4, 5), Pian chu_p01/p05/p07 (0, 4, 6); Flycast puzzle01_chao/pian 2.35/3.17 -> 2.08/2.48 */ en.type == 2 && specialMouse ? kind2Remap : nullptr, (en.mouse && !specialMouse) ? 178.0f / 255.0f : 1.0f, height, (costumed ? 1.3f : 1.0f) * fallScale);   // (njScale after the lift: only the model is scaled) second list in the real stream: the mouse's eyes (material 0, c_mouse01) and the cat's arms and body (material 1, tex 16385); drawn after everything opaque
 

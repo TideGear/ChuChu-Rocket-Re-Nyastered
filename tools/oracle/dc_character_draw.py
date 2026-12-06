@@ -157,16 +157,17 @@ def verify_golden_mouse_motion(binary):
     pack = dc_models.Pack.__new__(dc_models.Pack)
     pack.d = binary
     pack.models = {dc_models.BASE + off: (vertices, polygons)
-                   for off, vertices, polygons, _, _ in dc_models.M.find_models(binary, dc_models.BASE)}
-    order = pack.tree(0x860ec)
-    poses = dc_models.golden_mouse_frames(pack, order)
-    assert len(poses) == 8 and all(len(pose) == 92 for pose in poses)
-    assert all(all(value == value and abs(value) < 1e6
-                   for _, tri in pose for vertex in tri for value in vertex)
-               for pose in poses)
-    assert poses[0] == poses[4] and poses[1] == poses[3]
-    assert any(poses[frame] != poses[0] for frame in range(1, 8))
-    print('Dreamcast golden-mouse motion exported as eight finite, varying poses from the six source tracks')
+                   for off, _, _, vertices, polygons in dc_models.M.find_models(binary, dc_models.BASE)}
+    golden = dc_models.golden_mouse_frames(pack, pack.tree(0x860ec))
+    roulette = dc_models.roulette_mouse_frames(pack, pack.tree(0x7e138))
+    for poses, triangle_count in ((golden, 92), (roulette, 120)):
+        assert len(poses) == 8 and all(len(pose) == triangle_count for pose in poses)
+        assert all(all(value == value and abs(value) < 1e6
+                       for _, tri in pose for vertex in tri for value in vertex)
+                   for pose in poses)
+        assert any(poses[frame] != poses[0] for frame in range(1, 8))
+    assert golden[0] == golden[4] and golden[1] == golden[3]
+    print('Dreamcast golden and roulette/KapuKapu mouse motions export eight finite, varying poses')
 
 
 def verify_mouse_frame_callers(binary):
