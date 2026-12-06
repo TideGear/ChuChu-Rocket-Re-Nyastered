@@ -96,7 +96,7 @@ class Pack:
         def world(i, v, normal=False):
             while i is not None:
                 n = order[i]; fl = n['fl']
-                if not normal and not fl & 4: v = (v[0] * n['scl'][0], v[1] * n['scl'][1], v[2] * n['scl'][2])
+                if not fl & 4: v = (v[0] * n['scl'][0], v[1] * n['scl'][1], v[2] * n['scl'][2])
                 if not fl & 2: v = rot(v, ang[i], fl)
                 if not normal and not fl & 1: v = (v[0] + pos[i][0], v[1] + pos[i][1], v[2] + pos[i][2])
                 i = n['parent']
@@ -109,8 +109,7 @@ class Pack:
                 p, nr = vl[k]
                 if i == 0 and head is not None: p = head[j]
                 w = world(i, p); nw = world(i, nr if nr else (0.0, 1.0, 0.0), True)
-                l = math.sqrt(nw[0] ** 2 + nw[1] ** 2 + nw[2] ** 2) or 1.0
-                verts.append(tuple(w) + (nw[0] / l, nw[1] / l, nw[2] / l))
+                verts.append(tuple(w) + nw)   # Preserve matrix scale in normals: Flycast lights the transformed normal without renormalizing it (e.g. type-2 root scale 1.5).
             dif, amb = bytes([0xff, 0xff, 0xff, 0xff]), bytes([0x7f, 0x7f, 0x7f, 0xff])   # material chunk colours (B, G, R, A): 17 diffuse, 18 ambient, 19 both; they persist to later strips of the list
             for strip, rev, tex, mat, sfl in pl:
                 if mat is not None:
@@ -295,8 +294,18 @@ def flame_frames(pack, order):
         frames.append(pack.assemble(order, head=head))
     return frames
 
+def verify_hierarchy_normal_scales(pack):
+    for name, root, expected in (('roulette mouse', 0x7e138, 1.5),
+                                 ('Chao golden mouse', 0x8962c, 1.0),
+                                 ('Chao roulette mouse', 0x8a59c, 3.0)):
+        order = pack.tree(root)
+        assert all(abs(s - expected) < 1e-6 for s in order[0]['scl']), (name, order[0]['scl'])
+        normals = [v[5:8] for _, tri in pack.assemble(order) for v in tri]
+        assert normals and all(abs(math.sqrt(sum(c * c for c in n)) - expected) < 2e-5 for n in normals), name
+    print('Dreamcast type-2 and Chao hierarchy normals retain their source matrix scales')
+
 def main(root, exe):
-    pack = Pack(exe); tex_ids, textures = {}, []
+    pack = Pack(exe); verify_hierarchy_normal_scales(pack); tex_ids, textures = {}, []
     def tex(name):
         if name not in tex_ids:
             im = Image.open(os.path.join(root, 'prs_png', name + '.png')).convert('RGBA'); tex_ids[name] = len(textures); textures.append(im)
