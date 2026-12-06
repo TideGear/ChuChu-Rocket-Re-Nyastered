@@ -1465,7 +1465,14 @@ int main(int argc, char** argv) {
             cursorClock.paused = true; cursorClock.pauseState.freeze = true;
             cursorClock.tick(app);
             check(cursorClock.cursorTaskPasses == 3, "Puzzle cursor task phase freezes with the paused task server");
-            cursorClock.paused = false; cursorClock.pauseState.resume(); cursorClock.reset();
+            cursorClock.paused = false; cursorClock.pauseState.resume();
+            cursorClock.state = 3; cursorClock.running = false; cursorClock.dash = true;
+            const int failureSky = cursorClock.skyPasses, failureSim = cursorClock.sim.now;
+            cursorClock.tick(app);
+            check(cursorClock.cursorTaskPasses == 5 && cursorClock.skyPasses == failureSky + 2 &&
+                  cursorClock.sim.now == failureSim + 2,
+                  "Puzzle Dash flag keeps both task passes through the failure hold after running becomes false");
+            cursorClock.reset();
             check(cursorClock.cursorTaskPasses == 0, "Puzzle stage recreation resets its cursor task phase");
         }
         {   // FUN_8c0113f0 advances the cat's 24-frame morph phase every task pass, including Puzzle's frozen clear/result hold.

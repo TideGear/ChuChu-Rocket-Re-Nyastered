@@ -4462,9 +4462,9 @@ struct PuzzleMode : Screen {
         puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once per outer game-loop pass, including result holds.
         a.stars.tick(false);
         cticks++;
-        cursorTaskPasses = dcPuzzleCursorNextPasses(cursorTaskPasses, running && dash);   // Puzzle's active Dash loop executes two task-server passes per displayed frame (`0x8c02c376`)
+        cursorTaskPasses = dcPuzzleCursorNextPasses(cursorTaskPasses, dash);   // Puzzle repeats task-server passes while its Dash flag is set, including clear/failure holds (`0x8c02c376`)
         if (introAge < 120) ++introAge;
-        skyPasses += (running && dash) ? 2 : 1;   // the task server runs twice per frame under Dash, so the sky task (0x8c01f272) does too
+        skyPasses += dash ? 2 : 1;   // PuzzleLoop's Dash flag repeats the task server in clear/failure holds too (`0x8c02c376`)
         if (tut.enabled) { ++tutTicks; tut.process(tutTicks == 0x78, state == 1 && tutPrevState == 0); tutPrevState = state; if (tut.deleteArrows) { tut.deleteArrows = false; std::vector<std::pair<int, int>> at; for (auto& ar : sim.arrows) if (ar.live) at.push_back({ar.x, ar.y}); for (auto& c : at) sim.removeArrow(c.first, c.second); } }   // step 4 calls AR_DeleteArrowsPuzzle (0x3d03c); PuzzleStageControll 0x3c108 sets the tap flag when its counter passes 0x77 (the tap shortcut, flag 4, is not wired); RO_GoGoRocketPz 0x16f58 sets the skip flag at launch
         mousePose = (int)((a.globalTime - 1) & 7);   // the previous pass's clock: fits Flycast Puzzle 2390/2500 (RAM clock 1826/1936) and the launch frames
         if (state == 0) {
