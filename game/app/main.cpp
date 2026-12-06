@@ -236,6 +236,15 @@ static int dcBattleCursorAngle(int player, int taskPasses) {
                            static_cast<uint32_t>(taskPasses) * 0x1000u;
     return static_cast<int>(angle & 0xffffu);
 }
+static int dcFailureFocusAge(int failureFrames, bool dash) {
+    return failureFrames * (dash ? 2 : 1);   // Puzzle Dash executes two task-server passes per displayed frame
+}
+static bool dcFailureFocusVisible(int failureFrames, bool dash, int holdFrames = 120) {
+    return failureFrames > 0 && failureFrames <= holdFrames && dcFailureFocusAge(failureFrames, dash) < 180;
+}
+static float dcFailureFocusScale(int age) {
+    return age < 30 ? 16.0f - 0.5f * static_cast<float>(age) : 1.0f;   // FocusControll draw 0x8c02c4f8
+}
 static int dcBattleCursorPasses(bool dreamcastBattle, int taskPasses, int frame) {
     return dreamcastBattle ? taskPasses : frame;
 }
@@ -4551,10 +4560,10 @@ struct PuzzleMode : Screen {
         return sim.lastCatInRocket;
     }
     void drawFailureFocus(App& a, bool boardPass = false) const {   // boardPass: the Dreamcast ring is a board-scene model drawn under the HUD (Flycast Hard 05 2780: the HUD panels cover it)
-        if (failureFrames <= 0 || failureFrames > kFailureHoldFrames) return;
+        if (!dcFailureFocusVisible(failureFrames, dash, kFailureHoldFrames)) return;
+        const int age = dcFailureFocusAge(failureFrames, dash);
         const int passes = dash ? 2 : 1;
-        if (a.headless && getenv("CCR_FALL_TRACE") && boardPass) printf("ring age %d (failureFrames %d) sim.now %d\n", failureFrames * passes, failureFrames, sim.now);
-        if (failureFrames * passes >= 180) return;   // FocusControll retires the task at age 180.
+        if (a.headless && getenv("CCR_FALL_TRACE") && boardPass) printf("ring age %d (failureFrames %d) sim.now %d\n", age, failureFrames, sim.now);
         const int target = failureFocusTarget();
         if (target < 0) return;
         const auto& entity = sim.ents[target];
@@ -4564,8 +4573,7 @@ struct PuzzleMode : Screen {
             // (0x8c019d8e) or the cat in the rocket (0x8c011998), height 8.0, njScale(16 - 0.5 * age, 1, same) below age 30, colour (1, 0.3, 0.3) from table
             // 0x8c080528. Flycast Hard 05 stream (local/sweep3): one untextured 34-vertex strip, base intensity 0.8, outer radius 901 -> 72 px over 23 passes.
             if (const Model3D* ring = a.models3d.find("focus_ring")) {
-                const int age = failureFrames * passes;
-                const float s = age < 30 ? 16.0f - 0.5f * (float)age : 1.0f;
+                const float s = dcFailureFocusScale(age);
                 static const float kRingRGB[3] = {0.8f, 0.24f, 0.24f};
                 static const float kNoLight[3] = {0.0f, 0.0f, 0.0f};
                 const FieldLayout field = pf(a);
@@ -4578,8 +4586,8 @@ struct PuzzleMode : Screen {
         const int opacity[] = {200, 120, 60};
         float previous = 0.0f;
         for (int age = 0; age < 3 && age < failureFrames; ++age) {
-            const int updates = (failureFrames - age) * passes;
-            const float scale = updates < 30 ? (16.0f - 0.5f * updates) * 0.8f * 0.8f : 0.8f;
+            const int updates = dcFailureFocusAge(failureFrames - age, dash);
+            const float scale = updates < 30 ? dcFailureFocusScale(updates) * 0.8f * 0.8f : 0.8f;
             if (scale == previous) continue;
             a.drawImage(149, 0, x, y, 0, scale, opacity[age]);
             if (a.headless && getenv("CCR_PUZZLE_FOCUS_TRACE"))

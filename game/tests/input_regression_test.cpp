@@ -25,6 +25,12 @@ int main(int argc, char** argv) {
           dcBattleCursorAngle(0, 524288) == 0 &&
           dcBattleCursorAngle(1, 524289) == 0x5000 &&
           dcBattleCursorAngle(3, 0x7fffffff) == 0xb000 &&
+          dcFailureFocusAge(1, false) == 1 && dcFailureFocusAge(1, true) == 2 &&
+          dcFailureFocusScale(0) == 16.0f && dcFailureFocusScale(29) == 1.5f && dcFailureFocusScale(30) == 1.0f &&
+          dcFailureFocusVisible(1, false) && dcFailureFocusVisible(89, true) &&
+          !dcFailureFocusVisible(90, true) && dcFailureFocusVisible(120, false) &&
+          !dcFailureFocusVisible(120, true, 150) && !dcFailureFocusVisible(121, false) &&
+          !dcFailureFocusVisible(0, false) &&
           dcBattleCursorIntroPass(0) == false &&
           dcBattleCursorIntroPass(24) == false &&
           dcBattleCursorIntroPass(25) == true &&
