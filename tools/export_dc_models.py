@@ -133,7 +133,7 @@ class Pack:
         def world(i, v, normal=False):
             while i is not None:
                 n = order[i]; fl = n['fl']
-                if not normal and not fl & 4: v = (v[0] * n['scl'][0], v[1] * n['scl'][1], v[2] * n['scl'][2])
+                if not fl & 4: v = (v[0] * n['scl'][0], v[1] * n['scl'][1], v[2] * n['scl'][2])
                 if not fl & 2: v = rot(v, ang[i], fl)
                 if not normal and not fl & 1: v = (v[0] + pos[i][0], v[1] + pos[i][1], v[2] + pos[i][2])
                 i = n['parent']
@@ -163,11 +163,10 @@ class Pack:
                             if slot in blend: bw, bp, bn = blend[slot]; blend[slot] = (bw + wt, [a + wt * b for a, b in zip(bp, w)], [a + wt * b for a, b in zip(bn, nw)])
                             else: blend[slot] = (wt, [wt * c for c in w], [wt * c for c in nw])
                         else:
-                            blend.pop(idx0 + k, None); buf[idx0 + k] = (tuple(w), tuple(c / (math.sqrt(sum(x * x for x in nw)) or 1.0) for c in nw))
+                            blend.pop(idx0 + k, None); buf[idx0 + k] = (tuple(w), tuple(nw))
                     o += 4 + size * 4
                 for slot, (bw, bp, bn) in blend.items():
-                    l = math.sqrt(sum(x * x for x in bn)) or 1.0
-                    buf[slot] = (tuple(c / (bw or 1.0) for c in bp), tuple(c / l for c in bn))   # divide by the summed weight so a slot that has not collected every share yet is still a point
+                    buf[slot] = (tuple(c / (bw or 1.0) for c in bp), tuple(bn))   # divide by the summed weight so a slot that has not collected every share yet is still a point
             if pa:
                 kind, idx = d[pa - BASE], d[pa - BASE + 1]
                 strips = M.parse_plist(d, pa - BASE if kind != 5 else pa - BASE + 2, 0xffff) if kind != 5 else None
@@ -302,7 +301,13 @@ def verify_hierarchy_normal_scales(pack):
         assert all(abs(s - expected) < 1e-6 for s in order[0]['scl']), (name, order[0]['scl'])
         normals = [v[5:8] for _, tri in pack.assemble(order) for v in tri]
         assert normals and all(abs(math.sqrt(sum(c * c for c in n)) - expected) < 2e-5 for n in normals), name
-    print('Dreamcast type-2 and Chao hierarchy normals retain their source matrix scales')
+    ghost_order = pack.tree(0x87e44)
+    assert tuple(ghost_order[3]['scl']) == (1.5, 1.5, 1.5)
+    ghost_normals = [vertex[5:8] for _, tri in pack.assemble_cached(ghost_order) for vertex in tri]
+    ghost_lengths = [math.sqrt(sum(c * c for c in normal)) for normal in ghost_normals]
+    assert any(abs(length - 1.5) < 2e-5 for length in ghost_lengths)
+    assert any(abs(length - 1.0) < 2e-5 for length in ghost_lengths)
+    print('Dreamcast roulette, Chao and cached ghost hierarchy normals retain source matrix scales')
 
 def main(root, exe):
     pack = Pack(exe); verify_hierarchy_normal_scales(pack); tex_ids, textures = {}, []
