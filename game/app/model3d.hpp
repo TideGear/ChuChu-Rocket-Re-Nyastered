@@ -118,6 +118,7 @@ public:
                           const Model3D* launchBase = nullptr, const Model3D* flame = nullptr,
                           const std::vector<int>* smokeBirths = nullptr, float launchScale = 1.0f, bool puzzlePreview = false) const {
         const float scale = pixelsPerUnit * pulse * launchScale;
+        const float diffuseScale = pulse * launchScale;   // the source's uniform dome scale also scales its diffuse normal term
         // Original 0x8c01b628: TranslateZ(+/-opening), RotateY(+/-90),
         // RotateZ(-int(opening * 12743.111328125)). Keep one shared depth
         // buffer for both lid halves and the body as in the original scene.
@@ -140,7 +141,7 @@ public:
                     const float dx = floorPosition.x - cameraCenter.x + side * (puzzlePreview ? vx : v.z) * scale;
                     const float dy = floorPosition.y - cameraCenter.y + (puzzlePreview ? side * v.z * scale : -side * vx * scale) + side * opening * pixelsPerUnit;
                     // The live age -1 TA vertices confirm that the Dreamcast's uniform rocket scale also scales its diffuse normal term.
-                    const float intensity = std::clamp(0.3f + std::max(0.0f, (0.5f * ny + (puzzlePreview ? -0.25f * side * v.nz : 0.25f * side * nx)) * launchScale), 0.0f, 1.0f);
+                    const float intensity = std::clamp(0.3f + std::max(0.0f, (0.5f * ny + (puzzlePreview ? -0.25f * side * v.nz : 0.25f * side * nx)) * diffuseScale), 0.0f, 1.0f);
                     const auto intensityByte = (unsigned)(intensity * 255.0f);
                     const float light = (float)(255u * intensityByte / 256u) / 255.0f;
                     out.p[i] = {cameraCenter.x + dx * perspective, cameraCenter.y + dy * perspective};
