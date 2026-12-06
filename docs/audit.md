@@ -142,7 +142,7 @@ Source: `tools/oracle/task_inventory.py` (every call of the task creators `0x8c0
 
 | Update / draw | What it is | Port |
 | --- | --- | --- |
-| `0x8c010494` / `0x8c0104e0` | placed arrows: table `0x8c1862a4` (24-byte entries: direction x 90 deg, a half-width flag), object `0x8c075aac`, texture list `0x8c0b2b04` | ported (half-width flag: Battle, unchecked) |
+| `0x8c010494` / `0x8c0104e0` | placed arrows: table `0x8c1862a4` (24-byte entries: direction x 90 deg, a half-width flag), object `0x8c075aac`, texture list `0x8c0b2b04` | source-sized 3D quad/depth pass; editor crops checked; half-width flag (Battle) unchecked |
 | `0x8c0113f0` / `0x8c011198` (state `0x8c011340`) | cat | ported (walk, pose, light open: cat shading) |
 | `0x8c014054` / `0x8c01406a` | short task spawned by the cursor update (`0x8c014100`); seen at the clear | unidentified |
 | `0x8c0145ee` / `0x8c0146e6` | cursor (pointer and bracket) | ported |

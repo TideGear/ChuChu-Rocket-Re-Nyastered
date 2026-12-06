@@ -348,6 +348,14 @@ def main(root, exe):
         a, b, c, d = smokev(-8, -8, 0, 1), smokev(-8, 8, 0, 0), smokev(8, -8, 1, 1), smokev(8, 8, 1, 0)
         out_models.append(('smoke%d' % frame, [(0, [a, b, c]), (0, [c, b, d])],
                            [tex('EFFECT_smoke%02d' % (frame + 1))], [], []))
+    # Field arrows: FUN_8c0104e0 submits quad 0x8c075aac, half-size 6.75, at y=0.5; its direction rotates by -dir * 90 degrees about Y. The four YAJIRUSI textures are west-pointing; drawDcCharacter's (1-v, u) UV mode gives the source's south-facing local orientation before that rotation.
+    for i in range(4):
+        h = 6.75
+        def arrowv(x, z, u, v): return (x, 0.5, z, u, v, 0.0, 1.0, 0.0)
+        a, b, c, d = arrowv(-h, -h, 0, 0), arrowv(-h, h, 0, 1), arrowv(h, -h, 1, 0), arrowv(h, h, 1, 1)
+        arrow_tris = [(0, [a, b, c]), (0, [c, b, d])]
+        assert len(arrow_tris) == 2 and all(abs(v[0]) == h and v[1] == 0.5 and abs(v[2]) == h for _, tri in arrow_tris for v in tri)
+        out_models.append(('arrow%d' % i, arrow_tris, [tex('YAJIRUSI_yp%02d' % (i + 1))], [], []))
     # Mouse marker quads (0x8c056d00): a 13.5-unit plane (half size 6.75) textured with texture 46 + 3 * kind of the CHALLENGECLEAR list: kind 0 = plus50 (golden mouse), kind 1 = hatena (roulette mouse)
     for qname, qtex in (('marker_plus50', 'CHALLENGECLEAR_plus50'), ('marker_hatena', 'CHALLENGECLEAR_hatena')):
         h = 6.75

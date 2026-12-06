@@ -977,11 +977,19 @@ struct App {
                 if (st.vw[r * (kCols + 1) + c]) wall(wallColor + 3, c * CELL - 9, r * CELL - 10, 23, 84);
         }
     }
-    // Arrow sprite (image 0x5f, frame = owner; the art points up, rotated clockwise by the heading); a struck arrow is drawn at 0.7 (AR_ArrowDrawPriority).
+    // Field arrows use the Dreamcast's 13.5-unit quad (0x8c075aac), rotated by -dir * 90 degrees (FUN_8c0104e0); the 2D sprite remains as a pack-missing fallback and for HUD icons.
     void arrow(int x, int y, int dir, int owner, int hits = 0, int ttl = -1, FieldLayout field = {}) {
         if (!battleArrowVisible(ttl)) return;   // FUN_8c0103e2 flickers arrows on odd TTL values in their last 60 ticks
-        // DC Battle draw 0x8c0103e2 submits quad 0x8c075aac: x/z +/-6.75
-        // inside a 15-unit cell. Hit scaling (0x8c0104b0) is additional.
+        if (dcLook && useModels3d()) {
+            static const char* names[4] = {"arrow0", "arrow1", "arrow2", "arrow3"};
+            if (const Model3D* mesh = models3d.find(names[owner & 3])) {
+                static const float white[3] = {1.0f, 1.0f, 1.0f};
+                models3d.drawDcCharacter(ren, *mesh, {field.x(x + 0.5f), field.y(y + 0.5f)}, field.camera,
+                                         field.cell / kCell, -90.0f * (dir & 3), 0.0f, white, -1, 0.0f, 1, 1u,
+                                         nullptr, 1.0f, 0.0f, hits ? 0.7f : 1.0f, white, 0.0f);
+                return;
+            }
+        }
         const float tileScale = dcLook && dcArrows.tex && dcArrows.fr.size() == 4 ? 13.5f / 15.0f : 1.0f;
         arrowIcon(field.x(x + 0.5f), field.y(y + 0.5f), dir, owner, (hits ? 0.7f : 1.0f) * tileScale * field.scale());
     }
