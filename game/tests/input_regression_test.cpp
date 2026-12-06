@@ -425,6 +425,23 @@ int main(int argc, char** argv) {
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
     app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
     check(app.ren != nullptr, "software renderer creation");
+    {
+        Sheet oldPanel = std::move(app.ssPanel), oldArrows = std::move(app.ssArrows);
+        check(app.loadSheet(app.root + "/ret_all/hd_ss_panel", app.ssPanel) &&
+              app.loadSheet(app.root + "/ret_all/hd_ss_arrows", app.ssArrows) &&
+              app.ssPanel.w == 2048 && app.ssPanel.fr.size() == 3 &&
+              app.ssPanel.fr[2].w == 42 && app.ssPanel.fr[2].h == 110 &&
+              app.ssPanel.box[2].x - 2 == 40 && app.ssPanel.box[2].y - 2 == 123 &&
+              app.ssArrows.w == 2048 && app.ssArrows.fr.size() == 2,
+              "HD Stage Select atlases pad frame edges while retaining logical sprite dimensions");
+        std::vector<std::string> draws; app.uiLog = &draws;
+        app.rtexScaled(app.ssPanel, 2, 508, 351, app.ssPanel.box[2].x - 2, app.ssPanel.box[2].y - 2);
+        app.uiLog = nullptr;
+        check(draws.size() == 1 && draws[0] == "RT 508.0 351.0 40 123",
+              "HD Stage Select right panel uses box-minus-two destination sizing from the source callback");
+        app.freeSheet(app.ssPanel); app.freeSheet(app.ssArrows);
+        app.ssPanel = std::move(oldPanel); app.ssArrows = std::move(oldArrows);
+    }
     const std::string keyboardSheet = app.root + "/ret_all/dc_editor_keyboard";
     if (std::filesystem::exists(keyboardSheet + ".tex.bin")) {
         check(app.loadSheet(keyboardSheet, app.dcEditorKeyboard) && app.dcEditorKeyboard.w == 512 &&

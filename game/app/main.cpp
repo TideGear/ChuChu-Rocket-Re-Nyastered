@@ -588,7 +588,7 @@ struct App {
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
         // pixel outward, the same clamp the original gets from one texture per sprite. Frame rectangles keep their size, so drawing and 640x480 output are unchanged.
-        if (n > 1 && !getenv("CCR_NO_ATLAS_PAD") && base.find("hd_ss_arrows") == std::string::npos && base.find("hd_ss_panel") == std::string::npos && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {   // hd_ss_arrows and hd_ss_panel are drawn with source sizes that read past their frames: padding moves their pixels
+        if (n > 1 && !getenv("CCR_NO_ATLAS_PAD") && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {
             const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0, atlasH = 0; std::vector<SDL_Point> cells;
             for (const SDL_Rect& r : s.fr) {
                 if (r.w <= 0 || r.h <= 0 || r.w + 2 > atlasW) { cells.clear(); break; }
@@ -1042,6 +1042,7 @@ struct App {
     void fillRect(int x, int y, int w, int h, int r, int g, int bl, int al) { if (uiLog) { char t[100]; snprintf(t, sizeof t, "FR %d %d %d %d", x, y, w, h); uiLog->push_back(t); return; } SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, r, g, bl, al); SDL_Rect q{x, y, w, h}; SDL_RenderFillRect(ren, &q); }
     void rtex(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; s.x += 1; s.y += 1; s.w = w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // the 1 px ring around each frame is padding: the call's size (frame box - 2) is the inner area
     void rtexRaw(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); }   // frames without the 1 px ring (exact sheets)
+    void rtexScaled(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; if (s.w <= 0 || s.h <= 0) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // full source frame, independently sized destination for layouts with non-native aspect ratios
     void rtexBox(Sheet& sh, int frame, float x, float y) { if (frame >= 0 && frame < (int)sh.box.size()) rtex(sh, frame, x, y, sh.box[frame].x - 2, sh.box[frame].y - 2); }   // the common call: size = frame box shorts - 2
     void blitFlip(Sheet& sh, int frame, float ax, float ay, float scale, bool mirror) {   // Render::drawImage flags & 2 = swap u0/u1 (horizontal mirror of the frame in place; these frames are centred on their anchor)
         if (frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame];
@@ -5641,7 +5642,7 @@ struct StageSelectMode : Screen {
         static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tilemap resource 0x126 (HD ccrpad rec 880): 8 x 6 tiles of 128 px
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.ssBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         a.rtexBox(a.ssHdr, 0, 208, 50);   // slot 0x454 frame a20 (0 = Puzzle)
-        a.rtex(a.ssPanel, 0, 208, 247, a.ssPanel.sz[0].x, a.ssPanel.sz[0].y); a.rtex(a.ssPanel, 1, 548, 361, a.ssPanel.sz[1].x, a.ssPanel.sz[1].y); a.rtex(a.ssPanel, 2, 508, 351, a.ssPanel.sz[2].x, a.ssPanel.sz[2].y);
+        a.rtexScaled(a.ssPanel, 0, 208, 247, a.ssPanel.box[0].x - 2, a.ssPanel.box[0].y - 2); a.rtexScaled(a.ssPanel, 1, 548, 361, a.ssPanel.box[1].x - 2, a.ssPanel.box[1].y - 2); a.rtexScaled(a.ssPanel, 2, 508, 351, a.ssPanel.box[2].x - 2, a.ssPanel.box[2].y - 2);
         for (int i = 0; i < 25; i++) { Item t = item(a, i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)t.x, (float)t.y);
             char nb[16]; snprintf(nb, sizeof nb, "%d", i + 1); a.printString(nb, (float)(t.x + (a.ssCells.box[0].x) / 2), (float)t.y + 1.0f, 255, 255, 255, 255, 0.45f, 0, false, 1);
             if (a.isCleared(selPage * 25 + i)) a.rtexBox(a.ssCells, 4, (float)(t.x + (a.ssCells.box[0].x - 2) / 2 - (a.ssCells.box[4].x - 2) / 2), (float)(t.y + (a.ssCells.box[0].y - 2) / 2 - (a.ssCells.box[4].y - 2) / 2)); }
