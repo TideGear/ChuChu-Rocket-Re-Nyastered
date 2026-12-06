@@ -49,6 +49,13 @@ MODELS += [('sky', 0xa36f0, BATTLE_TEX)]
 
 # Mouse draw dispatcher 0x8c019e26 part trees (roots 0x8c08e138 kind 2, 0x8c0960ec kind 1, 0x8c096be8 chain); texture slots as MOUSE_TEX
 MODELS += [('mouse_a', 0x7e138, MOUSE_TEX), ('mouse_b', 0x860ec, MOUSE_TEX), ('mouse_c', 0x86be8, MOUSE_TEX), ('ghost', 0x87e44, MOUSE_TEX)]   # ghost: object 0x8c097e44 + motion 0x8c0988a0 (8 frames), drawn by 0x8c0192e0 with texture list 0x8c085d18
+# Special type-1/2 mice use separate Chao/Pian object trees and motions in 0x8c019e26, not the ordinary chaoN/pianN walk meshes.
+MOUSE_COSTUME_MOTIONS = {
+    'chao_gold': (0x8c0a26cc, 10), 'pian_gold': (0x8c0a26cc, 10),
+    'chao_roulette': (0x8c0a20c0, 10), 'pian_roulette': (0x8c0a20c0, 10),
+}
+MODELS += [('chao_gold', 0x8962c, CHAO_TEX), ('pian_gold', 0x8962c, PIAN_TEX),
+           ('chao_roulette', 0x8a59c, CHAO_TEX), ('pian_roulette', 0x8a59c, PIAN_TEX)]
 MODELS += [('chao%d' % i, 0x8c818 + 0xb98 * i, CHAO_TEX) for i in range(8)]
 MODELS += [('pian%d' % i, 0x93230 + 0xb8c * i, PIAN_TEX) for i in range(8)]
 MODELS += [('h_%x' % o, o, HUD_TEX) for o in HUD_OFFS]
@@ -212,23 +219,36 @@ def motion_frames(pack, order, md, nframes):
         frames.append(pack.assemble_cached(order, pos, ang))
     return frames
 
-def mouse_motion_frames(pack, order, descriptor, expected_nodes):
-    """Evaluate a type-1/2 mouse's NJS_MOTION POS|ANG descriptor at integer frames."""
+def mouse_motion_frames(pack, order, descriptor, expected_nodes, expected_kind=None, expected_count=None):
+    """Evaluate a type-1/2 mouse's NJS_MOTION transform tracks at integer frames."""
     d = pack.d
     motion, count, kind, _ = struct.unpack_from('<4I', d, descriptor - BASE)
-    assert count == 8 and kind == 0x20003 and len(order) == expected_nodes
+    assert len(order) == expected_nodes
+    if expected_kind is not None: assert kind == expected_kind
+    if expected_count is not None: assert count == expected_count
+    if kind == 0x20003:  # position + angle; four words per node
+        stride, scale_tracks = 16, False
+    elif kind == 0x30007:  # position + angle + scale; six words per node
+        stride, scale_tracks = 24, True
+    else:
+        raise ValueError(f'unsupported mouse motion type {kind:#x} at {descriptor:#x}')
     tracks = []
     for node in range(len(order)):
-        pos_address, angle_address, pos_count, angle_count = struct.unpack_from('<4I', d, motion - BASE + 16 * node)
+        fields = struct.unpack_from('<%dI' % (stride // 4), d, motion - BASE + stride * node)
+        if scale_tracks:
+            pos_address, angle_address, scale_address, pos_count, angle_count, scale_count = fields
+            assert not scale_address and not scale_count  # these source motions animate only position and angle
+        else:
+            pos_address, angle_address, pos_count, angle_count = fields
         node_tracks = []
         for address, key_count, fmt in ((pos_address, pos_count, '<3f'), (angle_address, angle_count, '<3i')):
             if not key_count:
                 assert not address
                 node_tracks.append(None)
                 continue
-            assert address and key_count == 5
+            assert address and key_count > 0
             keys = [struct.unpack_from('<I' + fmt[1:], d, address - BASE + 16 * key) for key in range(key_count)]
-            assert [key[0] for key in keys] == [0, 2, 4, 6, 7]
+            assert keys[0][0] == 0 and all(a[0] < b[0] for a, b in zip(keys, keys[1:]))
             node_tracks.append(keys)
         tracks.append(node_tracks)
 
@@ -251,11 +271,11 @@ def mouse_motion_frames(pack, order, descriptor, expected_nodes):
 
 def golden_mouse_frames(pack, order):
     """Golden mouse: kind 1 uses motion 0x8c09661c with six object nodes."""
-    return mouse_motion_frames(pack, order, 0x8c09661c, 6)
+    return mouse_motion_frames(pack, order, 0x8c09661c, 6, 0x20003, 8)
 
 def roulette_mouse_frames(pack, order):
     """Roulette/KapuKapu mouse: kind 2 uses motion 0x8c0963d0 with eight object nodes."""
-    return mouse_motion_frames(pack, order, 0x8c0963d0, 8)
+    return mouse_motion_frames(pack, order, 0x8c0963d0, 8, 0x20003, 8)
 
 def flame_frames(pack, order):
     """0x8c01b7e4: morph motion 0x8c0b1e08, type 0x30, 16 frames.
@@ -294,7 +314,15 @@ def main(root, exe):
         if name == 'ghost':
             if 'WHITE' not in tex_ids: tex_ids['WHITE'] = len(textures); textures.append(Image.new('RGBA', (4, 4), (255, 255, 255, 255)))
             mats.append(tex_ids['WHITE'])
-        frames = pack.cat_frames(order) if name == 'cat' else golden_mouse_frames(pack, order) if name == 'mouse_b' else roulette_mouse_frames(pack, order) if name == 'mouse_a' else motion_frames(pack, order, 0x8c0988a0, 8) if name == 'ghost' else flame_frames(pack, order) if name == 'fire' else []
+        if name == 'cat': frames = pack.cat_frames(order)
+        elif name == 'mouse_b': frames = golden_mouse_frames(pack, order)
+        elif name == 'mouse_a': frames = roulette_mouse_frames(pack, order)
+        elif name in MOUSE_COSTUME_MOTIONS:
+            descriptor, expected_nodes = MOUSE_COSTUME_MOTIONS[name]
+            frames = mouse_motion_frames(pack, order, descriptor, expected_nodes)
+        elif name == 'ghost': frames = motion_frames(pack, order, 0x8c0988a0, 8)
+        elif name == 'fire': frames = flame_frames(pack, order)
+        else: frames = []
         for fr in frames: assert len(fr) == len(tris), (len(fr), len(tris))
         colours = list(pack.last_colours) if name != 'ghost' and len(getattr(pack, 'last_colours', [])) == len(tris) else []
         out_models.append((name, tris, mats, frames, colours))
