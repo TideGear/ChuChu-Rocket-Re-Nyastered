@@ -1789,6 +1789,30 @@ int main(int argc, char** argv) {
             check(puzzle.used(0) == 0 && puzzle.used(1) == 1,
                   "controller preserves arrows during run and failure");
         }
+        {   // Dreamcast cursor input dispatches newly pressed face buttons through 0x8c01442a to the Puzzle placement callback.
+            const bool oldLook = app.dcLook;
+            SDL_Texture* oldStart = app.dcPuzzleStart.tex; SDL_Texture* oldCancel = app.dcPuzzleCancel.tex;
+            const PadMap oldMap = app.padMap;
+            app.dcLook = true;
+            app.dcPuzzleStart.tex = app.dcPuzzleCancel.tex = reinterpret_cast<SDL_Texture*>(uintptr_t{1});
+            app.padMap = PadMap{};
+            puzzle.state = 0; puzzle.paused = false; puzzle.introAge = 120; puzzle.mouseCursor = false;
+            puzzle.sim.load(Stage{}); puzzle.stock[0] = puzzle.stock[1] = puzzle.stock[2] = puzzle.stock[3] = 4;
+            bool directionsMatch = true;
+            for (int direction = 0; direction < 4; ++direction) {
+                puzzle.curX = 2 + direction; puzzle.curY = 4;
+                button.cbutton.button = app.padMap.arrow[direction];
+                puzzle.event(app, button);
+                const auto placed = std::find_if(puzzle.sim.arrows.begin(), puzzle.sim.arrows.end(), [&](const Arrow& arrow) {
+                    return arrow.live && arrow.x == puzzle.curX && arrow.y == puzzle.curY;
+                });
+                directionsMatch = directionsMatch && placed != puzzle.sim.arrows.end() && placed->dir == direction;
+            }
+            check(directionsMatch && puzzle.arrowCount() == 4,
+                  "Dreamcast virtual-pad A/X/Y/B event dispatch places south/west/north/east arrows through PuzzleMode::event");
+            app.padMap = oldMap; app.dcLook = oldLook;
+            app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel;
+        }
         puzzle.state = 2;
         puzzle.clearFrames = 211;
         {
