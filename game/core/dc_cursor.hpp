@@ -7,8 +7,8 @@ namespace ccr {
 struct DcCursor {
     float x = 0, y = 0;
     int targetX = -1, targetY = -1;
-    int cellX() const { return std::clamp(static_cast<int>(x / 15.0f), 0, 11); }
-    int cellY() const { return std::clamp(static_cast<int>(y / 15.0f), 0, 8); }
+    int cellX() const { return std::clamp(static_cast<int>(x * 0.06666667f), 0, 11); }  // 0x8c016442 multiplies by this float before truncating
+    int cellY() const { return std::clamp(static_cast<int>(y * 0.06666667f), 0, 8); }
     void tick(uint32_t held, int stickX, int stickY) {
         const auto target = [&](int& t, int cell, int limit, uint32_t positive, uint32_t negative) {
             if (t != -1) return;
