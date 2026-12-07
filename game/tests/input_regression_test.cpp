@@ -76,10 +76,19 @@ int main(int argc, char** argv) {
           "Dreamcast Battle pad sampling follows its task gate while arrow input stays separately gated");
     {
         ccr::DcCursor boundary;
-        boundary.x = std::nextafter(15.0f, 0.0f);
-        boundary.y = std::nextafter(30.0f, 0.0f);
-        check(boundary.cellX() == 1 && boundary.cellY() == 2,
-              "Dreamcast cursor cell conversion uses the source multiply-before-truncate boundary");
+        constexpr int xBoundaryCells[] = {1, 2, 3, 4, 4, 6, 7, 8, 8, 9, 11, 11};
+        constexpr int yBoundaryCells[] = {1, 2, 3, 4, 4, 6, 7, 8, 8};
+        bool sourceBoundaries = true;
+        for (int i = 0; i < 12; ++i) {
+            boundary.x = std::nextafter(15.0f * (i + 1), 0.0f);
+            sourceBoundaries &= boundary.cellX() == xBoundaryCells[i];
+        }
+        for (int i = 0; i < 9; ++i) {
+            boundary.y = std::nextafter(15.0f * (i + 1), 0.0f);
+            sourceBoundaries &= boundary.cellY() == yBoundaryCells[i];
+        }
+        check(sourceBoundaries,
+              "Dreamcast cursor cell conversion matches source rounding below every grid boundary");
         ccr::DcCursor stick;
         stick.x = 45.0f; stick.y = 60.0f;
         stick.tick(0, 3, 0);   // 3 * 256 * 0.00009 = 0.06912, below 0.09 at 0x8c014220
