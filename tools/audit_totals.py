@@ -109,7 +109,9 @@ def main():
             work.sort(key=lambda r: (not r[6].startswith('VISIBLE:'), tries(r) < TRY_CAP, rows.index(r)))
             if work:
                 r = work[0]
-                must = ' (at the try cap: close it as verified/accepted/untestable or set it blocked with one question; no more tracing)' if tries(r) >= TRY_CAP else ''
+                if r[6].startswith('VISIBLE:'): must = ' (VISIBLE: fix the defect this session; a VISIBLE row is never blocked or accepted)'
+                elif tries(r) >= TRY_CAP: must = ' (at the try cap: close it as verified/accepted/untestable, or set it blocked with "DECIDE: <numbers>; accept as <cause> or keep open?"; no new tracing)'
+                else: must = ''
                 print(f'NEXT ROW {r[0]} [{status(r)}, tries {tries(r)}/{TRY_CAP}]{must}\n  what: {r[2]}\n  next: {r[6]}')
             blocked = [r for r in opened if status(r) == 'blocked']
             for r in blocked: print(f'BLOCKED {r[0]}: {r[6]}')
