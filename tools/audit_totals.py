@@ -9,8 +9,12 @@ tries = work sessions spent on the row without closing it. At TRY_CAP the next s
 (verified / accepted / untestable) or set it to blocked with one question for the user; it may not trace further.
 --list prints every open row with its tries and next action.
 --next prints the single row to work on: rows whose next action starts with VISIBLE: (a defect a player can see) first,
-then rows at the try cap, then table order; blocked rows are skipped. Exit code 1 while rows remain open."""
-import glob, os, sys
+then rows at the try cap, then table order; blocked rows are skipped. Exit code 1 while rows remain open.
+--check [--base REV] compares the checklist with git revision REV (default HEAD) and fails when: more than one row changed,
+a row's tries rose by more than 1 or was lowered while open, a row was newly blocked while VISIBLE or below the cap
+(unless its next starts with "NEEDS:", naming a file, hardware or decision only the user can supply),
+a blocked question asks to reset or raise the try cap, or an open row has no next action. tools/hooks/pre-commit runs it."""
+import glob, os, re, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 CLOSED = ('verified', 'accepted', 'untestable', 'not-in-mode')
@@ -37,8 +41,50 @@ def tries(r):
     except ValueError: return 0
 
 
+CAP_QUESTION = re.compile(r'(tr(y|ies)|cap)\b.{0,40}\b(reset|rais|extend|lift|more)|\b(reset|rais|extend|lift)\w*\b.{0,40}\b(tr(y|ies)|cap)\b', re.I)
+
+
+def git_rows(spec):
+    text = subprocess.run(['git', 'show', spec], cwd=ROOT, capture_output=True, text=True, encoding='utf-8').stdout
+    rows = []
+    for line in text.splitlines():
+        if line.startswith('|'):
+            cells = [c.strip() for c in line.strip().strip('|').split('|')]
+            if len(cells) >= 5 and cells[0] not in ('id', '---') and not set(cells[0]) <= {'-'}:
+                while len(cells) < 7: cells.append('')
+                rows.append(cells)
+    return rows
+
+
+def check(path, base, staged=False):
+    """Fail (exit 1) when the checklist (staged copy with --staged, else the working file) breaks the work-loop rules relative to `base`."""
+    rel = os.path.relpath(path, ROOT).replace(os.sep, '/')
+    old = {r[0]: r for r in git_rows(f'{base}:{rel}')}
+    errors = []
+    changed = []
+    for r in (git_rows(f':{rel}') if staged else rows_of(path)):
+        o = old.get(r[0])
+        if o is None or o != r: changed.append(r[0])
+        if o is None: continue
+        if tries(r) > tries(o) + 1: errors.append(f'{r[0]}: tries rose {tries(o)} -> {tries(r)}; one cycle adds at most 1')
+        if tries(r) < tries(o) and status(r) not in CLOSED: errors.append(f'{r[0]}: tries lowered {tries(o)} -> {tries(r)}; only the user resets tries')
+        if status(r) == 'blocked' and status(o) != 'blocked':
+            if tries(r) < TRY_CAP and not r[6].startswith('NEEDS:'): errors.append(f'{r[0]}: blocked at tries {tries(r)}; block below the cap ({TRY_CAP}) only for something only the user can supply, written as "NEEDS: <file/hardware/decision>"')
+            if o[6].startswith('VISIBLE:'): errors.append(f'{r[0]}: a VISIBLE row may not be blocked; fix the defect')
+        if status(r) == 'blocked' and CAP_QUESTION.search(r[6]): errors.append(f'{r[0]}: the blocked question asks to reset/raise the try cap; ask for something only the user can supply (a file, hardware, a product decision) or close the row')
+        if status(r) not in CLOSED and status(r) != 'blocked' and not r[6]: errors.append(f'{r[0]}: open row without a next action')
+    if len(changed) > 1: errors.append(f'{len(changed)} rows changed ({", ".join(changed)}); commit one row per commit')
+    for e in errors: print('CHECK FAIL', e)
+    if not errors: print(f'check ok: {len(changed)} row(s) changed vs {base}' + (f' ({changed[0]})' if changed else ''))
+    return 1 if errors else 0
+
+
 def main():
     a = sys.argv[1:]
+    if '--check' in a:
+        base = a[a.index('--base') + 1] if '--base' in a else 'HEAD'
+        files = [a[a.index('--file') + 1]] if '--file' in a else sorted(glob.glob(os.path.join(ROOT, 'docs', 'checklists', '*.md')))
+        return max([check(f, base, '--staged' in a) for f in files] or [0])
     files = [a[a.index('--file') + 1]] if '--file' in a else sorted(glob.glob(os.path.join(ROOT, 'docs', 'checklists', '*.md')))
     remaining = 0
     for f in files:

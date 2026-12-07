@@ -1,0 +1,19 @@
+#!/bin/sh
+# Enforces the checklist work loop (docs/HANDOFF.md) on every commit that stages docs/checklists/.
+# Install once: git config core.hooksPath tools/hooks
+PY="local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe"
+[ -x "$PY" ] || PY=python3
+if git diff --cached --name-only | grep -q '^docs/checklists/'; then
+    "$PY" tools/audit_totals.py --check --staged || {
+        echo "pre-commit: checklist rules failed (see CHECK FAIL lines). Fix the row; do not bypass this hook." >&2
+        exit 1
+    }
+fi
+for f in docs/goal.md docs/HANDOFF.md; do
+    if git diff --cached --name-only | grep -qx "$f"; then
+        n=$(git show ":$f" | wc -m)
+        cap=9000; [ "$f" = docs/HANDOFF.md ] && cap=6000
+        [ "$n" -le "$cap" ] || { echo "pre-commit: $f is $n characters, over its $cap cap; trim it" >&2; exit 1; }
+    fi
+done
+exit 0
