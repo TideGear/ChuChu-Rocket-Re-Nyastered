@@ -54,7 +54,7 @@ struct Entity {
     int type = 0;               // battle mouse type: 0 normal, 1 golden (50 points), 2 roulette
     int heading = 0;            // Dir
     int gx = 0, gy = 0;         // clamped grid cell
-    int walkFrame = 0; bool walkFrameHeld = false;   // Dreamcast mouse: dead-end/rocket-entry branches skip the +52 pose write (0x8c019a00/0x8c019986 -> 0x8c019b0c)
+    int walkFrame = 0; bool walkFrameHeld = false;   // Dreamcast mouse: dead-end, hole-fall and rocket-entry branches skip the +52 pose write (0x8c019a00/0x8c0199a8/0x8c019986 -> 0x8c019b0c)
     int execs = 0;   // executions of the mouse task so far (the first one is its initialisation and does not read the contact flag; verification switch Sim::firstExecSkipsHit)
     bool jime = false; int angle = 0;   // Mouse Monopoly (MO_MouseJimeExe): the mouse flies toward the roller's rocket; angle = the task's +0x24 heading angle (16-bit circle)
 };
@@ -371,7 +371,7 @@ private:
                     e.rocketCounter = e.catWalkScale < 0.0f ? 1.0f : e.catWalkScale;
                 }
                 return; }   // cat lost in a hole: player -1, no score
-            if (f & kHole)   { if (e.mouse) { killed++; killedByHole++; lastKilledMouse = static_cast<int>(&e - ents.data()); endTicks.push_back(now); e.catHoleFallTick = now; e.rocketCounter = 1.0f; if (trace) printf("t=%d mouse falls in hole at (%d,%d)\n", now, e.gx, e.gy); }   /* mouse task swaps to update 0x8c01952e / draw 0x8c01946c (0x8c0199a8): it spins 0x1000 and shrinks by 0.2 * 1/30 per Puzzle pass; cat hole uses the cat callback 0x8c011340 too */ else e.catHoleFallTick = now; e.alive = false; return; }
+            if (f & kHole)   { if (e.mouse) { killed++; killedByHole++; lastKilledMouse = static_cast<int>(&e - ents.data()); endTicks.push_back(now); e.catHoleFallTick = now; e.rocketCounter = 1.0f; e.walkFrameHeld = true; if (trace) printf("t=%d mouse falls in hole at (%d,%d)\n", now, e.gx, e.gy); }   /* mouse task swaps to update 0x8c01952e / draw 0x8c01946c (0x8c0199a8): it spins 0x1000 and shrinks by 0.2 * 1/30 per Puzzle pass; the replacement callback skips the normal 0x8c019b0c pose write. Cat hole uses the cat callback 0x8c011340 too. */ else e.catHoleFallTick = now; e.alive = false; return; }
             if (!e.mouse && (f & kArrow)) {                      // cat arriving head-on to an arrow strikes it
                 if (((e.heading + 2) & 3) == (int)(f & 3)) strikeArrow(e.gx, e.gy);   // note: the turn below still uses the flags read before the strike (as the original does)
             }

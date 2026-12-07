@@ -1722,6 +1722,24 @@ int main(int argc, char** argv) {
             app.globalTime = oldGlobalTime;
         }
         {
+            Stage holeStage{};
+            holeStage.tiles[0] = T_MouseS + East;
+            holeStage.tiles[1] = T_Hole;
+            Sim mouseHole;
+            mouseHole.load(holeStage);
+            Entity& mouse = mouseHole.ents[0];
+            mouse.gx = 1; mouse.x = 22.5f; mouse.walkFrame = 6;
+            mouseHole.tick();
+            bool poseHeldThroughFall = mouse.drawsHoleFall() && mouse.walkFrameHeld && mouse.walkFrame == 6;
+            for (int sharedPose = 3; sharedPose < 7; ++sharedPose) {
+                mouseHole.tick();
+                poseHeldThroughFall &= mouse.drawsHoleFall() && mouse.walkFrameHeld && mouse.walkFrame == 6 &&
+                                       dcMouseFrameForEntity(true, true, true, mouse.walkFrameHeld, mouse.walkFrame, sharedPose, -1) == 6;
+            }
+            check(poseHeldThroughFall,
+                  "Dreamcast mouse hole callback holds the last walk pose across later shared-clock updates");
+        }
+        {
             Stage entryStage{};
                 entryStage.tiles[0] = T_MouseS + 3;
                 entryStage.tiles[1] = T_Rocket;

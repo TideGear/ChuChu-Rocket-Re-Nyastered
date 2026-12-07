@@ -1744,7 +1744,7 @@ struct App {
             const bool rocketEntry = en.drawsRocketEntry();
             if (!holeFall && !rocketEntry) fallPose[i] = -1;
             else if (fallPose[i] < 0) {
-                fallPose[i] = holeFall ? ((entityMouseFrame - (sim.now - en.catHoleFallTick) - 1) % 8 + 8) & 7 : dcMouseEntryPoseFromWalkPose(entityMouseFrame);
+                fallPose[i] = holeFall ? entityMouseFrame : dcMouseEntryPoseFromWalkPose(entityMouseFrame);
                 if (holeFall && headless && getenv("CCR_FALL_TRACE"))
                     printf("fall ent %zu passes %d live %d pose %d scale %.4f ang %x\n", i, sim.now - en.catHoleFallTick, entityMouseFrame, fallPose[i], en.rocketCounter, ang);
             }
