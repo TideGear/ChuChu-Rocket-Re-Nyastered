@@ -237,11 +237,12 @@ static int dcBattleCursorAngle(int player, int taskPasses) {
     return static_cast<int>(angle & 0xffffu);
 }
 static int dcPuzzleCursorNextPasses(int taskPasses, bool dash) { return taskPasses + (dash ? 2 : 1); }
+static constexpr int kDcFailureFocusLifetimePasses = 180;   // FocusControll update 0x8c02c4e0 retires at age 180
 static int dcFailureFocusAge(int failureFrames, bool dash) {
     return failureFrames * (dash ? 2 : 1);   // Puzzle Dash executes two task-server passes per displayed frame
 }
 static bool dcFailureFocusVisible(int failureFrames, bool dash, int holdFrames = 120) {
-    return failureFrames > 0 && failureFrames <= holdFrames && dcFailureFocusAge(failureFrames, dash) < 180;
+    return failureFrames > 0 && failureFrames <= holdFrames && dcFailureFocusAge(failureFrames, dash) < kDcFailureFocusLifetimePasses;
 }
 static float dcFailureFocusScale(int age) {
     return age < 30 ? 16.0f - 0.5f * static_cast<float>(age) : 1.0f;   // FocusControll draw 0x8c02c4f8

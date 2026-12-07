@@ -35,7 +35,14 @@ int main(int argc, char** argv) {
           dcFailureFocusAge(1, false) == 1 && dcFailureFocusAge(1, true) == 2 &&
           dcFailureFocusScale(0) == 16.0f && dcFailureFocusScale(29) == 1.5f && dcFailureFocusScale(30) == 1.0f &&
           dcFailureFocusVisible(1, false) && dcFailureFocusVisible(89, true) &&
-          !dcFailureFocusVisible(90, true) && dcFailureFocusVisible(120, false) &&
+          dcFailureFocusAge(179, false) == kDcFailureFocusLifetimePasses - 1 &&
+          dcFailureFocusVisible(179, false, 200) &&
+          dcFailureFocusAge(180, false) == kDcFailureFocusLifetimePasses &&
+          !dcFailureFocusVisible(180, false, 200) &&
+          dcFailureFocusAge(89, true) == kDcFailureFocusLifetimePasses - 2 &&
+          dcFailureFocusVisible(89, true, 200) &&
+          dcFailureFocusAge(90, true) == kDcFailureFocusLifetimePasses &&
+          !dcFailureFocusVisible(90, true, 200) && dcFailureFocusVisible(120, false) &&
           !dcFailureFocusVisible(120, true, 150) && !dcFailureFocusVisible(121, false) &&
           !dcFailureFocusVisible(0, false) &&
           dcBattleCursorIntroPass(0) == false &&
