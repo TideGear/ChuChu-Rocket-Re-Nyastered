@@ -1,32 +1,44 @@
-# Handoff — Dreamcast Puzzle fidelity
+# Handoff — Dreamcast Puzzle milestone
 
-**Keep this file under 9,000 characters.** Status/next steps only; evidence history belongs in `docs/roadmap.md`, coverage in `docs/audit.md` and `docs/checklists/`.
+**Keep this file under 6,000 characters.** State, the work loop, blocked items, backlog and commands only. Evidence goes in `docs/roadmap.md` (one line per change); coverage in `docs/checklists/dc_puzzle.md`. The previous long-form handoff is archived at `docs/archive/handoff_2026-12-06.md`. Search it and the roadmap archive before re-deriving anything.
 
-## Current state
+## Work loop (every session, in order)
 
-- Goal: see `docs/goal.md`; current milestone remains Dreamcast Puzzle end to end. Work code-first, source/decompile-backed, preserve Dreamcast-only setup and user-supplied BIOS rules. Do not claim verification from port-vs-port tests.
-- Branch `main` matches `origin/main`; pre-existing untracked `.vscode/` remains untouched. Pushes authorized. CI `fe89793`: 3/3.
-- Puzzle input/pause: Space starts (cue 2); repeats ignored. R-trigger is edge-gated for Go/Dash; trigger latches reset on disconnect. Right KEYUP completes one cell then stops. Stick bins 3/4 and virtual SDL negative bins -3/-4 exercise the `0x8c014220` 0.09 dead-zone edge through `PadAim::tick`. Pause Start/menu repeat gates (`0x8c01a174`/`a316`), edits/drag blocked, Resume/Quit clickable, cursor travel and star/twinkle freeze preserved. Puzzle sky-pass regression checks normal +1, Dash +2, and pause freeze (`0x8c02c376`, `0x8c018546`); visual phase parity remains open. Pause seam fixed: 1920×1080 y=899 matches `(255,230,156)`; 640×480 unchanged; `puzzle_pause_2500` full mean 0.783, six crops pass at shift (0,0), no off-edge >8. Full suite 31/31 on 2026-12-06.
-- Challenge angle regression: source-step checks across 25 stages (351,183 ticks; max 4096/65536); Stage 2 tick 367 needs aligned evidence. Port-only; Cancel fixture initializes intro gate/stock. Full suite passes.
-- Dreamcast Puzzle intro source timer `0x8c02c9e0` gates Go/place/cursor for 120 passes; A skips ages 5–119 and Start skips then pauses. Regressions cover boundaries; failed clear saves roll back. Full suite 31/31; live intro-input and natural result/save parity remain open. Fresh-system probe (2026-12-04): phase 4→5 stalled after host 220 with request slot 0 toggling 0→1→0 while clock held at `0xe22` through 225; both advanced at 226. Caller/status cause remains open; port timing unchanged. B reaches mode 7 by 240 except tick 224. Shared-system probe wrote VMU/NVMEM and is excluded.
-- Result A/B accept any pad per four-pad OR `0x8c02c1fc..c21e`; mobile stays primary-only. Second-pad/audio and 47,800-check play-through pass. Save Completed counts both Dash task passes (`0x8c02ccc0`); regression passes. Live parity open.
-- Puzzle cursor: source `0x8c0145ee` phase follows both Dash passes, freezes on pause/resets on stage; cell conversion matches `0x8c016442` at all grid boundaries. SH-4 oracle: 2,000 cases, 0 mismatches. Pad mapping covered; visual parity open. Hole fall latches last pose like dead-end/entry (`0x8c0199a8` skips `0x8c019b0c`); regression/full suite pass. Existing-frame rerender improves crop/full difference; alignment open.
-- Cat 3D morph interpolates; source `0x8c01170c..1730` advances +0.25/pass and wraps at 24. Puzzle setup creates cats at phase 0; allocator defers the creation pass and first eligible CatWalkExe callback advances it to 0.25. Corrected port initialization and regression now starts from empty animation state. Clear hold advances both Dash passes; rocket/hole shrink `0.2/30` (`0x8c011294`) and wrap interpolation have regressions. Rocket entry holds morph; respawn advances before movement registration. Cat light is source/stream matched; first-pose alignment, shading/texture and other state mapping remain open (`docs/dreamcast_models.md`).
-- Puzzle mouse rocket entry: contact selects `0x8c0195d4`; next-pass finalizer `0x8c01f0ec` requests cue 6 (`0x8c019678`) and deletes. Port preserves the intervening drawable pass, separates dome pulse from cue, and dispatches finalizer cues during failure holds. Regressions cover ordering, hold dispatch and five-request budget; build/full suite 31/31. Flycast `local/arr2` frame 221 has callback `0x8c0195d4`, payload+52 pose 5/+44 scale 1.0 (walk pose 6); frame 222 callback is zero. Port locks that one-pass window. Fresh-run capture now matches Stage 01 and its north arrow at `(6,2)`, but cannot align to the resumed mid-run Flycast frame; pose/scale render parity remains open.
+1. `tools/audit_totals.py --next` names the row. Work on that row only. Do not switch rows because another looks easier.
+2. Read the row's evidence and the decompile at its addresses (`analysis/decomp/dc_1st/1ST_READ.BIN.c`, `tools/shdis.py`) before any capture.
+3. Do the row's `next` action. The session ends with the row in exactly one of these states:
+   - **closed**: status verified / accepted / untestable, with the evidence and numbers in the row;
+   - **progressed**: tries +1, evidence updated, `next` rewritten to the single new action;
+   - **blocked**: status blocked, and `next` holds one question for the user.
+4. A row at tries 2 must be closed or blocked. No further tracing on it.
+5. Commit once per row: code + test + checklist row + one roadmap line, together. Never make a commit that only records notes. Run the full suite first, then push.
+6. Report: the row, its new status, and the totals line. Nothing else.
 
-## Next work
+## State (2026-12-06, `44c78cc` + process reset)
 
-1. Continue Puzzle fidelity. Type-2/KapuKapu, Chao and Pian dispatch/poses are source-checked and drawn; matched Chao/Pian Puzzle crops at pose 6 pass by rounding (Pian worst mean 1.035, residual 0.835, shift 0, no off-edge >8); other poses and individual-element coverage remain open. Field arrows use the source 13.5-unit quad/rotation and translucent depth-tested pass; matched Flycast editor arrow crops are 1.77/2.35, but Puzzle live overlap is open. Cursor alpha is source-checked; pad trails use 218/212 projection; matched crops remain open. Same-cache dome A/B improves ages -9/-8 only; keep BIOS/no-BIOS launch sweeps separate. Age -1 needs revalidation. See `docs/roadmap.md`.
-2. Puzzle placement cue 1 and reject cue 19 are source-identified (`0x8c010668` / `0x8c010618`). Re-ran `dc_se_verify.py` on isolated Dreamcast Options captures (`local/se-cap`): writes match for both and captured-history PCM is sample-exact (cue 1: 11,495 active; cue 19: 33,597). Natural X placement from `p_02390.state`, captured with a locally trace-patched Flycast: voices key on at samples 133864/137209 (frames 182/186), and the trace-driven AICA renderer matches action-minus-control PCM exactly over 133400-150000 (zero error, including recorded pre-action LFO/channel state). Evidence is in `local/aica-puzzle-action`; cue 19 natural dispatch, blocked cue 0, and port-vs-original trigger alignment remain open, so the checklist stays partial.
-3. Remaining Puzzle visual residue includes cat texture/filter/phase mapping, selector dome/grid, run/result screens, and P17 scaled seams. Failure ring: saved Flycast 2780/2840 frames now compare at 0.859/0.877 full MAE; flat red ring pixels pass as rounding, but the broad cat-overlap crop remains open. Keep P05 partial; don’t fit constants. The former `cticks > 31` cat delay was capture-fitted and removed; task-start source ordering is now traced, but matched first-pose verification remains open. Pause seam is fixed. Run/result screens have been scanned.
-4. Seam scan (P17): `py -3 tools/playthrough.py <frames-dir>` scans saved play-through BMPs; hit ≠ seam. Dreamcast mouse stages 1, 28, 92 clear at 1920x1080; 15 placing/run/moving/launch/result frames yielded 151 hits across 31 locations, visually identified as art/borders. HD Stage Select panels now use source-derived box-minus-two draw sizes; `hd_ss_arrows` and `hd_ss_panel` are edge-padded/repacked with regression coverage. No original-loop pixel check; mobile Stage Select scan remains open. P17 remains partial.
-5. Frame pacing (P16, open): benchmark with `playthrough_test --time` via `quiet.ps1`. Replacing per-render heap flags with a stack array kept five frames byte-identical but earlier timing (15.41/15.27 ms; 123/129 of 588 over 16.7 ms) showed no speedup. A worker-to-row-strip cap was reverted after clean current stage-92 runs: baseline 10.27 ms/0 of 726 over, cap 12.66 ms/2 and 12.24 ms/1; byte output stayed identical. Keep P16 open; 1440p unmeasured.
-6. Result-clock stall: `0x8c0f19c8` waits on request flag `0x8c2d36fc`; `0x8c0f1aec` starts kind 11. Trace caller and flag-clearing service before changing port timing. See roadmap; shared-system run excluded.
+- `dc_puzzle.md: 59 rows, 17 closed (28%), 5 verified, 12 not-in-mode, 42 partial`. No change from 2026-12-02 to 2026-12-06 despite ~100 commits; that is why the loop above exists.
+- Full suite 31/31; CI green; `main` = `origin/main`; untracked `.vscode/` is the user's: leave it.
+- First rows by `--next`: P16 (frame pacing; see the benchmark below), then T8c01c26e (dome crops 27.8–38.3 at age -1 on the current cache: a visible regression or a broken baseline), then the tries-2 rows.
+- P16 is a real, visible problem: stage 92 at 1080p runs a median 18.2 ms CPU draw with 428 of 588 frames over budget (2026-12-07, CLEAN). The older 10.27 ms baseline does not reproduce.
 
-## Evidence and repeatable checks
+## Blocked (needs the user)
 
-- Original code: `analysis/decomp/dc_1st/1ST_READ.BIN.c`; pause controller `0x8c01a174` freezes the task pass on Start. Use `tools/shdis.py` for SH-4 listings; original capture protocol and safety cautions are in roadmap/HANDOFF history in Git (roadmap owns evidence).
-- Pause render: `CCR_GPU=1 CCR_SIZE=1920x1080 CCR_MODELS=1 CCR_KEYS=p CCR_KEY_TICK=110 CCR_TICKS=310 CCR_GLOBAL_TIME=1626 CCR_SHOT=<bmp> build/game/ccr.exe local/cache/assets puzzle 0`. Also compare 640x480. Flycast reference: `local/dc_ref/pa1/p__02500.bmp`; reference capture data stays local.
-- Build: `ZIG_GLOBAL_CACHE_DIR=C:/Dev/ChuChu Rocket/local/tools/windows/zig-cache local/tools/windows/ninja-1.12.1/ninja.exe -j 2 -C build/game-zig ccr input_regression_test` (PowerShell syntax may use `$env:ZIG_GLOBAL_CACHE_DIR`). Focused pause test: `build/game/puzzle_pause_test.exe`; input regression requires the assets path. Headless scripted taps can release keys with `CCR_KEYS_UP` at `CCR_KEYUP_TICK`.
-- Full tests: `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe tools/run_tests.py --assets local/cache/assets` (31/31 last run). GPU/timing benchmarks must go through `tools/quiet.ps1`; never keep TAINTED timing results. Headless captures only; never launch Flycast visibly unless requested. Flycast must use a disposable system/BIOS directory to protect persistent saves.
-- Fresh Dreamcast-image-only setup and RecompLauncher checks are recorded in `docs/roadmap.md` / `docs/verification.md`; BIOS is optional and user-supplied only.
+- none
+
+## Backlog (outside the milestone; touch only if it blocks a row)
+
+- Mobile Stage Select seam scan; HD Stage Select original-loop pixel check (from P17).
+- Challenge angle Stage 2 tick 367 needs aligned Flycast evidence.
+- Battle/Challenge launch-body and cursor parity follow-ups (roadmap 2026-11-30..12-02).
+
+## Commands
+
+- Python: `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe` (plain `python`/`py` is not on PATH).
+- Build: `ZIG_GLOBAL_CACHE_DIR="C:/Dev/ChuChu Rocket/local/tools/windows/zig-cache" local/tools/windows/ninja-1.12.1/ninja.exe -j 2 -C build/game-zig ccr input_regression_test` (PowerShell: set `$env:ZIG_GLOBAL_CACHE_DIR` first).
+- Full tests: `<python> tools/run_tests.py --assets local/cache/assets` (must be 31/31 or more before a commit).
+- Progress: `<python> tools/audit_totals.py --next` and `--list`.
+- Parity: `CCR_GPU=1 <python> tools/parity.py local/cache/assets --only <case>` (cases in `tools/parity_manifest.json`). Pass bar: goal.md.
+- Port frame: `CCR_GPU=1 CCR_SIZE=640x480 CCR_MODELS=1 CCR_KEYS=<keys> CCR_KEY_TICK=<n> CCR_TICKS=<n> CCR_GLOBAL_TIME=<flycast clock RAM 0x1ae8d8> CCR_SHOT=<bmp> build/game/ccr.exe local/cache/assets puzzle <stage>`. `CCR_KEYS_UP` / `CCR_KEYUP_TICK` release keys.
+- Flycast frame: `build/game/flyhost.exe <core dll> <disposable system dir> <disposable save dir> <USA .cue> <frames> <out prefix> [shots] [keys "X@5-7"]`. Core path, BIOS copy and RAM pokes: memory note "Flyhost pokes". `FLYHOST_STATE=<.state>` resumes (frames restart at 0); `FLY_DUMP=1` writes RAM. Existing references: `local/dc_ref/`. Full command lines: search the roadmap archive for `flyhost`. Never use a persistent save dir; never launch visibly.
+- Frame timing (PowerShell): `$env:CCR_GPU='1'; $env:CCR_SIZE='1920x1080'; .\tools\quiet.ps1 -Run "build\game\playthrough_test.exe local\cache\assets --stages 92 --look dreamcast --device mouse --time" -Wait 600`. Use backslash paths (it runs through cmd). quiet.ps1 prints CLEAN even if the command failed to start: check that timing output appeared. Never keep TAINTED runs.
+- Audio session (S-* rows): voices are already sample-exact (S-voices), so only the trigger frame is open. Flycast: `FLYHOST_WAV=<wav>` (+ `.frames.csv` maps frames to samples; see `docs/audio.md`). Port: `CCR_SFX_LOG=1` prints `sfx cue N at globalTime T` for the same scripted inputs. One session covers every cue row: script Go, place, reject (no stock), Cancel, pause, menu move, resume, clear (Normal 01) and failure (Hard 05).

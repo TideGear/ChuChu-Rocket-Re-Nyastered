@@ -76,5 +76,9 @@ out = ['# Dreamcast Puzzle checklist (current milestone, generated 2026-12-01)',
 for r in rows: out.append('| ' + ' | '.join(x.replace('|', '/') for x in r) + ' |')
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 os.makedirs(os.path.join(root, 'docs', 'checklists'), exist_ok=True)
-open(os.path.join(root, 'docs', 'checklists', 'dc_puzzle.md'), 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
+dst = os.path.join(root, 'docs', 'checklists', 'dc_puzzle.md')
+# Bootstrap only: since 2026-12-02 the checklist is edited by hand (evidence, tries, next). Never overwrite it.
+if os.path.exists(dst):
+    raise SystemExit('refusing to overwrite docs/checklists/dc_puzzle.md: it is maintained by hand; edit it directly')
+open(dst, 'w', encoding='utf-8', newline='\n').write('\n'.join(out) + '\n')
 print(len(rows))
