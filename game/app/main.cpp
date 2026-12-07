@@ -4514,7 +4514,7 @@ struct PuzzleMode : Screen {
             for (int pass = 0; pass < (dash ? 2 : 1); ++pass) domePulse = std::max(1.0f, domePulse - 0.05f);
             return;
         }
-        if (!running) { if (!paused && cticks > 31) a.stepAngles(sim, false); return; }   // the cat task keeps animating while the arrows are placed (Flycast Hard 05, shots 2300-2418: the cat walks in place)
+        if (!running) { if (!paused && (cticks > 31 || a.dcLook)) a.stepAngles(sim, false); return; }   // Puzzle setup phases 0x8c02baf2/0x8c02bba0 create cats via 0x8c011920; CatWalkExe advances +0.25 at 0x8c01170c with no 32-pass gate
         auto tickPuzzleSimulation = [&] {
             sim.events.clear();
             sim.tick();

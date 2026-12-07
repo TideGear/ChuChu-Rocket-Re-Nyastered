@@ -1489,7 +1489,7 @@ int main(int argc, char** argv) {
             cursorClock.reset();
             check(cursorClock.cursorTaskPasses == 0, "Puzzle stage recreation resets its cursor task phase");
         }
-        {   // FUN_8c0113f0 advances the cat's 24-frame morph phase every task pass, including Puzzle's frozen clear/result hold.
+        {   // FUN_8c0113f0 is created during Dreamcast Puzzle setup and advances the cat's 24-frame morph every task pass; clear/result holds keep it running.
             const bool oldLook = app.dcLook;
             const auto oldAngs = app.angs; const auto oldFallPose = app.fallPose;
             const auto oldCphase = app.cphase; const auto oldCphasePrev = app.cphasePrev;
@@ -1497,6 +1497,12 @@ int main(int argc, char** argv) {
             const uint32_t oldGlobalTime = app.globalTime;
             app.dcLook = true;
             const float step = app.useModels3d() ? 0.25f : 0.45f;
+            PuzzleMode placingCat; placingCat.stages = puzzle.stages;
+            Entity idleCat; idleCat.mouse = false; placingCat.sim.ents.push_back(idleCat);
+            app.cphase = {0.0f}; app.cphasePrev = {0.0f}; app.cphaseSampleTime = app.globalTime;
+            placingCat.tick(app);
+            check(std::fabs(app.cphase[0] - step) < 1e-6f,
+                  "Dreamcast Puzzle cat morph starts on the first placing task pass (setup creates CatWalkExe at 0x8c011920)");
             PuzzleMode resultHold; resultHold.stages = puzzle.stages; resultHold.state = 2;
             resultHold.launchSoundStarted = true; resultHold.sim.ents.clear();
             Entity cat; cat.mouse = false; resultHold.sim.ents.push_back(cat);
