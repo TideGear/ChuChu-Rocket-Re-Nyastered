@@ -781,6 +781,13 @@ int main(int argc, char** argv) {
             app.dcPuzzleStart.tex = oldStart; app.dcPuzzleCancel.tex = oldCancel; app.dcStaffRoll.tex = oldRoll;
         }
         fs::remove_all(progressPath.string() + ".tmp", ec);
+        app.clr[0] = app.clr[1] = app.clr[2] = app.clr[3] = 0;
+        app.tutDone = 0;
+        check(app.setCleared(1), "Normal 02 clear writes progress successfully");
+        std::string savedProgress;
+        std::string expectedProgress(20, '\0'); expectedProgress[0] = '\x02';
+        check(readFile(progressPath.string(), savedProgress) && savedProgress == expectedProgress,
+              "Normal 02 clear serializes the four clear masks and tutorial word as 02 00 00 00 followed by zeros");
         memcpy(app.clr, oldClear, sizeof oldClear); app.tutDone = oldTutorial; app.clrLoaded = oldClrLoaded; app.testRun = oldTestRun;
         DcEditMode emptyEditor;
         emptyEditor.openFiles(1);
