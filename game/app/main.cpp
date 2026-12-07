@@ -1547,7 +1547,7 @@ struct App {
     void resetEntityAnim() { angs.clear(); fallPose.clear(); cphase.clear(); cphasePrev.clear(); cphaseSampleTime = UINT32_MAX; }
     void stepCatWalk(const Sim& sim) {
         while (cphase.size() < sim.ents.size()) {
-            cphase.push_back(useModels3d() ? -0.25f : 0.0f);   // CatControl initialises +0x30, then CatWalkExe 0x8c0113f0 advances it by 0.25
+            cphase.push_back(0.0f);   // CatControl's +0x30 starts at zero; CatWalkExe 0x8c0113f0 advances it on the first eligible task pass
             cphasePrev.push_back(cphase.back());
         }
         if (cphaseSampleTime != globalTime) {

@@ -1499,10 +1499,10 @@ int main(int argc, char** argv) {
             const float step = app.useModels3d() ? 0.25f : 0.45f;
             PuzzleMode placingCat; placingCat.stages = puzzle.stages;
             Entity idleCat; idleCat.mouse = false; placingCat.sim.ents.push_back(idleCat);
-            app.cphase = {0.0f}; app.cphasePrev = {0.0f}; app.cphaseSampleTime = app.globalTime;
+            app.cphase.clear(); app.cphasePrev.clear(); app.cphaseSampleTime = UINT32_MAX;
             placingCat.tick(app);
             check(std::fabs(app.cphase[0] - step) < 1e-6f,
-                  "Dreamcast Puzzle cat morph starts on the first placing task pass (setup creates CatWalkExe at 0x8c011920)");
+                  "Dreamcast Puzzle cat morph starts on the first placing task pass from CatControl's zero phase");
             PuzzleMode resultHold; resultHold.stages = puzzle.stages; resultHold.state = 2;
             resultHold.launchSoundStarted = true; resultHold.sim.ents.clear();
             Entity cat; cat.mouse = false; resultHold.sim.ents.push_back(cat);
