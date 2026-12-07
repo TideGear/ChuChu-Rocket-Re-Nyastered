@@ -1728,7 +1728,7 @@ struct App {
                                                  field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, partnerLid && partnerLid[i] >= 0 ? models3d.find(lids[partnerLid[i]]) : nullptr,
                                                  opening, launchAge >= 0 ? (partnerLid && partnerLid[i] >= 0 && models3d.find("launch_team_a") ? models3d.find("launch_team_a") : models3d.find("launch_blue")) : nullptr, lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
                                                  launchAge >= 0 ? models3d.find("launch_base") : nullptr, models3d.find("fire"), launchLids ? &(*launchLids)[cell].smokeBirths : nullptr,
-                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
+                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : DcRocketLid::parkedScale());
                         continue;
                     }
                 }

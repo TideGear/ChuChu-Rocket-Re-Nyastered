@@ -12,6 +12,10 @@ int main(int argc, char** argv) {
     SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
     SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
     check(SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) == 0, "headless SDL initialization");
+    check(DcRocketLid::parkedScale() == 1.2f &&
+          DcRocketLid::launchScaleAtAge(-1) == 1.2f &&
+          DcRocketLid::launchScaleAtAge(0) == 1.0f,
+          "Dreamcast parked dome uses source slot-0 scale 1.20 and launch scale resets per age");
     check(dcMouseFrameForDraw(true, -1, 3034, 0) == 1 &&
           dcMouseFrameForDraw(true, -1, 3033, 0) == 0 &&
           dcMouseFrameForDraw(false, -1, 3034, 6) == 5 &&
