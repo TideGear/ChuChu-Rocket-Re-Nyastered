@@ -11,10 +11,7 @@ struct DcRocketLid {
     int age = 0;
     std::vector<int> smokeBirths;
     static bool visibleAtLaunchAge(int launchAge) { return launchAge != 0; }
-    // Parked Puzzle callback 0x8c01c31a passes slot 0 to 0x8c01b4e0; the
-    // source scale table at 0x8c1af1e4 + 0x14 contains 1.20 before launch.
-    static constexpr float parkedScale() { return 1.2f; }
-    // Launch callback snapshots show 1.20 at age 9 then 1.15 at age 10.
+    // The original Puzzle snapshots show shared rocket scale 1.20 with the launch flag clear (age 9), then 1.15 after the flag sets and launch tasks replace the parked domes (age 10). The writer that produces the pre-launch value is not yet established.
     static float launchScaleAtAge(int launchAge) { return launchAge == -1 ? 1.2f : 1.0f; }
     void tick(unsigned globalTime, int cellIndex) {
         ++age;
