@@ -75,7 +75,7 @@ static void ta_unit_done(const uint8_t* u) {
     memcpy(ta_buf + ta_len, u, 32); ta_len += 32;
     if (t == 4 || t == 5 || t == 6) ta_cur_list = (w0 >> 24) & 7;           /* polygon, sprite, modifier-volume header: list type */
     if (t == 0 && ta_cur_list >= 0) {                                         /* end of list */
-        static const int bit[5] = { 7, 8, 9, 10, 11 };
+        static const int bit[5] = { 7, 8, 9, 10, 21 };   /* ISTNRM: EoD opaque, opaque mod, trans, trans mod, punch-through (bit 21) */
         if (ta_cur_list < 5) { ++rc_ta_ends[ta_cur_list]; raise_nrm(1u << bit[ta_cur_list]); }
         ta_cur_list = -1;
     }
@@ -306,3 +306,6 @@ RC_EXPORT_HW uint32_t rc_irq_bad_info(int i) { return i == 0 ? rc_irq_first_off 
 RC_EXPORT_HW uint32_t rc_irq_bad_pc(void) { return rc_irq_first_bad; }
 RC_EXPORT_HW uint32_t rc_hw_reg(uint32_t phys) { if (phys >= 0x005f6000u && phys < 0x005f8000u) return SBREG(phys); if (phys >= 0x005f8000u && phys < 0x005fa000u) return PVRREG(phys); return 0; }
 RC_EXPORT_HW void rc_set_frame_cb(int (*cb)(int)) { rc_frame_cb = cb; }
+
+RC_EXPORT_HW const uint8_t* rc_vram_ptr(void) { ensure_mem(); return rc_vram; }
+RC_EXPORT_HW uint32_t rc_pvr_word(uint32_t phys) { ensure_mem(); return phys >= 0x005f8000u && phys < 0x005fa000u ? PVRREG(phys) : 0; }
