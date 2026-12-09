@@ -52,10 +52,25 @@ Translated code is exact for what the game computes only if each item below is c
 | X5 | HLE pieces: BIOS vectors, GD-ROM, Maple/VMU, sound-driver interface, PVR/TA | each has a Flycast comparison (RAM state after boot, saved VMU file, TA list for a frame, AICA command stream) |
 | X6 | Replaced functions (mobile rules in Dreamcast modes) | listed in one table with the version whose rule they apply; not counted as Dreamcast behaviour |
 
+## S3 BIOS calls
+
+Every call into the BIOS area goes through one of 23 wrappers (selector in r7, or r1 for the font; r6=0 for GD-ROM) that `jmp` through a vector. These are the documented Dreamcast system calls; the runtime HLEs them by vector and selector.
+
+| vector | selectors (wrapper) | used by | HLE |
+|---|---|---|---|
+| `0x8c0000b0` sysinfo | 0 init (`8c10ed74`), 3 id (`8c10ed9c`) | boot `8c10ed0c`; `8c0f27f6`, `8c0f283c`, `8c10f510` | fixed console ID |
+| `0x8c0000b4` ROM font | 0 address (`8c0f21cc`), 1 lock (`8c0f21e0`), 2 unlock (`8c0f21f4`) | 8 font loaders and 12 lock/unlock pairs; the shared text routine `8c04e228` has about 60 callers (menus and screens) | address returns a buffer in the ROM-font layout: the user's BIOS font when present, else one generated from the fallback fonts |
+| `0x8c0000b8` flash ROM | 0 info, 1 read, 2 write, 3 delete (`8c143354`-`8c143390`) | settings/system area `8c10ed0c`, `8c10eee6`-`8c10f30c` | a local flash file with default partitions |
+| `0x8c0000bc` GD-ROM | 0 send, 1 check, 2 exec server, 3 init, 4 check drive, 5 G1 DMA end, 6 req DMA, 7 check DMA, 8 abort, 9 reset (`8c10ec08`-`8c10ecbc`) | the file-system driver `8c1069e0`-`8c106d02`, `8c0eddf6` | commands served from the extracted disc files |
+| `0x8c0000e0` system | menu/reset (`8c0f28bc`) | `8c018380`, `8c01e820`, `8c0f2a5a` | quit to the launcher |
+
+Also read: IP.BIN at `0x8c008000`-`0x8c0080ff` (`8c0f28bc`, `8c0ee158`), the bootstrap entry `0x8c008300` (soft reset), and system variables `0x8c00fff0`/`0x8c00fff4`/`0x8c00fc00`/`0x8c00c000`/`0x8c00f400` (`8c0ed7d2`, `8c0ed88e`, `8c0da540`). The runtime fills these from the disc's IP.BIN and the values in the RAM dump.
+
 ## Findings log
 
 One line per finding, newest first: date, step, address or number, result.
 
+- 2026-12-08 S3 BIOS call list (table above): 5 vectors, 23 wrappers, no other entry into the BIOS area. The ROM font is used by the shared text routine (about 60 callers), so text needs a font in the ROM layout; HLE can supply one generated from the fallback fonts, so the BIOS stays optional on the recomp path too.
 - 2026-12-08 S2 closed: the `f_8c107bd4` RCERR was a harness leak, not a translator bug. Functions at `0x8c1408e2`-`0x8c140c9c` load VBR, and the fuzzer never reset it, so `f_8c107bd4` (writes at VBR+0x1c0) ran with a leftover VBR in the interpreter. `diff_fuzz.py` now resets VBR in both machines and compares it (plus `--from`/`--to` for bisecting). Full sweep, 3 cases per function: 5,132 identical, 0 DIFF, 0 RCERR; 93 BIOS-area calls and 12 non-local returns left for S3. X1 holds for everything sh4.py can run.
 - 2026-12-08 decision (user): keep the fallback fonts and do not make the BIOS mandatory for now. S3 lists every BIOS call the game makes and which ones read the ROM font; the BIOS-mandatory question is decided at the 2026-12-15 go/no-go with that list. If it becomes mandatory, only the Dreamcast recomp path requires it; other builds keep the fallbacks.
 - 2026-12-08 S2 done for the sweep (`translate.py`, `runtime/rc_runtime.c`, `rcbackend.py`, `diff_fuzz.py`): the whole binary translates to C in 3 s (4,361 functions, 431k instructions, 937k lines) and compiles with zig in about 20 s. Under `SH4_BACKEND=recomp` the cursor (2,000), CPU LCG (40,000) and roulette (3,000) oracles give 0 mismatches. `diff_fuzz.py` runs every function on both machines from the live RAM dump, 3 cases each, and compares all registers and 16 MiB of RAM: 5,129 identical, 0 DIFF, 7,846 skipped (the interpreter cannot finish: MMIO or non-RAM access). Fixed on the way: entry not the lowest address; the rts check now follows real call sites (tail branches pass the expectation on); `adopt_pointers` finds 844 function-pointer targets Ghidra missed; switch tables indexed by any register. Known, S3: 93 calls into the BIOS area, 12 non-local returns (`longjmp` at `0x8c075018`, 3 `setjmp` callers in the library at `0x8c15b8xx`-`0x8c15bbxx`). Open: `f_8c107bd4` (SR/interrupt-mask code) gives 3 RCERR in a full sweep but not alone or with `--from`, so some state leaks between functions in the harness; find it before trusting X1.
