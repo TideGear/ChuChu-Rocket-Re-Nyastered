@@ -20,13 +20,16 @@ extern uint8_t* rc_ram;   /* 16 MiB main RAM at physical 0x0C000000 */
 uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size);
 void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size);
 void rc_call_addr(RcCtx* c, uint32_t addr);        /* direct call through the hook check */
-void rc_dispatch(RcCtx* c, uint32_t addr);          /* indirect call or tail call */
+void rc_dispatch(RcCtx* c, uint32_t addr);          /* indirect call (jsr): the callee must rts to c->pr */
+void rc_tail_addr(RcCtx* c, uint32_t addr, uint32_t ret);      /* branch into another function: keeps the caller's expected rts target */
+void rc_tail_dispatch(RcCtx* c, uint32_t addr, uint32_t ret);  /* jmp through a register: same */
+extern uint32_t rc_expect;                          /* the rts target a callee is entered with */
 void rc_bad(RcCtx* c, uint32_t pc, const char* what, uint32_t value);
 void rc_pref(RcCtx* c, uint32_t a);                 /* pref: store-queue flush when a is in 0xE0000000-0xE3FFFFFF */
 void rc_sleep(RcCtx* c, uint32_t pc);
 void rc_check_return(RcCtx* c, uint32_t pc, uint32_t expected);
-extern uint64_t rc_ticks, rc_tick_limit;   /* harness loop guard: one tick per branch-target label */
-#define RC_TICK(c, pc) do { if (++rc_ticks > rc_tick_limit) rc_bad(c, pc, "tick limit", 0); } while (0)
+extern uint64_t rc_ticks, rc_tick_limit; extern uint32_t rc_tick_pc[64];   /* harness loop guard: one tick per branch-target label */
+#define RC_TICK(c, pc) do { rc_tick_pc[rc_ticks & 63] = (pc); if (++rc_ticks > rc_tick_limit) rc_bad(c, pc, "tick limit", 0); } while (0)
 
 #define RC_RAMOFF(a) (((a) & 0x1fffffffu) - 0x0c000000u)
 #define RC_INRAM(a) (RC_RAMOFF(a) < 0x01000000u)

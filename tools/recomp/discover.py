@@ -102,7 +102,7 @@ class Discover:
             o = S.decode(self.h(x))
             if o is None: break
             if table is None and o.mnem == 'mova': table = ((x + 4) & ~3) + o.imm * 4
-            if o.mnem == 'cmp/hs' and o.n == 0:
+            if o.mnem == 'cmp/hs':   # any index register: SHC also emits shll R4 ... mova ... mov.w @(R0,R4),R0
                 p = S.decode(self.h(x - 2))
                 if p is not None and p.mnem == 'mov' and p.fmt == '#imm,Rn' and p.n == o.m: count = S.sext(p.imm, 8)
                 break
@@ -166,6 +166,23 @@ class Discover:
             if not todo: break
             for f in todo: self.done.add(f); self.walk(f)
 
+    def adopt_pointers(self):
+        """Function-pointer tables and literal pools hold entries Ghidra never listed (indirect call targets).
+        Every aligned data word that points into the binary outside known code is tried as a function entry on its own:
+        it is adopted only if walking it (and what it calls) decodes without a problem. Returns the adopted entries."""
+        n = len(self.b) // 4; cand = set()
+        for i, v in enumerate(struct.unpack_from('<%dI' % n, self.b, 0)):
+            a = BASE + i * 4
+            if a in self.code or a + 2 in self.code: continue
+            if self.inside(v) and not v & 1 and v not in self.code and v not in self.funcs: cand.add(v)
+        known = set(self.funcs); adopted = []
+        for c in sorted(cand):
+            t = Discover(self.b, {c}); t.funcs = known | {c}; t.ghidra = set(self.ghidra) | {c}; t.done = set(known)
+            t.run()
+            if not t.problems and t.fn_insns.get(c): adopted.append(c)
+        self.funcs.update(adopted); self.ghidra.update(adopted); self.run()
+        return adopted
+
     def pointer_words(self):
         """Aligned words anywhere in the binary that equal a function entry (task callbacks, tables)."""
         hits = Counter(); n = len(self.b) // 4
@@ -203,10 +220,11 @@ def main():
     for line in open(os.path.join(ROOT, 'analysis/decomp/dc_1st/1ST_READ.BIN.functions.txt')):
         p = line.split()
         if p: seeds.add(int(p[0], 16))
-    d = Discover(data, seeds); d.run()
+    d = Discover(data, seeds); d.run(); adopted = d.adopt_pointers()
     hist = Counter(S.decode(op).mnem for op in d.code.values())
     ptrs = d.pointer_words()
     new = sorted(d.funcs - d.ghidra)
+    print(f'adopted from data words and literal pools (clean trial walk): {len(adopted)}')
     kinds = Counter(k for k, *_ in d.unresolved)
     probs = Counter(k.split(' %')[0] if k.startswith('undefined') is False else 'undefined opcode' for k, *_ in d.problems)
     code_bytes = 2 * len(d.code)

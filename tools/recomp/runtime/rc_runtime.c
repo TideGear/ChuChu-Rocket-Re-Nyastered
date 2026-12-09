@@ -21,7 +21,8 @@ extern const int rc_table_count;
 #define RC_MAX_DEPTH 4000
 
 uint8_t* rc_ram;
-uint64_t rc_ticks, rc_tick_limit = ~0ull;
+uint32_t rc_expect;
+uint64_t rc_ticks, rc_tick_limit = ~0ull; uint32_t rc_tick_pc[64];
 static RcCtx ctx;
 static jmp_buf bail;
 static int depth;
@@ -31,6 +32,8 @@ typedef void (*RcHookCb)(uint32_t addr);
 static RcHookCb hook_cb;
 static struct { uint32_t pc, value; char what[96]; } err;
 static uint64_t ncalls;
+static int trace_on;
+static uint32_t trace_log[64][3]; static int trace_n;
 
 static uint32_t canon(uint32_t a) { return (a & 0x1fffffffu) | 0x80000000u; }
 
@@ -47,7 +50,10 @@ void rc_pref(RcCtx* c, uint32_t a) { if ((a >> 26) == (0xe0000000u >> 26)) rc_ba
 void rc_sleep(RcCtx* c, uint32_t pc) { rc_bad(c, pc, "sleep", 0); }
 
 void rc_check_return(RcCtx* c, uint32_t pc, uint32_t expected) {
-    if (canon(c->pr) != canon(expected)) rc_bad(c, pc, "rts to a different address than the caller's", c->pr);
+    if (canon(c->pr) != canon(expected)) {
+        char msg[96]; snprintf(msg, sizeof msg, "rts to a different address than the caller's (entry pr %08x)", expected);
+        rc_bad(c, pc, msg, c->pr);
+    }
 }
 
 static RcFn lookup(uint32_t a) {
@@ -60,7 +66,7 @@ static RcFn lookup(uint32_t a) {
     return 0;
 }
 
-void rc_call_addr(RcCtx* c, uint32_t addr) {
+static void enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     uint32_t a = canon(addr);
     for (int i = 0; i < hook_count; ++i)
         if (hook_addr[i] == a) { if (hook_cb) hook_cb(a); return; }   /* like sh4.py: the hook runs, then pc = pr */
@@ -68,12 +74,16 @@ void rc_call_addr(RcCtx* c, uint32_t addr) {
     RcFn f = lookup(a);
     if (!f) rc_bad(c, 0, "no translated function at address", a);
     if (++depth > RC_MAX_DEPTH) rc_bad(c, a, "call depth limit", depth);
-    ++ncalls;
+    ++ncalls; rc_expect = expect;
+    if (trace_on) { trace_log[trace_n & 63][0] = a; trace_log[trace_n & 63][1] = c->pr; trace_log[trace_n & 63][2] = depth; ++trace_n; }
     f(c);
     --depth;
 }
 
-void rc_dispatch(RcCtx* c, uint32_t addr) { rc_call_addr(c, addr); }
+void rc_call_addr(RcCtx* c, uint32_t addr) { enter(c, addr, c->pr); }
+void rc_dispatch(RcCtx* c, uint32_t addr) { enter(c, addr, c->pr); }
+void rc_tail_addr(RcCtx* c, uint32_t addr, uint32_t ret) { enter(c, addr, ret); }
+void rc_tail_dispatch(RcCtx* c, uint32_t addr, uint32_t ret) { enter(c, addr, ret); }
 
 /* ---- exported API ---- */
 RC_EXPORT RcCtx* rc_ctx(void) { return &ctx; }
@@ -92,8 +102,11 @@ RC_EXPORT int rc_add_hook(uint32_t addr) {
 RC_EXPORT const char* rc_err_what(void) { return err.what; }
 RC_EXPORT uint32_t rc_err_pc(void) { return err.pc; }
 RC_EXPORT uint32_t rc_err_value(void) { return err.value; }
+RC_EXPORT void rc_set_trace(int on) { trace_on = on; trace_n = 0; }
+RC_EXPORT int rc_trace_get(int i, uint32_t* out) { int n = trace_n < 64 ? trace_n : 64; if (i >= n) return 0; int k = (trace_n - n + i) & 63; out[0] = trace_log[k][0]; out[1] = trace_log[k][1]; out[2] = trace_log[k][2]; return 1; }
 RC_EXPORT uint64_t rc_calls(void) { return ncalls; }
 RC_EXPORT void rc_set_tick_limit(uint64_t n) { rc_tick_limit = n; }
+RC_EXPORT uint32_t rc_tick_pc_at(int i) { return rc_tick_pc[(rc_ticks + i) & 63]; }   /* i = 0..63, oldest first */
 RC_EXPORT uint64_t rc_tick_count(void) { return rc_ticks; }
 
 /* Call addr the way sh4.py's SH4.call does: r15 near the top of RAM, pr = sentinel. Returns 0 or 1 on error. */

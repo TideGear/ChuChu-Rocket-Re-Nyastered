@@ -28,7 +28,7 @@ class Gen:
     def target(self, t, pc, tail_ok=True):
         """C for a transfer to t: goto inside this function, else a tail call."""
         if t in self.insns: self.labels.add(t); return 'goto L_%08x;' % t
-        if t in self.d.funcs: return 'rc_call_addr(c, %s); return;' % h(t)
+        if t in self.d.funcs: return 'rc_tail_addr(c, %s, ret); return;' % h(t)
         return 'rc_bad(c, %s, "branch outside known code", %s); return;' % (h(pc), h(t))
 
     def op(self, pc, o):
@@ -216,7 +216,8 @@ class Gen:
             lines.append(('L', pc))
             lines.append(('C', '/* %08x %s */' % (pc, S.text(pc, o))))
             lines.extend(('C', x) for x in self.branch(pc, o) if x)
-        out = ['void f_%08x(RcCtx* c) {' % fn, '    const uint32_t ret = c->pr; (void)ret;']
+        out = ['void f_%08x(RcCtx* c) {' % fn, '    const uint32_t ret = rc_expect; (void)ret;']
+        if fn != min(self.insns): self.labels.add(fn); out.append('    goto L_%08x;' % fn)   # entry is not the lowest address
         for kind, x in lines:
             if kind == 'L':
                 if x in self.labels: out.append('L_%08x: RC_TICK(c, %s);' % (x, h(x)))
@@ -260,7 +261,7 @@ class Gen:
                 cases = ' '.join('case %s: %s' % (h(t), self.target(t, pc)) for t in sorted(set(self.d.switch_targets[pc])))
                 out.append('  switch (tgt) { %s default: rc_bad(c, %s, "switch target", tgt); return; } }' % (cases, h(pc)))
             else:
-                out.append('  rc_dispatch(c, tgt); return; }')
+                out.append('  rc_tail_dispatch(c, tgt, ret); return; }')
             return out
         if m == 'rts': return [self.slot(pc), 'rc_check_return(c, %s, ret); return;' % h(pc)]
         if m == 'rte': return ['rc_bad(c, %s, "rte", 0); return;' % h(pc)]
@@ -306,7 +307,7 @@ def main():
     for line in open(os.path.join(ROOT, 'analysis/decomp/dc_1st/1ST_READ.BIN.functions.txt')):
         p = line.split()
         if p: seeds.add(int(p[0], 16))
-    d = Discover(data, seeds); d.run()
+    d = Discover(data, seeds); d.run(); adopted = d.adopt_pointers()
     funcs = sorted(d.fn_insns)
     if '--only' in a: funcs = sorted(closure(d, [int(x, 16) for x in get('--only', '').split(',')]))
     os.makedirs(out, exist_ok=True)
@@ -326,7 +327,7 @@ def main():
            'const RcFn rc_table_fn[] = {' + ','.join('f_%08x' % f for f in funcs) + '};',
            'const int rc_table_count = %d;' % len(funcs)]
     open(os.path.join(out, 'rc_table.c'), 'w').write('\n'.join(tab) + '\n')
-    print(f'translated {len(funcs)} functions, {sum(len(d.fn_insns[f]) for f in funcs)} instructions, {n_lines} C lines into {os.path.relpath(out, ROOT)}')
+    print(f'adopted {len(adopted)} function-pointer targets; translated {len(funcs)} functions, {sum(len(d.fn_insns[f]) for f in funcs)} instructions, {n_lines} C lines into {os.path.relpath(out, ROOT)}')
 
 
 if __name__ == '__main__':

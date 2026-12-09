@@ -1,6 +1,6 @@
 """Recomp S2 differential fuzz (docs/recomp.md): every translated function vs tools/oracle/sh4.py, from the same live RAM.
 
-usage: diff_fuzz.py [--ram local/arr2/a00221.ram] [--cases 2] [--limit 100000] [--only 0x8c0145a0,...] [--seed 1] [--show 20]
+usage: diff_fuzz.py [--ram local/arr2/a00221.ram] [--cases 2] [--limit 100000] [--only 0x8c0145a0,...] [--from 0x8c107bd4] [--seed 1] [--show 20]
 Each case loads the RAM dump into both machines, sets the same random registers (r4-r7 drawn from zero, small integers
 and pointers into the dump's data), calls the function and compares every register and all 16 MiB of RAM.
 Outcomes: same (both finished, identical state), DIFF (both finished, state differs: a translator bug), RCERR (only the
@@ -47,8 +47,9 @@ def main():
     funcs = [int(x, 16) for x in get('--only', '').split(',')] if '--only' in a else table_addrs()
     words = np.frombuffer(base, '<u4')
     ptrs = [int(w) for w in words[(0x1a0000 // 4):(0x200000 // 4)] if 0x8c010000 <= w < 0x8d000000 and not w & 3] or [0x8c1aee88]
+    start = int(get('--from', '0'), 16)
     I, C = SH4(), RcSH4()
-    tally = {'same': 0, 'DIFF': 0, 'RCERR': 0, 'skip': 0}; shown = 0; t0 = time.time(); skips = {}
+    tally = {'same': 0, 'DIFF': 0, 'RCERR': 0, 'bios': 0, 'nonlocal': 0, 'skip': 0}; shown = 0; t0 = time.time(); skips = {}
     for fi, fn in enumerate(funcs):
         for k in range(ncase):
             regs = {('r', i): 0 for i in range(16)}
@@ -57,6 +58,7 @@ def main():
                 regs[('r', i)] = [0, rng.randrange(0, 16), rng.getrandbits(32), rng.choice(ptrs)][(k + i) % 4] if k else 0
             regs.update(pr=0, gbr=0, mach=0, macl=0, fpul=rng.getrandbits(32), fpscr=0x40000, sr=0x700000F0)
             args = [regs[('r', i)] for i in range(4, 8)]
+            if fn < start: continue   # --from: same random inputs as a full sweep, earlier functions not run
             setup(I, base, regs); setup(C, base, regs)
             try: I.call(fn, *args, max_insn=limit); ierr = None
             except Exception as e: ierr = '%s: %s' % (type(e).__name__, str(e)[:60])
@@ -65,8 +67,13 @@ def main():
             if ierr:
                 tally['skip'] += 1; key = ierr.split(':')[0] + (' (recomp ok)' if not cerr else ''); skips[key] = skips.get(key, 0) + 1
                 continue
-            if cerr: out = 'RCERR'; detail = cerr
-            else:
+            if cerr:
+                detail = cerr
+                if 'no translated function' in cerr and int(cerr.split('value ')[1].rstrip(')'), 16) < 0x8c010000: out = 'bios'      # call into the BIOS area: S3 HLE
+                elif 'rts to a different address' in cerr: out = 'nonlocal'      # longjmp (0x8c075018): needs C-level unwinding, S3
+                else: out = 'RCERR'
+                if out != 'RCERR': tally[out] += 1; continue
+            if not cerr:
                 si, sc = state(I), state(C)
                 dr = [k2 for k2 in si if si[k2] != sc[k2]]
                 ri, rc = np.frombuffer(I.ram, np.uint8), np.frombuffer(C.ram, np.uint8)
