@@ -1,6 +1,6 @@
 """Disassemble the user's 1ST_READ.BIN with sh4ops.py (no capstone needed), printing literal-pool values next to pc-relative loads.
 
-usage: dis.py <hex addr> [count=80] [--bin path]"""
+usage: bindis.py <hex addr> [count=80] [--bin path]"""
 import os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))

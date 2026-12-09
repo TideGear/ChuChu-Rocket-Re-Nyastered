@@ -139,9 +139,13 @@ def render(stream, vram, pal, pal_mode, bg=(0, 0, 0)):
     polys = parse(stream)
     color = np.zeros((H, W, 3)); color[:] = bg; depth = np.zeros((H, W))   # depth holds 1/w; larger = nearer; 0 = background
     order = {0: 0, 4: 1, 2: 2, 1: 3, 3: 3}                                     # opaque, punch-through, translucent
+    def zkey(p):                                                                  # auto-sort: farthest (smallest 1/w) first; stable for equal depth
+        zs = [v['z'] for s in p['strips'] for v in s]
+        return min(zs) if zs else 0.0
     for lt in (0, 4, 2):
-        for p in polys:
-            if p['list'] != lt or p['type'] != 4: continue
+        sel = [p for p in polys if p['list'] == lt and p['type'] == 4]
+        if lt == 2: sel.sort(key=zkey)
+        for p in sel:
             tsp = p['tsp']; isp = p['isp']
             dmode = isp >> 29; zwrite = not (isp >> 26) & 1
             src_i = tsp >> 29; dst_i = (tsp >> 26) & 7; use_alpha = (tsp >> 20) & 1; ign_ta = (tsp >> 19) & 1
@@ -197,7 +201,8 @@ def draw_tri(color, depth, tri, p, img, dmode, zwrite, lt, src_i, dst_i, use_alp
     iw = [t['z'] for t in tri]
     z = w0 * iw[0] + w1 * iw[1] + w2 * iw[2]
     cur = depth[ya:yb + 1, xa:xb + 1]
-    ok = {0: np.zeros_like(m), 1: z < cur, 2: z == cur, 3: z <= cur, 4: z > cur, 5: z != cur, 6: z >= cur, 7: np.ones_like(m)}[dmode]
+    if lt == 2: ok = z >= cur                                                       # pre-sorted translucent: no own depth test, hidden only by opaque/punch-through depth
+    else: ok = {0: np.zeros_like(m), 1: z < cur, 2: z == cur, 3: z <= cur, 4: z > cur, 5: z != cur, 6: z >= cur, 7: np.ones_like(m)}[dmode]
     m &= ok
     if not m.any(): return
     zz = np.where(z == 0, 1, z)
@@ -228,8 +233,7 @@ def draw_tri(color, depth, tri, p, img, dmode, zwrite, lt, src_i, dst_i, use_alp
         res = rgb * sf + sub * df
     else: res = rgb
     sub[m] = np.clip(res[m], 0, 1)
-    if zwrite and lt != 2: cur[m] = z[m]
-    elif zwrite and lt == 2: cur[m] = z[m]
+    if zwrite and lt != 2: cur[m] = z[m]                                           # translucent surfaces never write depth
 
 
 def load_frame(d, i):
