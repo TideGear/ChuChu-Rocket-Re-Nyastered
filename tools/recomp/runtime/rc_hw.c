@@ -44,6 +44,7 @@ uint32_t rc_ta_units, rc_ta_ends[8];
 #define ISTERR SBREG(0x005f6908u)
 
 static void seen_note(uint32_t a, int wr) {
+    if (a >= 0xe0000000u && a < 0xe4000000u) return;                                  /* store-queue writes carry the destination in the address: thousands of distinct values would fill the table and every probe would scan it */
     uint32_t p_ = a & 0x1fffffffu; if ((p_ >= 0x04000000u && p_ < 0x06000000u) || (p_ >= 0x11000000u && p_ < 0x12000000u) || (p_ >= 0x00800000u && p_ < 0x00a00000u)) return;   /* texture, VRAM and sound RAM bulk traffic is not hardware-register access */
     uint32_t h = (a * 2654435761u >> 16) & 32767;
     for (int i = 0; i < 32768; ++i) {

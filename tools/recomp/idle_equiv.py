@@ -7,7 +7,7 @@ import boot
 from shots import BTN
 
 def main(a):
-    frames = int(a[0]); presses = [(BTN['START'], 720, 730), (BTN['START'], 900, 910)]
+    frames = int(a[0]); presses = [(BTN['START'], 720, 730), (BTN['START'], 900, 910), (BTN['DOWN'], 1300, 1304), (BTN['DOWN'], 1340, 1344), (BTN['START'], 1450, 1460), (BTN['START'], 1620, 1630)]   # title, VMU, Mode Select, Puzzle, Stage Challenge A1 intro
     t0 = time.time()
     def on_frame(L, mv, f):
         held = 0
