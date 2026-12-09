@@ -39,10 +39,23 @@ After the decision:
 - **Go:** Dreamcast modes run on the recomp (logic exact by construction; GPU renderer, which also removes the P16 software-raster cost). The port keeps the mobile, GBA and DLC content, the editor, setup/launcher and netplay. Where versions mix (mobile rules in Dreamcast look), the port replaces original functions through the dispatcher. The Puzzle checklist's logic rows close by construction; render rows move to renderer verification.
 - **No-go:** keep the port, and close logic rows with Track 1 instead of Flycast captures.
 
+## Exactness checks
+
+Translated code is exact for what the game computes only if each item below is checked. Each one gets a findings line when it is done.
+
+| id | what can differ | check |
+|---|---|---|
+| X1 | Translator correctness | `tools/recomp/diff_fuzz.py` over every function and the Track 1 oracles under `SH4_BACKEND=recomp`: 0 DIFF, 0 RCERR |
+| X2 | Denormals: the game runs with FPSCR.DN=1, the host keeps denormals | the runtime sets flush-to-zero and denormals-are-zero (MXCSR FTZ+DAZ); a fuzz case with denormal inputs matches a Flycast run |
+| X3 | Approximate SH-4 instructions: `fsca` (table), `fsrra`, `ftrv`/`fipr` (reduced-precision sums) | values captured from Flycast for every `fsca` angle and sampled `fsrra`/`fipr`/`ftrv` inputs; the runtime uses those tables or formulas. Real-hardware samples when available |
+| X4 | Hardware inputs: vblank timing, timers or clocks read as seeds, load times, pad polling | every MMIO read the game makes is listed by address with its HLE value source; seeds and frame counts match a Flycast trace over the same inputs |
+| X5 | HLE pieces: BIOS vectors, GD-ROM, Maple/VMU, sound-driver interface, PVR/TA | each has a Flycast comparison (RAM state after boot, saved VMU file, TA list for a frame, AICA command stream) |
+| X6 | Replaced functions (mobile rules in Dreamcast modes) | listed in one table with the version whose rule they apply; not counted as Dreamcast behaviour |
+
 ## Findings log
 
 One line per finding, newest first: date, step, address or number, result.
 
 - 2026-12-08 Track 1 step 1 done: `tools/recomp/sh4ops.py` (table-driven decoder, whole SH-4 ISA, 59,017 defined encodings) and `discover.py --interp` show `sh4.py` now executes every instruction on the binary's code paths (101 mnemonics). Added fsca, ftrv, fipr, fschg, frchg, fcnvsd/fcnvds, stc/ldc VBR and PR=1 double arithmetic. Fixed a real oracle bug: SZ was tested at FPSCR bit 8 instead of bit 20 (`0x100000`), so paired `fmov` ran as single moves. Existing oracles still agree: cursor 2,000 cases, CPU LCG 40,000 draws, roulette 3,000 cases, 0 mismatches. fsca/ftrv/fipr use float64 maths rounded to float32, not the hardware tables or precision: not exact yet.
-- 2026-12-08 S1 first pass (`tools/recomp/discover.py`): 3,514 functions (Ghidra 3,456 + 58 found), 287,159 instructions (37% of the file). No undefined opcode on any code path, no code over literal pools, no branch in a delay slot. 30 of 31 `braf` switch tables resolved statically (745 cases; the remaining one is at `0x8c0f5df4`); 5 `jmp` reach the uncached P2 alias of their own code. Left for a runtime dispatcher: 186 `jsr` and 53 `jmp` through pointers in memory (task callbacks, global hooks, tail calls through tables). 2,535 functions are referenced from data words, so the dispatcher's entry set is mostly known statically. One `jmp` leaves the game (`0x8c008300`, below the load address: boot/BIOS area, needs HLE). Double precision (FPSCR.PR) is switched on only in library code around `0x8c072xxx`–`0x8c075xxx`; the game sets FPSCR `0x40000` (round to nearest) at `0x8c140834`, so the FPU mode is runtime state for the translator.
+- 2026-12-08 S1 first pass (`tools/recomp/discover.py`): 3,514 functions (Ghidra 3,456 + 58 found), 287,159 instructions (37% of the file). No undefined opcode on any code path, no code over literal pools, no branch in a delay slot. 30 of 31 `braf` switch tables resolved statically (745 cases; the remaining one is at `0x8c0f5df4`); 5 `jmp` reach the uncached P2 alias of their own code. Left for a runtime dispatcher: 186 `jsr` and 53 `jmp` through pointers in memory (task callbacks, global hooks, tail calls through tables). 2,535 functions are referenced from data words, so the dispatcher's entry set is mostly known statically. One `jmp` leaves the game (`0x8c008300`, below the load address: boot/BIOS area, needs HLE). Double precision (FPSCR.PR) is switched on only in library code around `0x8c072xxx`–`0x8c075xxx`; the game sets FPSCR `0x40000` (DN=1: denormals flush to zero; round to nearest) at `0x8c140834`, so the FPU mode is runtime state for the translator.
 - 2026-12-08 setup: plan recorded; the Puzzle checklist loop runs only VISIBLE rows until the decision.

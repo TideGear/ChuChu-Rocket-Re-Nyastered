@@ -46,6 +46,7 @@ class Discover:
         self.problems = []        # (kind, addr, detail)
         self.lits = {}            # literal address -> value (mov.l @(disp,PC))
         self.done = set(); self.switches = []; self.alias_jumps = []
+        self.fn_insns = {}; self.switch_targets = {}; self.alias = {}
 
     def inside(self, a): return BASE <= a < self.end
     def h(self, a): return struct.unpack_from('<H', self.b, a - BASE)[0]
@@ -109,7 +110,7 @@ class Discover:
             return None
         self.data[table] = 2 * count
         targets = [pc + 4 + S.sext(self.h(table + 2 * i), 16) for i in range(count)]
-        self.switches.append((pc, table, count, fn))
+        self.switches.append((pc, table, count, fn)); self.switch_targets[pc] = targets
         return targets
 
     def walk(self, fn):
@@ -149,7 +150,7 @@ class Discover:
                     t = self.call_target(m, pc, o.m if m == 'jmp' else o.n, pre, fn, rel=(m == 'braf'))
                     if t is not None:
                         if m == 'jmp' and (pre[o.m] >> 29) == 5:   # raw target in P2 (uncached): the same code reached through its alias
-                            self.alias_jumps.append((pc, t, fn)); work.append((t, dict(regs)))   # jump to the uncached alias of its own code
+                            self.alias_jumps.append((pc, t, fn)); self.alias[pc] = t; work.append((t, dict(regs)))   # jump to the uncached alias of its own code
                         elif m == 'jmp': self.tails[fn].add(t); self.funcs.add(t)
                         else: work.append((t, dict(regs)))
                     break
@@ -157,6 +158,7 @@ class Discover:
                     self.slot(pc + 2, fn, regs); seen.add(pc + 2); break
                 if m in ('sleep', 'trapa'): self.problems.append((m, pc, hex(fn)))
                 self.effect(pc, o, regs); pc += 2
+        self.fn_insns[fn] = seen
 
     def run(self):
         while True:

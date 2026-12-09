@@ -41,6 +41,12 @@ class SH4:
         if not (self.fpscr & 0x200000): self.fr[n] = v & 0xffffffff
         else: self.xf[n] = v & 0xffffffff
     def fget(self, n): return f32(u2f(self.FR(n)))
+    def pair_get(self, k):   # SZ=1 fmov operand: even k = DRk (current bank), odd k = XD(k-1) (other bank)
+        bank = (self.xf if not (self.fpscr & 0x200000) else self.fr) if k & 1 else (self.fr if not (self.fpscr & 0x200000) else self.xf)
+        return bank[k & ~1], bank[k | 1]
+    def pair_set(self, k, hi, lo):
+        bank = (self.xf if not (self.fpscr & 0x200000) else self.fr) if k & 1 else (self.fr if not (self.fpscr & 0x200000) else self.xf)
+        bank[k & ~1] = hi & 0xffffffff; bank[k | 1] = lo & 0xffffffff
     def dget(self, n):   # DRn: FR[n] holds the high word, FR[n+1] the low word
         return struct.unpack('<d', struct.pack('<II', self.FR(n | 1), self.FR(n & ~1)))[0]
     def dset(self, n, v):
@@ -279,33 +285,33 @@ class SH4:
     def opf(self, op, pc, n, m):
         lo = op & 15; sz = bool(self.fpscr & 0x100000); pr = bool(self.fpscr & 0x80000); r = self.r
         if lo == 0xC:
-            if sz: self.setFR(n & ~1, self.FR(m & ~1)); self.setFR(n | 1, self.FR(m | 1))
+            if sz: self.pair_set(n, *self.pair_get(m))
             else: self.setFR(n, self.FR(m))
             return
         if lo == 8:
-            if sz: self.setFR(n & ~1, self.rd32(r[m])); self.setFR(n | 1, self.rd32(r[m] + 4))
+            if sz: self.pair_set(n, self.rd32(r[m]), self.rd32(r[m] + 4))
             else: self.setFR(n, self.rd32(r[m]))
             return
         if lo == 9:
-            if sz: self.setFR(n & ~1, self.rd32(r[m])); self.setFR(n | 1, self.rd32(r[m] + 4)); r[m] = (r[m] + 8) & 0xffffffff
+            if sz: self.pair_set(n, self.rd32(r[m]), self.rd32(r[m] + 4)); r[m] = (r[m] + 8) & 0xffffffff
             else: self.setFR(n, self.rd32(r[m])); r[m] = (r[m] + 4) & 0xffffffff
             return
         if lo == 0xA:
-            if sz: self.wr32(r[n], self.FR(m & ~1)); self.wr32(r[n] + 4, self.FR(m | 1))
+            if sz: hi, lo_ = self.pair_get(m); self.wr32(r[n], hi); self.wr32(r[n] + 4, lo_)
             else: self.wr32(r[n], self.FR(m))
             return
         if lo == 0xB:
-            if sz: r[n] = (r[n] - 8) & 0xffffffff; self.wr32(r[n], self.FR(m & ~1)); self.wr32(r[n] + 4, self.FR(m | 1))
+            if sz: r[n] = (r[n] - 8) & 0xffffffff; hi, lo_ = self.pair_get(m); self.wr32(r[n], hi); self.wr32(r[n] + 4, lo_)
             else: r[n] = (r[n] - 4) & 0xffffffff; self.wr32(r[n], self.FR(m))
             return
         if lo == 6:
             a = r[0] + r[m]
-            if sz: self.setFR(n & ~1, self.rd32(a)); self.setFR(n | 1, self.rd32(a + 4))
+            if sz: self.pair_set(n, self.rd32(a), self.rd32(a + 4))
             else: self.setFR(n, self.rd32(a))
             return
         if lo == 7:
             a = r[0] + r[n]
-            if sz: self.wr32(a, self.FR(m & ~1)); self.wr32(a + 4, self.FR(m | 1))
+            if sz: hi, lo_ = self.pair_get(m); self.wr32(a, hi); self.wr32(a + 4, lo_)
             else: self.wr32(a, self.FR(m))
             return
         if lo == 0xD and ((op >> 4) & 15) == 0xF:
@@ -332,7 +338,7 @@ class SH4:
                     if lo == 0: self.dset(n, a + b)
                     elif lo == 1: self.dset(n, a - b)
                     elif lo == 2: self.dset(n, a * b)
-                    elif lo == 3: self.dset(n, a / b if b else (float('inf') if a > 0 else float('-inf') if a < 0 else float('nan')))
+                    elif lo == 3: self.dset(n, float(np.float64(a) / np.float64(b)))   # IEEE: signed infinities, NaN for 0/0
                     elif lo == 4: self.setT(a == b)
                     else: self.setT(a > b)
                     return
@@ -377,3 +383,10 @@ class SH4:
                 elif sub == 9: self.setFR(n, 0x3f800000)
                 else: self.bad(op, pc)
             else: self.bad(op, pc)
+
+
+import os as _os
+if _os.environ.get('SH4_BACKEND') == 'recomp':   # S2 differential test: run the translated C instead (docs/recomp.md)
+    import sys as _sys
+    _sys.path.insert(0, _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), 'recomp'))
+    from rcbackend import RcSH4 as SH4   # noqa: F811
