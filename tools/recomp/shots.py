@@ -1,0 +1,42 @@
+"""Run the recomp boot and render chosen host frames with ta_render.py while they are live (VRAM changes between screens).
+usage: shots.py <total frames> <out dir> [--every N] [--at f1,f2,..] [--press START@120-130,A@200-205]
+Writes <out>/s<frame>.png (the newest completed TA frame at that vblank), and prints one line per shot."""
+import ctypes, os, sys
+import numpy as np
+from PIL import Image
+HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+import boot, ta_render
+BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400}
+
+
+def main(a):
+    get = lambda k, d: a[a.index(k) + 1] if k in a else d
+    total = int(a[0]); out = a[1]; os.makedirs(out, exist_ok=True)
+    every = int(get('--every', '0')); at = {int(x) for x in get('--at', '').split(',') if x}
+    presses = []
+    for s in get('--press', '').split(','):
+        if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
+    st = {'last': -1}
+
+    def on_frame(L, mv, f):
+        held = 0
+        for b, lo, hi in presses:
+            if lo <= f <= hi: held |= b
+        L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        c = L.rc_frame_count()
+        if c == st['last'] or not ((every and f % every == 0) or f in at): return
+        if c == 0: return
+        st['last'] = c; i = c - 1
+        ln = L.rc_frame_len(i & 3); ta = ctypes.string_at(L.rc_frame_data(i & 3), ln)
+        vram = ctypes.string_at(L.rc_vram_ptr(), 0x800000)
+        pal = np.array([L.rc_pvr_word(0x5f9000 + 4 * k) for k in range(1024)], dtype=np.uint32)
+        pm = L.rc_pvr_word(0x5f8108) & 3
+        img = ta_render.render(ta, vram, pal, pm)
+        Image.fromarray(img).save(os.path.join(out, 's%04d.png' % f))
+        print('shot host frame %d: TA frame %d, %d units, mean %.1f' % (f, i, ln // 32, img.mean()), flush=True)
+    r = boot.run(total, quiet=True, on_frame=on_frame, setup=lambda L: (setattr(L.rc_vram_ptr, 'restype', ctypes.c_void_p), setattr(L.rc_pvr_word, 'restype', ctypes.c_uint32), setattr(L.rc_pvr_word, 'argtypes', [ctypes.c_uint32]), setattr(L.rc_frame_count, 'restype', ctypes.c_int), setattr(L.rc_set_pad, 'argtypes', [ctypes.c_int] + [ctypes.c_uint32] * 5)))
+    print('stopped:', r['what'], 'frames', r['frames'])
+
+
+if __name__ == '__main__':
+    main(sys.argv[1:])
