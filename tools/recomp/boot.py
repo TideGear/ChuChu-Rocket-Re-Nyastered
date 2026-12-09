@@ -84,9 +84,9 @@ def run(frames=5, ticks=None, seed_ram=None, on_frame=None, quiet=False, entry=0
     state = {'t0': time.time()}
 
     def cb(f):
-        if on_frame: on_frame(L, mv, f)
+        stop = on_frame(L, mv, f) if on_frame else None                 # a true return value stops the run (the host window was closed)
         if not quiet: print('frame %d  ta units %d  list ends %s  %.1fs' % (f, L.rc_ta_unit_count(), [L.rc_ta_end_count(i) for i in range(5)], time.time() - state['t0']), flush=True)
-        return 1 if f >= frames else 0
+        return 1 if (f >= frames or stop) else 0
     fcb = FRAME_CB(cb); L.rc_set_frame_cb(fcb)
     if ticks: L.rc_set_tick_limit(ticks)
     L.rc_set_trace(trace); L.rc_set_trace_only(trace_only); L.rc_set_trace_scope(trace_scope)

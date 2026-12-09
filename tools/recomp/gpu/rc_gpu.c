@@ -119,10 +119,10 @@ static GLuint compile(GLenum type, const char* src) {
 
 GPU_EXPORT int rc_gpu_init(int visible) {
     if (win) return 1;
-    if (SDL_InitSubSystem(SDL_INIT_VIDEO) != 0) { fprintf(stderr, "rc_gpu: SDL video: %s\n", SDL_GetError()); return 0; }
+    if (SDL_InitSubSystem(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_GAMECONTROLLER) != 0) { fprintf(stderr, "rc_gpu: SDL video: %s\n", SDL_GetError()); return 0; }
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3); SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
-    win = SDL_CreateWindow("ChuChu Rocket (recomp)", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, W, H, SDL_WINDOW_OPENGL | (visible ? 0 : SDL_WINDOW_HIDDEN));
+    win = SDL_CreateWindow("ChuChu Rocket (recomp)", SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, W, H, SDL_WINDOW_OPENGL | SDL_WINDOW_RESIZABLE | (visible ? 0 : SDL_WINDOW_HIDDEN));
     if (!win) { fprintf(stderr, "rc_gpu: window: %s\n", SDL_GetError()); return 0; }
     ctx = SDL_GL_CreateContext(win);
     if (!ctx) { fprintf(stderr, "rc_gpu: GL context: %s\n", SDL_GetError()); return 0; }
@@ -315,3 +315,55 @@ GPU_EXPORT int rc_gpu_render(const uint8_t* ta, size_t n, const uint8_t* vram, c
     }
     return 1;
 }
+
+/* ---- host: presentation and input (goal 2 step 4) ---------------------------------------------------------------------------------------------
+   rc_gpu_present blits the last rendered frame to the window (4:3 letterbox) and swaps. rc_gpu_poll pumps SDL events and returns the pad state in the
+   recomp's rc_set_pad layout (buttons active low as shots.py: C 1, B 2, A 4, Start 8, Up 0x10, Down 0x20, Left 0x40, Right 0x80, Y 0x200, X 0x400),
+   trigger and stick bytes; the return value is 1 when the user asked to quit. Keyboard: arrows = D-pad, Z = A, X = B, A = X, S = Y, Enter/Space =
+   Start, Esc = quit. First game controller (SDL_GameController): face buttons, D-pad, Start, sticks, triggers. */
+static SDL_GameController* pad_dev; static uint32_t key_held;
+static uint32_t key_bit(SDL_Scancode sc) {
+    switch (sc) {
+    case SDL_SCANCODE_UP: return 0x10; case SDL_SCANCODE_DOWN: return 0x20; case SDL_SCANCODE_LEFT: return 0x40; case SDL_SCANCODE_RIGHT: return 0x80;
+    case SDL_SCANCODE_Z: return 0x4; case SDL_SCANCODE_X: return 0x2; case SDL_SCANCODE_A: return 0x400; case SDL_SCANCODE_S: return 0x200;
+    case SDL_SCANCODE_RETURN: case SDL_SCANCODE_SPACE: return 0x8; default: return 0; }
+}
+GPU_EXPORT void rc_gpu_push_key(int scancode, int down) {      /* tests: the same path a real key press takes */
+    SDL_Event e; memset(&e, 0, sizeof e); e.type = down ? SDL_KEYDOWN : SDL_KEYUP; e.key.keysym.scancode = (SDL_Scancode)scancode; e.key.state = down ? SDL_PRESSED : SDL_RELEASED; SDL_PushEvent(&e);
+}
+GPU_EXPORT int rc_gpu_poll(uint32_t* out /* buttons_active_low, ltrig, rtrig, jx, jy */) {
+    int quit = 0; SDL_Event e;
+    if (!pad_dev) { if (SDL_WasInit(SDL_INIT_GAMECONTROLLER) == 0) SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS); for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { pad_dev = SDL_GameControllerOpen(i); break; } }
+    while (SDL_PollEvent(&e)) {
+        if (e.type == SDL_QUIT) quit = 1;
+        else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
+            if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) quit = 1;
+            uint32_t b = key_bit(e.key.keysym.scancode); if (e.type == SDL_KEYDOWN) key_held |= b; else key_held &= ~b;
+        }
+        else if (e.type == SDL_CONTROLLERDEVICEREMOVED) { if (pad_dev) SDL_GameControllerClose(pad_dev); pad_dev = 0; }
+        else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad_dev) pad_dev = SDL_GameControllerOpen(e.cdevice.which);
+    }
+    uint32_t held = key_held, lt = 0, rt = 0, jx = 128, jy = 128;
+    if (pad_dev) {
+#define BTN(sb, bit) if (SDL_GameControllerGetButton(pad_dev, sb)) held |= bit
+        BTN(SDL_CONTROLLER_BUTTON_A, 0x4); BTN(SDL_CONTROLLER_BUTTON_B, 0x2); BTN(SDL_CONTROLLER_BUTTON_X, 0x400); BTN(SDL_CONTROLLER_BUTTON_Y, 0x200); BTN(SDL_CONTROLLER_BUTTON_START, 0x8);
+        BTN(SDL_CONTROLLER_BUTTON_DPAD_UP, 0x10); BTN(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x20); BTN(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0x40); BTN(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0x80);
+#undef BTN
+        jx = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTX) + 32768) >> 8); jy = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTY) + 32768) >> 8);
+        lt = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7); rt = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7);
+    }
+    out[0] = 0xffffu & ~held; out[1] = lt; out[2] = rt; out[3] = jx > 255 ? 255 : jx; out[4] = jy > 255 ? 255 : jy;
+    return quit;
+}
+GPU_EXPORT void rc_gpu_present(void) {
+    if (!win) return;
+    typedef void (APIENTRY * BLIT)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+    static BLIT blit; if (!blit) blit = (BLIT)SDL_GL_GetProcAddress("glBlitFramebuffer");
+    int dw, dh; SDL_GL_GetDrawableSize(win, &dw, &dh); if (dw <= 0 || dh <= 0) return;
+    int vw = dw, vh = dw * 3 / 4; if (vh > dh) { vh = dh; vw = dh * 4 / 3; } int vx = (dw - vw) / 2, vy = (dh - vh) / 2;
+    glBindFramebuffer(0x8CA8 /* GL_READ_FRAMEBUFFER */, fbo); glBindFramebuffer(0x8CA9 /* GL_DRAW_FRAMEBUFFER */, 0);
+    glViewport(0, 0, dw, dh); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
+    blit(0, 0, W, H, vx, vy + vh, vx + vw, vy, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    SDL_GL_SwapWindow(win);
+}
+GPU_EXPORT void rc_gpu_set_title(const char* t) { if (win) SDL_SetWindowTitle(win, t); }
