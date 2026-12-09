@@ -10,11 +10,22 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 FONTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'fonts')
 
+def _render_ansi(font, ch):
+    # the port's own fallback rendering (export_dc_ui.export_dc_fallback_fonts): Roboto Mono 47 pt, baseline at row 40 of 48, 0.6 em advance squeezed to
+    # 24 x 48 and boosted 1.3x; here halved to the 12 x 24 ROM cell, then thresholded and eroded (the game thickens ROM glyphs itself)
+    wide = Image.new('L', (40, 48), 0)
+    ImageDraw.Draw(wide).text((0, 40), ch, font=font, fill=255, anchor='ls')
+    im = wide.crop((0, 0, 28, 48)).resize((12, 24), Image.Resampling.BOX).point(lambda v: min(255, int(v * 1.3)))
+    return _thin(im, 12, 24, 128)
+
 def _render(font, ch, w, h, base):
     im = Image.new('L', (w, h), 0)
     ImageDraw.Draw(im).text((w // 2, base), ch, font=font, fill=255, anchor='ms')
+    return _thin(im, w, h, 140)
+
+def _thin(im, w, h, thr):
     px = im.load()
-    rows = [[1 if px[c, r] >= 140 else 0 for c in range(w)] for r in range(h)]
+    rows = [[1 if px[c, r] >= thr else 0 for c in range(w)] for r in range(h)]
     # 2x2 erosion undoes most of the game's thickening (output = OR of a pixel with its left, upper and upper-left neighbours); a stroke the
     # erosion would remove entirely (1-2 px wide) keeps its lit pixels, so thin glyph parts survive.
     er = [[rows[r][c] and (c + 1 < w and rows[r][c + 1]) and (r + 1 < h and rows[r + 1][c]) and rows[r + 1][c + 1] if (c + 1 < w and r + 1 < h) else 0 for c in range(w)] for r in range(h)]
@@ -32,9 +43,11 @@ def _pack(rows, bytes_per_row=None):
 
 def build():
     rom = bytearray(0x100000)
-    mono = ImageFont.truetype(os.path.join(FONTS, 'RobotoMono.ttf'), 22)
+    mono = ImageFont.truetype(os.path.join(FONTS, 'RobotoMono.ttf'), 47)
+    try: mono.set_variation_by_axes([400 if a['name'] in (b'Weight', 'Weight') else a['default'] for a in mono.get_variation_axes()])
+    except (OSError, AttributeError, KeyError): pass
     for c in range(0x20, 0x7f):
-        rom[0x20 + (c - 0x20) * 36:0x20 + (c - 0x20) * 36 + 36] = _pack(_render(mono, chr(c), 12, 24, 19))
+        rom[0x20 + (c - 0x20) * 36:0x20 + (c - 0x20) * 36 + 36] = _pack(_render_ansi(mono, chr(c)))
     wide = ImageFont.truetype(os.path.join(FONTS, 'MPLUSRounded1c-Regular.ttf'), 22)
     for row in range(0x21, 0x7f):
         for col in range(0x21, 0x7f):
