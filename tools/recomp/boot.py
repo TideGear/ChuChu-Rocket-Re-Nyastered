@@ -46,6 +46,9 @@ def load_ram(L, seed_ram, preload_bin=False):
 
 def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, quiet=False, entry=0x8c008300, preload_bin=True, trace=1, trace_only=0, trace_scope=0, setup=None):
     L = setup_lib()
+    bios = os.environ.get('RC_BIOS')                      # optional: the user's own dc_boot.bin supplies the ROM font (never committed)
+    if bios and os.path.exists(bios):
+        data = open(bios, 'rb').read(); L.rc_set_bios(data, len(data))
     try: L.rc_install_crash_filter()
     except Exception as _e: print("no crash filter:", _e)
     if setup: setup(L)

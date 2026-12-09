@@ -100,20 +100,78 @@ RC_EXPORT_HW uint32_t rc_frame_reg(int i, int k) { return frames[i & 3].regs[k];
 /* ---- Maple ---- */
 static void put32(uint32_t phys, uint32_t v) { if (RC_INRAM(phys)) memcpy(rc_ram + RC_RAMOFF(phys), &v, 4); }
 static uint32_t get32(uint32_t phys) { uint32_t v = 0; if (RC_INRAM(phys)) memcpy(&v, rc_ram + RC_RAMOFF(phys), 4); return v; }
+/* ---- VMU on port A unit 1: a 128 KB image in local/recomp/vmu.bin (256 blocks of 512 bytes) ---- */
+static uint8_t vmu_img[256 * 512]; static int vmu_loaded;
+static const char* vmu_path(void) { const char* e = getenv("RC_VMU"); return e ? e : "local/recomp/vmu.bin"; }
+static void vmu_format(void) {                          /* a freshly formatted VMU: root block 255, FAT block 254, directory blocks 241-253 */
+    memset(vmu_img, 0, sizeof vmu_img);
+    uint8_t* root = vmu_img + 255 * 512; memset(root, 0x55, 16);
+    static const uint8_t bcd[8] = { 0x20, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00 }; memcpy(root + 0x30, bcd, 8);
+    static const uint16_t f[] = { 255, 0, 255, 254, 1, 253, 13, 0, 200 };           /* total, partition, root, FAT, FAT size, dir, dir size, icon, user blocks */
+    for (int k = 0; k < 9; ++k) memcpy(root + 0x46 + 2 * k, &f[k], 2);
+    uint16_t* fat = (uint16_t*)(vmu_img + 254 * 512);
+    for (int b = 0; b < 256; ++b) fat[b] = 0xfffc;
+    fat[255] = 0xfffa; fat[254] = 0xfffa; fat[241] = 0xfffa;
+    for (int b = 253; b > 241; --b) fat[b] = (uint16_t)(b - 1);
+}
+static void vmu_load(void) {
+    if (vmu_loaded) return; vmu_loaded = 1;
+    FILE* f = fopen(vmu_path(), "rb"); size_t n = 0;
+    if (f) { n = fread(vmu_img, 1, sizeof vmu_img, f); fclose(f); }
+    if (n != sizeof vmu_img) vmu_format();
+}
+static void vmu_save(void) { FILE* f = fopen(vmu_path(), "wb"); if (f) { fwrite(vmu_img, 1, sizeof vmu_img, f); fclose(f); } }
+/* Replies: cmd 8 = data transfer (function word first), cmd 7 = acknowledge. Block location word: partition (byte 0), phase (byte 1), block number (bytes 2-3, big endian). */
+static void vmu_cmd(int cmd, int src, uint32_t addr, uint32_t rx, uint32_t pl, int words) {
+    vmu_load();
+    uint32_t hd = ((uint32_t)src << 8) | (addr << 16);
+    if ((cmd == 12 || cmd == 11) && words >= 1 && get32(pl) != 0x02000000u) { put32(rx, (get32(pl) == 0x04000000u && cmd == 12 ? 7u : 0xfffffffeu) | (get32(pl) == 0x04000000u && cmd == 12 ? hd : 0)); return; }   /* LCD bitmap write: accepted, not displayed; other functions: function not supported (-2) */
+    uint32_t loc = words > 1 ? get32(pl + 4) : 0;
+    int phase = (loc >> 8) & 0xff, blk = (int)(((loc >> 16) & 0xff) << 8 | (loc >> 24));
+    if (getenv("RC_MAPLE_LOG")) { fprintf(stderr, "vmu: cmd=%d words=%d payload:", cmd, words); for (int i = 0; i < words && i < 4; ++i) fprintf(stderr, " %08x", get32(pl + 4 * i)); fprintf(stderr, "\n"); }
+    if (cmd == 10) {                                                                 /* get media info */
+        static const uint16_t mi[12] = { 255, 0, 255, 254, 1, 253, 13, 0, 200, 31, 0, 0 };
+        put32(rx, 8u | hd | (7u << 24)); put32(rx + 4, 0x02000000u);
+        for (int k = 0; k < 6; ++k) put32(rx + 8 + 4 * k, mi[2 * k] | ((uint32_t)mi[2 * k + 1] << 16));
+    } else if (cmd == 11 && blk < 256) {                                           /* block read: the whole 512-byte block in one phase */
+        put32(rx, 8u | hd | (130u << 24)); put32(rx + 4, 0x02000000u); put32(rx + 8, loc);
+        for (int k = 0; k < 128; ++k) { uint32_t w; memcpy(&w, vmu_img + blk * 512 + 4 * k, 4); put32(rx + 12 + 4 * k, w); }
+    } else if (cmd == 12 && blk < 256 && phase < 4 && words >= 34) {               /* block write: 128 bytes per phase, saved after the last */
+        for (int k = 0; k < 32; ++k) { uint32_t w = get32(pl + 8 + 4 * k); memcpy(vmu_img + blk * 512 + phase * 128 + 4 * k, &w, 4); }
+        if (phase == 3) vmu_save();
+        put32(rx, 7u | hd);
+    } else if (cmd == 13) { put32(rx, 7u | hd); }                                   /* get last error / sync: ok */
+    else put32(rx, 0xffffffffu);
+}
 static void maple_run(void) {
     uint32_t p = SBREG(0x005f6c04u) & 0x1fffffff;
+    if (getenv("RC_MAPLE_DUMP")) { static int nd; if (nd++ < 12) { fprintf(stderr, "maple list @%08x:", p); for (int i = 0; i < 28; ++i) fprintf(stderr, " %08x", get32(p + 4 * i)); fprintf(stderr, "\n"); } }
     for (int guard = 0; guard < 64; ++guard) {
-        uint32_t h = get32(p), rx = get32(p + 4) & 0x1fffffff, fr = get32(p + 8);
+        uint32_t h = get32(p);
+        if (((h >> 8) & 7) == 7) { if (h & 0x80000000u) break; p += 4; continue; }     /* pattern 7: a one-word no-op entry (the game blanks absent units this way) */
+        uint32_t rx = get32(p + 4) & 0x1fffffff, fr = get32(p + 8);
         int words = h & 0xff, port = (h >> 16) & 3, cmd = fr & 0xff, dst = (fr >> 8) & 0xff, src = (fr >> 16) & 0xff;
         (void)dst; int unit = port;   /* the main peripheral of each port answers; sub-units (memory cards) are absent */
-        { static int nlog; if (nlog < 40 && getenv("RC_MAPLE_LOG")) { fprintf(stderr, "maple: p=%08x hdr=%08x rx=%08x frame=%08x words=%d\n", p, h, rx, fr, words); ++nlog; } }
+        { static int nlog; if (nlog < 400 && getenv("RC_MAPLE_LOG")) { fprintf(stderr, "maple: p=%08x hdr=%08x rx=%08x frame=%08x words=%d\n", p, h, rx, fr, words); ++nlog; } }
         /* Reply frame header: command | recipient (the requester) << 8 | sender (device address) << 16 | payload words << 24. The device address is
            the requested one (port in bits 6-7, main peripheral 0x20). Ports 1-3 have no peripheral (0xffffffff), sub-units are absent. */
         uint32_t devaddr = (uint32_t)((port << 6) | 0x20);
-        if ((dst & 0x1f) || port != 0) { put32(rx, 0xffffffffu); }
+        uint32_t sub = dst & 0x1f;                                                 /* addressed sub-unit: 0 main, bit 0 = unit 1 (the VMU) */
+        if (port == 0 && sub == 1 && !(cmd == 1 || cmd == 2)) vmu_cmd(cmd, src, (uint32_t)((port << 6) | 1), rx, p + 12, words);
+        else if (port == 0 && sub == 1) {                                        /* VMU device info: storage + LCD + clock */
+            uint32_t out[29] = { 0 };
+            out[0] = 5u | ((uint32_t)src << 8) | ((uint32_t)((port << 6) | 1) << 16) | (28u << 24);
+            out[1] = 0x0e000000u; out[2] = 0x403f7e7eu; out[3] = 0x00100500u; out[4] = 0x00410f00u;   /* function data in descending function-bit order (clock, LCD, storage): the game's decoder 8c1097ac reads the storage word as 1 partition, 512-byte blocks, 1 read phase, 4 write phases */
+            uint8_t* b8 = (uint8_t*)out;
+            b8[20] = 0xff; b8[21] = 0;
+            memset(b8 + 22, ' ', 30); memcpy(b8 + 22, "Visual Memory", 13);
+            memset(b8 + 52, ' ', 60); memcpy(b8 + 52, "Produced By or Under License From SEGA ENTERPRISES,LTD.", 55);
+            b8[112] = 0x7c; b8[113] = 0x00; b8[114] = 0x82; b8[115] = 0x00;
+            for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
+        } else if ((sub & ~1u) || port != 0) { put32(rx, 0xffffffffu); }
         else if (cmd == 1 || cmd == 2) {                                           /* device info request -> device status (5), 28 payload words */
             uint32_t out[29] = { 0 };
-            out[0] = 5u | ((uint32_t)src << 8) | (devaddr << 16) | (28u << 24);
+            out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | 1u) << 16) | (28u << 24);
             out[1] = 0x01000000u;                                                  /* function types: controller */
             out[2] = 0xfe060f00u;                                                  /* controller function data: C B A Start, D-pad, Y X, trigger and stick axes */
             out[3] = 0; out[4] = 0;
@@ -124,7 +182,7 @@ static void maple_run(void) {
             b8[112] = 0xae; b8[113] = 0x01; b8[114] = 0xf4; b8[115] = 0x01;        /* standby 430, max 500 (0.1 mA units) */
             for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
         } else if (cmd == 9) {                                                     /* get condition -> data transfer (8): function, buttons, triggers, stick */
-            put32(rx, 8u | ((uint32_t)src << 8) | (devaddr << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
+            put32(rx, 8u | ((uint32_t)src << 8) | ((devaddr | 1u) << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
             put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 16) & 0xff) << 16) | (((pad_ax[0] >> 24) & 0xff) << 24));      /* buttons (active low), right trigger, left trigger */
             put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);                                 /* stick X, stick Y, second stick centred */
         } else put32(rx, 0xffffffffu);                                             /* unsupported command: unknown-command response */
@@ -155,6 +213,9 @@ static uint32_t tmu_cnt(uint32_t a) {
     return (uint32_t)(cor - (el % n));
 }
 
+/* The user's own 2 MB BIOS image (optional): only the ROM font at 0x00100000 is read from it. Without it ROM reads return 0 and fallback text is used. */
+static uint8_t rc_bios_rom[0x200000]; static int rc_bios_on;
+RC_EXPORT_HW void rc_set_bios(const uint8_t* d, size_t n) { if (n > sizeof rc_bios_rom) n = sizeof rc_bios_rom; memcpy(rc_bios_rom, d, n); rc_bios_on = 1; }
 uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
     (void)c; ensure_mem(); seen_note(a, 0);
     if ((a >> 29) == 7) {                                                       /* P4: store queues, cache arrays, on-chip registers */
@@ -166,6 +227,7 @@ uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
     }
     uint32_t p = a & 0x1fffffffu;
     if (p >= 0x0c000000u && p < 0x10000000u) return rd_bytes(rc_ram + (p & 0xffffff), size);
+    if (p < 0x00200000u && rc_bios_on) return rd_bytes(rc_bios_rom + p, size);
     if (p >= 0x04000000u && p < 0x06000000u) return rd_bytes(rc_vram + (p & 0x7fffff), size);
     if (p >= 0x00800000u && p < 0x00a00000u) return rd_bytes(rc_aram + (p - 0x00800000u), size);
     if (p >= 0x00700000u && p < 0x00710000u) return rd_bytes(aica + (p - 0x00700000u), size);

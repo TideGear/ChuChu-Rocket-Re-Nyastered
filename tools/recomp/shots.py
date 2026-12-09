@@ -35,7 +35,7 @@ def main(a):
         Image.fromarray(img).save(os.path.join(out, 's%04d.png' % f))
         print('shot host frame %d: TA frame %d, %d units, mean %.1f' % (f, i, ln // 32, img.mean()), flush=True)
     r = boot.run(total, quiet=True, on_frame=on_frame, setup=lambda L: (setattr(L.rc_vram_ptr, 'restype', ctypes.c_void_p), setattr(L.rc_pvr_word, 'restype', ctypes.c_uint32), setattr(L.rc_pvr_word, 'argtypes', [ctypes.c_uint32]), setattr(L.rc_frame_count, 'restype', ctypes.c_int), setattr(L.rc_set_pad, 'argtypes', [ctypes.c_int] + [ctypes.c_uint32] * 5)))
-    print('stopped:', r['what'], 'frames', r['frames'])
+    print('stopped:', r['what'], 'frames', r['frames']); print({k: (v if k != 'ram' else '...') for k, v in r.items() if k not in ('what', 'frames')})
 
 
 if __name__ == '__main__':

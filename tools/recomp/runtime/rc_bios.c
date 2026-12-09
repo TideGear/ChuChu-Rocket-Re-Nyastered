@@ -52,6 +52,7 @@ static void gd_toc(uint32_t area, uint32_t dest) {
 
 static void gd_exec(struct Req* q) {
     cmd_counts[q->cmd & 63]++;
+    if (getenv("RC_GD_LOG")) fprintf(stderr, "gd: cmd=%u p0=%u p1=%u p2=%08x\n", q->cmd, q->p[0], q->p[1], q->p[2]);
     if (gd_n < 64) { gd_ring[gd_n][0] = q->cmd; gd_ring[gd_n][1] = q->p[0]; gd_ring[gd_n][2] = q->p[1]; gd_ring[gd_n++][3] = q->p[2]; }
     switch (q->cmd) {
     case 16: case 17: q->state = read_sectors(q->p[0], q->p[1], q->p[2]) ? -1 : 2; q->xfer = q->p[1] * SECTOR; break;   /* PIO/DMA read: LBA(FAD), count, dest */

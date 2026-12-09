@@ -110,8 +110,18 @@ def parse(stream):
         if t == 7 and cur is not None:
             col = cur['col']; tex = cur['tex']
             f = struct.unpack_from('<8f', stream, o)
-            if cur['type'] == 5:
-                size = 32; v = dict(sprite=struct.unpack_from('<8I', stream, o), eos=True)
+            if cur['type'] == 5:                       # sprite: one 64-byte vertex = A, B, C and D corners, 16-bit packed UVs for A, B, C
+                size = 64
+                if o + 64 <= n:
+                    g = struct.unpack_from('<16f', stream, o); wd = struct.unpack_from('<16I', stream, o)
+                    def uv(pk): return (struct.unpack('<f', struct.pack('<I', pk & 0xffff0000))[0], struct.unpack('<f', struct.pack('<I', (pk << 16) & 0xffffffff))[0])
+                    (au, av), (bu, bv), (cu, cv) = uv(wd[13]), uv(wd[14]), uv(wd[15])
+                    bc = cur['sprite'][0]; base = ((bc >> 16 & 255) / 255, (bc >> 8 & 255) / 255, (bc & 255) / 255, (bc >> 24 & 255) / 255)
+                    az, bz, cz = g[3], g[6], g[9]
+                    quad = [dict(x=g[1], y=g[2], z=az, u=au, v=av, base=base, off=None), dict(x=g[4], y=g[5], z=bz, u=bu, v=bv, base=base, off=None),
+                            dict(x=g[10], y=g[11], z=az + cz - bz, u=au + cu - bu, v=av + cv - bv, base=base, off=None), dict(x=g[7], y=g[8], z=cz, u=cu, v=cv, base=base, off=None)]
+                    cur['strips'] = [quad]                 # strip order A, B, D, C covers the whole quad with two triangles
+                o += size; continue
             else:
                 size = 64 if (col == 1 and tex) else 32
                 x, y, z = f[1], f[2], f[3]
@@ -143,7 +153,7 @@ def render(stream, vram, pal, pal_mode, bg=(0, 0, 0)):
         zs = [v['z'] for s in p['strips'] for v in s]
         return min(zs) if zs else 0.0
     for lt in (0, 4, 2):
-        sel = [p for p in polys if p['list'] == lt and p['type'] == 4]
+        sel = [p for p in polys if p['list'] == lt and p['type'] in (4, 5)]
         if lt == 2: sel.sort(key=zkey)
         for p in sel:
             tsp = p['tsp']; isp = p['isp']

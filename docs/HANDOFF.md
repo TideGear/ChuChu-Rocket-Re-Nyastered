@@ -8,7 +8,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 
 ## Recomp/oracle loop (main work)
 
-1. The go/no-go is written (GO, `docs/recomp.md`). Next recomp work, in order: VMU/storage on Maple (the VMU screen waits for it), idle-loop skip (8 fps now), then the GPU renderer, Flycast frame comparison and Mode Select. S1-S3 are done; S4 draws via the CPU reference `ta_render.py`. Run: `<py> tools/recomp/shots.py 1300 local/recomp/shots --every 100 --press START@720-760`. Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
+1. The go/no-go is written (GO, `docs/recomp.md`). The translated game reaches Mode Select (VMU done; needs `RC_BIOS=<dc_boot.bin>` for the ROM-font message boxes). Next, in order: idle-loop skip (8 fps now), Flycast frame comparison of title, VMU screen and Mode Select, the GPU renderer, then a first play-through. S1-S3 are done; S4 draws via the CPU reference `ta_render.py`. Run: `<py> tools/recomp/shots.py 1300 local/recomp/shots --every 100 --press START@720-760,DOWN@900-930,A@1000-1030` (one comma list). Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
 2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
 3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
 4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
