@@ -320,8 +320,8 @@ GPU_EXPORT int rc_gpu_render(const uint8_t* ta, size_t n, const uint8_t* vram, c
    rc_gpu_present blits the last rendered frame to the window (4:3 letterbox) and swaps. rc_gpu_poll pumps SDL events and returns the pad state in the
    recomp's rc_set_pad layout (buttons active low as shots.py: C 1, B 2, A 4, Start 8, Up 0x10, Down 0x20, Left 0x40, Right 0x80, Y 0x200, X 0x400),
    trigger and stick bytes; the return value is 1 when the user asked to quit. Keyboard: arrows = D-pad, Z = A, X = B, A = X, S = Y, Enter/Space =
-   Start, Esc = quit. First game controller (SDL_GameController): face buttons, D-pad, Start, sticks, triggers. */
-static SDL_GameController* pad_dev; static uint32_t key_held;
+   Start, Q = L trigger, E or W = R trigger (Puzzle: R = Start/Dash, L = Cancel), Esc = quit. First game controller (SDL_GameController): face buttons, D-pad, Start, sticks, triggers. */
+static SDL_GameController* pad_dev; static uint32_t key_held, key_tap, trig_held, trig_tap;   /* *_tap: pressed since the last poll, so a tap shorter than a frame is not lost */
 static uint32_t key_bit(SDL_Scancode sc) {
     switch (sc) {
     case SDL_SCANCODE_UP: return 0x10; case SDL_SCANCODE_DOWN: return 0x20; case SDL_SCANCODE_LEFT: return 0x40; case SDL_SCANCODE_RIGHT: return 0x80;
@@ -338,19 +338,21 @@ GPU_EXPORT int rc_gpu_poll(uint32_t* out /* buttons_active_low, ltrig, rtrig, jx
         if (e.type == SDL_QUIT) quit = 1;
         else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
             if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) quit = 1;
-            uint32_t b = key_bit(e.key.keysym.scancode); if (e.type == SDL_KEYDOWN) key_held |= b; else key_held &= ~b;
+            SDL_Scancode sc = e.key.keysym.scancode; uint32_t b = key_bit(sc), tb = sc == SDL_SCANCODE_Q ? 1 : (sc == SDL_SCANCODE_E || sc == SDL_SCANCODE_W) ? 2 : 0;
+            if (e.type == SDL_KEYDOWN) { key_held |= b; key_tap |= b; trig_held |= tb; trig_tap |= tb; } else { key_held &= ~b; trig_held &= ~tb; }
         }
         else if (e.type == SDL_CONTROLLERDEVICEREMOVED) { if (pad_dev) SDL_GameControllerClose(pad_dev); pad_dev = 0; }
         else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad_dev) pad_dev = SDL_GameControllerOpen(e.cdevice.which);
     }
-    uint32_t held = key_held, lt = 0, rt = 0, jx = 128, jy = 128;
+    uint32_t held = key_held | key_tap, lt = ((trig_held | trig_tap) & 1) ? 255 : 0, rt = ((trig_held | trig_tap) & 2) ? 255 : 0, jx = 128, jy = 128;
+    key_tap = 0; trig_tap = 0;
     if (pad_dev) {
 #define BTN(sb, bit) if (SDL_GameControllerGetButton(pad_dev, sb)) held |= bit
         BTN(SDL_CONTROLLER_BUTTON_A, 0x4); BTN(SDL_CONTROLLER_BUTTON_B, 0x2); BTN(SDL_CONTROLLER_BUTTON_X, 0x400); BTN(SDL_CONTROLLER_BUTTON_Y, 0x200); BTN(SDL_CONTROLLER_BUTTON_START, 0x8);
         BTN(SDL_CONTROLLER_BUTTON_DPAD_UP, 0x10); BTN(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0x20); BTN(SDL_CONTROLLER_BUTTON_DPAD_LEFT, 0x40); BTN(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0x80);
 #undef BTN
         jx = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTX) + 32768) >> 8); jy = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTY) + 32768) >> 8);
-        lt = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7); rt = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7);
+        { uint32_t l = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7), r = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7); if (l > lt) lt = l; if (r > rt) rt = r; }
     }
     out[0] = 0xffffu & ~held; out[1] = lt; out[2] = rt; out[3] = jx > 255 ? 255 : jx; out[4] = jy > 255 ? 255 : jy;
     return quit;

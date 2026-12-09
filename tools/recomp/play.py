@@ -4,7 +4,8 @@ game controller and paces to 60 Hz.
 
 usage: play.py [--window] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--bios dc_boot.bin] [--shot out.png]
   default (no --window): headless; the window is created hidden, nothing is shown and no input is read, so tests never take the screen; scripted --press only.
-  --window: visible window, 60 Hz pacing (unless --fast); keys: arrows D-pad, Z = A, X = B, A = X, S = Y, Enter/Space = Start, Esc quits.
+  --window: visible window, 60 Hz pacing (unless --fast); keys: arrows D-pad, Z = A, X = B, A = X, S = Y, Enter/Space = Start, Q = L trigger, E or W = R trigger, Esc quits.
+  In Puzzle the R trigger starts the mice (Start pauses); L cancels.
   --pace: the 60 Hz pacing without a window (tests).   --vmu: memory card image (128 KB, formatted on first use); default local/recomp/vmu.bin.   --bios: optional BIOS for the original ROM font.
 Needs the local build: `rcbackend.py build` and `rcbackend.py gpu`, plus the disc image and flash from mkdisc.py / mkflash.py (docs/recomp.md)."""
 import ctypes, os, sys, time
