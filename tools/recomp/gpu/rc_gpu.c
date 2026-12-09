@@ -170,6 +170,10 @@ static uint16_t vram16(uint32_t o) { uint16_t v; memcpy(&v, g_vram + (o & 0x7fff
 static uint32_t* decode_texture(uint32_t tcw, uint32_t tsp, int* pw, int* ph) {
     int ws = 8 << ((tsp >> 3) & 7), hs = 8 << (tsp & 7);
     int vq = (tcw >> 30) & 1, fmt = (tcw >> 27) & 7, stride = (tcw >> 26) & 1; uint32_t base = (tcw & 0x1fffff) << 3;
+    if (((tcw >> 31) & 1) && !vq && ws == hs) {       /* mip-mapped twiddled texture: the smaller levels come first (ta_render.MIP_TEXELS) */
+        static const struct { int size; uint32_t texels; } mt[8] = { { 8, 0x18 }, { 16, 0x58 }, { 32, 0x158 }, { 64, 0x558 }, { 128, 0x1558 }, { 256, 0x5558 }, { 512, 0x15558 }, { 1024, 0x55558 } };
+        for (int k = 0; k < 8; ++k) if (mt[k].size == ws) base += fmt == 5 ? mt[k].texels / 2 : fmt == 6 ? mt[k].texels : mt[k].texels * 2;
+    }
     uint32_t* out = (uint32_t*)malloc((size_t)ws * hs * 4); *pw = ws; *ph = hs;
     if (vq) {
         int bw = ws / 2, bh = hs / 2;

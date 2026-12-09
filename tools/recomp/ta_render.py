@@ -37,6 +37,10 @@ def decode_pixels(raw, fmt):
     raise ValueError('pixel format %d' % fmt)
 
 
+# bytes of smaller levels before the full level of a square mip-mapped 16-bit texture (8x8 .. 1024x1024) / 2 = texels: 0x30, 0xb0, 0x2b0, 0xab0, 0x2ab0, 0xaab0, 0x2aab0, 0xaaab0 bytes
+MIP_TEXELS = {8: 0x18, 16: 0x58, 32: 0x158, 64: 0x558, 128: 0x1558, 256: 0x5558, 512: 0x15558, 1024: 0x55558}
+
+
 class Textures:
     def __init__(self, vram, pal, pal_mode):
         self.vram = vram; self.pal = pal; self.pal_mode = pal_mode; self.cache = {}
@@ -53,6 +57,8 @@ class Textures:
         ws = 8 << ((tsp >> 3) & 7); hs = 8 << (tsp & 7)
         mip = (tcw >> 31) & 1; vq = (tcw >> 30) & 1; fmt = (tcw >> 27) & 7; stride = (tcw >> 26) & 1
         base = (tcw & 0x1fffff) << 3
+        if mip and not vq and ws == hs and ws in MIP_TEXELS:       # a mip-mapped twiddled texture stores its smaller levels first; the full level starts after them
+            base += int(MIP_TEXELS[ws] * {5: 0.5, 6: 1}.get(fmt, 2))              # 4-bit, 8-bit palette and 16-bit texels
         v = self.vram
         if vq:
             cb = np.frombuffer(v, '<u2', 1024 * 4, base).reshape(1024, 4)       # 1024-entry codebook of 2x2 texels
