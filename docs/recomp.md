@@ -34,7 +34,7 @@ Steps and exit criteria:
 
 Go if S4 is reached by 2026-12-15, or the remaining gap is clearly bounded (named, with an estimate). No-go signals: indirect control flow that cannot be closed statically, BIOS/GD-ROM HLE growing past a few days, or a TA renderer that would cost more than the port's remaining Dreamcast work.
 
-### Go/no-go entry (2026-12-09): GO, with a bounded gap list
+### Go/no-go entry (2026-12-09): GO, with a bounded gap list (confirmed by the user 2026-12-09)
 
 Evidence: the whole binary translates (4,467 functions, 434k instructions, 3 s) and compiles in one DLL; the game cold-boots from the disc's IP.BIN, runs its task server, submits TA lists (6,506 units and 258 list ends per list type after 300 frames) and, with Start pressed on the Maple pad, moves from the logos and title to the "Please select a VMU" screen. The CPU reference renderer draws the SEGA logo, the Sonic Team logo, the title and the VMU screen from the translated game's own TA lists (twiddled textures, depth-sorted translucent list). No no-go signal fired: every indirect flow met so far closed (function-pointer table, setjmp/longjmp as fibers), the BIOS/GD-ROM HLE took about one day, and the renderer is a few hundred lines on top of `ta_render.py`.
 

@@ -8,12 +8,12 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 
 ## Recomp/oracle loop (main work)
 
-1. The go/no-go is written (GO, `docs/recomp.md`). The translated game reaches Mode Select (VMU done; needs `RC_BIOS=<dc_boot.bin>` for the ROM-font message boxes). Next, in order: idle-loop skip (8 fps now), Flycast frame comparison of title, VMU screen and Mode Select, the GPU renderer, then a first play-through. S1-S3 are done; S4 draws via the CPU reference `ta_render.py`. Run: `<py> tools/recomp/shots.py 1300 local/recomp/shots --every 100 --press START@720-760,DOWN@900-930,A@1000-1030` (one comma list). Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
+1. GO confirmed by the user 2026-12-09; milestone "Recomp playable" in goal.md. The translated game reaches Mode Select (VMU done; needs `RC_BIOS=<dc_boot.bin>` for the ROM-font message boxes). Next, in order: idle-loop skip (8 fps now), Flycast frame comparison of title, VMU screen and Mode Select, the GPU renderer, then a first play-through. S1-S3 are done; S4 draws via the CPU reference `ta_render.py`. Run: `<py> tools/recomp/shots.py 1300 local/recomp/shots --every 100 --press START@720-760,DOWN@900-930,A@1000-1030` (one comma list). Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
 2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
 3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
 4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
 
-## Checklist loop (VISIBLE rows only, cheaper model)
+## Checklist loop (FROZEN 2026-12-09: only fixes that block playability; Dreamcast parity moves to the recomp)
 
 1. `tools/audit_totals.py --next --visible` names the row; stop when it prints `NO VISIBLE ROW`.
 2. Read the row's evidence and decompile addresses; fix the defect; measure with `tools/parity.py` on `local/cache-bios/assets` for BIOS references; view the sheet; confirm `puzzle01_run_2450` full error did not rise above 0.5.
