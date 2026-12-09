@@ -20,12 +20,20 @@ SX = {1: 'S8', 2: 'S16', 4: ''}
 def h(a): return '0x%08xu' % (a & 0xffffffff)
 
 
+SETJMP = 0x8c07508c   # guest setjmp (saves the full context into the buffer in r4); its pair at 0x8c075018 is the longjmp
+
 VOLATILE = {int(w, 16) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'volatile.txt')) for w in l.split('#')[0].split()}
 
 class Gen:
     def __init__(self, d, fn):
         self.d = d; self.fn = fn; self.insns = d.fn_insns[fn]
         self.labels = {fn}; self.out = []
+        self.sj_sites = 0                       # setjmp call sites (indirect jsr in a function that loads the setjmp address): each gets a host jmp_buf
+        self.uses_sj = any(self.loads_word(pc, SETJMP) for pc in self.insns)
+
+    def loads_word(self, pc, value):
+        o = S.decode(self.d.h(pc)); dd = S.pc_data(pc, o) if o else None
+        return bool(dd and dd[1] == 4 and o.mnem == 'mov.l' and self.d.inside(dd[0]) and self.d.w(dd[0]) == value)
 
     def target(self, t, pc, tail_ok=True):
         """C for a transfer to t: goto inside this function, else a tail call."""
@@ -229,7 +237,9 @@ class Gen:
             lines.append(('L', pc))
             lines.append(('C', '/* %08x %s */' % (pc, S.text(pc, o))))
             lines.extend(('C', x) for x in self.branch(pc, o) if x)
+        body_has_sj = self.sj_sites
         out = ['void f_%08x(RcCtx* c) {' % fn, '    const uint32_t ret = rc_expect; (void)ret;']
+        if body_has_sj: out.append('    jmp_buf rc_jb[%d];' % body_has_sj)
         if fn != min(self.insns): self.labels.add(fn); out.append('    goto L_%08x;' % fn)   # entry is not the lowest address
         for kind, x in lines:
             if kind == 'L':
@@ -261,6 +271,10 @@ class Gen:
             return [self.slot(pc), self.target(S.branch_target(pc, o), pc)]
         if m in ('bsr', 'jsr', 'bsrf'):
             if m == 'bsr': pre = ''; call = 'rc_call_addr(c, %s);' % h(S.branch_target(pc, o))
+            elif m == 'jsr' and self.uses_sj:
+                k = self.sj_sites; self.sj_sites += 1
+                pre = 'const uint32_t tgt = R(%d);' % o.m
+                call = ('if (tgt == %s) { if (setjmp(rc_jb[%d]) == 0) { rc_sj_note(c, &rc_jb[%d]); rc_dispatch(c, tgt); } } else rc_dispatch(c, tgt);' % (h(SETJMP), k, k))
             elif m == 'jsr': pre = 'const uint32_t tgt = R(%d);' % o.m; call = 'rc_dispatch(c, tgt);'
             else: pre = 'const uint32_t tgt = %s + R(%d);' % (h(pc + 4), o.n); call = 'rc_dispatch(c, tgt);'
             return ['{ %s' % pre, '  ' + self.slot(pc), '  c->pr = %s; %s }' % (h(pc + 4), call), self.next(pc + 4, pc)]

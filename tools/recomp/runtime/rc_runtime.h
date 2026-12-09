@@ -4,6 +4,7 @@
 #ifndef RC_RUNTIME_H
 #define RC_RUNTIME_H
 #include <stdint.h>
+#include <setjmp.h>
 #include <string.h>
 #include <math.h>
 
@@ -42,6 +43,7 @@ void rc_set_sr(RcCtx* c, uint32_t v);               /* ldc to SR: swaps r0-r7 wi
 void rc_set_fpscr(RcCtx* c, uint32_t v);            /* lds to FPSCR: host flush-to-zero (DN) and rounding mode (RM) follow */
 void rc_rte(RcCtx* c);                              /* rte after its delay slot: SR = SSR (bank swap) */
 void rc_hw_reset(void);
+void rc_sj_note(RcCtx* c, jmp_buf* jb);               /* a guest setjmp is about to run at a call site that owns the host jump buffer jb */
 void rc_hw_event(RcCtx* c);                         /* advance devices to rc_ticks, raise interrupts, deliver one if allowed */
 void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect);   /* call a translated function (hook, relocated-code and BIOS checks included) */
 extern int rc_hw_on;

@@ -19,7 +19,7 @@ static uint8_t aica[0x10000];         /* AICA registers, 0x00700000 */
 static uint32_t sq[2][8];             /* store queue buffers */
 typedef struct { uint32_t a, v; uint32_t n; } Slot;
 static Slot oc[2048];                 /* SH-4 on-chip registers and anything not modelled: value + access count */
-static Slot seen[4096];               /* address survey for X4 */
+static Slot seen[32768];               /* address survey for X4 */
 
 uint64_t rc_frames;
 int (*rc_frame_cb)(int frame);
@@ -44,14 +44,15 @@ uint32_t rc_ta_units, rc_ta_ends[8];
 #define ISTERR SBREG(0x005f6908u)
 
 static void seen_note(uint32_t a, int wr) {
-    uint32_t h = (a * 2654435761u >> 20) & 4095;
-    for (int i = 0; i < 4096; ++i) {
-        Slot* s = &seen[(h + i) & 4095];
+    uint32_t p_ = a & 0x1fffffffu; if ((p_ >= 0x04000000u && p_ < 0x06000000u) || (p_ >= 0x11000000u && p_ < 0x12000000u) || (p_ >= 0x00800000u && p_ < 0x00a00000u)) return;   /* texture, VRAM and sound RAM bulk traffic is not hardware-register access */
+    uint32_t h = (a * 2654435761u >> 16) & 32767;
+    for (int i = 0; i < 32768; ++i) {
+        Slot* s = &seen[(h + i) & 32767];
         if (!s->a) { s->a = a; s->n = 1; s->v = wr ? 2 : 1; return; }
         if (s->a == a) { ++s->n; s->v |= wr ? 2 : 1; return; }
     }
 }
-RC_EXPORT_HW int rc_seen_get(int i, uint32_t* out) { int k = 0; for (int j = 0; j < 4096; ++j) if (seen[j].a) { if (k++ == i) { out[0] = seen[j].a; out[1] = seen[j].n; out[2] = seen[j].v; return 1; } } return 0; }
+RC_EXPORT_HW int rc_seen_get(int i, uint32_t* out) { int k = 0; for (int j = 0; j < 32768; ++j) if (seen[j].a) { if (k++ == i) { out[0] = seen[j].a; out[1] = seen[j].n; out[2] = seen[j].v; return 1; } } return 0; }
 
 static Slot* oc_slot(uint32_t a) {
     uint32_t h = (a * 2654435761u >> 21) & 2047;
@@ -105,21 +106,32 @@ static void maple_run(void) {
         uint32_t h = get32(p), rx = get32(p + 4) & 0x1fffffff, fr = get32(p + 8);
         int words = h & 0xff, port = (h >> 16) & 3, cmd = fr & 0xff, dst = (fr >> 8) & 0xff, src = (fr >> 16) & 0xff;
         (void)dst; int unit = port;   /* the main peripheral of each port answers; sub-units (memory cards) are absent */
-        if (dst & 0x1f) { put32(rx, 0xffffffffu); }                               /* no sub-device */
-        else if (unit == 0 && (cmd == 1 || cmd == 2)) {                           /* device info: standard controller */
-            uint32_t out[28] = { 0 }; out[0] = 0x05 | ((0x20 | 0) << 8) | ((src & 0xff) << 16) | (28u << 24); out[0] = 5u | (src << 8) | (0x20u << 16) | (28u << 24);
-            out[1] = 0x01000000u; out[2] = 0xfe060f00u; out[3] = 0; out[4] = 0;                       /* function: controller, buttons/sticks/triggers */
-            out[5] = 0xff | (0 << 8); const char* nm = "Dreamcast Controller          "; memcpy((uint8_t*)&out[6] - 2 + 2, nm, 30);
-            for (int i = 0; i < 28; ++i) put32(rx + 4 * i, out[i]);
-        } else if (unit == 0 && cmd == 9) {                                        /* get condition */
-            put32(rx, 8u | (src << 8) | (0x20u << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
-            put32(rx + 8, pad_btn[0] | (pad_ax[0] << 16)); put32(rx + 12, pad_ax[0] >> 16 | 0x80808000u * 0);
-            put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 24) & 0xff) << 16) | (((pad_ax[0] >> 16) & 0xff) << 24));
-            put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);
-        } else put32(rx, 0xffffffffu);                                             /* no device on this port */
+        { static int nlog; if (nlog < 40 && getenv("RC_MAPLE_LOG")) { fprintf(stderr, "maple: p=%08x hdr=%08x rx=%08x frame=%08x words=%d\n", p, h, rx, fr, words); ++nlog; } }
+        /* Reply frame header: command | recipient (the requester) << 8 | sender (device address) << 16 | payload words << 24. The device address is
+           the requested one (port in bits 6-7, main peripheral 0x20). Ports 1-3 have no peripheral (0xffffffff), sub-units are absent. */
+        uint32_t devaddr = (uint32_t)((port << 6) | 0x20);
+        if ((dst & 0x1f) || port != 0) { put32(rx, 0xffffffffu); }
+        else if (cmd == 1 || cmd == 2) {                                           /* device info request -> device status (5), 28 payload words */
+            uint32_t out[29] = { 0 };
+            out[0] = 5u | ((uint32_t)src << 8) | (devaddr << 16) | (28u << 24);
+            out[1] = 0x01000000u;                                                  /* function types: controller */
+            out[2] = 0xfe060f00u;                                                  /* controller function data: C B A Start, D-pad, Y X, trigger and stick axes */
+            out[3] = 0; out[4] = 0;
+            uint8_t* b8 = (uint8_t*)out;
+            b8[20] = 0xff; b8[21] = 0;                                             /* all regions, connection direction */
+            memset(b8 + 22, ' ', 30); memcpy(b8 + 22, "Dreamcast Controller", 20);
+            memset(b8 + 52, ' ', 60); memcpy(b8 + 52, "Produced By or Under License From SEGA ENTERPRISES,LTD.", 55);
+            b8[112] = 0xae; b8[113] = 0x01; b8[114] = 0xf4; b8[115] = 0x01;        /* standby 430, max 500 (0.1 mA units) */
+            for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
+        } else if (cmd == 9) {                                                     /* get condition -> data transfer (8): function, buttons, triggers, stick */
+            put32(rx, 8u | ((uint32_t)src << 8) | (devaddr << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
+            put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 16) & 0xff) << 16) | (((pad_ax[0] >> 24) & 0xff) << 24));      /* buttons (active low), right trigger, left trigger */
+            put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);                                 /* stick X, stick Y, second stick centred */
+        } else put32(rx, 0xffffffffu);                                             /* unsupported command: unknown-command response */
         if (h & 0x80000000u) break;
-        p += 8 + 4 * words;
+        p += 12 + 4 * words;                                                       /* descriptor: header, receive address, then the command frame (header + data words) */
     }
+    SBREG(0x005f6c18u) = 0;                                                         /* SB_MDST: transfer finished (the game polls it) */
     schedule(rc_ticks + DMA_TICKS, EV_BIT, 1u << 12);
 }
 RC_EXPORT_HW void rc_set_pad(int port, uint32_t buttons, uint32_t ltrig, uint32_t rtrig, uint32_t jx, uint32_t jy) {

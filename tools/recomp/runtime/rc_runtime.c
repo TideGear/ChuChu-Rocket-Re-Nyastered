@@ -4,6 +4,7 @@
    Machine mode (rc_boot): the device model in rc_hw.c and the BIOS HLE in rc_bios.c are active. */
 #include <setjmp.h>
 #include <stdlib.h>
+#include <setjmp.h>
 #include <stdio.h>
 #if defined(__SSE__)
 #include <xmmintrin.h>
@@ -84,8 +85,69 @@ void rc_sleep(RcCtx* c, uint32_t pc) {
     RC_TICK(c, pc);
 }
 
+/* ---- guest setjmp/longjmp (the cooperative scheduler at 0x8c15b8xx-0x8c15bbxx and the Maple/library threads) ----
+   The guest saves its whole context in a RAM buffer (setjmp 0x8c07508c) and a longjmp (0x8c075018) restores it and `rts`es to the saved PR.
+   Each setjmp call site in the translated code owns a host jump buffer (__builtin_setjmp), so returning to a context that is still on the
+   current host stack is a host longjmp. A context that lives on another guest stack is a different host fiber (Win32 fibers); a buffer that was
+   never setjmp'ed is a new thread: its saved PR is the entry function, run on a fresh fiber. */
+#ifdef _WIN32
+#include <windows.h>
+#endif
+#define RC_LONGJMP 0x8c075018u
+typedef struct { uint32_t buf, ret; jmp_buf* jb; void* fiber; int depth; } SjEnt;
+static SjEnt sj[64]; static int nsj;
+static void* cur_fiber; static uint32_t lj_buf; static SjEnt* resume_ent; static int new_thread_busy;
+static RcCtx* fiber_ctx; static uint32_t fiber_pc;
+static void ensure_fibers(void) {
+#ifdef _WIN32
+    if (!cur_fiber) cur_fiber = IsThreadAFiber() ? GetCurrentFiber() : ConvertThreadToFiber(0);
+#endif
+}
+void rc_sj_note(RcCtx* c, jmp_buf* jb) {
+    if (getenv("RC_SJ_LOG")) fprintf(stderr, "setjmp buf=%08x pr=%08x\n", c->r[4], c->pr);
+    ensure_fibers();
+    SjEnt* e = 0;
+    for (int i = 0; i < nsj; ++i) if (sj[i].buf == c->r[4] && sj[i].ret == c->pr) e = &sj[i];
+    if (!e) { if (nsj >= 64) { rc_bad(c, c->pr, "too many setjmp contexts", nsj); return; } e = &sj[nsj++]; }
+    e->buf = c->r[4]; e->ret = c->pr; e->jb = jb; e->fiber = cur_fiber; e->depth = depth;
+}
+#ifdef _WIN32
+static VOID CALLBACK thread_start(PVOID p) {
+    (void)p; depth = 1; rc_enter(fiber_ctx, fiber_pc, RC_SENTINEL);
+    rc_bad(fiber_ctx, fiber_pc, "guest thread function returned", 0);
+    for (;;) SwitchToFiber(cur_fiber);
+}
+#endif
+static void resume_here(void) {      /* we were switched back to: continue at the setjmp point recorded in resume_ent */
+    SjEnt* e = resume_ent; resume_ent = 0; if (getenv("RC_SJ_LOG")) fprintf(stderr, " resume buf=%08x fiber=%p cur=%p\n", e->buf, e->fiber, cur_fiber); depth = e->depth;
+    if (getenv("RC_SJ_LOG")) fprintf(stderr, " jb %p %p %p sp %p\n", 0,0,0, __builtin_frame_address(0));
+    longjmp(*e->jb, 1);
+}
+static void rc_longjmp(RcCtx* c, uint32_t buf) {
+    if (getenv("RC_SJ_LOG")) fprintf(stderr, "longjmp buf=%08x pr=%08x nsj=%d\n", buf, c->pr, nsj);
+    ensure_fibers();
+    SjEnt* e = 0;
+    for (int i = 0; i < nsj; ++i) if (sj[i].buf == buf && sj[i].ret == c->pr) e = &sj[i];
+    if (getenv("RC_SJ_LOG")) fprintf(stderr, " target %p cur %p\n", e?e->fiber:0, cur_fiber);
+    if (e && e->fiber == cur_fiber) { depth = e->depth; longjmp(*e->jb, 1); }
+#ifdef _WIN32
+    void* me = cur_fiber;
+    if (e) { resume_ent = e; cur_fiber = e->fiber; SwitchToFiber(e->fiber); cur_fiber = me; if (resume_ent) resume_here(); return; }
+    /* a context that was never setjmp'ed: a new thread starting at the saved PR on its own host stack */
+    fiber_ctx = c; fiber_pc = c->pr;
+    void* f = CreateFiber(16 << 20, thread_start, 0);
+    if (!f) { rc_bad(c, c->pr, "cannot create a fiber for a guest thread", GetLastError()); return; }
+    cur_fiber = f; SwitchToFiber(f); cur_fiber = me;
+    if (resume_ent) resume_here();
+    return;
+#else
+    rc_bad(c, c->pr, "guest thread switch needs fibers", buf);
+#endif
+}
+
 void rc_check_return(RcCtx* c, uint32_t pc, uint32_t expected) {
     if (canon(c->pr) == canon(expected)) return;
+    if (lj_buf) { uint32_t b = lj_buf; lj_buf = 0; rc_longjmp(c, b); return; }
     /* An rts to somewhere other than the caller is a jump through PR (continuation style: PR was loaded with the next stage before
        entering this function). In machine mode continue there; in harness mode it is a finding. */
     if (rc_hw_on && canon(c->pr) != RC_SENTINEL) { rc_enter(c, c->pr, expected); return; }
@@ -127,6 +189,7 @@ void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     for (int i = 0; i < hook_count; ++i)
         if (hook_addr[i] == a) { if (hook_cb) hook_cb(a); return; }   /* like sh4.py: the hook runs, then pc = pr */
     if (a == RC_SENTINEL) return;
+    if (a == RC_LONGJMP) lj_buf = c->r[4];
     if (rc_hw_on && a < 0x8c010000u && rc_bios_call(c, a)) return;
     RcFn f = lookup(a);
     if (!f && rc_hw_on) f = reloc_lookup(a);
@@ -196,3 +259,14 @@ RC_EXPORT int rc_boot(uint32_t entry, uint32_t sp) {
     rc_call_addr(&ctx, entry);
     return 0;
 }
+
+#ifdef _WIN32
+static LONG WINAPI crash_filter(EXCEPTION_POINTERS* ep) {
+    fprintf(stderr, "CRASH code %08lx at %p (dll rip) addr %p; last guest labels:", ep->ExceptionRecord->ExceptionCode, ep->ExceptionRecord->ExceptionAddress,
+            ep->ExceptionRecord->NumberParameters > 1 ? (void*)ep->ExceptionRecord->ExceptionInformation[1] : 0);
+    for (int i = 0; i < 8; ++i) fprintf(stderr, " %08x", rc_tick_pc[(rc_ticks - 8 + i) & 63]);
+    fprintf(stderr, "\n"); fflush(stderr);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+RC_EXPORT void rc_install_crash_filter(void) { SetUnhandledExceptionFilter(crash_filter); }
+#endif

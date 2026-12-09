@@ -46,6 +46,8 @@ def load_ram(L, seed_ram, preload_bin=False):
 
 def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, quiet=False, entry=0x8c008300, preload_bin=True, trace=1, trace_only=0, trace_scope=0, setup=None):
     L = setup_lib()
+    try: L.rc_install_crash_filter()
+    except Exception as _e: print("no crash filter:", _e)
     if setup: setup(L)
     mv = load_ram(L, seed_ram, preload_bin)
     n = L.rc_disc_load(os.path.join(ROOT, 'local/recomp/disc.iso').encode())
