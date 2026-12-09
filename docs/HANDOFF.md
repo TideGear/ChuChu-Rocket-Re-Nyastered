@@ -8,7 +8,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 
 ## Recomp/oracle loop (main work)
 
-1. Take the first unfinished step in `docs/recomp.md`: S3 (runtime) now, then S4 (display). S1 and S2 are done; the BIOS call list is done. S3 boots the game to main and runs 400 frames, but draws nothing yet (0 TA units). Next: `<py> tools/recomp/boot.py --frames 200` stops in a GD DMA wait (`0x8c1084d2`, `0x8c0ed600`); find why it never ends (decompile first), then Maple pad, TA list, setjmp/longjmp, X4/X5 vs Flycast. Setup for boot: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
+1. The go/no-go is written (GO, `docs/recomp.md`). Next recomp work, in order: VMU/storage on Maple (the VMU screen waits for it), idle-loop skip (8 fps now), then the GPU renderer, Flycast frame comparison and Mode Select. S1-S3 are done; S4 draws via the CPU reference `ta_render.py`. Run: `<py> tools/recomp/shots.py 1300 local/recomp/shots --every 100 --press START@720-760`. Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
 2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
 3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
 4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
@@ -23,7 +23,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 ## State (2026-12-08)
 
 - `main` = `origin/main`, full suite 31/31. Puzzle checklist: 19 of 59 closed; VISIBLE rows T8c0145ee (cursor), P04 (pause buttons), P16 (frame pacing), T8c01c26e (parked dome scale table writer).
-- Recomp: `tools/recomp/` has `discover.py` (4,467 functions incl. IP.BIN), `boot.py`/`mkdisc.py`/`mkflash.py`, `runtime/rc_hw.c`+`rc_bios.c` (hardware and BIOS HLE), `seeds.txt`/`volatile.txt`, `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF, 0 RCERR (S2 closed). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths.
+- Recomp: `tools/recomp/` has `discover.py` (4,467 functions incl. IP.BIN), `boot.py`/`mkdisc.py`/`mkflash.py`, `runtime/rc_hw.c`+`rc_bios.c` (hardware and BIOS HLE), `seeds.txt`/`volatile.txt`, `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF, 0 RCERR (S2 closed). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths. Since 2026-12-09: ch2 DMA, Maple pad, setjmp/longjmp on fibers, `shots.py`, `ta_render.py`; the game reaches the VMU select screen.
 - Decision: fallback fonts stay and the BIOS is not mandatory; revisit at the 12-15 go/no-go with the S3 BIOS call list.
 - Caches: `local/cache-bios/assets` (v18 + BIOS font) for BIOS references; `local/cache/assets` (no BIOS) for tests. NumPy is in the bundled Python.
 
