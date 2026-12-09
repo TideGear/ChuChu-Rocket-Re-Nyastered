@@ -19,7 +19,7 @@ def s16(v): return v - 65536 if v & 0x8000 else v
 class SH4:
     def __init__(self):
         self.ram = bytearray(RAM_SIZE); self.r = [0] * 16; self.pc = 0; self.pr = 0; self.gbr = 0; self.mach = 0; self.macl = 0; self.sr = 0x700000F0
-        self.fpul = 0; self.fpscr = 0; self.fr = [0] * 16; self.xf = [0] * 16; self.hooks = {}; self.icount = 0; self.trace = None
+        self.fpul = 0; self.fpscr = 0; self.vbr = 0; self.fr = [0] * 16; self.xf = [0] * 16; self.hooks = {}; self.icount = 0; self.trace = None
     # ---- memory ----
     def _off(self, a):
         a &= 0x1fffffff
@@ -41,6 +41,10 @@ class SH4:
         if not (self.fpscr & 0x200000): self.fr[n] = v & 0xffffffff
         else: self.xf[n] = v & 0xffffffff
     def fget(self, n): return f32(u2f(self.FR(n)))
+    def dget(self, n):   # DRn: FR[n] holds the high word, FR[n+1] the low word
+        return struct.unpack('<d', struct.pack('<II', self.FR(n | 1), self.FR(n & ~1)))[0]
+    def dset(self, n, v):
+        lo, hi = struct.unpack('<II', struct.pack('<d', float(v))); self.setFR(n & ~1, hi); self.setFR(n | 1, lo)
     def fset(self, n, v): self.setFR(n, f2u(f32(v)))
     # ---- execution ----
     def call(self, addr, *args, max_insn=50_000_000):
@@ -182,6 +186,7 @@ class SH4:
         elif lo == 0x2A: self.pr = r[n]
         elif lo == 0x5A: self.fpul = r[n]
         elif lo == 0x6A: self.fpscr = r[n]
+        elif lo == 0x2E: self.vbr = r[n]
         elif lo == 0x22: r[n] = (r[n] - 4) & 0xffffffff; self.wr32(r[n], self.pr)
         elif lo == 0x02: r[n] = (r[n] - 4) & 0xffffffff; self.wr32(r[n], self.mach)
         elif lo == 0x12: r[n] = (r[n] - 4) & 0xffffffff; self.wr32(r[n], self.macl)
@@ -231,6 +236,7 @@ class SH4:
         if lo == 0x2A: r[n] = self.pr; return
         if lo == 0x5A: r[n] = self.fpul; return
         if lo == 0x6A: r[n] = self.fpscr; return
+        if lo == 0x22: r[n] = self.vbr; return
         if lo == 0x03: self.pr = pc + 4; self.delay(pc + 4 + r[n]); return
         if lo == 0x23: self.delay(pc + 4 + r[n]); return
         if lo in (0x83, 0x93, 0xA3, 0xB3, 0x48, 0x58): return
@@ -271,7 +277,7 @@ class SH4:
         elif sub == 0xF: self.wr8(self.gbr + r[0], self.rd8(self.gbr + r[0]) | d)
         else: self.bad(op, pc)
     def opf(self, op, pc, n, m):
-        lo = op & 15; sz = bool(self.fpscr & 0x100); r = self.r
+        lo = op & 15; sz = bool(self.fpscr & 0x100000); pr = bool(self.fpscr & 0x80000); r = self.r
         if lo == 0xC:
             if sz: self.setFR(n & ~1, self.FR(m & ~1)); self.setFR(n | 1, self.FR(m | 1))
             else: self.setFR(n, self.FR(m))
@@ -302,6 +308,46 @@ class SH4:
             if sz: self.wr32(a, self.FR(m & ~1)); self.wr32(a + 4, self.FR(m | 1))
             else: self.wr32(a, self.FR(m))
             return
+        if lo == 0xD and ((op >> 4) & 15) == 0xF:
+            if op == 0xF3FD: self.fpscr ^= 0x100000; return          # fschg
+            if op == 0xFBFD: self.fpscr ^= 0x200000; return          # frchg
+            if (op & 0x01FF) == 0x00FD:                              # fsca FPUL,DRn: sine/cosine of a 16-bit angle
+                import math
+                ang = (self.fpul & 0xffff) * (2 * math.pi / 65536.0); k = n & ~1
+                self.fset(k, f32(math.sin(ang))); self.fset(k | 1, f32(math.cos(ang))); return
+            if (op & 0x03FF) == 0x01FD:                              # ftrv XMTRX,FVn (XF column-major)
+                k = n & 12; v = [float(self.fget(k + j)) for j in range(4)]
+                xf = [f32(u2f(self.xf[i] if not (self.fpscr & 0x200000) else self.fr[i])) for i in range(16)]
+                for i in range(4): self.fset(k + i, f32(sum(float(xf[i + 4 * j]) * v[j] for j in range(4))))
+                return
+            self.bad(op, pc)
+        if lo == 0xD and ((op >> 4) & 15) == 0xE:                    # fipr FVm,FVn: FR[n+3] = dot product
+            vn = n & 12; vm = (n & 3) << 2
+            self.fset(vn + 3, f32(sum(float(self.fget(vn + i)) * float(self.fget(vm + i)) for i in range(4)))); return
+        if pr:
+            sub = (op >> 4) & 15
+            with np.errstate(all='ignore'):
+                if lo in (0, 1, 2, 3, 4, 5):
+                    a, b = self.dget(n), self.dget(m)
+                    if lo == 0: self.dset(n, a + b)
+                    elif lo == 1: self.dset(n, a - b)
+                    elif lo == 2: self.dset(n, a * b)
+                    elif lo == 3: self.dset(n, a / b if b else (float('inf') if a > 0 else float('-inf') if a < 0 else float('nan')))
+                    elif lo == 4: self.setT(a == b)
+                    else: self.setT(a > b)
+                    return
+                if lo == 0xD:
+                    if sub == 0xA: self.dset(n, float(u2f(self.fpul))); return                 # fcnvsd FPUL,DRn
+                    if sub == 0xB: self.fpul = f2u(f32(self.dget(n))); return                   # fcnvds DRn,FPUL
+                    if sub == 2: self.dset(n, float(s32(self.fpul))); return                    # float FPUL,DRn
+                    if sub == 3:                                                                 # ftrc DRn,FPUL
+                        v = self.dget(n)
+                        self.fpul = 0x80000000 if v != v else 0x7fffffff if v >= 2147483648.0 else 0x80000000 if v <= -2147483648.0 else int(v) & 0xffffffff
+                        return
+                    if sub == 4: self.setFR(n & ~1, self.FR(n & ~1) ^ 0x80000000); return       # fneg DRn
+                    if sub == 5: self.setFR(n & ~1, self.FR(n & ~1) & 0x7fffffff); return       # fabs DRn
+                    if sub == 6: self.dset(n, self.dget(n) ** 0.5 if self.dget(n) >= 0 else float('nan')); return
+            self.bad(op, pc)
         a, b = self.fget(n), self.fget(m)
         with np.errstate(all='ignore'):
             if lo == 0: self.fset(n, a + b)
