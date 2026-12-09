@@ -363,7 +363,7 @@ GPU_EXPORT void rc_gpu_present(void) {
     int vw = dw, vh = dw * 3 / 4; if (vh > dh) { vh = dh; vw = dh * 4 / 3; } int vx = (dw - vw) / 2, vy = (dh - vh) / 2;
     glBindFramebuffer(0x8CA8 /* GL_READ_FRAMEBUFFER */, fbo); glBindFramebuffer(0x8CA9 /* GL_DRAW_FRAMEBUFFER */, 0);
     glViewport(0, 0, dw, dh); glClearColor(0, 0, 0, 1); glClear(GL_COLOR_BUFFER_BIT);
-    blit(0, 0, W, H, vx, vy + vh, vx + vw, vy, GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    blit(0, 0, W, H, vx, vy, vx + vw, vy + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);   /* the target is already bottom-up in GL window space */
     SDL_GL_SwapWindow(win);
 }
 GPU_EXPORT void rc_gpu_set_title(const char* t) { if (win) SDL_SetWindowTitle(win, t); }
