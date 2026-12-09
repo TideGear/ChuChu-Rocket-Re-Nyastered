@@ -210,7 +210,18 @@ void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size) {
     if (p >= 0x0c000000u && p < 0x10000000u) { wr_bytes(rc_ram + (p & 0xffffff), v, size); return; }
     if (p >= 0x04000000u && p < 0x06000000u) { wr_bytes(rc_vram + (p & 0x7fffff), v, size); return; }
     if (p >= 0x00800000u && p < 0x00a00000u) { wr_bytes(rc_aram + (p - 0x00800000u), v, size); return; }
-    if (p >= 0x00700000u && p < 0x00710000u) { wr_bytes(aica + (p - 0x00700000u), v, size); return; }
+    if (p >= 0x00700000u && p < 0x00710000u) {
+        uint32_t old; memcpy(&old, aica + 0x2c00, 4);
+        wr_bytes(aica + (p - 0x00700000u), v, size);
+        if (p == 0x00702c00u) {                                                 /* AICA ARM reset: bit 0 set holds the ARM7 in reset */
+            uint32_t now; memcpy(&now, aica + 0x2c00, 4);
+            uint32_t mb = 0;
+            if (now & 1) mb = 0xffu;                                            /* held in reset: not started (driver entry sets *0xf8 = 0xff) */
+            else if (old & 1) mb = 0x43455845u;                                 /* released: driver init ends with *0xf8 = 'EXEC' (MANATEE.DRV FUN_00000100) */
+            if (mb) memcpy(rc_aram + 0xf8, &mb, 4);
+        }
+        return;
+    }
     if (p >= 0x005f6000u && p < 0x005f8000u) { sb_write(p, v, size); return; }
     if (p >= 0x005f8000u && p < 0x005fa000u) { pvr_write(p, v, size); return; }
     if (p >= 0x10000000u && p < 0x10800000u) { uint8_t t[4]; memcpy(t, &v, 4); ta_write(t, size == 4 ? 4 : 0); return; }   /* TA polygon FIFO */
