@@ -25,7 +25,8 @@ uint64_t rc_frames;
 int (*rc_frame_cb)(int frame);
 static uint64_t next_vbl_in, next_vbl_out;
 static struct { uint64_t when; int kind; uint32_t arg; } ev[32]; static int nev;
-enum { EV_RENDER_DONE = 1, EV_BIT, EV_MAPLE_DONE };
+enum { EV_RENDER_DONE = 1, EV_BIT, EV_MAPLE_DONE, EV_ARM_EXEC };
+#define ARM_BOOT_TICKS 300000ull      /* the ARM7 driver's init takes a while; the game polls and takes G2 DMA-end interrupts meanwhile */
 static uint32_t pad_btn[4] = { 0xffff, 0xffff, 0xffff, 0xffff }, pad_ax[4] = { 0x80808000u, 0x80808000u, 0x80808000u, 0x80808000u };   /* buttons active low; ltrig rtrig joyx joyy */
 int rc_irq_unbalanced; uint32_t rc_irq_first_bad;
 static int irq_depth;
@@ -173,6 +174,7 @@ uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
 }
 
 static void wr_bytes(uint8_t* b, uint32_t v, int size) { memcpy(b, &v, size); }
+static int aica_reset_bit(void) { uint32_t v; memcpy(&v, aica + 0x2c00, 4); return (int)(v & 1); }
 static void sb_write(uint32_t p, uint32_t v, int size) {
     uint32_t* r = &SBREG(p);
     if (p == 0x005f6900u) { ISTNRM &= ~v; return; }
@@ -181,6 +183,12 @@ static void sb_write(uint32_t p, uint32_t v, int size) {
     (void)r;
     if ((p >= 0x005f6910u && p < 0x005f6940u) || p == 0x005f6900u) irq_soon();
     if (p == 0x005f6c18u && (v & 1) && SBREG(0x005f6c14u)) maple_run();         /* Maple DMA start */
+    if (p == 0x005f6808u && (v & 1)) {                                               /* SB_C2DST: ch2 DMA, SH-4 DMAC SAR2 -> SB_C2DSTAT (TA FIFO or texture memory) */
+        uint32_t src = oc_slot(0xffa00020u)->v & 0x1fffffffu, dst = SBREG(0x005f6800u) & 0x1fffffffu, len = SBREG(0x005f6804u) & 0x00ffffffu;
+        for (uint32_t i = 0; i + 4 <= len; i += 4) { uint32_t w = RC_INRAM(src + i) ? get32(src + i) : 0; if (dst >= 0x10000000u && dst < 0x10800000u) { uint8_t t[4]; memcpy(t, &w, 4); ta_write(t, 4); } else if (dst >= 0x11000000u && dst < 0x12000000u) memcpy(rc_vram + ((dst + i) & 0x7ffffc), &w, 4); else if (RC_INRAM(dst + i)) memcpy(rc_ram + RC_RAMOFF(dst + i), &w, 4); }
+        SBREG(0x005f6808u) = 0; SBREG(0x005f680cu) = 0;
+        schedule(rc_ticks + DMA_TICKS, EV_BIT, 1u << 19);                           /* ISTNRM bit 19: PVR (ch2) DMA end */
+    }
     if (p == 0x005f7818u && (v & 1) && SBREG(0x005f7814u)) {                      /* G2 AICA DMA start */
         uint32_t aaddr = SBREG(0x005f7800u) & 0x001ffffcu, saddr = SBREG(0x005f7804u) & 0x1fffffffu, len = SBREG(0x005f7808u) & 0x7fffffffu;
         if (SBREG(0x005f780cu) & 1) { for (uint32_t i = 0; i < len; ++i) if (RC_INRAM(saddr + i)) rc_ram[RC_RAMOFF(saddr + i)] = rc_aram[(aaddr + i) & 0x1fffff]; }
@@ -217,7 +225,7 @@ void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size) {
             uint32_t now; memcpy(&now, aica + 0x2c00, 4);
             uint32_t mb = 0;
             if (now & 1) mb = 0xffu;                                            /* held in reset: not started (driver entry sets *0xf8 = 0xff) */
-            else if (old & 1) mb = 0x43455845u;                                 /* released: driver init ends with *0xf8 = 'EXEC' (MANATEE.DRV FUN_00000100) */
+            else if (old & 1) schedule(rc_ticks + ARM_BOOT_TICKS, EV_ARM_EXEC, 0);   /* released: driver init ends with *0xf8 = 'EXEC' (MANATEE.DRV FUN_00000100) */
             if (mb) memcpy(rc_aram + 0xf8, &mb, 4);
         }
         return;
@@ -280,6 +288,7 @@ void rc_hw_event(RcCtx* c) {
         int k = ev[i].kind; uint32_t a = ev[i].arg; ev[i] = ev[--nev];
         if (k == EV_RENDER_DONE) raise_nrm(7u);                                                 /* end of render: video, ISP, TSP */
         else if (k == EV_BIT) raise_nrm(a);
+        else if (k == EV_ARM_EXEC) { uint32_t e = 0x43455845u; if (!(aica_reset_bit())) memcpy(rc_aram + 0xf8, &e, 4); }
     }
     int lvl = rc_hw_irq_level();
     if (lvl && !(c->sr & 0x10000000u) && lvl > (int)((c->sr >> 4) & 15)) deliver(c, pc, lvl);

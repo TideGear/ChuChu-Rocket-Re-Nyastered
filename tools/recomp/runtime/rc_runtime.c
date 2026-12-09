@@ -32,6 +32,11 @@ static struct { uint32_t pc, value; char what[96]; } err;
 static uint64_t ncalls;
 static int trace_on;
 static uint32_t trace_log[4096][6]; static int trace_n;
+static uint32_t trace_only, trace_scope; static int scope_depth;
+RC_EXPORT void rc_set_trace_scope(uint32_t a) { trace_scope = a; scope_depth = 0; }
+   /* when set, only calls to this function are recorded (any depth) */
+RC_EXPORT void rc_set_trace_only(uint32_t a) { trace_only = a; }
+static void trace_rec(uint32_t a, uint32_t pr, int d, uint32_t x, uint32_t y, uint32_t z) { uint32_t* t = trace_log[trace_n & 4095]; t[0] = a; t[1] = pr; t[2] = (uint32_t)d; t[3] = x; t[4] = y; t[5] = z; ++trace_n; }
 
 static uint32_t canon(uint32_t a) { return (a & 0x1fffffffu) | 0x80000000u; }
 
@@ -128,8 +133,16 @@ void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     if (!f) rc_bad(c, 0, "no translated function at address", a);
     if (++depth > RC_MAX_DEPTH) rc_bad(c, a, "call depth limit", depth);
     ++ncalls; rc_expect = expect;
-    if (trace_on && a != 0x8c1088a0u && a != 0x8c108896u) { trace_log[trace_n & 4095][0] = a; trace_log[trace_n & 4095][1] = c->pr; trace_log[trace_n & 4095][2] = depth; trace_log[trace_n & 4095][3] = c->r[4]; trace_log[trace_n & 4095][4] = c->r[5]; trace_log[trace_n & 4095][5] = c->r[6]; ++trace_n; }
+    int logged = trace_only ? a == trace_only : trace_on && a != 0x8c1088a0u && a != 0x8c108896u && (trace_on == 1 || depth <= trace_on);
+    int scope = 0;
+    if (trace_scope) {                                  /* record everything (calls and returns) inside the first call of trace_scope */
+        if (!scope_depth && a == trace_scope) { scope_depth = depth; scope = 1; }
+        logged = scope_depth != 0 && depth <= scope_depth + 2;
+    }   /* trace_on > 1: only calls up to that depth, with returns */
+    if (logged) trace_rec(a, c->pr, depth, c->r[4], c->r[5], c->r[6]);
     f(c);
+    if (logged && (trace_on > 1 || trace_only || trace_scope)) trace_rec(a | 1u, c->pr, depth, c->r[0], c->r[4], c->r[5]);   /* odd address = return; r0 */
+    if (scope) { scope_depth = 0; trace_scope = 0; }
     --depth;
 }
 void rc_call_addr(RcCtx* c, uint32_t addr) { rc_enter(c, addr, c->pr); }

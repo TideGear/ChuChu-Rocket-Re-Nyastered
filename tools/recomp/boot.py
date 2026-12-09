@@ -15,6 +15,8 @@ FRAME_CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int)
 
 def setup_lib():
     L = lib()
+    L.rc_set_trace_only.argtypes = [ctypes.c_uint32]
+    L.rc_set_trace_scope.argtypes = [ctypes.c_uint32]
     L.rc_boot.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
     L.rc_disc_load.argtypes = [ctypes.c_char_p]
     L.rc_frame_no.restype = ctypes.c_uint64
@@ -42,7 +44,7 @@ def load_ram(L, seed_ram, preload_bin=False):
     return mv
 
 
-def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, quiet=False, entry=0x8c008300, preload_bin=True):
+def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, quiet=False, entry=0x8c008300, preload_bin=True, trace=1, trace_only=0, trace_scope=0):
     L = setup_lib()
     mv = load_ram(L, seed_ram, preload_bin)
     n = L.rc_disc_load(os.path.join(ROOT, 'local/recomp/disc.iso').encode())
@@ -57,7 +59,7 @@ def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, q
         return 1 if f >= frames else 0
     fcb = FRAME_CB(cb); L.rc_set_frame_cb(fcb)
     if ticks: L.rc_set_tick_limit(ticks)
-    L.rc_set_trace(1)
+    L.rc_set_trace(max(trace, 1)); L.rc_set_trace_only(trace_only); L.rc_set_trace_scope(trace_scope)
     rc = L.rc_boot(entry, 0x8d000000)
     ctx = L.rc_ctx().contents
     res = {'rc': rc, 'what': L.rc_err_what().decode(), 'pc': L.rc_err_pc(), 'value': L.rc_err_value(), 'frames': L.rc_frame_no(), 'ticks': L.rc_tick_count(),
@@ -68,11 +70,11 @@ def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, q
 if __name__ == '__main__':
     a = sys.argv[1:]
     get = lambda k, d: a[a.index(k) + 1] if k in a else d
-    r = run(int(get('--frames', '5')), int(get('--ticks', '0')) or None, get('--seed-ram', 'local/arr2/a00221.ram'), entry=int(get('--entry', '0x8c008300'), 16), preload_bin='--no-preload' not in a)
+    r = run(int(get('--frames', '5')), int(get('--ticks', '0')) or None, get('--seed-ram', 'local/arr2/a00221.ram'), entry=int(get('--entry', '0x8c008300'), 16), preload_bin='--no-preload' not in a, trace=int(get('--trace-depth', '1')), trace_only=int(get('--trace-only', '0'), 16), trace_scope=int(get('--trace-scope', '0'), 16))
     print('stopped: %s at pc=%#x value=%#x after %d frames, %d ticks; unbalanced irqs %d' % (r['what'], r['pc'], r['value'], r['frames'], r['ticks'], r['irq_unbalanced']))
     print('last labels:', ' '.join('%08x' % x for x in r['last']))
-    out = (ctypes.c_uint32 * 4)(); i = 0; L = r["L"]
-    while L.rc_trace_get(i, out): print('  call %08x pr=%08x depth=%d r4=%08x' % tuple(out)); i += 1
+    out = (ctypes.c_uint32 * 6)(); i = 0; L = r["L"]
+    while L.rc_trace_get(i, out): print(('  ret  %08x pr=%08x depth=%d r0=%08x' % (out[0] & ~1, out[1], out[2], out[3])) if out[0] & 1 else ('  call %08x pr=%08x depth=%d r4=%08x r5=%08x r6=%08x' % tuple(out))); i += 1
     if '--survey' in a:
         sv = []; o = (ctypes.c_uint32 * 3)(); i = 0
         while r['L'].rc_seen_get(i, o): sv.append((o[0], o[1], o[2])); i += 1
