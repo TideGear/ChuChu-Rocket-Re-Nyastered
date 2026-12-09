@@ -130,7 +130,7 @@ def parse(stream):
                     if cur['uv16']:
                         pk = struct.unpack_from('<I', stream, o + 16)[0]
                         v['u'] = struct.unpack('<f', struct.pack('<I', pk & 0xffff0000))[0]; v['v'] = struct.unpack('<f', struct.pack('<I', (pk << 16) & 0xffffffff))[0]
-                        ci = o + 20
+                        ci = o + 24                       # 16-bit UV vertices keep a reserved word at +20 (leftover FPU data), base at +24, offset at +28
                     else: v['u'], v['v'] = f[4], f[5]; ci = o + 24
                 else: ci = o + 24
                 if col == 0: pc = struct.unpack_from('<I', stream, ci)[0]; v['base'] = ((pc >> 16 & 255) / 255, (pc >> 8 & 255) / 255, (pc & 255) / 255, (pc >> 24 & 255) / 255)
