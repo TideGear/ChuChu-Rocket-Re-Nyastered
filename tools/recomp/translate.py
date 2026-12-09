@@ -22,6 +22,7 @@ def h(a): return '0x%08xu' % (a & 0xffffffff)
 
 SETJMP = 0x8c07508c   # guest setjmp (saves the full context into the buffer in r4); its pair at 0x8c075018 is the longjmp
 
+IDLE = {int(l.split('#')[0].split()[0], 16) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'idle.txt')) if l.split('#')[0].split()}
 VOLATILE = {int(w, 16) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'volatile.txt')) for w in l.split('#')[0].split()}
 
 class Gen:
@@ -243,7 +244,7 @@ class Gen:
         if fn != min(self.insns): self.labels.add(fn); out.append('    goto L_%08x;' % fn)   # entry is not the lowest address
         for kind, x in lines:
             if kind == 'L':
-                if x in self.labels: out.append('L_%08x: RC_TICK(c, %s);' % (x, h(x)))
+                if x in self.labels: out.append('L_%08x: RC_TICK(c, %s);%s' % (x, h(x), (' RC_IDLE(c, %s);' % h(x)) if x in IDLE else ''))
             else: out.append('    ' + x)
         out.append('    rc_bad(c, %s, "fell off the end of the function", 0);' % h(fn))
         out.append('}')

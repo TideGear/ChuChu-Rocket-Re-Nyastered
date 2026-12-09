@@ -68,6 +68,28 @@ void rc_set_sr(RcCtx* c, uint32_t v) {
 }
 void rc_rte(RcCtx* c) { rc_set_sr(c, c->ssr); }
 
+uint64_t rc_wr_count, rc_mmio_rds, rc_idle_skipped;
+RC_EXPORT uint64_t rc_idle_skipped_ticks(void) { return rc_idle_skipped; }
+/* Idle-loop skip. At a registered loop head (idle.txt) a visit that finds the whole context, the store count and the MMIO read count equal to the
+   previous visit proves the loop is waiting for an event (RAM only changes by stores or by events). Time then jumps by a whole number of loop
+   periods to just before the next event, so the event lands at the same loop position as in a run without the skip. RC_NO_IDLE=1 turns it off. */
+static struct { uint32_t pc; RcCtx ctx; uint64_t wr, rd, tick; int quiet; int used; } idle_site[8];
+void rc_idle_check(RcCtx* c, uint32_t pc) {
+    static int off = -1; if (off < 0) off = getenv("RC_NO_IDLE") != 0;
+    if (off || !rc_hw_on) return;
+    int k = 0; while (k < 8 && idle_site[k].used && idle_site[k].pc != pc) ++k;
+    if (k == 8) return;
+    if (!idle_site[k].used) { idle_site[k].used = 1; idle_site[k].pc = pc; }
+    uint64_t period = rc_ticks - idle_site[k].tick;
+    int same = idle_site[k].tick && !memcmp(c, &idle_site[k].ctx, sizeof *c) && idle_site[k].wr == rc_wr_count && idle_site[k].rd == rc_mmio_rds;
+    if (same) ++idle_site[k].quiet; else idle_site[k].quiet = 0;
+    idle_site[k].ctx = *c; idle_site[k].wr = rc_wr_count; idle_site[k].rd = rc_mmio_rds; idle_site[k].tick = rc_ticks;
+    if (idle_site[k].quiet >= 2 && period > 0) {
+        uint64_t limit = rc_next_event < rc_tick_limit ? rc_next_event : rc_tick_limit;
+        if (limit > rc_ticks + period + 1) { uint64_t n = (limit - 1 - rc_ticks) / period; rc_ticks += n * period; rc_idle_skipped += n * period; idle_site[k].tick = rc_ticks; }
+    }
+}
+
 void rc_event(RcCtx* c, uint32_t pc) {
     if (rc_ticks >= rc_tick_limit) rc_bad(c, pc, "tick limit", 0);
     if (rc_hw_on) rc_hw_event(c);

@@ -219,7 +219,7 @@ static uint32_t tmu_cnt(uint32_t a) {
 static uint8_t rc_bios_rom[0x200000]; static int rc_bios_on;
 RC_EXPORT_HW void rc_set_bios(const uint8_t* d, size_t n) { if (n > sizeof rc_bios_rom) n = sizeof rc_bios_rom; memcpy(rc_bios_rom, d, n); rc_bios_on = 1; }
 uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
-    (void)c; ensure_mem(); seen_note(a, 0);
+    ++rc_mmio_rds; (void)c; ensure_mem(); seen_note(a, 0);
     if ((a >> 29) == 7) {                                                       /* P4: store queues, cache arrays, on-chip registers */
         if (a >= 0xe0000000u && a < 0xe4000000u) return sq[(a >> 5) & 1][(a >> 2) & 7];
         if (a >= 0xf0000000u && a < 0xf8000000u) return 0;

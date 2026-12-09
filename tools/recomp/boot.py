@@ -65,7 +65,7 @@ def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, q
         return 1 if f >= frames else 0
     fcb = FRAME_CB(cb); L.rc_set_frame_cb(fcb)
     if ticks: L.rc_set_tick_limit(ticks)
-    L.rc_set_trace(max(trace, 1)); L.rc_set_trace_only(trace_only); L.rc_set_trace_scope(trace_scope)
+    L.rc_set_trace(trace); L.rc_set_trace_only(trace_only); L.rc_set_trace_scope(trace_scope)
     rc = L.rc_boot(entry, 0x8d000000)
     ctx = L.rc_ctx().contents
     res = {'rc': rc, 'what': L.rc_err_what().decode(), 'pc': L.rc_err_pc(), 'value': L.rc_err_value(), 'frames': L.rc_frame_no(), 'ticks': L.rc_tick_count(),

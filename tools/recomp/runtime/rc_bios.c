@@ -29,13 +29,16 @@ static uint32_t r32(uint32_t a) { return rc_mmio_rd(0, a, 4); }
 
 static uint32_t gd_ring[64][4]; static int gd_n;   /* every GD request: cmd, p0, p1, p2 */
 RC_EXPORT int rc_gd_ring_get(int i, uint32_t* o) { if (i >= gd_n || i >= 64) return 0; memcpy(o, gd_ring[i], 16); return 1; }
+static uint32_t rd_le32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static int read_sectors(uint32_t fad, uint32_t count, uint32_t dest) {
     if (!disc || fad < DATA_FAD) return -1;
     uint8_t buf[SECTOR];
     for (uint32_t i = 0; i < count; ++i) {
         uint32_t s = fad - DATA_FAD + i; if (s >= disc_sectors) return -1;
         fseek(disc, (long)s * SECTOR, SEEK_SET); if (fread(buf, 1, SECTOR, disc) != SECTOR) return -1;
-        for (int k = 0; k < SECTOR; ++k) rc_mmio_wr(0, dest + i * SECTOR + k, buf[k], 1);
+        uint32_t d = dest + i * SECTOR;
+        if (RC_INRAM(d) && RC_INRAM(d + SECTOR - 1)) memcpy(rc_ram + RC_RAMOFF(d), buf, SECTOR);                  /* main RAM: one copy per sector */
+        else for (int k = 0; k < SECTOR; k += 4) rc_mmio_wr(0, d + k, rd_le32(buf + k), 4);                      /* VRAM / other: a word at a time */
     }
     return 0;
 }

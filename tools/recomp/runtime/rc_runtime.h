@@ -52,13 +52,16 @@ void rc_pref_sq(RcCtx* c, uint32_t a);
 int rc_bios_call(RcCtx* c, uint32_t vector);        /* HLE of the BIOS vectors; returns 1 when handled */
 
 #define RC_RAMOFF(a) (((a) & 0x1fffffffu) - 0x0c000000u)
+extern uint64_t rc_wr_count, rc_mmio_rds;                /* stores and MMIO reads so far: the idle-loop detector compares them between visits */
+void rc_idle_check(RcCtx* c, uint32_t pc);
+#define RC_IDLE(c, pc) rc_idle_check((c), (pc))
 #define RC_INRAM(a) (RC_RAMOFF(a) < 0x01000000u)
 static inline uint32_t rd8(RcCtx* c, uint32_t a) { return RC_INRAM(a) ? rc_ram[RC_RAMOFF(a)] : rc_mmio_rd(c, a, 1); }
 static inline uint32_t rd16(RcCtx* c, uint32_t a) { if (RC_INRAM(a)) { uint16_t v; memcpy(&v, rc_ram + RC_RAMOFF(a), 2); return v; } return rc_mmio_rd(c, a, 2); }
 static inline uint32_t rd32(RcCtx* c, uint32_t a) { if (RC_INRAM(a)) { uint32_t v; memcpy(&v, rc_ram + RC_RAMOFF(a), 4); return v; } return rc_mmio_rd(c, a, 4); }
-static inline void wr8(RcCtx* c, uint32_t a, uint32_t v) { if (RC_INRAM(a)) rc_ram[RC_RAMOFF(a)] = (uint8_t)v; else rc_mmio_wr(c, a, v & 0xff, 1); }
-static inline void wr16(RcCtx* c, uint32_t a, uint32_t v) { if (RC_INRAM(a)) { uint16_t x = (uint16_t)v; memcpy(rc_ram + RC_RAMOFF(a), &x, 2); } else rc_mmio_wr(c, a, v & 0xffff, 2); }
-static inline void wr32(RcCtx* c, uint32_t a, uint32_t v) { if (RC_INRAM(a)) memcpy(rc_ram + RC_RAMOFF(a), &v, 4); else rc_mmio_wr(c, a, v, 4); }
+static inline void wr8(RcCtx* c, uint32_t a, uint32_t v) { ++rc_wr_count; if (RC_INRAM(a)) rc_ram[RC_RAMOFF(a)] = (uint8_t)v; else rc_mmio_wr(c, a, v & 0xff, 1); }
+static inline void wr16(RcCtx* c, uint32_t a, uint32_t v) { ++rc_wr_count; if (RC_INRAM(a)) { uint16_t x = (uint16_t)v; memcpy(rc_ram + RC_RAMOFF(a), &x, 2); } else rc_mmio_wr(c, a, v & 0xffff, 2); }
+static inline void wr32(RcCtx* c, uint32_t a, uint32_t v) { ++rc_wr_count; if (RC_INRAM(a)) memcpy(rc_ram + RC_RAMOFF(a), &v, 4); else rc_mmio_wr(c, a, v, 4); }
 
 #define R(n) c->r[n]
 #define T (c->sr & 1u)
