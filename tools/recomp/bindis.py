@@ -1,6 +1,6 @@
 """Disassemble the user's 1ST_READ.BIN with sh4ops.py (no capstone needed), printing literal-pool values next to pc-relative loads.
 
-usage: bindis.py <hex addr> [count=80] [--bin path]"""
+usage: bindis.py <hex addr> [count=80] [--bin path] [--base hex load address; IP.BIN: --bin local/recomp/IP.BIN --base 8c008000]"""
 import os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -11,7 +11,9 @@ BASE = 0x8c010000
 
 
 def main(a):
+    global BASE
     get = lambda k, d: a[a.index(k) + 1] if k in a else d
+    BASE = int(get('--base', '8c010000'), 16)
     path = get('--bin', os.path.join(ROOT, 'local/cache/assets/dreamcast/files/1ST_READ.BIN'))
     a = [x for i, x in enumerate(a) if not x.startswith('--') and (i == 0 or not a[i - 1].startswith('--'))]
     data = open(path, 'rb').read()

@@ -159,7 +159,9 @@ static void maple_run(void) {
            the requested one (port in bits 6-7, main peripheral 0x20). Ports 1-3 have no peripheral (0xffffffff), sub-units are absent. */
         uint32_t devaddr = (uint32_t)((port << 6) | 0x20);
         uint32_t sub = dst & 0x1f;                                                 /* addressed sub-unit: 0 main, bit 0 = unit 1 (the VMU) */
-        if (port == 0 && sub == 1 && !(cmd == 1 || cmd == 2)) vmu_cmd(cmd, src, (uint32_t)((port << 6) | 1), rx, p + 12, words);
+        int has_vmu = !getenv("RC_NO_VMU");                                       /* RC_NO_VMU=1: no memory card in slot A (shows the game's no-VMU message box) */
+        if (port == 0 && sub == 1 && !has_vmu) put32(rx, 0xffffffffu);
+        else if (port == 0 && sub == 1 && !(cmd == 1 || cmd == 2)) vmu_cmd(cmd, src, (uint32_t)((port << 6) | 1), rx, p + 12, words);
         else if (port == 0 && sub == 1) {                                        /* VMU device info: storage + LCD + clock */
             uint32_t out[29] = { 0 };
             out[0] = 5u | ((uint32_t)src << 8) | ((uint32_t)((port << 6) | 1) << 16) | (28u << 24);
@@ -173,7 +175,7 @@ static void maple_run(void) {
         } else if ((sub & ~1u) || port != 0) { put32(rx, 0xffffffffu); }
         else if (cmd == 1 || cmd == 2) {                                           /* device info request -> device status (5), 28 payload words */
             uint32_t out[29] = { 0 };
-            out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | 1u) << 16) | (28u << 24);
+            out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | (has_vmu ? 1u : 0u)) << 16) | (28u << 24);
             out[1] = 0x01000000u;                                                  /* function types: controller */
             out[2] = 0xfe060f00u;                                                  /* controller function data: C B A Start, D-pad, Y X, trigger and stick axes */
             out[3] = 0; out[4] = 0;
