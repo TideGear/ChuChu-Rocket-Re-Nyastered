@@ -8,7 +8,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 
 ## Recomp/oracle loop (main work)
 
-1. Take the first unfinished step in `docs/recomp.md` (Track 1 steps 1-3, then S1-S4). Read the decompile at the addresses involved first.
+1. Take the first unfinished step in `docs/recomp.md`: S3 (runtime) now, then S4 (display). S1 and S2 are done. First S3 item: list every BIOS call the game makes and which read the ROM font. Read the decompile at the addresses involved first.
 2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
 3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
 4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
@@ -23,7 +23,8 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 ## State (2026-12-08)
 
 - `main` = `origin/main`, full suite 31/31. Puzzle checklist: 19 of 59 closed; VISIBLE rows T8c0145ee (cursor), P04 (pause buttons), P16 (frame pacing), T8c01c26e (parked dome scale table writer).
-- `sh4.py`: integer core + single-precision FPU subset; verified on the cursor cell routine. Instruction coverage over the whole binary is not yet measured (Track 1 step 1).
+- Recomp: `tools/recomp/` has `discover.py` (4,361 functions), `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF; open: `f_8c107bd4` gives 3 RCERR only in a full sweep (harness state leak). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths.
+- Decision: fallback fonts stay and the BIOS is not mandatory; revisit at the 12-15 go/no-go with the S3 BIOS call list.
 - Caches: `local/cache-bios/assets` (v18 + BIOS font) for BIOS references; `local/cache/assets` (no BIOS) for tests. NumPy is in the bundled Python.
 
 ## Blocked (needs the user)
@@ -41,6 +42,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 - Build: `ZIG_GLOBAL_CACHE_DIR="C:/Dev/ChuChu Rocket/local/tools/windows/zig-cache" local/tools/windows/ninja-1.12.1/ninja.exe -j 2 -C build/game-zig ccr input_regression_test`.
 - Full tests: `<py> tools/run_tests.py --assets local/cache/assets` (31/31 or more before a commit).
 - Disassembly: `<py> tools/shdis.py <addr>`; decompile `analysis/decomp/dc_1st/1ST_READ.BIN.c`; function list `.functions.txt` (address, size, name).
+- Recomp: `<py> tools/recomp/translate.py` then `<py> tools/recomp/rcbackend.py build`, then `<py> tools/recomp/diff_fuzz.py --cases 3` (`--only`, `--from`) or `SH4_BACKEND=recomp <py> tools/oracle/dc_cpu_lcg.py`.
 - Oracle: `from tools.oracle.sh4 import SH4` (`m.load(0x8c010000, bytes)`, `m.call(addr, r4, ...)`, `m.hooks[addr] = fn`).
 - Parity: `CCR_GPU=1 <py> tools/parity.py local/cache-bios/assets --only <case> --out <dir>`; sheet `<dir>/<case>.png`.
 - Flycast frame: `build/game/flyhost.exe "C:/Users/Tideg/My Drive/RetroArch/Cores/flycast_libretro.dll" <copy of local/ja-capture/sys> <empty save dir> <USA .cue> <frames> <out prefix> [shots] [keys "X@5-7"]`. `FLYHOST_STATE=<.state>` resumes; `FLY_DUMP=1` writes `.state` + `.ram`; `FLY_POKE=0:<offset>=<u32>` forces RAM. Never use a persistent save dir; never launch visibly.

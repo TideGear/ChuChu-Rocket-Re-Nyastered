@@ -6,7 +6,7 @@ The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, ad
 
 ## 2026-12-08
 
-- Direction change (user): Dreamcast logic stops being re-implemented by hand. Track 1 extends `tools/oracle/sh4.py` into a lockstep oracle; Track 2 is a static-recomp spike of `1ST_READ.BIN` time-boxed to 2026-12-15 (plan, exit criteria and findings in [recomp.md](recomp.md)). Puzzle checklist frozen except VISIBLE rows (`audit_totals.py --next --visible`).
+- Direction change (user): Dreamcast logic stops being re-implemented by hand. Track 1 extends `tools/oracle/sh4.py` into a lockstep oracle; Track 2 is a static-recomp spike of `1ST_READ.BIN` time-boxed to 2026-12-15 (plan, exit criteria and findings in [recomp.md](recomp.md)). Puzzle checklist frozen except VISIBLE rows (`audit_totals.py --next --visible`). Same day: S1 and S2 done (all 4,361 functions translate and match `sh4.py`, 0 DIFF in the fuzz sweep); S3 next; fallback fonts kept, BIOS not mandatory for now.
 
 ## 2026-12-07
 
