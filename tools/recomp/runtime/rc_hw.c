@@ -103,12 +103,14 @@ static uint32_t get32(uint32_t phys) { uint32_t v = 0; if (RC_INRAM(phys)) memcp
 /* ---- VMU on port A unit 1: a 128 KB image in local/recomp/vmu.bin (256 blocks of 512 bytes) ---- */
 static uint8_t vmu_img[256 * 512]; static int vmu_loaded;
 static const char* vmu_path(void) { const char* e = getenv("RC_VMU"); return e ? e : "local/recomp/vmu.bin"; }
+/* Media info / root block fields (little-endian u16): total, partition, root, FAT, FAT size, directory, directory size, icon + reserved, user blocks, hidden blocks, reserved, 0x80. */
+static const uint16_t vmu_media[12] = { 255, 0, 255, 254, 1, 253, 13, 5, 200, 31, 0, 128 };
 static void vmu_format(void) {                          /* a freshly formatted VMU: root block 255, FAT block 254, directory blocks 241-253 */
     memset(vmu_img, 0, sizeof vmu_img);
     uint8_t* root = vmu_img + 255 * 512; memset(root, 0x55, 16);
-    static const uint8_t bcd[8] = { 0x20, 0x00, 0x01, 0x01, 0x00, 0x00, 0x00, 0x00 }; memcpy(root + 0x30, bcd, 8);
-    static const uint16_t f[] = { 255, 0, 255, 254, 1, 253, 13, 0, 200 };           /* total, partition, root, FAT, FAT size, dir, dir size, icon, user blocks */
-    for (int k = 0; k < 9; ++k) memcpy(root + 0x46 + 2 * k, &f[k], 2);
+    static const uint8_t col[5] = { 0x01, 0xff, 0xff, 0xff, 0x64 }; memcpy(root + 0x10, col, 5);                    /* custom colour flag + RGBA, as a retail-formatted VMU */
+    static const uint8_t bcd[8] = { 0x19, 0x98, 0x11, 0x27, 0x00, 0x00, 0x59, 0x04 }; memcpy(root + 0x30, bcd, 8);
+    memcpy(root + 0x40, vmu_media, sizeof vmu_media);                                                            /* the same 24 bytes the media info reply carries */
     uint16_t* fat = (uint16_t*)(vmu_img + 254 * 512);
     for (int b = 0; b < 256; ++b) fat[b] = 0xfffc;
     fat[255] = 0xfffa; fat[254] = 0xfffa; fat[241] = 0xfffa;
@@ -130,7 +132,7 @@ static void vmu_cmd(int cmd, int src, uint32_t addr, uint32_t rx, uint32_t pl, i
     int phase = (loc >> 8) & 0xff, blk = (int)(((loc >> 16) & 0xff) << 8 | (loc >> 24));
     if (getenv("RC_MAPLE_LOG")) { fprintf(stderr, "vmu: cmd=%d words=%d payload:", cmd, words); for (int i = 0; i < words && i < 4; ++i) fprintf(stderr, " %08x", get32(pl + 4 * i)); fprintf(stderr, "\n"); }
     if (cmd == 10) {                                                                 /* get media info */
-        static const uint16_t mi[12] = { 255, 0, 255, 254, 1, 253, 13, 0, 200, 31, 0, 0 };
+        const uint16_t* mi = vmu_media;
         put32(rx, 8u | hd | (7u << 24)); put32(rx + 4, 0x02000000u);
         for (int k = 0; k < 6; ++k) put32(rx + 8 + 4 * k, mi[2 * k] | ((uint32_t)mi[2 * k + 1] << 16));
     } else if (cmd == 11 && blk < 256) {                                           /* block read: the whole 512-byte block in one phase */
