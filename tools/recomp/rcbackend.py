@@ -3,7 +3,8 @@
 SH4_BACKEND=recomp makes `from sh4 import SH4` return RcSH4, so the existing oracles (dc_cursor_probe, dc_cpu_lcg,
 dc_roulette, ...) compare the translation with their recorded expectations. Build first:
   python tools/recomp/translate.py [--only 0x8c0145a0,...]   (writes local/recomp/gen, local only)
-  python tools/recomp/rcbackend.py build                      (compiles local/recomp/build/rc.dll with zig cc)"""
+  python tools/recomp/rcbackend.py build                      (compiles local/recomp/build/rc.dll with zig cc)
+  python tools/recomp/rcbackend.py gpu                        (compiles local/recomp/build/rc_gpu.dll, the GPU TA renderer)"""
 import ctypes, glob, os, struct, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -95,6 +96,18 @@ class RcSH4:
         return self.ctx.r[0]
 
 
+def build_gpu():
+    """local/recomp/build/rc_gpu.dll: the GPU TA renderer (tools/recomp/gpu/rc_gpu.c) with the zig-built static SDL2 from build/game-zig (cmake, `RN_BUILD_VIEWER`)."""
+    sdl = os.path.join(ROOT, 'build/game-zig/_deps/sdl2-build'); src = os.path.join(ROOT, 'build/game-zig/_deps/sdl2-src/include')
+    zig = ZIG if os.path.exists(ZIG) else glob.glob(os.path.join(ROOT, 'local/tools/windows/zig*/*/zig.exe'))[0]
+    env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=os.path.join(ROOT, 'local/tools/windows/zig-cache'))
+    libs = ['-lopengl32', '-lgdi32', '-luser32', '-lwinmm', '-limm32', '-lole32', '-loleaut32', '-lversion', '-lsetupapi', '-lshell32', '-ladvapi32', '-lcfgmgr32']
+    out = os.path.join(OUT, 'rc_gpu.dll'); os.makedirs(OUT, exist_ok=True)
+    subprocess.run([zig, 'cc', '-shared', '-O2', '-w', '-o', out, os.path.join(HERE, 'gpu/rc_gpu.c'), '-I', os.path.join(sdl, 'include/SDL2'), '-I', src, os.path.join(sdl, 'libSDL2.a')] + libs, check=True, env=env)
+    print('built', os.path.relpath(out, ROOT))
+
+
 if __name__ == '__main__':
     if sys.argv[1:2] == ['build']: build()
+    elif sys.argv[1:2] == ['gpu']: build_gpu()
     else: print(__doc__)
