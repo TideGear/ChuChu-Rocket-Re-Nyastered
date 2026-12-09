@@ -135,7 +135,8 @@ def parse(stream):
                 else: ci = o + 24
                 if col == 0: pc = struct.unpack_from('<I', stream, ci)[0]; v['base'] = ((pc >> 16 & 255) / 255, (pc >> 8 & 255) / 255, (pc & 255) / 255, (pc >> 24 & 255) / 255)
                 elif col == 1: a, r, g, b = struct.unpack_from('<4f', stream, o + (24 if False else 24)) if not tex else struct.unpack_from('<4f', stream, o + 32); v['base'] = (r, g, b, a)
-                else: v['base'] = struct.unpack_from('<f', stream, ci)[0]; v['off'] = struct.unpack_from('<f', stream, ci + 4)[0]
+                else:                                    # intensity: the stage background carries 2.5 and Flycast's frame is the saturated 1.0 (background 8 vs 19-23 levels)
+                    v['base'] = min(max(struct.unpack_from('<f', stream, ci)[0], 0.0), 1.0); v['off'] = min(max(struct.unpack_from('<f', stream, ci + 4)[0], 0.0), 1.0)
                 v['eos'] = bool(w0 & (1 << 28))
             cur['strips'][-1].append(v)
             if v['eos']: cur['strips'].append([])
@@ -206,7 +207,10 @@ def draw_tri(color, depth, tri, p, img, dmode, zwrite, lt, src_i, dst_i, use_alp
     if xa > xb or ya > yb: return
     X, Y = np.meshgrid(np.arange(xa, xb + 1) + 0.5, np.arange(ya, yb + 1) + 0.5)
     w0 = ((x1 - X) * (y2 - Y) - (x2 - X) * (y1 - Y)) / ar; w1 = ((x2 - X) * (y0 - Y) - (x0 - X) * (y2 - Y)) / ar; w2 = 1 - w0 - w1
-    m = (w0 >= 0) & (w1 >= 0) & (w2 >= 0)
+    sg = 1 if ar > 0 else -1                                                       # a pixel centre exactly on a shared edge belongs to one triangle only (top-left rule): no double blend on a quad's diagonal
+    def edge_ok(ax, ay, bx, by): dx, dy = (bx - ax) * sg, (by - ay) * sg; return dy < 0 or (dy == 0 and dx > 0)
+    def cov(w, ok): return (w > 1e-9) | ((w >= -1e-9) & ok)
+    m = cov(w0, edge_ok(x1, y1, x2, y2)) & cov(w1, edge_ok(x2, y2, x0, y0)) & cov(w2, edge_ok(x0, y0, x1, y1))
     if not m.any(): return
     iw = [t['z'] for t in tri]
     z = w0 * iw[0] + w1 * iw[1] + w2 * iw[2]

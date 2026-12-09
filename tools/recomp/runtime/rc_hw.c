@@ -66,7 +66,7 @@ static int level_pending(int lvl) { return (ISTNRM & iml(lvl, 0)) || (ISTEXT & i
 int rc_hw_irq_level(void) { return level_pending(6) ? 6 : level_pending(4) ? 4 : level_pending(2) ? 2 : 0; }
 static void irq_soon(void) { rc_next_event = rc_ticks + 1; }
 static void raise_nrm(uint32_t bits) { ISTNRM |= bits; irq_soon(); }
-static void schedule(uint64_t when, int kind, uint32_t arg) { if (nev < 32) { ev[nev].when = when; ev[nev].kind = kind; ev[nev].arg = arg; ++nev; } }
+static void schedule(uint64_t when, int kind, uint32_t arg) { if (nev < 32) { ev[nev].when = when; ev[nev].kind = kind; ev[nev].arg = arg; ++nev; if (when < rc_next_event) rc_next_event = when; } }
 
 /* ---- TA ---- */
 static void ta_reset(void) { ta_len = 0; ta_cur_list = -1; ta_fill = 0; }
