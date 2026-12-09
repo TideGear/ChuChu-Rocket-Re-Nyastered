@@ -1,0 +1,19 @@
+# Entry points the static walk cannot find: the game copies these code blocks to RAM at its VBR and the CPU enters them there.
+0x8c14094c   # interrupt entry stub copied to VBR+0x600 (0x8c00fa00): saves r0, reads INTEVT, jumps to the common dispatcher 0x8c1409d8
+0x8c140914   # general exception entry stub copied to VBR+0x100 and VBR+0x400 (EXPEVT variant)
+0x8c1409a8   # reset/rte stub copied to VBR+0x0
+0x8c00e000   # IP.BIN bootstrap 2: the BIOS enters it after system function 1 (sets SP and VBR, calls the game entry)
+# IP.BIN bsrf helper table (R3 = 6*k from 0x8c00d9a4): small read/write helpers the static walk cannot see
+0x8c00d9aa
+0x8c00d9b0
+0x8c00d9b6
+0x8c00d9bc
+0x8c00d9c2
+0x8c00d9c8
+0x8c00d9ce
+0x8c00d9d4
+0x8c00d9da
+0x8c00d9e0
+0x8c00d9e6
+0x8c00d9ec
+0x8c00d9ee

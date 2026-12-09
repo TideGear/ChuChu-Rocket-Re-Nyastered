@@ -18,7 +18,7 @@ CFLAGS = ['-O2', '-ffp-contract=off', '-fno-fast-math', '-fno-strict-aliasing', 
 
 def build():
     os.makedirs(OUT, exist_ok=True)
-    srcs = sorted(glob.glob(os.path.join(GEN, 'rc_*.c'))) + [os.path.join(HERE, 'runtime/rc_runtime.c')]
+    srcs = sorted(glob.glob(os.path.join(GEN, 'rc_*.c'))) + sorted(glob.glob(os.path.join(HERE, 'runtime/*.c')))
     zig = ZIG if os.path.exists(ZIG) else glob.glob(os.path.join(ROOT, 'local/tools/windows/zig*/*/zig.exe'))[0]
     env = dict(os.environ, ZIG_GLOBAL_CACHE_DIR=os.path.join(ROOT, 'local/tools/windows/zig-cache'))
     cmd = [zig, 'cc', '-shared', '-o', DLL, '-I', os.path.join(HERE, 'runtime'), '-I', GEN] + CFLAGS + srcs

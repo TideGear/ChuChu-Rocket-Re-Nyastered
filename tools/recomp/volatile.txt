@@ -1,0 +1,4 @@
+# Literal-pool words the game overwrites at run time (the interrupt entry stubs store r0 into their own literal slot with mova + mov.l).
+# A pc-relative load of one of these reads RAM instead of being folded to a constant.
+0x8c140940   # stub at VBR+0x100/0x400: slot saved r0 (mova @(0x8c140940),R0; mov.l R1,@R0 ... mov.l @(0x8c140940),R0)
+0x8c14099c   # stub at VBR+0x600: same pattern

@@ -1,0 +1,288 @@
+/* Recomp S3 hardware model (docs/recomp.md): memory map, Holly interrupt controller, virtual clock, TA parameter capture,
+   Maple pad, AICA DMA. Written from the public Dreamcast hardware documentation and from what the game's own code does.
+   Time is virtual: one tick = one branch-target label of the translated code; FRAME_TICKS ticks = one 60 Hz frame. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stddef.h>
+#include "rc_runtime.h"
+
+#define FRAME_TICKS 2000000ull
+#define VBLANK_TICKS (FRAME_TICKS / 10)
+#define RENDER_TICKS 20000ull
+#define DMA_TICKS 3000ull
+
+uint8_t* rc_vram; uint8_t* rc_aram;
+static uint32_t sb[0x2000 / 4];       /* system bus ASIC, physical 0x005f6000..0x005f7fff */
+static uint32_t pvr[0x2000 / 4];      /* PVR registers, 0x005f8000..0x005f9fff (palette RAM at 0x1000) */
+static uint8_t aica[0x10000];         /* AICA registers, 0x00700000 */
+static uint32_t sq[2][8];             /* store queue buffers */
+typedef struct { uint32_t a, v; uint32_t n; } Slot;
+static Slot oc[2048];                 /* SH-4 on-chip registers and anything not modelled: value + access count */
+static Slot seen[4096];               /* address survey for X4 */
+
+uint64_t rc_frames;
+int (*rc_frame_cb)(int frame);
+static uint64_t next_vbl_in, next_vbl_out;
+static struct { uint64_t when; int kind; uint32_t arg; } ev[32]; static int nev;
+enum { EV_RENDER_DONE = 1, EV_BIT, EV_MAPLE_DONE };
+static uint32_t pad_btn[4] = { 0xffff, 0xffff, 0xffff, 0xffff }, pad_ax[4] = { 0x80808000u, 0x80808000u, 0x80808000u, 0x80808000u };   /* buttons active low; ltrig rtrig joyx joyy */
+int rc_irq_unbalanced; uint32_t rc_irq_first_bad;
+static int irq_depth;
+uint32_t rc_mmio_log_n[1];
+
+/* ---- TA capture ---- */
+static uint8_t* ta_buf; static size_t ta_len, ta_cap; static int ta_cur_list = -1; static uint8_t ta_unit[32]; static int ta_fill;
+typedef struct { uint8_t* data; size_t len; uint32_t regs[16]; uint64_t tick; } Frame;
+static Frame frames[4]; static int nframes;
+uint32_t rc_ta_units, rc_ta_ends[8];
+#define PVRREG(a) pvr[((a) - 0x005f8000u) / 4]
+#define SBREG(a) sb[((a) - 0x005f6000u) / 4]
+#define ISTNRM SBREG(0x005f6900u)
+#define ISTEXT SBREG(0x005f6904u)
+#define ISTERR SBREG(0x005f6908u)
+
+static void seen_note(uint32_t a, int wr) {
+    uint32_t h = (a * 2654435761u >> 20) & 4095;
+    for (int i = 0; i < 4096; ++i) {
+        Slot* s = &seen[(h + i) & 4095];
+        if (!s->a) { s->a = a; s->n = 1; s->v = wr ? 2 : 1; return; }
+        if (s->a == a) { ++s->n; s->v |= wr ? 2 : 1; return; }
+    }
+}
+RC_EXPORT_HW int rc_seen_get(int i, uint32_t* out) { int k = 0; for (int j = 0; j < 4096; ++j) if (seen[j].a) { if (k++ == i) { out[0] = seen[j].a; out[1] = seen[j].n; out[2] = seen[j].v; return 1; } } return 0; }
+
+static Slot* oc_slot(uint32_t a) {
+    uint32_t h = (a * 2654435761u >> 21) & 2047;
+    for (int i = 0; i < 2048; ++i) { Slot* s = &oc[(h + i) & 2047]; if (!s->a) { s->a = a; return s; } if (s->a == a) return s; }
+    return &oc[0];
+}
+
+/* ---- interrupts ---- */
+static uint32_t iml(int lvl, int kind) { uint32_t b = lvl == 6 ? 0x005f6930u : lvl == 4 ? 0x005f6920u : 0x005f6910u; return SBREG(b + 4 * kind); }
+static int level_pending(int lvl) { return (ISTNRM & iml(lvl, 0)) || (ISTEXT & iml(lvl, 1)) || (ISTERR & iml(lvl, 2)); }
+int rc_hw_irq_level(void) { return level_pending(6) ? 6 : level_pending(4) ? 4 : level_pending(2) ? 2 : 0; }
+static void irq_soon(void) { rc_next_event = rc_ticks + 1; }
+static void raise_nrm(uint32_t bits) { ISTNRM |= bits; irq_soon(); }
+static void schedule(uint64_t when, int kind, uint32_t arg) { if (nev < 32) { ev[nev].when = when; ev[nev].kind = kind; ev[nev].arg = arg; ++nev; } }
+
+/* ---- TA ---- */
+static void ta_reset(void) { ta_len = 0; ta_cur_list = -1; ta_fill = 0; }
+static void ta_unit_done(const uint8_t* u) {
+    uint32_t w0; memcpy(&w0, u, 4); int t = w0 >> 29; ++rc_ta_units;
+    if (ta_len + 32 > ta_cap) { ta_cap = ta_cap ? ta_cap * 2 : 1 << 20; ta_buf = (uint8_t*)realloc(ta_buf, ta_cap); }
+    memcpy(ta_buf + ta_len, u, 32); ta_len += 32;
+    if (t == 4 || t == 5 || t == 6) ta_cur_list = (w0 >> 24) & 7;           /* polygon, sprite, modifier-volume header: list type */
+    if (t == 0 && ta_cur_list >= 0) {                                         /* end of list */
+        static const int bit[5] = { 7, 8, 9, 10, 11 };
+        if (ta_cur_list < 5) { ++rc_ta_ends[ta_cur_list]; raise_nrm(1u << bit[ta_cur_list]); }
+        ta_cur_list = -1;
+    }
+}
+static void ta_write(const uint8_t* d, size_t n) {
+    for (size_t i = 0; i < n; ++i) { ta_unit[ta_fill++] = d[i]; if (ta_fill == 32) { ta_fill = 0; ta_unit_done(ta_unit); } }
+}
+static void start_render(void) {
+    Frame* f = &frames[nframes & 3]; free(f->data);
+    f->data = (uint8_t*)malloc(ta_len ? ta_len : 1); memcpy(f->data, ta_buf, ta_len); f->len = ta_len; f->tick = rc_ticks;
+    static const uint32_t regs[16] = { 0x005f8014, 0x005f8020, 0x005f802c, 0x005f8040, 0x005f8044, 0x005f8048, 0x005f804c, 0x005f8050, 0x005f8054, 0x005f805c, 0x005f8060, 0x005f8064, 0x005f8068, 0x005f806c, 0x005f8128, 0x005f8140 };
+    for (int i = 0; i < 16; ++i) f->regs[i] = PVRREG(regs[i]);
+    ++nframes; ta_reset();
+    schedule(rc_ticks + RENDER_TICKS, EV_RENDER_DONE, 0);
+}
+RC_EXPORT_HW int rc_frame_count(void) { return nframes; }
+RC_EXPORT_HW size_t rc_frame_len(int i) { return frames[i & 3].len; }
+RC_EXPORT_HW const uint8_t* rc_frame_data(int i) { return frames[i & 3].data; }
+RC_EXPORT_HW uint32_t rc_frame_reg(int i, int k) { return frames[i & 3].regs[k]; }
+
+/* ---- Maple ---- */
+static void put32(uint32_t phys, uint32_t v) { if (RC_INRAM(phys)) memcpy(rc_ram + RC_RAMOFF(phys), &v, 4); }
+static uint32_t get32(uint32_t phys) { uint32_t v = 0; if (RC_INRAM(phys)) memcpy(&v, rc_ram + RC_RAMOFF(phys), 4); return v; }
+static void maple_run(void) {
+    uint32_t p = SBREG(0x005f6c04u) & 0x1fffffff;
+    for (int guard = 0; guard < 64; ++guard) {
+        uint32_t h = get32(p), rx = get32(p + 4) & 0x1fffffff, fr = get32(p + 8);
+        int words = h & 0xff, port = (h >> 16) & 3, cmd = fr & 0xff, dst = (fr >> 8) & 0xff, src = (fr >> 16) & 0xff;
+        (void)dst; int unit = port;   /* the main peripheral of each port answers; sub-units (memory cards) are absent */
+        if (dst & 0x1f) { put32(rx, 0xffffffffu); }                               /* no sub-device */
+        else if (unit == 0 && (cmd == 1 || cmd == 2)) {                           /* device info: standard controller */
+            uint32_t out[28] = { 0 }; out[0] = 0x05 | ((0x20 | 0) << 8) | ((src & 0xff) << 16) | (28u << 24); out[0] = 5u | (src << 8) | (0x20u << 16) | (28u << 24);
+            out[1] = 0x01000000u; out[2] = 0xfe060f00u; out[3] = 0; out[4] = 0;                       /* function: controller, buttons/sticks/triggers */
+            out[5] = 0xff | (0 << 8); const char* nm = "Dreamcast Controller          "; memcpy((uint8_t*)&out[6] - 2 + 2, nm, 30);
+            for (int i = 0; i < 28; ++i) put32(rx + 4 * i, out[i]);
+        } else if (unit == 0 && cmd == 9) {                                        /* get condition */
+            put32(rx, 8u | (src << 8) | (0x20u << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
+            put32(rx + 8, pad_btn[0] | (pad_ax[0] << 16)); put32(rx + 12, pad_ax[0] >> 16 | 0x80808000u * 0);
+            put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 24) & 0xff) << 16) | (((pad_ax[0] >> 16) & 0xff) << 24));
+            put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);
+        } else put32(rx, 0xffffffffu);                                             /* no device on this port */
+        if (h & 0x80000000u) break;
+        p += 8 + 4 * words;
+    }
+    schedule(rc_ticks + DMA_TICKS, EV_BIT, 1u << 12);
+}
+RC_EXPORT_HW void rc_set_pad(int port, uint32_t buttons, uint32_t ltrig, uint32_t rtrig, uint32_t jx, uint32_t jy) {
+    pad_btn[port & 3] = buttons & 0xffff; pad_ax[port & 3] = ((ltrig & 255) << 24) | ((rtrig & 255) << 16) | ((jx & 255) << 8) | (jy & 255);
+}
+
+/* ---- memory ---- */
+static uint32_t rd_bytes(const uint8_t* b, int size) { uint32_t v = 0; memcpy(&v, b, size); return v; }
+static void ensure_mem(void) {
+    if (!rc_vram) { rc_vram = (uint8_t*)calloc(1, 0x800000); rc_aram = (uint8_t*)calloc(1, 0x200000); }
+}
+static uint32_t spg_status(void) {
+    uint64_t in = rc_ticks % FRAME_TICKS; uint32_t line = (uint32_t)(in * 525 / FRAME_TICKS);
+    return (line & 0x3ff) | (in < VBLANK_TICKS ? 0x1000u : 0) | ((in * 1000 / FRAME_TICKS & 1) ? 0x2000u : 0);
+}
+static uint64_t cycles_tmu(void) { return rc_ticks * 5 / 12; }   /* TMU counts at 50 MHz: 833,333 per frame */
+static uint32_t tmu_cnt(uint32_t a) {
+    int ch = (a - 0xffd8000cu) / 12; uint32_t tstr = oc_slot(0xffd80004u)->v, cor = oc_slot(0xffd80008u + 12 * ch)->v;
+    if (!(tstr & (1u << ch))) return oc_slot(a)->v;
+    uint64_t n = (uint64_t)cor + 1; uint64_t el = cycles_tmu() >> (2 * (oc_slot(0xffd80010u + 12 * ch)->v & 3) * 0);   /* prescaler 4 is the BIOS default and the source's clock */
+    return (uint32_t)(cor - (el % n));
+}
+
+uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
+    (void)c; ensure_mem(); seen_note(a, 0);
+    if ((a >> 29) == 7) {                                                       /* P4: store queues, cache arrays, on-chip registers */
+        if (a >= 0xe0000000u && a < 0xe4000000u) return sq[(a >> 5) & 1][(a >> 2) & 7];
+        if (a >= 0xf0000000u && a < 0xf8000000u) return 0;
+        if (a >= 0xffd8000cu && a <= 0xffd8002cu && ((a - 0xffd8000cu) % 12) == 0) return tmu_cnt(a);
+        if (a == 0xffd8002cu) return 0;
+        return oc_slot(a & ~3u)->v >> (8 * (a & 3)) & (size == 4 ? 0xffffffffu : (1u << (8 * size)) - 1);
+    }
+    uint32_t p = a & 0x1fffffffu;
+    if (p >= 0x0c000000u && p < 0x10000000u) return rd_bytes(rc_ram + (p & 0xffffff), size);
+    if (p >= 0x04000000u && p < 0x06000000u) return rd_bytes(rc_vram + (p & 0x7fffff), size);
+    if (p >= 0x00800000u && p < 0x00a00000u) return rd_bytes(rc_aram + (p - 0x00800000u), size);
+    if (p >= 0x00700000u && p < 0x00710000u) return rd_bytes(aica + (p - 0x00700000u), size);
+    if (p >= 0x005f6000u && p < 0x005f8000u) {
+        if (p == 0x005f689cu) return 0x0b;                      /* SB_SBREV: Holly bus revision of a retail console */
+        if (p == 0x005f6878u) return 0x12;                      /* SB_G2ID */
+        if (p == 0x005f6900u) return ISTNRM | (ISTEXT ? 0x40000000u : 0) | (ISTERR ? 0x80000000u : 0);
+        return rd_bytes((uint8_t*)sb + (p - 0x005f6000u), size);
+    }
+    if (p >= 0x005f8000u && p < 0x005fa000u) {
+        if (p == 0x005f8000u) return 0x17fd11dbu;
+        if (p == 0x005f8004u) return 0x00000011u;
+        if (p == 0x005f810cu) return spg_status();
+        return rd_bytes((uint8_t*)pvr + (p - 0x005f8000u), size);
+    }
+    if (p >= 0x10000000u && p < 0x14000000u) return 0;
+    return oc_slot(p & ~3u)->v >> (8 * (p & 3)) & (size == 4 ? 0xffffffffu : (1u << (8 * size)) - 1);
+}
+
+static void wr_bytes(uint8_t* b, uint32_t v, int size) { memcpy(b, &v, size); }
+static void sb_write(uint32_t p, uint32_t v, int size) {
+    uint32_t* r = &SBREG(p);
+    if (p == 0x005f6900u) { ISTNRM &= ~v; return; }
+    if (p == 0x005f6908u) { ISTERR &= ~v; return; }
+    wr_bytes((uint8_t*)sb + (p - 0x005f6000u), v, size);
+    (void)r;
+    if ((p >= 0x005f6910u && p < 0x005f6940u) || p == 0x005f6900u) irq_soon();
+    if (p == 0x005f6c18u && (v & 1) && SBREG(0x005f6c14u)) maple_run();         /* Maple DMA start */
+    if (p == 0x005f7818u && (v & 1) && SBREG(0x005f7814u)) {                      /* G2 AICA DMA start */
+        uint32_t aaddr = SBREG(0x005f7800u) & 0x001ffffcu, saddr = SBREG(0x005f7804u) & 0x1fffffffu, len = SBREG(0x005f7808u) & 0x7fffffffu;
+        if (SBREG(0x005f780cu) & 1) { for (uint32_t i = 0; i < len; ++i) if (RC_INRAM(saddr + i)) rc_ram[RC_RAMOFF(saddr + i)] = rc_aram[(aaddr + i) & 0x1fffff]; }
+        else { for (uint32_t i = 0; i < len; ++i) if (RC_INRAM(saddr + i)) rc_aram[(aaddr + i) & 0x1fffff] = rc_ram[RC_RAMOFF(saddr + i)]; }
+        SBREG(0x005f7818u) = 0; if (SBREG(0x005f7808u) & 0x80000000u) SBREG(0x005f7814u) = 0;
+        schedule(rc_ticks + DMA_TICKS, EV_BIT, 1u << 15);
+    }
+}
+static void pvr_write(uint32_t p, uint32_t v, int size) {
+    wr_bytes((uint8_t*)pvr + (p - 0x005f8000u), v, size);
+    if (p == 0x005f8014u) start_render();                                          /* STARTRENDER */
+    if (p == 0x005f8144u && (v & 0x80000000u)) ta_reset();                          /* TA_LIST_INIT */
+    if (p == 0x005f8160u) ta_cur_list = -1;                                         /* TA_LIST_CONT */
+}
+
+void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size) {
+    (void)c; ensure_mem(); seen_note(a, 1);
+    if ((a >> 29) == 7) {
+        if (a >= 0xe0000000u && a < 0xe4000000u) { sq[(a >> 5) & 1][(a >> 2) & 7] = v; return; }
+        if (a >= 0xf0000000u && a < 0xf8000000u) return;                            /* cache address/data arrays */
+        Slot* s = oc_slot(a & ~3u); s->n++;
+        if (size == 4) s->v = v; else { int sh = 8 * (a & 3); uint32_t m = ((1u << (8 * size)) - 1) << sh; s->v = (s->v & ~m) | ((v << sh) & m); }
+        if (a == 0xffd80004u) { /* TSTR: counters restart from TCOR */ }
+        return;
+    }
+    uint32_t p = a & 0x1fffffffu;
+    if (p >= 0x0c000000u && p < 0x10000000u) { wr_bytes(rc_ram + (p & 0xffffff), v, size); return; }
+    if (p >= 0x04000000u && p < 0x06000000u) { wr_bytes(rc_vram + (p & 0x7fffff), v, size); return; }
+    if (p >= 0x00800000u && p < 0x00a00000u) { wr_bytes(rc_aram + (p - 0x00800000u), v, size); return; }
+    if (p >= 0x00700000u && p < 0x00710000u) { wr_bytes(aica + (p - 0x00700000u), v, size); return; }
+    if (p >= 0x005f6000u && p < 0x005f8000u) { sb_write(p, v, size); return; }
+    if (p >= 0x005f8000u && p < 0x005fa000u) { pvr_write(p, v, size); return; }
+    if (p >= 0x10000000u && p < 0x10800000u) { uint8_t t[4]; memcpy(t, &v, 4); ta_write(t, size == 4 ? 4 : 0); return; }   /* TA polygon FIFO */
+    if (p >= 0x11000000u && p < 0x12000000u) { wr_bytes(rc_vram + (p & 0x7fffff), v, size); return; }                 /* texture memory */
+    Slot* s = oc_slot(p & ~3u); s->n++; s->v = v;
+}
+
+void rc_pref_sq(RcCtx* c, uint32_t a) {
+    ensure_mem();
+    int bank = (a >> 5) & 1; uint32_t qacr = oc_slot(bank ? 0xff00003cu : 0xff000038u)->v;
+    uint32_t dest = ((qacr & 0x1c) << 24) | (a & 0x03ffffe0u);
+    uint8_t b[32]; memcpy(b, sq[bank], 32);
+    if (dest >= 0x10000000u && dest < 0x10800000u) { ta_write(b, 32); return; }
+    if (dest >= 0x11000000u && dest < 0x12000000u) { memcpy(rc_vram + (dest & 0x7fffe0), b, 32); return; }
+    if (dest >= 0x10800000u && dest < 0x11000000u) return;                           /* YUV converter: unused by this game */
+    if (dest >= 0x0c000000u && dest < 0x10000000u) { memcpy(rc_ram + (dest & 0xffffe0), b, 32); return; }
+    if (dest >= 0x04000000u && dest < 0x06000000u) { memcpy(rc_vram + (dest & 0x7fffe0), b, 32); return; }
+    if (dest >= 0x00800000u && dest < 0x00a00000u) { memcpy(rc_aram + (dest - 0x00800000u), b, 32); return; }
+    for (int i = 0; i < 8; ++i) rc_mmio_wr(c, dest + 4 * i, sq[bank][i], 4);
+}
+
+/* ---- time, events, delivery ---- */
+int rc_hw_on;
+void rc_hw_reset(void) {
+    ensure_mem(); memset(sb, 0, sizeof sb); memset(pvr, 0, sizeof pvr); memset(aica, 0, sizeof aica); memset(oc, 0, sizeof oc); memset(seen, 0, sizeof seen);
+    nev = 0; rc_frames = 0; nframes = 0; ta_reset(); next_vbl_in = FRAME_TICKS; next_vbl_out = FRAME_TICKS + VBLANK_TICKS; irq_depth = 0; rc_irq_unbalanced = 0;
+    memset(rc_ta_ends, 0, sizeof rc_ta_ends); rc_ta_units = 0; rc_hw_on = 1;
+}
+
+extern uint32_t rc_irq_first_off, rc_irq_first_was, rc_irq_first_now;
+static void deliver(RcCtx* c, uint32_t pc, int lvl) {
+    RcCtx before = *c;
+    c->ssr = c->sr; c->spc = pc;
+    rc_set_sr(c, c->sr | 0x70000000u);                       /* hardware entry: MD, RB, BL set; IMASK unchanged */
+    oc_slot(0xff000028u)->v = 0x200u + 0x20u * (15 - lvl);   /* INTEVT */
+    ++irq_depth;
+    rc_enter(c, c->vbr + 0x600u, c->pr);                      /* the game's own copy of the entry stub: ends in rte */
+    --irq_depth;
+    if (memcmp(&before, c, offsetof(RcCtx, ssr)) != 0) {      /* an unbalanced stub would corrupt the interrupted code */
+        if (!rc_irq_unbalanced++) { rc_irq_first_bad = pc; const uint32_t* x = (const uint32_t*)&before; const uint32_t* y = (const uint32_t*)c;
+            for (size_t k = 0; k < offsetof(RcCtx, ssr) / 4; ++k) if (x[k] != y[k]) { rc_irq_first_off = (uint32_t)k; rc_irq_first_was = x[k]; rc_irq_first_now = y[k]; break; } }
+        *c = before;
+    }
+}
+
+void rc_hw_event(RcCtx* c) {
+    uint32_t pc = rc_tick_pc[(rc_ticks - 1) & 63]; uint64_t now = rc_ticks;
+    while (next_vbl_in <= now) {
+        next_vbl_in += FRAME_TICKS; ++rc_frames; raise_nrm(1u << 3);
+        if ((SBREG(0x005f6c10u) & 1) && SBREG(0x005f6c14u)) maple_run();                       /* vblank-triggered Maple DMA */
+        if (rc_frame_cb && rc_frame_cb((int)rc_frames)) rc_bad(c, pc, "stopped by the host", (uint32_t)rc_frames);
+    }
+    while (next_vbl_out <= now) { next_vbl_out += FRAME_TICKS; raise_nrm(1u << 4); }
+    for (int i = 0; i < nev; ) {
+        if (ev[i].when > now) { ++i; continue; }
+        int k = ev[i].kind; uint32_t a = ev[i].arg; ev[i] = ev[--nev];
+        if (k == EV_RENDER_DONE) raise_nrm(7u);                                                 /* end of render: video, ISP, TSP */
+        else if (k == EV_BIT) raise_nrm(a);
+    }
+    int lvl = rc_hw_irq_level();
+    if (lvl && !(c->sr & 0x10000000u) && lvl > (int)((c->sr >> 4) & 15)) deliver(c, pc, lvl);
+    uint64_t nx = next_vbl_in < next_vbl_out ? next_vbl_in : next_vbl_out;
+    for (int i = 0; i < nev; ++i) if (ev[i].when < nx) nx = ev[i].when;
+    if (rc_hw_irq_level() && !(c->sr & 0x10000000u) && rc_hw_irq_level() > (int)((c->sr >> 4) & 15)) nx = rc_ticks + 1;   /* a second source is pending */
+    rc_next_event = nx > rc_ticks ? nx : rc_ticks + 1;
+}
+RC_EXPORT_HW uint64_t rc_frame_no(void) { return rc_frames; }
+RC_EXPORT_HW uint32_t rc_ta_end_count(int l) { return rc_ta_ends[l & 7]; }
+RC_EXPORT_HW uint32_t rc_ta_unit_count(void) { return rc_ta_units; }
+RC_EXPORT_HW int rc_irq_bad(void) { return rc_irq_unbalanced; }
+uint32_t rc_irq_first_off, rc_irq_first_was, rc_irq_first_now;
+RC_EXPORT_HW uint32_t rc_irq_bad_info(int i) { return i == 0 ? rc_irq_first_off : i == 1 ? rc_irq_first_was : rc_irq_first_now; }
+RC_EXPORT_HW uint32_t rc_irq_bad_pc(void) { return rc_irq_first_bad; }
+RC_EXPORT_HW uint32_t rc_hw_reg(uint32_t phys) { if (phys >= 0x005f6000u && phys < 0x005f8000u) return SBREG(phys); if (phys >= 0x005f8000u && phys < 0x005fa000u) return PVRREG(phys); return 0; }
+RC_EXPORT_HW void rc_set_frame_cb(int (*cb)(int)) { rc_frame_cb = cb; }

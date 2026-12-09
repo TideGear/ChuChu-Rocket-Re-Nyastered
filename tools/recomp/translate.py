@@ -9,7 +9,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, HERE)
 import sh4ops as S
-from discover import Discover, BASE
+from discover import Discover, BASE, extra_seeds
 
 SIZE = {'b': 1, 'w': 2, 'l': 4}
 RD = {1: 'rd8', 2: 'rd16', 4: 'rd32'}
@@ -19,6 +19,8 @@ SX = {1: 'S8', 2: 'S16', 4: ''}
 
 def h(a): return '0x%08xu' % (a & 0xffffffff)
 
+
+VOLATILE = {int(w, 16) for l in open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'volatile.txt')) for w in l.split('#')[0].split()}
 
 class Gen:
     def __init__(self, d, fn):
@@ -39,6 +41,7 @@ class Gen:
         if m == 'mov' and f == 'Rm,Rn': return 'R(%d) = R(%d);' % (n, mm)
         if m in ('mov.l', 'mov.w') and f == '@(disp,PC),Rn':
             a, size = S.pc_data(pc, o)
+            if size == 4 and a in VOLATILE: return 'R(%d) = rd32(c, %s);' % (n, h(a))
             v = self.d.w(a) if size == 4 else S.sext(self.d.h(a), 16) & 0xffffffff
             return 'R(%d) = %s;' % (n, h(v))
         if m == 'mova': return 'R(0) = %s;' % h(S.pc_data(pc, o)[0])
@@ -122,10 +125,20 @@ class Gen:
         if m == 'tas.b': return '{ uint32_t v = rd8(c, R(%d)); SETT(v == 0); wr8(c, R(%d), v | 0x80u); }' % (n, n)
         regs = {'MACH': 'c->mach', 'MACL': 'c->macl', 'PR': 'c->pr', 'FPUL': 'c->fpul', 'FPSCR': 'c->fpscr', 'GBR': 'c->gbr', 'SR': 'c->sr', 'VBR': 'c->vbr',
                 'SSR': 'c->ssr', 'SPC': 'c->spc', 'SGR': 'c->sgr', 'DBR': 'c->dbr'}
-        if m in ('sts', 'stc') and f.split(',')[0] in regs: return 'R(%d) = %s;' % (n, regs[f.split(',')[0]])
-        if m in ('lds', 'ldc') and f.split(',')[1] in regs: return '%s = R(%d);' % (regs[f.split(',')[1]], mm)
-        if m in ('sts.l', 'stc.l') and f.split(',')[0] in regs: return 'R(%d) -= 4; wr32(c, R(%d), %s);' % (n, n, regs[f.split(',')[0]])
-        if m in ('lds.l', 'ldc.l') and f.split(',')[1] in regs: return '%s = rd32(c, R(%d)); R(%d) += 4;' % (regs[f.split(',')[1]], mm, mm)
+        def ld(reg, val):      # store into a control register; SR and FPSCR have side effects (register bank, FPU modes)
+            if reg == 'SR': return 'rc_set_sr(c, %s);' % val
+            if reg == 'FPSCR': return 'rc_set_fpscr(c, %s);' % val
+            if reg.endswith('_BANK'): return 'c->rbank[%d] = %s;' % (int(reg[1:-5]), val)
+            return '%s = %s;' % (regs[reg], val)
+        def st(reg):
+            return 'c->rbank[%d]' % int(reg[1:-5]) if reg.endswith('_BANK') else regs[reg]
+        fb = f.replace('Rm_BANK', 'R%d_BANK' % (mm or 0)).replace('Rn_BANK', 'R%d_BANK' % (n or 0))
+        src, dst = fb.split(',')[0], fb.split(',')[-1]
+        known = lambda x: x in regs or x.endswith('_BANK')
+        if m in ('sts', 'stc') and known(src): return 'R(%d) = %s;' % (n, st(src))
+        if m in ('lds', 'ldc') and known(dst): return ld(dst, 'R(%d)' % mm)
+        if m in ('sts.l', 'stc.l') and known(src): return 'R(%d) -= 4; wr32(c, R(%d), %s);' % (n, n, st(src))
+        if m in ('lds.l', 'ldc.l') and known(dst): return '{ uint32_t v = rd32(c, R(%d)); R(%d) += 4; %s }' % (mm, mm, ld(dst, 'v'))
         if m.startswith('f'): return self.fpu(pc, o)
         return 'rc_bad(c, %s, "unsupported instruction %s", 0); return;' % (h(pc), m)
 
@@ -264,7 +277,7 @@ class Gen:
                 out.append('  rc_tail_dispatch(c, tgt, ret); return; }')
             return out
         if m == 'rts': return [self.slot(pc), 'rc_check_return(c, %s, ret); return;' % h(pc)]
-        if m == 'rte': return ['rc_bad(c, %s, "rte", 0); return;' % h(pc)]
+        if m == 'rte': return [self.slot(pc), 'rc_rte(c); return;']
         if m == 'sleep': return ['rc_sleep(c, %s);' % h(pc), self.next(pc + 2, pc)]
         if m == 'trapa': return ['rc_bad(c, %s, "trapa", %d); return;' % (h(pc), o.imm)]
         code = self.op(pc, o)
@@ -307,7 +320,11 @@ def main():
     for line in open(os.path.join(ROOT, 'analysis/decomp/dc_1st/1ST_READ.BIN.functions.txt')):
         p = line.split()
         if p: seeds.add(int(p[0], 16))
-    d = Discover(data, seeds); d.run(); adopted = d.adopt_pointers()
+    base = BASE
+    ipp = os.path.join(ROOT, 'local/recomp/IP.BIN')
+    if '--no-ip' not in a and os.path.exists(ipp):   # IP.BIN (the disc's first 16 sectors) is code too: it sets VBR and loads 1ST_READ.BIN
+        ip = open(ipp, 'rb').read(); data = ip + data; base = BASE - len(ip); seeds.add(0x8c008300)
+    d = Discover(data, seeds | extra_seeds(), base); d.run(); adopted = d.adopt_pointers()
     funcs = sorted(d.fn_insns)
     if '--only' in a: funcs = sorted(closure(d, [int(x, 16) for x in get('--only', '').split(',')]))
     os.makedirs(out, exist_ok=True)

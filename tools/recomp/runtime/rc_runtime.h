@@ -15,6 +15,12 @@ typedef struct RcCtx {
 } RcCtx;
 
 typedef void (*RcFn)(RcCtx*);
+#ifdef _WIN32
+#define RC_EXPORT __declspec(dllexport)
+#else
+#define RC_EXPORT __attribute__((visibility("default")))
+#endif
+#define RC_EXPORT_HW RC_EXPORT
 
 extern uint8_t* rc_ram;   /* 16 MiB main RAM at physical 0x0C000000 */
 uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size);
@@ -28,8 +34,20 @@ void rc_bad(RcCtx* c, uint32_t pc, const char* what, uint32_t value);
 void rc_pref(RcCtx* c, uint32_t a);                 /* pref: store-queue flush when a is in 0xE0000000-0xE3FFFFFF */
 void rc_sleep(RcCtx* c, uint32_t pc);
 void rc_check_return(RcCtx* c, uint32_t pc, uint32_t expected);
-extern uint64_t rc_ticks, rc_tick_limit; extern uint32_t rc_tick_pc[64];   /* harness loop guard: one tick per branch-target label */
-#define RC_TICK(c, pc) do { rc_tick_pc[rc_ticks & 63] = (pc); if (++rc_ticks > rc_tick_limit) rc_bad(c, pc, "tick limit", 0); } while (0)
+extern uint64_t rc_ticks, rc_next_event; extern uint32_t rc_tick_pc[64];
+void rc_event(RcCtx* c, uint32_t pc);              /* a device event is due, or the tick limit was reached */
+/* one tick per branch-target label: the virtual clock, the interrupt check point and the loop guard */
+#define RC_TICK(c, pc) do { rc_tick_pc[rc_ticks & 63] = (pc); if (++rc_ticks >= rc_next_event) rc_event(c, (pc)); } while (0)
+void rc_set_sr(RcCtx* c, uint32_t v);               /* ldc to SR: swaps r0-r7 with the other bank when RB changes */
+void rc_set_fpscr(RcCtx* c, uint32_t v);            /* lds to FPSCR: host flush-to-zero (DN) and rounding mode (RM) follow */
+void rc_rte(RcCtx* c);                              /* rte after its delay slot: SR = SSR (bank swap) */
+void rc_hw_reset(void);
+void rc_hw_event(RcCtx* c);                         /* advance devices to rc_ticks, raise interrupts, deliver one if allowed */
+void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect);   /* call a translated function (hook, relocated-code and BIOS checks included) */
+extern int rc_hw_on;
+int rc_hw_irq_level(void);                          /* highest pending interrupt level (0 = none) */
+void rc_pref_sq(RcCtx* c, uint32_t a);
+int rc_bios_call(RcCtx* c, uint32_t vector);        /* HLE of the BIOS vectors; returns 1 when handled */
 
 #define RC_RAMOFF(a) (((a) & 0x1fffffffu) - 0x0c000000u)
 #define RC_INRAM(a) (RC_RAMOFF(a) < 0x01000000u)

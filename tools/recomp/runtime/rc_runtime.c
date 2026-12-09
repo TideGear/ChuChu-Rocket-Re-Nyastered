@@ -1,16 +1,14 @@
-/* Harness runtime for the S2 differential test (docs/recomp.md): RAM, dispatcher, hooks and error capture.
-   Built with the locally generated translation into a DLL that tools/recomp/rcbackend.py drives through ctypes.
-   No hardware: any access outside main RAM is an error, as in tools/oracle/sh4.py. */
+/* Runtime core for the translated game (docs/recomp.md): dispatcher, hooks, relocated-code resolver, register-bank and FPU-mode
+   helpers, virtual-clock events and the exported API that tools/recomp/rcbackend.py drives through ctypes.
+   Harness mode (rc_hw_on = 0): no hardware, any access outside main RAM is an error, as in tools/oracle/sh4.py.
+   Machine mode (rc_boot): the device model in rc_hw.c and the BIOS HLE in rc_bios.c are active. */
 #include <setjmp.h>
 #include <stdlib.h>
 #include <stdio.h>
-#include "rc_runtime.h"
-
-#ifdef _WIN32
-#define RC_EXPORT __declspec(dllexport)
-#else
-#define RC_EXPORT __attribute__((visibility("default")))
+#if defined(__SSE__)
+#include <xmmintrin.h>
 #endif
+#include "rc_runtime.h"
 
 extern const uint32_t rc_table_addr[];
 extern const RcFn rc_table_fn[];
@@ -22,7 +20,7 @@ extern const int rc_table_count;
 
 uint8_t* rc_ram;
 uint32_t rc_expect;
-uint64_t rc_ticks, rc_tick_limit = ~0ull; uint32_t rc_tick_pc[64];
+uint64_t rc_ticks, rc_next_event = ~0ull, rc_tick_limit = ~0ull; uint32_t rc_tick_pc[64];
 static RcCtx ctx;
 static jmp_buf bail;
 static int depth;
@@ -33,7 +31,7 @@ static RcHookCb hook_cb;
 static struct { uint32_t pc, value; char what[96]; } err;
 static uint64_t ncalls;
 static int trace_on;
-static uint32_t trace_log[64][3]; static int trace_n;
+static uint32_t trace_log[4096][6]; static int trace_n;
 
 static uint32_t canon(uint32_t a) { return (a & 0x1fffffffu) | 0x80000000u; }
 
@@ -44,16 +42,50 @@ void rc_bad(RcCtx* c, uint32_t pc, const char* what, uint32_t value) {
     longjmp(bail, 1);
 }
 
-uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) { (void)size; rc_bad(c, 0, "read outside main RAM", a); return 0; }
-void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size) { (void)v; (void)size; rc_bad(c, 0, "write outside main RAM", a); }
-void rc_pref(RcCtx* c, uint32_t a) { if ((a >> 26) == (0xe0000000u >> 26)) rc_bad(c, 0, "store-queue flush", a); }
-void rc_sleep(RcCtx* c, uint32_t pc) { rc_bad(c, pc, "sleep", 0); }
+/* ---- machine-state helpers used by translated code ---- */
+void rc_fpu_mode(uint32_t fpscr) {
+#if defined(__SSE__)
+    unsigned m = _mm_getcsr() & ~((3u << 13) | (1u << 15) | (1u << 6));
+    if ((fpscr & 3) == 1) m |= 3u << 13;                       /* RM=1: round toward zero (interrupt handlers run this way) */
+    if (fpscr & 0x40000u) m |= (1u << 15) | (1u << 6);          /* DN=1: denormals flush to zero, as on the SH-4 */
+    _mm_setcsr(m);
+#else
+    (void)fpscr;
+#endif
+}
+void rc_set_fpscr(RcCtx* c, uint32_t v) { c->fpscr = v & 0x003fffffu; if (rc_hw_on) rc_fpu_mode(c->fpscr); }
+void rc_set_sr(RcCtx* c, uint32_t v) {
+    v &= 0x700083f3u;
+    if ((c->sr ^ v) & 0x20000000u) for (int i = 0; i < 8; ++i) { uint32_t t = c->r[i]; c->r[i] = c->rbank[i]; c->rbank[i] = t; }
+    c->sr = v;
+    if (rc_hw_on && rc_hw_irq_level()) rc_next_event = rc_ticks + 1;   /* unmasking may release a pending interrupt */
+}
+void rc_rte(RcCtx* c) { rc_set_sr(c, c->ssr); }
+
+void rc_event(RcCtx* c, uint32_t pc) {
+    if (rc_ticks >= rc_tick_limit) rc_bad(c, pc, "tick limit", 0);
+    if (rc_hw_on) rc_hw_event(c);
+    else rc_next_event = rc_tick_limit;
+    if (rc_next_event > rc_tick_limit) rc_next_event = rc_tick_limit;
+}
+
+void rc_pref(RcCtx* c, uint32_t a) {
+    if ((a >> 26) != (0xe0000000u >> 26)) return;
+    if (rc_hw_on) rc_pref_sq(c, a); else rc_bad(c, 0, "store-queue flush", a);
+}
+void rc_sleep(RcCtx* c, uint32_t pc) {
+    if (!rc_hw_on) rc_bad(c, pc, "sleep", 0);
+    if (rc_next_event > rc_ticks) rc_ticks = rc_next_event - 1;   /* idle until the next device event */
+    RC_TICK(c, pc);
+}
 
 void rc_check_return(RcCtx* c, uint32_t pc, uint32_t expected) {
-    if (canon(c->pr) != canon(expected)) {
-        char msg[96]; snprintf(msg, sizeof msg, "rts to a different address than the caller's (entry pr %08x)", expected);
-        rc_bad(c, pc, msg, c->pr);
-    }
+    if (canon(c->pr) == canon(expected)) return;
+    /* An rts to somewhere other than the caller is a jump through PR (continuation style: PR was loaded with the next stage before
+       entering this function). In machine mode continue there; in harness mode it is a finding. */
+    if (rc_hw_on && canon(c->pr) != RC_SENTINEL) { rc_enter(c, c->pr, expected); return; }
+    char msg[96]; snprintf(msg, sizeof msg, "rts to a different address than the caller's (entry pr %08x)", expected);
+    rc_bad(c, pc, msg, c->pr);
 }
 
 static RcFn lookup(uint32_t a) {
@@ -66,24 +98,44 @@ static RcFn lookup(uint32_t a) {
     return 0;
 }
 
-static void enter(RcCtx* c, uint32_t addr, uint32_t expect) {
+/* Code the game copies into RAM (the interrupt entry stubs at VBR+0x100/0x400/0x600): find the translated function whose
+   original bytes equal the RAM bytes at the target, once, and remember the match. */
+static struct { uint32_t a; RcFn f; } reloc[64]; static int nreloc;
+static RcFn reloc_lookup(uint32_t a) {
+    for (int i = 0; i < nreloc; ++i) if (reloc[i].a == a) return reloc[i].f;
+    if (!RC_INRAM(a) || RC_RAMOFF(a) + 64 > 0x01000000u) return 0;
+    uint8_t* here = rc_ram + RC_RAMOFF(a);
+    /* The reset/rte stub copied to VBR+0 is only `rte; nop` (4 bytes), too short for the 64-byte match: it is the function at 0x8c1409a8. */
+    if (here[0] == 0x2b && here[1] == 0x00 && here[2] == 0x09 && here[3] == 0x00) {
+        RcFn f = lookup(0x8c1409a8u);
+        if (f) { if (nreloc < 64) { reloc[nreloc].a = a; reloc[nreloc++].f = f; } return f; }
+    }
+    for (int i = 0; i < rc_table_count; ++i) {
+        uint32_t s = rc_table_addr[i]; if (s == a || !RC_INRAM(s) || RC_RAMOFF(s) + 64 > 0x01000000u) continue;
+        if (!memcmp(rc_ram + RC_RAMOFF(s), here, 64)) { if (nreloc < 64) { reloc[nreloc].a = a; reloc[nreloc++].f = rc_table_fn[i]; } return rc_table_fn[i]; }
+    }
+    return 0;
+}
+
+void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     uint32_t a = canon(addr);
     for (int i = 0; i < hook_count; ++i)
         if (hook_addr[i] == a) { if (hook_cb) hook_cb(a); return; }   /* like sh4.py: the hook runs, then pc = pr */
     if (a == RC_SENTINEL) return;
+    if (rc_hw_on && a < 0x8c010000u && rc_bios_call(c, a)) return;
     RcFn f = lookup(a);
+    if (!f && rc_hw_on) f = reloc_lookup(a);
     if (!f) rc_bad(c, 0, "no translated function at address", a);
     if (++depth > RC_MAX_DEPTH) rc_bad(c, a, "call depth limit", depth);
     ++ncalls; rc_expect = expect;
-    if (trace_on) { trace_log[trace_n & 63][0] = a; trace_log[trace_n & 63][1] = c->pr; trace_log[trace_n & 63][2] = depth; ++trace_n; }
+    if (trace_on && a != 0x8c1088a0u && a != 0x8c108896u) { trace_log[trace_n & 4095][0] = a; trace_log[trace_n & 4095][1] = c->pr; trace_log[trace_n & 4095][2] = depth; trace_log[trace_n & 4095][3] = c->r[4]; trace_log[trace_n & 4095][4] = c->r[5]; trace_log[trace_n & 4095][5] = c->r[6]; ++trace_n; }
     f(c);
     --depth;
 }
-
-void rc_call_addr(RcCtx* c, uint32_t addr) { enter(c, addr, c->pr); }
-void rc_dispatch(RcCtx* c, uint32_t addr) { enter(c, addr, c->pr); }
-void rc_tail_addr(RcCtx* c, uint32_t addr, uint32_t ret) { enter(c, addr, ret); }
-void rc_tail_dispatch(RcCtx* c, uint32_t addr, uint32_t ret) { enter(c, addr, ret); }
+void rc_call_addr(RcCtx* c, uint32_t addr) { rc_enter(c, addr, c->pr); }
+void rc_dispatch(RcCtx* c, uint32_t addr) { rc_enter(c, addr, c->pr); }
+void rc_tail_addr(RcCtx* c, uint32_t addr, uint32_t ret) { rc_enter(c, addr, ret); }
+void rc_tail_dispatch(RcCtx* c, uint32_t addr, uint32_t ret) { rc_enter(c, addr, ret); }
 
 /* ---- exported API ---- */
 RC_EXPORT RcCtx* rc_ctx(void) { return &ctx; }
@@ -103,19 +155,31 @@ RC_EXPORT const char* rc_err_what(void) { return err.what; }
 RC_EXPORT uint32_t rc_err_pc(void) { return err.pc; }
 RC_EXPORT uint32_t rc_err_value(void) { return err.value; }
 RC_EXPORT void rc_set_trace(int on) { trace_on = on; trace_n = 0; }
-RC_EXPORT int rc_trace_get(int i, uint32_t* out) { int n = trace_n < 64 ? trace_n : 64; if (i >= n) return 0; int k = (trace_n - n + i) & 63; out[0] = trace_log[k][0]; out[1] = trace_log[k][1]; out[2] = trace_log[k][2]; return 1; }
+RC_EXPORT int rc_trace_get(int i, uint32_t* out) { int n = trace_n < 4096 ? trace_n : 4096; if (i >= n) return 0; int k = (trace_n - n + i) & 4095; out[0] = trace_log[k][0]; out[1] = trace_log[k][1]; out[2] = trace_log[k][2]; out[3] = trace_log[k][3]; out[4] = trace_log[k][4]; out[5] = trace_log[k][5]; return 1; }
+RC_EXPORT uint32_t rc_tick_pc_at(int i) { return rc_tick_pc[(rc_ticks + i) & 63]; }   /* i = 0..63, oldest first */
 RC_EXPORT uint64_t rc_calls(void) { return ncalls; }
 RC_EXPORT void rc_set_tick_limit(uint64_t n) { rc_tick_limit = n; }
-RC_EXPORT uint32_t rc_tick_pc_at(int i) { return rc_tick_pc[(rc_ticks + i) & 63]; }   /* i = 0..63, oldest first */
 RC_EXPORT uint64_t rc_tick_count(void) { return rc_ticks; }
 
-/* Call addr the way sh4.py's SH4.call does: r15 near the top of RAM, pr = sentinel. Returns 0 or 1 on error. */
+/* Harness: call addr the way sh4.py's SH4.call does: r15 near the top of RAM, pr = sentinel. Returns 0 or 1 on error. */
 RC_EXPORT int rc_call(uint32_t addr) {
-    rc_ram_ptr();
+    rc_ram_ptr(); rc_hw_on = 0; rc_fpu_mode(0);
     ctx.r[15] = 0x8cfff000u;
     ctx.pr = RC_SENTINEL;
-    depth = 0; err.what[0] = 0; rc_ticks = 0;
+    depth = 0; err.what[0] = 0; rc_ticks = 0; rc_next_event = rc_tick_limit;
     if (setjmp(bail)) return 1;
     rc_call_addr(&ctx, addr);
+    return 0;
+}
+
+/* Machine: run the program from `entry` with devices and BIOS HLE; the host's frame callback runs at each vblank and may stop the run. */
+RC_EXPORT int rc_boot(uint32_t entry, uint32_t sp) {
+    rc_ram_ptr(); rc_hw_reset(); nreloc = 0;
+    memset(&ctx, 0, sizeof ctx);
+    ctx.sr = 0x400000f0u; ctx.r[15] = sp; ctx.pr = RC_SENTINEL; ctx.vbr = 0x8c000000u;
+    rc_set_fpscr(&ctx, 0x40001u);
+    depth = 0; err.what[0] = 0; rc_ticks = 0; rc_next_event = 1;
+    if (setjmp(bail)) return 1;
+    rc_call_addr(&ctx, entry);
     return 0;
 }

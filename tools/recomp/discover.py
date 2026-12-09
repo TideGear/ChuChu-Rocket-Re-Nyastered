@@ -35,8 +35,8 @@ def writes(o):
 
 
 class Discover:
-    def __init__(self, data, seeds):
-        self.b = data; self.end = BASE + len(data)
+    def __init__(self, data, seeds, base=BASE):
+        self.base = base; self.b = data; self.end = base + len(data)
         self.funcs = set(seeds); self.ghidra = set(seeds)
         self.code = {}            # addr -> op word
         self.owner = {}           # addr -> function entry that first reached it
@@ -48,9 +48,9 @@ class Discover:
         self.done = set(); self.switches = []; self.alias_jumps = []
         self.fn_insns = {}; self.switch_targets = {}; self.alias = {}
 
-    def inside(self, a): return BASE <= a < self.end
-    def h(self, a): return struct.unpack_from('<H', self.b, a - BASE)[0]
-    def w(self, a): return struct.unpack_from('<I', self.b, a - BASE)[0]
+    def inside(self, a): return self.base <= a < self.end
+    def h(self, a): return struct.unpack_from('<H', self.b, a - self.base)[0]
+    def w(self, a): return struct.unpack_from('<I', self.b, a - self.base)[0]
 
     def effect(self, pc, o, regs):
         d = S.pc_data(pc, o)
@@ -125,6 +125,10 @@ class Discover:
                 o = self.insn(pc, fn)
                 if o is None: break
                 m = o.mnem
+                if m == 'lds' and o.fmt == 'Rm,PR' and o.m in regs:      # PR loaded with a known address: a later rts continues there
+                    t = regs[o.m]
+                    if 0x8c000000 <= (t & 0x1fffffff) | 0x80000000 < 0x8d000000 and (t >> 29) in (4, 5): t = (t & 0x1fffffff) | 0x80000000
+                    if self.inside(t) and not t & 1: self.funcs.add(t); self.ghidra.add(t)
                 if m in ('bt', 'bf'):
                     work.append((S.branch_target(pc, o), dict(regs))); pc += 2; continue
                 if m in ('bt/s', 'bf/s'):
@@ -172,12 +176,12 @@ class Discover:
         it is adopted only if walking it (and what it calls) decodes without a problem. Returns the adopted entries."""
         n = len(self.b) // 4; cand = set()
         for i, v in enumerate(struct.unpack_from('<%dI' % n, self.b, 0)):
-            a = BASE + i * 4
+            a = self.base + i * 4
             if a in self.code or a + 2 in self.code: continue
             if self.inside(v) and not v & 1 and v not in self.code and v not in self.funcs: cand.add(v)
         known = set(self.funcs); adopted = []
         for c in sorted(cand):
-            t = Discover(self.b, {c}); t.funcs = known | {c}; t.ghidra = set(self.ghidra) | {c}; t.done = set(known)
+            t = Discover(self.b, {c}, self.base); t.funcs = known | {c}; t.ghidra = set(self.ghidra) | {c}; t.done = set(known)
             t.run()
             if not t.problems and t.fn_insns.get(c): adopted.append(c)
         self.funcs.update(adopted); self.ghidra.update(adopted); self.run()
@@ -187,7 +191,7 @@ class Discover:
         """Aligned words anywhere in the binary that equal a function entry (task callbacks, tables)."""
         hits = Counter(); n = len(self.b) // 4
         for i, v in enumerate(struct.unpack_from('<%dI' % n, self.b, 0)):
-            a = BASE + i * 4
+            a = self.base + i * 4
             if v in self.funcs and a not in self.code: hits[v] += 1
         return hits
 
@@ -210,6 +214,11 @@ def interp_gaps(ops):
     return gaps
 
 
+def extra_seeds():
+    """Entry points no pointer or call reaches statically: code the game copies to RAM and enters there (interrupt stubs)."""
+    return {int(w, 16) for l in open(os.path.join(HERE, 'seeds.txt')) for w in l.split('#')[0].split()}
+
+
 def main():
     a = sys.argv[1:]
     get = lambda k, d: a[a.index(k) + 1] if k in a else d
@@ -220,7 +229,7 @@ def main():
     for line in open(os.path.join(ROOT, 'analysis/decomp/dc_1st/1ST_READ.BIN.functions.txt')):
         p = line.split()
         if p: seeds.add(int(p[0], 16))
-    d = Discover(data, seeds); d.run(); adopted = d.adopt_pointers()
+    d = Discover(data, seeds | extra_seeds()); d.run(); adopted = d.adopt_pointers()
     hist = Counter(S.decode(op).mnem for op in d.code.values())
     ptrs = d.pointer_words()
     new = sorted(d.funcs - d.ghidra)

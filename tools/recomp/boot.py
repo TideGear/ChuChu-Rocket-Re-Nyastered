@@ -1,0 +1,81 @@
+"""Recomp S3 boot driver (docs/recomp.md): run the translated 1ST_READ.BIN from its entry point on the machine model.
+
+usage: boot.py [--frames N] [--ticks N] [--dump DIR] [--seed-ram local/arr2/a00221.ram]
+Loads the user's 1ST_READ.BIN at 0x8c010000, takes the BIOS-provided constants (vector table, system ID, IP.BIN header; 0x8c000000-0x8c0000ff
+and 0x8c008000-0x8c008400) from a Flycast RAM dump for now (an S3 shortcut: they are values the real BIOS writes), serves the disc
+from local/recomp/disc.iso (tools/recomp/mkdisc.py) and runs until N frames, N ticks, or an error. Prints where it stopped."""
+import ctypes, os, struct, sys, time
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+sys.path.insert(0, HERE)
+from rcbackend import lib, Ctx, RAM_SIZE
+
+FRAME_CB = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_int)
+
+
+def setup_lib():
+    L = lib()
+    L.rc_boot.argtypes = [ctypes.c_uint32, ctypes.c_uint32]
+    L.rc_disc_load.argtypes = [ctypes.c_char_p]
+    L.rc_frame_no.restype = ctypes.c_uint64
+    for f in ('rc_ta_end_count', 'rc_ta_unit_count', 'rc_irq_bad_pc', 'rc_hw_reg'): getattr(L, f).restype = ctypes.c_uint32
+    L.rc_hw_reg.argtypes = [ctypes.c_uint32]; L.rc_ta_end_count.argtypes = [ctypes.c_int]
+    L.rc_set_frame_cb.argtypes = [FRAME_CB]; L.rc_set_tick_limit.argtypes = [ctypes.c_uint64]
+    L.rc_frame_len.restype = ctypes.c_size_t; L.rc_frame_data.restype = ctypes.c_void_p
+    L.rc_frame_reg.restype = ctypes.c_uint32; L.rc_tick_pc_at.restype = ctypes.c_uint32
+    return L
+
+
+def load_ram(L, seed_ram, preload_bin=False):
+    """RAM as the BIOS leaves it for IP.BIN: the disc's IP.BIN at 0x8c008000 and the BIOS constant block (vector table, system ID) at 0x8c000000.
+    1ST_READ.BIN is loaded by IP.BIN itself through the GD-ROM HLE unless preload_bin is set."""
+    ram = (ctypes.c_uint8 * RAM_SIZE).from_address(L.rc_ram_ptr())
+    mv = memoryview(ram).cast('B'); mv[:] = bytes(RAM_SIZE)
+    ip = open(os.path.join(ROOT, 'local/recomp/IP.BIN'), 'rb').read()
+    mv[0x8000:0x8000 + len(ip)] = ip
+    if preload_bin:
+        binp = open(os.path.join(ROOT, 'local/cache/assets/dreamcast/files/1ST_READ.BIN'), 'rb').read()
+        mv[0x10000:0x10000 + len(binp)] = binp
+    if seed_ram:
+        d = open(os.path.join(ROOT, seed_ram), 'rb').read()
+        mv[0:0x100] = d[0:0x100]
+    return mv
+
+
+def run(frames=5, ticks=None, seed_ram='local/arr2/a00221.ram', on_frame=None, quiet=False, entry=0x8c008300, preload_bin=True):
+    L = setup_lib()
+    mv = load_ram(L, seed_ram, preload_bin)
+    n = L.rc_disc_load(os.path.join(ROOT, 'local/recomp/disc.iso').encode())
+    if n < 0: raise SystemExit('no local/recomp/disc.iso: run tools/recomp/mkdisc.py')
+    fl = os.path.join(ROOT, 'local/recomp/flash.bin')
+    if os.path.exists(fl): L.rc_flash_load(fl.encode())
+    state = {'t0': time.time()}
+
+    def cb(f):
+        if on_frame: on_frame(L, mv, f)
+        if not quiet: print('frame %d  ta units %d  list ends %s  %.1fs' % (f, L.rc_ta_unit_count(), [L.rc_ta_end_count(i) for i in range(5)], time.time() - state['t0']), flush=True)
+        return 1 if f >= frames else 0
+    fcb = FRAME_CB(cb); L.rc_set_frame_cb(fcb)
+    if ticks: L.rc_set_tick_limit(ticks)
+    L.rc_set_trace(1)
+    rc = L.rc_boot(entry, 0x8d000000)
+    ctx = L.rc_ctx().contents
+    res = {'rc': rc, 'what': L.rc_err_what().decode(), 'pc': L.rc_err_pc(), 'value': L.rc_err_value(), 'frames': L.rc_frame_no(), 'ticks': L.rc_tick_count(),
+           'irq_unbalanced': L.rc_irq_bad(), 'last': [L.rc_tick_pc_at(i) for i in range(64)][-16:], 'ctx': ctx, 'mv': mv, 'L': L}
+    return res
+
+
+if __name__ == '__main__':
+    a = sys.argv[1:]
+    get = lambda k, d: a[a.index(k) + 1] if k in a else d
+    r = run(int(get('--frames', '5')), int(get('--ticks', '0')) or None, get('--seed-ram', 'local/arr2/a00221.ram'), entry=int(get('--entry', '0x8c008300'), 16), preload_bin='--no-preload' not in a)
+    print('stopped: %s at pc=%#x value=%#x after %d frames, %d ticks; unbalanced irqs %d' % (r['what'], r['pc'], r['value'], r['frames'], r['ticks'], r['irq_unbalanced']))
+    print('last labels:', ' '.join('%08x' % x for x in r['last']))
+    out = (ctypes.c_uint32 * 4)(); i = 0; L = r["L"]
+    while L.rc_trace_get(i, out): print('  call %08x pr=%08x depth=%d r4=%08x' % tuple(out)); i += 1
+    if '--survey' in a:
+        sv = []; o = (ctypes.c_uint32 * 3)(); i = 0
+        while r['L'].rc_seen_get(i, o): sv.append((o[0], o[1], o[2])); i += 1
+        print('hardware addresses touched (addr, count, 1=read 2=write):')
+        for ad, n, f in sorted(sv): print('  %08x %8d %s' % (ad, n, {1: 'R', 2: 'W', 3: 'RW'}[f]))
+    c = r['ctx']; print('r0-r15:', ' '.join('%08x' % c.r[i] for i in range(16)), 'pr %08x sr %08x' % (c.pr, c.sr))
