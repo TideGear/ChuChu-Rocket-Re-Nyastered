@@ -1,0 +1,46 @@
+# Dreamcast recompilation and lockstep oracle
+
+Decided by the user on 2026-12-08. Re-implementing Dreamcast logic by hand meant reading a function, rewriting it, then proving it against Flycast frames. That is manual compilation with a slow verification loop: Puzzle reached 32% of its checklist in two weeks, and Battle, Challenge, the tutorial, the editor and the menus would repeat it. This document holds the plan, the exit criteria and the findings log. goal.md holds the direction.
+
+## Track 1: lockstep oracle (verification for the port, and the test bench for the recompiler)
+
+`tools/oracle/sh4.py` interprets SH-4 code from the user's own `1ST_READ.BIN` (16 MB RAM mirror, integer core, single-precision FPU subset, Python hooks). It already verifies the cursor cell routine (`0x8c016442`, 2,000 cases, 0 mismatches). Extend it in steps:
+
+1. Instruction coverage: every opcode used by the binary decodes and executes. Unknown opcodes fail loudly with the address.
+2. Function harness: load the binary at `0x8c010000`, call any function with arguments and a RAM snapshot (Flycast `FLY_DUMP` `.ram`), stub hardware/BIOS calls by address, and return registers plus the RAM diff.
+3. Tick harness: run the game's task-server pass (the Puzzle screen task `0x8c02c376` calls it once, twice under Dash) from a Flycast RAM snapshot, and compare the task list and entity state after each pass with the port's.
+
+A logic row is verified when its lockstep run has 0 mismatches over the recorded cases. Pixels still need Flycast frames.
+
+## Track 2: static-recomp spike (time-boxed to 2026-12-15)
+
+Inputs never leave the machine. `1ST_READ.BIN` comes from the user's disc (`local/cache/assets/dreamcast/files/1ST_READ.BIN`, 1,532,256 bytes, loaded at `0x8c010000`). Generated C goes under `local/recomp/` and is never committed. A release would ship only the recompiler and runtime source, and setup would run the recompiler on the user's disc, the same way it extracts assets now. There is no LICENSE file in the repo yet. Flycast is GPL-2, so none of its code is copied until the user chooses a license.
+
+Facts measured on 2026-12-08 (word scan of `1ST_READ.BIN`):
+
+- 3,455 Ghidra functions from `0x8c010080` to `0x8c175368` (`analysis/decomp/dc_1st/1ST_READ.BIN.functions.txt`). Most calls load their target from a literal pool, so they resolve statically. The decompile shows about 3,000 `(*(code *)ptr)` sites to classify.
+- Hardware surface: 295 store-queue references (`0xe0000000`), with QACR0 (`0xff000038`) set up 24 times, so TA submission goes through store queues. There are 24 TA FIFO (`0x10000000`) references, 56 PVR register words (`0xa05f8xxx`), 144 AICA words (`0xa07xxxxx`), 8 AICA RAM words, 8 Holly interrupt words and 2 Maple words.
+- BIOS vectors: `0x8c0000bc` (GD-ROM) has 13 references, `0x8c0000b8` 4, `0x8c0000b0` (font) 3, `0x8c0000b4` (flash) 3 and `0x8c0000e0` (misc) 1. These need high-level emulation, with no BIOS required (Dreamcast-image-only rule).
+
+Steps and exit criteria:
+
+| step | what | done when |
+|---|---|---|
+| S1 | Control-flow discovery: functions, literal-pool call targets, jump tables, task callback pointers (`tools/recomp/`) | every `jsr`/`jmp`/`braf`/`bsrf` target is in the function set or listed as unresolved with its address |
+| S2 | Translator SH-4 → C: one C function per original function, a CPU context struct, delay slots, FPSCR SZ/PR modes, a dispatcher for indirect calls | a sample of leaf and non-leaf functions matches `sh4.py` on the same inputs: 0 mismatches |
+| S3 | Runtime: memory map (RAM mirrors, VRAM, AICA RAM), BIOS-vector HLE, GD-ROM reads from the extracted disc files, Maple pad from SDL, vblank interrupt and timers, store queues to a TA FIFO capture | the game boots to its main loop and its task server runs frames |
+| S4 | Display: parse the captured TA lists (opaque, punch-through, translucent; twiddled/VQ textures from VRAM; `tools/ta_dump` and `tools/pvr2png.py` already decode parts) and draw them with the GPU | the title screen renders and Start reaches Mode Select; compared with a Flycast frame |
+| S5 | Sound | out of spike scope; `tools/arm7_interp.py` and the AICA renderer are the starting point after a go |
+
+Go if S4 is reached by 2026-12-15, or the remaining gap is clearly bounded (named, with an estimate). No-go signals: indirect control flow that cannot be closed statically, BIOS/GD-ROM HLE growing past a few days, or a TA renderer that would cost more than the port's remaining Dreamcast work.
+
+After the decision:
+
+- **Go:** Dreamcast modes run on the recomp (logic exact by construction; GPU renderer, which also removes the P16 software-raster cost). The port keeps the mobile, GBA and DLC content, the editor, setup/launcher and netplay. Where versions mix (mobile rules in Dreamcast look), the port replaces original functions through the dispatcher. The Puzzle checklist's logic rows close by construction; render rows move to renderer verification.
+- **No-go:** keep the port, and close logic rows with Track 1 instead of Flycast captures.
+
+## Findings log
+
+One line per finding, newest first: date, step, address or number, result.
+
+- 2026-12-08 setup: plan recorded; the Puzzle checklist loop runs only VISIBLE rows until the decision.

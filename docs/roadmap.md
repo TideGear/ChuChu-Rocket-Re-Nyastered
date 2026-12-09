@@ -4,6 +4,10 @@ Dated evidence for work in progress: the frame, address and measured error behin
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.
 
+## 2026-12-08
+
+- Direction change (user): Dreamcast logic stops being re-implemented by hand. Track 1 extends `tools/oracle/sh4.py` into a lockstep oracle; Track 2 is a static-recomp spike of `1ST_READ.BIN` time-boxed to 2026-12-15 (plan, exit criteria and findings in [recomp.md](recomp.md)). Puzzle checklist frozen except VISIBLE rows (`audit_totals.py --next --visible`).
+
 ## 2026-12-07
 
 - Loop review: the first unattended run (b1bc16b..b054fef plus 11 uncommitted rows) inflated tries 0->2 to block rows with "reset the cap?" questions, compared BIOS references with the no-BIOS cache, and accepted P03 on that basis. Added `audit_totals.py --check` and `tools/hooks` (pre-commit: one row per commit, tries +1 max, no blocks below the cap except NEEDS:, no VISIBLE blocks, no cap-reset questions, doc caps; commit-msg: no AI attribution), installed NumPy 2.5.5 into the bundled Python so `tools/parity.py` runs, and rebuilt `local/cache-bios` at v18 with the BIOS font (P03 hint bubble 8.58 -> 0.697).

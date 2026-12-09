@@ -1,45 +1,47 @@
-# Handoff — Dreamcast Puzzle milestone
+# Handoff — Dreamcast recomp spike and lockstep oracle
 
-**Keep this file under 6,000 characters.** State, the work loop, blocked items, backlog and commands only. Evidence goes in `docs/roadmap.md` (one line per change); coverage in `docs/checklists/dc_puzzle.md`. Old long-form handoff: `docs/archive/handoff_2026-12-06.md`.
+**Keep this file under 6,000 characters.** State, work loops, blocked items, backlog and commands only. Evidence goes in `docs/roadmap.md`; the recomp plan, exit criteria and findings log are in `docs/recomp.md`; Puzzle coverage is in `docs/checklists/dc_puzzle.md`. Old long-form handoff: `docs/archive/handoff_2026-12-06.md`.
 
-## Work loop (every session, in order)
+## Direction (user, 2026-12-08)
 
-1. `tools/audit_totals.py --next` names the row. Work on that row only.
-2. Read the row's evidence and the decompile at its addresses (`analysis/decomp/dc_1st/1ST_READ.BIN.c`, `tools/shdis.py`) before any capture.
-3. Do the row's `next` action. End the row in exactly one state:
-   - **closed**: verified / accepted / untestable, with numbers from `tools/parity.py` in the row;
-   - **progressed**: tries +1 (never more), `next` rewritten to one new action;
-   - **blocked**: only at tries 2 with `DECIDE: <residue numbers>; accept as <cause> or keep open?`, or at any tries with `NEEDS: <file / hardware / decision only the user has>`. Never ask to reset or raise the try cap. A VISIBLE row is never blocked: fix it.
-4. Any element crop mean above 5, or a defect you can see in the comparison sheet, is VISIBLE: rewrite `next` to start with `VISIBLE:` and fix it before anything else.
-5. Before closing a row, view the comparison sheet (reference | port | heatmap). Check that the full-frame errors of other cases did not rise: a fix that improves one frame and worsens others is a regression.
-6. Commit once per row: code + test + checklist row + one roadmap line. Full suite first, then commit and push. The pre-commit hook (`tools/hooks`, `audit_totals.py --check`) rejects multi-row commits, tries jumps, bad blocks and over-cap docs. Never bypass a hook, never edit the hook or the check.
-7. Report: row, new status, totals line.
+No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle/sh4.py` into a lockstep oracle. Track 2 is a static-recomp spike of `1ST_READ.BIN`, time-boxed to 2026-12-15, ending in a go/no-go recorded in `docs/recomp.md`. New Dreamcast modes wait for that decision. The Puzzle checklist is frozen except for VISIBLE rows.
 
-## State (2026-12-07, after review of the first loop run)
+## Recomp/oracle loop (main work)
 
-- `dc_puzzle.md`: see `audit_totals.py`. The first run closed P08 properly. It also forced the parked dome to 1.20 (reverted in `1d08489`: every Puzzle frame got worse), used the no-BIOS cache against BIOS references, and blocked rows by asking to raise the cap. All of these are now caught by the hook.
-- References made with the BIOS must be compared with `local/cache-bios/assets` (v18 + BIOS font, built 2026-12-07; v17 copy kept in `local/cache-bios-v17`). `local/cache/assets` is the no-BIOS cache: use it for tests and no-BIOS checks only.
-- NumPy 2.5.5 is installed in the bundled Python, so `tools/parity.py` works. Hand-computed metrics are no longer acceptable.
-- P16: stage 92 at 1080p, CPU median 18.2 ms, 428 of 588 frames over budget (2026-12-07, CLEAN).
-- Full suite 31/31. Untracked `.vscode/` belongs to the user: leave it.
+1. Take the first unfinished step in `docs/recomp.md` (Track 1 steps 1-3, then S1-S4). Read the decompile at the addresses involved first.
+2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
+3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
+4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
+
+## Checklist loop (VISIBLE rows only, cheaper model)
+
+1. `tools/audit_totals.py --next --visible` names the row; stop when it prints `NO VISIBLE ROW`.
+2. Read the row's evidence and decompile addresses; fix the defect; measure with `tools/parity.py` on `local/cache-bios/assets` for BIOS references; view the sheet; confirm `puzzle01_run_2450` full error did not rise above 0.5.
+3. End the row closed, or progressed (tries +1) with a new `VISIBLE:` next. A VISIBLE row is never blocked.
+4. One commit per row (code + test + row + one roadmap line). The pre-commit hook enforces the rules; never bypass or edit it.
+
+## State (2026-12-08)
+
+- `main` = `origin/main`, full suite 31/31. Puzzle checklist: 19 of 59 closed; VISIBLE rows T8c0145ee (cursor), P04 (pause buttons), P16 (frame pacing), T8c01c26e (parked dome scale table writer).
+- `sh4.py`: integer core + single-precision FPU subset; verified on the cursor cell routine. Instruction coverage over the whole binary is not yet measured (Track 1 step 1).
+- Caches: `local/cache-bios/assets` (v18 + BIOS font) for BIOS references; `local/cache/assets` (no BIOS) for tests. NumPy is in the bundled Python.
 
 ## Blocked (needs the user)
 
-- none
+- License choice before any Flycast (GPL-2) code is reused in the runtime or renderer.
 
-## Backlog (outside the milestone; touch only if it blocks a row)
+## Backlog (touch only if it blocks the current step)
 
-- Mobile Stage Select seam scan; HD Stage Select original-loop pixel check (from P17).
+- Mobile Stage Select seam scan; HD Stage Select original-loop pixel check.
 - Challenge angle Stage 2 tick 367 needs aligned Flycast evidence.
-- Battle/Challenge launch-body and cursor parity follow-ups (roadmap 2026-11-30..12-02).
+- Puzzle parity residue rows (non-VISIBLE): wait for the recomp decision.
 
-## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`; plain python is not on PATH)
+## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 
 - Build: `ZIG_GLOBAL_CACHE_DIR="C:/Dev/ChuChu Rocket/local/tools/windows/zig-cache" local/tools/windows/ninja-1.12.1/ninja.exe -j 2 -C build/game-zig ccr input_regression_test`.
 - Full tests: `<py> tools/run_tests.py --assets local/cache/assets` (31/31 or more before a commit).
-- Progress: `<py> tools/audit_totals.py --next`, `--list`, `--check`.
-- Parity: `CCR_GPU=1 <py> tools/parity.py local/cache-bios/assets --only <case> --out <dir>`; cases in `tools/parity_manifest.json`; the sheet `<dir>/<case>.png` shows reference | port | heatmap. Pass bar: goal.md.
-- Port frame: `CCR_GPU=1 CCR_SIZE=640x480 CCR_MODELS=1 CCR_KEYS=<keys> CCR_KEY_TICK=<n> CCR_TICKS=<n> CCR_GLOBAL_TIME=<Flycast clock, RAM 0x1ae8d8> CCR_SHOT=<bmp> build/game/ccr.exe local/cache-bios/assets puzzle <stage>`; `CCR_KEYS_UP`/`CCR_KEYUP_TICK` release keys.
-- Flycast frame: `build/game/flyhost.exe "C:/Users/Tideg/My Drive/RetroArch/Cores/flycast_libretro.dll" <copy of local/ja-capture/sys> <empty save dir> <USA .cue> <frames> <out prefix> [shots] [keys "X@5-7"]`. Keys: A B X Y START UP DOWN LEFT RIGHT L R (R = R2 trigger); X places the north arrow. `FLYHOST_STATE=<.state>` resumes (frames restart at 0); `FLY_DUMP=1` writes `.state` + `.ram`; `FLY_POKE=0:<ram offset>=<u32>` forces RAM each frame (costume 0x1ae8d0: 1 Chao, 2 Pian; Puzzle clear masks 0x22d8a4 + 4*group). Existing references: `local/dc_ref/`, `local/star-trace/`. Full command lines: search the roadmap archive for `flyhost`. Never use a persistent save dir; never launch visibly.
-- Frame timing (PowerShell): `$env:CCR_GPU='1'; $env:CCR_SIZE='1920x1080'; .\tools\quiet.ps1 -Run "build\game\playthrough_test.exe local\cache\assets --stages 92 --look dreamcast --device mouse --time" -Wait 600`. Backslash paths. quiet.ps1 prints CLEAN even if the command failed: check that the timing line appeared. Never keep TAINTED runs.
-- Audio session (S-* rows): voices are already sample-exact (S-voices), so only the trigger frame is open. Flycast `FLYHOST_WAV=<wav>` (+ `.frames.csv`, see `docs/audio.md`); port `CCR_SFX_LOG=1` prints `sfx cue N at globalTime T` for the same inputs.
+- Disassembly: `<py> tools/shdis.py <addr>`; decompile `analysis/decomp/dc_1st/1ST_READ.BIN.c`; function list `.functions.txt` (address, size, name).
+- Oracle: `from tools.oracle.sh4 import SH4` (`m.load(0x8c010000, bytes)`, `m.call(addr, r4, ...)`, `m.hooks[addr] = fn`).
+- Parity: `CCR_GPU=1 <py> tools/parity.py local/cache-bios/assets --only <case> --out <dir>`; sheet `<dir>/<case>.png`.
+- Flycast frame: `build/game/flyhost.exe "C:/Users/Tideg/My Drive/RetroArch/Cores/flycast_libretro.dll" <copy of local/ja-capture/sys> <empty save dir> <USA .cue> <frames> <out prefix> [shots] [keys "X@5-7"]`. `FLYHOST_STATE=<.state>` resumes; `FLY_DUMP=1` writes `.state` + `.ram`; `FLY_POKE=0:<offset>=<u32>` forces RAM. Never use a persistent save dir; never launch visibly.
+- Frame timing (PowerShell): `$env:CCR_GPU='1'; $env:CCR_SIZE='1920x1080'; .\tools\quiet.ps1 -Run "build\game\playthrough_test.exe local\cache\assets --stages 92 --look dreamcast --device mouse --time" -Wait 600`. Backslash paths; check the timing line appeared; never keep TAINTED runs.

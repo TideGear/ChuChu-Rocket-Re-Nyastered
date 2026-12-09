@@ -9,7 +9,7 @@ tries = work sessions spent on the row without closing it. At TRY_CAP the next s
 (verified / accepted / untestable) or set it to blocked with one question for the user; it may not trace further.
 --list prints every open row with its tries and next action.
 --next prints the single row to work on: rows whose next action starts with VISIBLE: (a defect a player can see) first,
-then rows at the try cap, then table order; blocked rows are skipped. Exit code 1 while rows remain open.
+then rows at the try cap, then table order; blocked rows are skipped. --next --visible considers VISIBLE rows only. Exit code 1 while rows remain open.
 --check [--base REV] compares the checklist with git revision REV (default HEAD) and fails when: more than one row changed,
 a row's tries rose by more than 1 or was lowered while open, a row was newly blocked while VISIBLE or below the cap
 (unless its next starts with "NEEDS:", naming a file, hardware or decision only the user can supply),
@@ -105,7 +105,8 @@ def main():
         if '--list' in a:
             for r in opened: print(f'  [{status(r)} tries {tries(r)}] {r[0]} {r[2]} :: next: {r[6]}')
         if '--next' in a:
-            work = [r for r in opened if status(r) != 'blocked']
+            work = [r for r in opened if status(r) != 'blocked' and ('--visible' not in a or r[6].startswith('VISIBLE:'))]
+            if not work and '--visible' in a: print('NO VISIBLE ROW: the visible-only loop is done (goal.md: residue waits for the recomp decision)')
             work.sort(key=lambda r: (not r[6].startswith('VISIBLE:'), tries(r) < TRY_CAP, rows.index(r)))
             if work:
                 r = work[0]

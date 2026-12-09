@@ -28,6 +28,8 @@ The project brings together the strongest parts of the Dreamcast, Game Boy Advan
 
 **Planned multiplayer:** Wireless local play via mobile devices and online play.
 
+**Direction under evaluation (December 2026):** the Dreamcast modes may move from a hand-written reimplementation to a static recompilation of the game's own code, generated on your machine from your disc during setup; the mobile, GBA and DLC content would stay in the port. A one-week feasibility test decides it; see [the recompilation plan](docs/recomp.md).
+
 The goal is a faithful Windows, Android arm64 and web reimplementation. Each phase compares the originals’ code, data, and runtime behavior with the port. The roadmap records verified cases and gaps, including alternate routes, rare events, and asset fallbacks.
 
 | Phase | What’s in place | What’s planned |
