@@ -23,7 +23,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 ## State (2026-12-08)
 
 - `main` = `origin/main`, full suite 31/31. Puzzle checklist: 19 of 59 closed; VISIBLE rows T8c0145ee (cursor), P04 (pause buttons), P16 (frame pacing), T8c01c26e (parked dome scale table writer).
-- Recomp: `tools/recomp/` has `discover.py` (4,361 functions), `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF; open: `f_8c107bd4` gives 3 RCERR only in a full sweep (harness state leak). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths.
+- Recomp: `tools/recomp/` has `discover.py` (4,361 functions), `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF, 0 RCERR (S2 closed). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths.
 - Decision: fallback fonts stay and the BIOS is not mandatory; revisit at the 12-15 go/no-go with the S3 BIOS call list.
 - Caches: `local/cache-bios/assets` (v18 + BIOS font) for BIOS references; `local/cache/assets` (no BIOS) for tests. NumPy is in the bundled Python.
 

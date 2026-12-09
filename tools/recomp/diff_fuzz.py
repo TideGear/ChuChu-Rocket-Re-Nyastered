@@ -1,6 +1,6 @@
 """Recomp S2 differential fuzz (docs/recomp.md): every translated function vs tools/oracle/sh4.py, from the same live RAM.
 
-usage: diff_fuzz.py [--ram local/arr2/a00221.ram] [--cases 2] [--limit 100000] [--only 0x8c0145a0,...] [--from 0x8c107bd4] [--seed 1] [--show 20]
+usage: diff_fuzz.py [--ram local/arr2/a00221.ram] [--cases 2] [--limit 100000] [--only 0x8c0145a0,...] [--from 0x8c107a00] [--to 0x8c107bd4] [--seed 1] [--show 20]
 Each case loads the RAM dump into both machines, sets the same random registers (r4-r7 drawn from zero, small integers
 and pointers into the dump's data), calls the function and compares every register and all 16 MiB of RAM.
 Outcomes: same (both finished, identical state), DIFF (both finished, state differs: a translator bug), RCERR (only the
@@ -15,7 +15,7 @@ os.environ.pop('SH4_BACKEND', None)
 from sh4 import SH4, f2u
 from rcbackend import RcSH4
 
-REGS = ('pr', 'gbr', 'mach', 'macl', 'fpul', 'fpscr')
+REGS = ('pr', 'gbr', 'vbr', 'mach', 'macl', 'fpul', 'fpscr')
 
 
 def table_addrs():
@@ -47,7 +47,7 @@ def main():
     funcs = [int(x, 16) for x in get('--only', '').split(',')] if '--only' in a else table_addrs()
     words = np.frombuffer(base, '<u4')
     ptrs = [int(w) for w in words[(0x1a0000 // 4):(0x200000 // 4)] if 0x8c010000 <= w < 0x8d000000 and not w & 3] or [0x8c1aee88]
-    start = int(get('--from', '0'), 16)
+    start = int(get('--from', '0'), 16); stop = int(get('--to', 'ffffffff'), 16)
     I, C = SH4(), RcSH4()
     tally = {'same': 0, 'DIFF': 0, 'RCERR': 0, 'bios': 0, 'nonlocal': 0, 'skip': 0}; shown = 0; t0 = time.time(); skips = {}
     for fi, fn in enumerate(funcs):
@@ -56,9 +56,9 @@ def main():
             regs.update({('fr', i): f2u(rng.uniform(-100, 100)) for i in range(16)}); regs.update({('xf', i): f2u(rng.uniform(-2, 2)) for i in range(16)})
             for i in range(4, 8):
                 regs[('r', i)] = [0, rng.randrange(0, 16), rng.getrandbits(32), rng.choice(ptrs)][(k + i) % 4] if k else 0
-            regs.update(pr=0, gbr=0, mach=0, macl=0, fpul=rng.getrandbits(32), fpscr=0x40000, sr=0x700000F0)
+            regs.update(pr=0, gbr=0, mach=0, macl=0, fpul=rng.getrandbits(32), fpscr=0x40000, sr=0x700000F0, vbr=0x8c000000)   # every control register is reset: a leaked VBR once faked an RCERR
             args = [regs[('r', i)] for i in range(4, 8)]
-            if fn < start: continue   # --from: same random inputs as a full sweep, earlier functions not run
+            if fn < start or fn > stop: continue   # --from: same random inputs as a full sweep, earlier functions not run
             setup(I, base, regs); setup(C, base, regs)
             try: I.call(fn, *args, max_insn=limit); ierr = None
             except Exception as e: ierr = '%s: %s' % (type(e).__name__, str(e)[:60])
