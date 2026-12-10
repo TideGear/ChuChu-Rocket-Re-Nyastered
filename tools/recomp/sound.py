@@ -62,12 +62,13 @@ class Mixer:
         if wav:
             self.wav = wave.open(wav, 'wb'); self.wav.setnchannels(2); self.wav.setsampwidth(2); self.wav.setframerate(RATE)
 
-    def frame(self, L=None, events=()):
+    def frame(self, L=None, events=(), extra=None):
         if L is not None:
             o = (__import__('ctypes').c_uint32 * 4)()
             while L.rc_cdda_get(self.seen, o): self.cd.event(*o); self.seen += 1
         for e in events: self.cd.event(*e)
         pcm = self.cd.pull(SPF)
+        if extra is not None: pcm = (pcm.astype('int32') + extra).clip(-32768, 32767).astype('int16')
         if self.wav: self.wav.writeframes(pcm.tobytes())
         if self.sink: self.sink(pcm)
         return pcm

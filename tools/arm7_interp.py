@@ -26,6 +26,8 @@ class Arm7:
         self.r = [0] * 16
         self.n = self.z = self.c = self.v = 0
         self.cpsr_low = 0x13          # supervisor mode; only the interrupt-disable bits are tracked
+        self.bank = {}                # mode -> saved (r13, r14) or (r8..r14) for FIQ while another mode runs; spsr per mode (interrupt entry, goal 3)
+        self.spsr = {}
         self.steps = 0
         self.reads = []               # (address, size) of AICA register reads, for callers that need them
 
@@ -72,6 +74,45 @@ class Arm7:
         else:
             mem, at = self._region(address, 1)
             mem[at] = value & 0xff
+
+    # ---- modes and interrupts (the sound driver's FIQ: tools/recomp/arm7_aica.py) ------------------------------------
+    def _bank_regs(self, mode):
+        return range(8, 15) if mode == 0x11 else (13, 14)
+
+    def set_mode(self, new):
+        old = self.cpsr_low & 0x1f
+        if new == old:
+            return
+        if new == 0x11 and old != 0x11:
+            self.user_hi = self.r[8:13]                       # r8-r12 belong to the interrupted mode while FIQ's own copies are live
+        self.bank[old] = [self.r[i] for i in self._bank_regs(old)]
+        regs = self.bank.get(new)
+        if regs is None:
+            regs = [self.r[i] for i in self._bank_regs(new)]      # first entry: the other modes' registers are not shared, but the driver sets its own stacks
+        for i, v in zip(self._bank_regs(new), regs):
+            self.r[i] = v
+        if old == 0x11 and new != 0x11:
+            self.r[8:13] = self.user_hi
+        self.cpsr_low = (self.cpsr_low & ~0x1f) | new
+
+    def cpsr(self):
+        return self.n << 31 | self.z << 30 | self.c << 29 | self.v << 28 | self.cpsr_low
+
+    def enter_exception(self, mode, vector, pc, lr_offset):
+        """Take an exception from `pc` (the next instruction to run): SPSR = CPSR, banked registers, LR = pc + lr_offset, run the vector."""
+        saved = self.cpsr()
+        self.set_mode(mode)
+        self.spsr[mode] = saved
+        self.r[14] = (pc + lr_offset) & 0xffffffff
+        self.cpsr_low = (self.cpsr_low & 0x1f) | 0x80 | (0x40 if mode == 0x11 else 0)
+        return vector
+
+    def restore_cpsr(self):
+        mode = self.cpsr_low & 0x1f
+        v = self.spsr[mode]
+        self.n, self.z, self.c, self.v = v >> 31 & 1, v >> 30 & 1, v >> 29 & 1, v >> 28 & 1
+        self.set_mode(v & 0x1f)
+        self.cpsr_low = v & 0xff
 
     # ---- helpers ------------------------------------------------------------------------------------------------
     def _cond(self, cond):
@@ -186,8 +227,9 @@ class Arm7:
                     if ins & 0x80000:
                         self.n, self.z, self.c, self.v = value >> 31 & 1, value >> 30 & 1, value >> 29 & 1, value >> 28 & 1
                     if ins & 0x10000:
-                        if value & 0x1f != 0x13:
-                            raise ArmError('Mode change needs banked registers at 0x%x' % pc)
+                        if value & 0x1f not in (0x11, 0x12, 0x13):
+                            raise ArmError('Mode change to 0x%x not modelled at 0x%x' % (value & 0x1f, pc))
+                        self.set_mode(value & 0x1f)
                         self.cpsr_low = value & 0xff
                     return pc + 4
                 raise ArmError('Unsupported status-register instruction 0x%08x at 0x%x' % (ins, pc))
@@ -263,7 +305,8 @@ class Arm7:
             overflow = ((x ^ result) & (y ^ result)) >> 31 & 1
         if s:
             if rd == 15 and opcode not in (8, 9, 10, 11):
-                raise ArmError('S-suffixed write to PC needs mode handling at 0x%x' % pc)
+                self.restore_cpsr()                       # movs / subs pc, lr, #n: return from an exception
+                return result & 0xfffffffc
             self._flags(result)
             if arith is not None:
                 self.c, self.v = carry, overflow
@@ -336,8 +379,11 @@ class Arm7:
         rn = ins >> 16 & 15
         listing = [i for i in range(16) if ins >> i & 1]
         load, pre, up, wb = ins >> 20 & 1, ins >> 24 & 1, ins >> 23 & 1, ins >> 21 & 1
+        restore = False
         if ins & 0x400000:
-            raise ArmError('S-bit block transfer needs mode handling at 0x%x' % pc)
+            if not (load and 15 in listing):
+                raise ArmError('S-bit block transfer without PC (user bank) not modelled at 0x%x' % pc)
+            restore = True                               # ldm ..., {..., pc}^: return from an exception
         count = len(listing)
         base = r[rn]
         low = base if up else base - 4 * count
@@ -358,4 +404,6 @@ class Arm7:
             address += 4
         if wb and not (load and rn in listing):
             r[rn] = final & 0xffffffff
+        if restore:
+            self.restore_cpsr()
         return next_pc
