@@ -57,19 +57,32 @@ Options > Settings gets a **Rule set** entry: Dreamcast, Mobile, GBA, Custom.
 
 Open decision for the user: if function replacement turns out costly for a row, that row runs in the port's simulation instead; the choice is recorded per row.
 
-## 6. Candidate rows already known (all unconfirmed until they pass section 3)
+## 6. Known differences (collected 2026-12-09 from the docs and audit; status per version)
 
-| Row | Known so far | Likely class |
-|---|---|---|
-| Game speed table | fastest scale 4.0 on Dreamcast (`GA_OnGameFlag` 0x8C016AD4), 2.0 on Android/iOS | choice |
-| CPU players | Dreamcast, mobile and GBA CPU code differ; iOS builds share one | choice (3 values or fewer) |
-| Roulette events and weights | mobile table checked; Dreamcast and GBA not yet | open |
-| GBA battle rules (KapuKapu growth, handicaps) | GBA only | union or choice |
-| Puzzle sets and stages | Dreamcast, mobile (2,548 incl. DLC), GBA | union (stage-set selector) |
-| Costumes, characters | Dreamcast Chao/Pian, mobile DLC skins, GBA Character Edit | union |
-| Vibration | Dreamcast Jump Pack (Options switch), mobile 300 ms buzz on 4 events (option shown only if the device vibrates) | union: both, each with its own switch |
-| Controls | Dreamcast pad and keyboard, mobile touch, GBA buttons | union, with the PC mouse scheme as the port's |
-| Options menu entries | each version's own list | union, every entry gets a menu item |
+V = verified against that version's own code or run (the source is named), S = read statically from its code, not run, C = claim from the research document or manual only, - = absent (checked), ? = not examined.
+
+| Row | Dreamcast | Mobile (Android / iOS) | GBA | Class so far | Next check |
+|---|---|---|---|---|---|
+| Roulette outcomes | 8, selector V (`dc_roulette.py`, 3,000 cases), weights byte-identical to mobile | 8, V (26/26 whole battles per outcome); all builds same 12 weight rows (Android rotated) | 12 effect handlers S (`0x08007840`); "Night Time!" seen in the demo; 13 events C | DC = mobile: same; GBA: union or choice | force each GBA index in `gba_oracle.py`, view the banner |
+| Game speed table | fastest scale 4.0, V (SH-4 run of `GA_OnGameFlag`) | fastest 2.0, V (getters) | ? | choice | difference test on a battle seed; GBA table from ROM |
+| CPU players | RNG V; placements 10/10 on one recorded set (partial) | V, identical in Android 1.14/1.15 and all iOS builds (50/50) | code located S; port smoke test scores 170.8 vs 520.8 (not diff-tested) | choice (2-3 values) | SH-4 whole-battle CPU; GBA CPU diff in the harness |
+| Puzzle main 100 | V: `PZSTAGE100.DAT` boards = mobile main 100, same order | V | ? | same | GBA board scan |
+| Extra puzzles | online downloads (none on disc) | 524 stages / 503 boards in iOS 1.1.2 and Android; 424 iOS 1.1; 324 iOS 1.0.2; 103 HD 1.0, V (stage registry) | 2,500 user stages C; port already has a "GBA extras" set | union (stage-set selector) | count GBA boards against the registry |
+| DLC packs | PuzzleP, DEPuzzle (42 boards not in mobile), V | - | ? | union | - |
+| Costume unlocks | costume 1 = all 25 Mania, costume 2 = all 25 Challenge, S (`0x8C02B518`, `0x8C02C808`); plus an unexplained 24-stage check `0x8C02B508` | same rule, S (Android `isCostumeAvailable`, iOS `VMU::isCostumeAvailable`) | Character Edit instead C | same; GBA union | callers of `0x8C02B508` in the recomp |
+| Puzzle Edit | V in the recomp today (build, Play, Save OK, `CHU_CHU__E01` written) | classes in Android 1.14/1.15 and iOS 1.1.2, absent in 1.0.2 and HD, S; reachability ? | link-cable trading C | union (one editor, all formats) | map Android menu items to screens in the oracle |
+| Character Edit | - | - | menu screen seen, C/S | union | harness: open it |
+| Tutorial gate | - (Help only) | Android menu blocks items 1-3 until the tutorial is cleared, S (`MenuScreen::handleInput`, `Data::isTutorialCleared`) | ? | choice (gate on/off) or winner | map item indices to labels |
+| KapuKapu growth after 50 mice | ? | ? | C | open | GBA harness + ROM search for the 50 compare |
+| Handicap | ? | ? | C | open | GBA harness |
+| Battle stages | 25, V (port tests use them) | 24-25 C | 24 C | union if boards differ | board scan of all three |
+| Challenge | 25 stages; types V in the port, Flycast compared | Android `ChallengeLoop` present, V (oracle traces) | 25 C | same unless boards differ | board comparison |
+| Vibration | Jump Pack, Options switch; rumble events seen in Flycast, V | 300 ms buzz on 4 events, option row only on capable devices, S (Android and iOS) | ? (no rumble hardware except special carts) | union | recomp vs Flycast commands; mobile in the port |
+| Taunts (L/R messages) | manual p.7 C; voices on disc | ? | ? | open | decompile search for the taunt task |
+| Controls | pad/arcade stick/keyboard (manual) | touch swipe/tap | 3 control sets C | union (all schemes; PC adds the port's mouse) | GBA input code |
+| Multiplayer | 4 pads; modem network | split-screen and net classes in every build S; Android ships no transport S; Game Center (iOS) | link cable C | union (local + the port's netplay) | reachability per build |
+| Options | Character, Sound output, Jump Pack, Music/SE test, battle settings, Records, Language (5), F-keys, V (recomp today) | music/SFX volume sliders, vibration, costumes, V (HD 1.0 Unicorn probe) | ? | union | GBA options screen |
+| Languages | ja, en, de, fr, es, V | en, de, fr text files S (others ?) | ja, en, fr, de, es (title) C | union | mobile string tables |
 
 ## 7. Steps
 
