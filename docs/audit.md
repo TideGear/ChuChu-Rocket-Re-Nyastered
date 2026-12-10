@@ -136,6 +136,36 @@ Modes 4 and 18-22 are still unidentified (16 and 22 are network screens per thei
 
 `docs/inventory_dc_modes.md` (from `tools/oracle/mode_inventory.py --ram`): every SE call (333), music call (20), task creation (108) and state swap (7) in 1ST_READ, attributed to modes by reach from each mode's phase table plus the task callbacks live in 559 Flycast RAM dumps (filed by mode variable `0x8c1af108`), with literal-pool, bsr, handler-table and fall-through edges. The main loop `0x8c018478` is reported as an every-mode root (pause cue 4 lives there). 25 functions with calls stay unattributed (listed there); several, e.g. `0x8c028112` (an earlier mode 12 root), are boundary splits from literal-pool starts, not unknown code. Run-time confirmed modes: 0-3, 5-9, 11-15, 20 (3/5 local/modes35; 6 Help, 8 Puzzle Edit, 9 network from local/modecap: Mode Select DOWN x8 / x4 / x5 then START; x6 leaves the mode variable invalid, x7 is Options, 2026-11-25). Their live tasks were all inside the static reach. Per-mode "all" lists are upper bounds: Puzzle's includes the runtime-crossed table below (0, 1, 2, 6, 7, 21, 22, 27, 28) plus cues from shared helpers. Open: confirm each mode's cues by trigger (as done for Puzzle), name the 26, and capture modes with no dumps (4, 10, 16-22; Mode Select DOWN x6 target unidentified).
 
+### Sound calls per mode (goal 2026-12-09, from `docs/inventory_dc_modes.md`)
+
+Every sound request goes through two entry points: the SE dispatcher `0x8c01203a(cue, arg)` (alternate entry `0x8c0120d4`, bank select `0x8c012024`), which files a 28-byte slot (sequence id at +8..) in the ring `0x8c1869ec`, and the music queue `0x8c012350(track)`. "All" is an upper bound (shared helpers); "only" = reached from no other mode; the live cues of Puzzle are in the table above. Totals: 332 SE call sites (about 24 with a computed cue), 19 music call sites.
+
+| Mode | SE cues, all | SE only | Music |
+|---|---|---|---|
+| 0 SEGA logo | 1 2 3 5 7 10 11 12 21 - 0x8c0b8168 | none | 9 127 |
+| 1 Sonic Team logo | 1 2 3 5 7 10 11 12 21 0x8c0b8168 | none | 127 |
+| 2 Title (idle timeout 588/600 ticks) | 1 2 3 4 5 7 10 11 12 21 - 0x8c0b8168 | 2 | 4 127 |
+| 3 post-Title VMU picker (Flycast fra | 1 2 3 4 5 7 10 11 12 21 - 0x8c0b8168 | 2 | 4 127 |
+| 4 unidentified; no setter call anywh | 7 10 11 12 21 | none | 127 |
+| 5 Mode Select (mode variable 5 from | 2 7 10 11 12 21 32 | 2 32 | 4 127 |
+| 6 Help: Help Menu (The Basics, 4P Ba | 2 3 7 10 11 12 21 | 2 3 | 4 127 |
+| 7 menus: Mode Select, 4P Battle Sele | 1 2 3 5 7 10 11 12 21 - 0x8c0b8168 | none | 9 127 |
+| 8 Puzzle Edit (mode variable 8 in th | 0 1 2 3 4 6 7 8 10 11 12 21 22 27 - 0x1912c 0x8c1aefb8 | 1 2 3 4 6 11 12 21 27 - 0x1912c 0x8c1aefb8 | 15 127 |
+| 9 network (string `  Disconnecting.. | 1 2 3 7 10 11 12 18 19 21 25 0x8c0c5be4 0x8c1aefb8 | 1 2 3 18 19 21 25 0x8c0c5be4 0x8c1aefb8 | 14 127 |
+| 10 network setup (strings about setti | none | none | none |
+| 11 Options (General Settings, Setting | 1 2 3 5 7 10 11 12 21 - 0x8c0b8168 | 2 3 - | 127 |
+| 12 | 0 1 2 3 4 5 6 7 8 10 11 12 19 20 21 22 126 127 - | none | 5 127 |
+| 13 | 0 1 2 3 4 5 6 7 8 10 11 12 19 20 21 22 126 127 - | none | 5 127 |
+| 14 Challenge play, pause, failure and | 0 1 2 3 4 6 7 8 10 11 12 16 18 19 21 22 27 28 - | 16 18 19 21 27 28 | 12 13 127 |
+| 15 Puzzle play (mode variable 15 in t | 0 1 2 3 4 6 7 8 10 11 12 19 21 22 28 - | none | 13 127 |
+| 16 not the tutorial: set only from th | 0 1 3 4 5 6 7 8 10 11 12 19 20 21 22 126 127 | 5 19 20 21 126 127 | 5 17 127 |
+| 17 **staff roll** (credits: "chu-chu | 6 7 8 10 11 12 21 | 6 8 | 16 127 |
+| 18 | 2 7 10 11 12 21 - | 2 - | 127 |
+| 19 | 1 2 3 7 10 11 12 19 21 0x8c1aefb8 | 3 | 127 |
+| 20 | 2 3 7 10 11 12 21 | none | 127 |
+| 21 | 7 10 11 12 21 | none | 127 |
+| 22 | 4 7 10 11 12 21 | 4 21 | 127 |
+
 ## Dreamcast Puzzle task inventory (from the code, 2026-11-25)
 
 Source: `tools/oracle/task_inventory.py` (every call of the task creators `0x8c01f0a0` / `0x8c01f012` and the update swap `0x8c01f220` in 1ST_READ) crossed with the tasks live in the task pool (`0x8c1d9b30`, 88-byte slots, update at +64, draw at +68) of every Puzzle-mode RAM dump on hand (placing, running, pause, failure, clear, launch). The static scan is a lower bound: it misses callbacks passed through tables or registers (live update `0x8c01958e` is not found by it yet). Sound and music calls are not inventoried yet.
