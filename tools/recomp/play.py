@@ -2,13 +2,14 @@
 """Host loop for the recomp: runs the translated game, draws each new TA frame on the GPU (rc_gpu.dll), shows it in a window, reads the keyboard / first
 game controller and paces to 60 Hz.
 
-usage: play.py [--window] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--bios dc_boot.bin] [--shot out.png]
+usage: play.py [--window] [--wav out.wav] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--bios dc_boot.bin] [--shot out.png]
   default (no --window): headless; the window is created hidden, nothing is shown and no input is read, so tests never take the screen; scripted --press only.
   --window: visible window, 60 Hz pacing (unless --fast); keys: arrows D-pad (cursor steps), W/A/S/D = Y/X/A/B (arrow up/left/down/right), Z = A, X = B,
   Enter or P = Start, Q = L trigger (Cancel), E or Space = R trigger (Puzzle: starts the mice; Start pauses), Esc quits. Mouse: move = left stick steers the
   game's cursor onto the pointer, left click = A, right click = B, middle = Start (rc_gpu.c, `rc_gpu_poll`). A controller is read only with --window.
   --events "key:S@2010-2014,mouse:300,200@2000-2200,click:L@2100-2104": headless input pushed as SDL events (the path a window takes): key:<letter or name>,
     mouse:x,y (640x480 frame pixels) every frame of the range, click:L|R|M.
+  --wav out.wav: record the audio (CD audio tracks the game plays, sound.py) as a 44.1 kHz stereo WAV; works headless, opens no audio device. RC_CUE_DIR = the disc's cue folder.
   --pace: the 60 Hz pacing without a window (tests).   --vmu: memory card image (128 KB, formatted on first use); default local/recomp/vmu.bin.   --bios: optional BIOS for the original ROM font.
 Needs the local build: `rcbackend.py build` and `rcbackend.py gpu`, plus the disc image and flash from mkdisc.py / mkflash.py (docs/recomp.md)."""
 import ctypes, os, struct, sys, time
@@ -33,6 +34,8 @@ def main(a):
     G.rc_gpu_use_controller(1 if window else 0)
     G.rc_gpu_set_cursor.argtypes = [ctypes.c_float, ctypes.c_float]; G.rc_gpu_push_key.argtypes = [ctypes.c_int, ctypes.c_int]; G.rc_gpu_push_mouse.argtypes = [ctypes.c_int] * 4
     mouse = [0, 0]
+    import sound
+    mixer = sound.Mixer(os.environ.get('RC_CUE_DIR', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'local/direct-bios-cue-input')), get('--wav', '') or None) if '--wav' in a else None
     presses = []
     for s in get('--press', '').split(','):
         if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
@@ -62,6 +65,7 @@ def main(a):
         if window or evs:                                                                              # the SDL path: keyboard, mouse emulation, controller (window only)
             quit_ = G.rc_gpu_poll(ctypes.addressof(pad)); L.rc_set_pad(0, pad[0] & ~held & 0xffff, pad[1], pad[2], pad[3], pad[4])
         else: L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        if mixer: mixer.frame(L)
         c = L.rc_frame_count()
         if c and c != st['last']:
             st['last'] = c; i = (c - 1) & 3
@@ -82,9 +86,10 @@ def main(a):
         return quit_
 
     def setup(L):
-        L.rc_ram_ptr.restype = ctypes.c_void_p; L.rc_vram_ptr.restype = ctypes.c_void_p; L.rc_frame_data.restype = ctypes.c_void_p; L.rc_frame_count.restype = ctypes.c_int; L.rc_frame_len.restype = ctypes.c_size_t
+        L.rc_ram_ptr.restype = ctypes.c_void_p; L.rc_cdda_get.argtypes = [ctypes.c_int, ctypes.c_void_p]; L.rc_vram_ptr.restype = ctypes.c_void_p; L.rc_frame_data.restype = ctypes.c_void_p; L.rc_frame_count.restype = ctypes.c_int; L.rc_frame_len.restype = ctypes.c_size_t
         L.rc_pvr_word.restype = ctypes.c_uint32; L.rc_pvr_word.argtypes = [ctypes.c_uint32]; L.rc_set_pad.argtypes = [ctypes.c_int] + [ctypes.c_uint32] * 5
     r = boot.run(frames, quiet=True, trace=0, on_frame=on_frame, setup=setup)
+    if mixer: mixer.close()
     print('stopped:', r['what'], 'frames', r['frames'])
 
 if __name__ == '__main__':

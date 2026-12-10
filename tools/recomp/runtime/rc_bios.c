@@ -29,6 +29,9 @@ static uint32_t r32(uint32_t a) { return rc_mmio_rd(0, a, 4); }
 
 static uint32_t gd_ring[64][4]; static int gd_n;   /* every GD request: cmd, p0, p1, p2 */
 RC_EXPORT int rc_gd_ring_get(int i, uint32_t* o) { if (i >= gd_n || i >= 64) return 0; memcpy(o, gd_ring[i], 16); return 1; }
+static uint32_t cdda_ev[4096][4]; static int cdda_n;   /* CD audio requests in order: cmd, p0, p1, p2 */
+RC_EXPORT int rc_cdda_count(void) { return cdda_n; }
+RC_EXPORT int rc_cdda_get(int i, uint32_t* o) { if (i < 0 || i >= cdda_n) return 0; memcpy(o, cdda_ev[i], 16); return 1; }
 static uint32_t rd_le32(const uint8_t* p) { uint32_t v; memcpy(&v, p, 4); return v; }
 static int read_sectors(uint32_t fad, uint32_t count, uint32_t dest) {
     if (!disc || fad < DATA_FAD) return -1;
@@ -57,6 +60,7 @@ static void gd_exec(struct Req* q) {
     cmd_counts[q->cmd & 63]++;
     if (getenv("RC_GD_LOG")) fprintf(stderr, "gd: cmd=%u p0=%u p1=%u p2=%08x\n", q->cmd, q->p[0], q->p[1], q->p[2]);
     if (gd_n < 64) { gd_ring[gd_n][0] = q->cmd; gd_ring[gd_n][1] = q->p[0]; gd_ring[gd_n][2] = q->p[1]; gd_ring[gd_n++][3] = q->p[2]; }
+    if ((q->cmd == 20 || q->cmd == 21 || q->cmd == 22 || q->cmd == 23 || q->cmd == 33) && cdda_n < 4096) { cdda_ev[cdda_n][0] = q->cmd; cdda_ev[cdda_n][1] = q->p[0]; cdda_ev[cdda_n][2] = q->p[1]; cdda_ev[cdda_n++][3] = q->p[2]; }   /* CD audio: play (20/21), pause (22), release (23), stop (33): the host plays the disc's audio tracks */
     switch (q->cmd) {
     case 16: case 17: q->state = read_sectors(q->p[0], q->p[1], q->p[2]) ? -1 : 2; q->xfer = q->p[1] * SECTOR; break;   /* PIO/DMA read: LBA(FAD), count, dest */
     case 18: gd_toc(q->p[0], q->p[1]); q->state = 2; break;       /* GETTOC */
