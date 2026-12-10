@@ -323,27 +323,44 @@ GPU_EXPORT int rc_gpu_render(const uint8_t* ta, size_t n, const uint8_t* vram, c
 /* ---- host: presentation and input (goal 2 step 4) ---------------------------------------------------------------------------------------------
    rc_gpu_present blits the last rendered frame to the window (4:3 letterbox) and swaps. rc_gpu_poll pumps SDL events and returns the pad state in the
    recomp's rc_set_pad layout (buttons active low as shots.py: C 1, B 2, A 4, Start 8, Up 0x10, Down 0x20, Left 0x40, Right 0x80, Y 0x200, X 0x400),
-   trigger and stick bytes; the return value is 1 when the user asked to quit. Keyboard: arrows = D-pad, Z = A, X = B, A = X, S = Y, Enter/Space =
-   Start, Q = L trigger, E or W = R trigger (Puzzle: R = Start/Dash, L = Cancel), Esc = quit. First game controller (SDL_GameController): face buttons, D-pad, Start, sticks, triggers. */
+   trigger and stick bytes; the return value is 1 when the user asked to quit. Keyboard (like the earlier port): arrows = D-pad (the cursor steps cell by
+   cell), W / A / S / D = Y / X / A / B = the arrow put up / left / down / right in Puzzle (the face buttons place arrows: A down, B right, X left), Z = A,
+   X = B, Enter or P = Start, Q = L trigger (Cancel), E or Space = R trigger (Puzzle: Start / Dash), Esc = quit. Mouse = pad emulation: moving it steers
+   the cursor with the left stick (the game moves its cursor by stick * 256 * 0.00009 world units per frame, 15 per cell, dead zone 0.09, 0x8c014220,
+   so the stick byte is the remaining distance / 0.02304 and lands on the pointer), left click = A, right click = B, middle click = Start; the board is
+   the floor quad of the 640x480 frame (136.93, 22.60, 38.14 per cell, the 12 x 9 floor of Puzzle and Battle). Any D-pad key or stick hands the cursor back.
+   First game controller (SDL_GameController): face buttons, D-pad, Start, sticks, triggers. */
+static float mouse_x = -1, mouse_y = -1, cur_wx = -1, cur_wy = -1; static int mouse_active;     /* pointer in 640x480 frame pixels; the game's cursor in world units (set by the host from RAM) */
+static int use_controller = 1;                                                    /* 0: never open a game controller (headless tests) */
 static SDL_GameController* pad_dev; static uint32_t key_held, key_tap, trig_held, trig_tap;   /* *_tap: pressed since the last poll, so a tap shorter than a frame is not lost */
 static uint32_t key_bit(SDL_Scancode sc) {
     switch (sc) {
     case SDL_SCANCODE_UP: return 0x10; case SDL_SCANCODE_DOWN: return 0x20; case SDL_SCANCODE_LEFT: return 0x40; case SDL_SCANCODE_RIGHT: return 0x80;
-    case SDL_SCANCODE_Z: return 0x4; case SDL_SCANCODE_X: return 0x2; case SDL_SCANCODE_A: return 0x400; case SDL_SCANCODE_S: return 0x200;
-    case SDL_SCANCODE_RETURN: case SDL_SCANCODE_SPACE: return 0x8; default: return 0; }
+    case SDL_SCANCODE_Z: case SDL_SCANCODE_S: return 0x4; case SDL_SCANCODE_X: case SDL_SCANCODE_D: return 0x2; case SDL_SCANCODE_A: return 0x400; case SDL_SCANCODE_W: return 0x200;
+    case SDL_SCANCODE_RETURN: case SDL_SCANCODE_P: return 0x8; default: return 0; }
 }
 GPU_EXPORT void rc_gpu_push_key(int scancode, int down) {      /* tests: the same path a real key press takes */
     SDL_Event e; memset(&e, 0, sizeof e); e.type = down ? SDL_KEYDOWN : SDL_KEYUP; e.key.keysym.scancode = (SDL_Scancode)scancode; e.key.state = down ? SDL_PRESSED : SDL_RELEASED; SDL_PushEvent(&e);
 }
 GPU_EXPORT int rc_gpu_poll(uint32_t* out /* buttons_active_low, ltrig, rtrig, jx, jy */) {
     int quit = 0; SDL_Event e;
-    if (!pad_dev) { if (SDL_WasInit(SDL_INIT_GAMECONTROLLER) == 0) SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS); for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { pad_dev = SDL_GameControllerOpen(i); break; } }
+    if (!pad_dev && use_controller) { if (SDL_WasInit(SDL_INIT_GAMECONTROLLER) == 0) SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER | SDL_INIT_EVENTS); for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { pad_dev = SDL_GameControllerOpen(i); break; } }
     while (SDL_PollEvent(&e)) {
         if (e.type == SDL_QUIT) quit = 1;
         else if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) {
             if (e.type == SDL_KEYDOWN && e.key.keysym.scancode == SDL_SCANCODE_ESCAPE) quit = 1;
-            SDL_Scancode sc = e.key.keysym.scancode; uint32_t b = key_bit(sc), tb = sc == SDL_SCANCODE_Q ? 1 : (sc == SDL_SCANCODE_E || sc == SDL_SCANCODE_W) ? 2 : 0;
-            if (e.type == SDL_KEYDOWN) { key_held |= b; key_tap |= b; trig_held |= tb; trig_tap |= tb; } else { key_held &= ~b; trig_held &= ~tb; }
+            SDL_Scancode sc = e.key.keysym.scancode; uint32_t b = key_bit(sc), tb = sc == SDL_SCANCODE_Q ? 1 : (sc == SDL_SCANCODE_E || sc == SDL_SCANCODE_SPACE) ? 2 : 0;
+            if (e.type == SDL_KEYDOWN) { key_held |= b; key_tap |= b; trig_held |= tb; trig_tap |= tb; if (b & 0xf0) mouse_active = 0; } else { key_held &= ~b; trig_held &= ~tb; }
+        }
+        else if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            int wx = e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, wy = e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, ww = W, wh = H;
+            if (win) SDL_GetWindowSize(win, &ww, &wh);
+            int vw = ww, vh = ww * 3 / 4; if (vh > wh) { vh = wh; vw = wh * 4 / 3; } int vx = (ww - vw) / 2, vy = (wh - vh) / 2;      /* the present() letterbox, in window coordinates */
+            if (vw > 0 && vh > 0) { mouse_x = (wx - vx) * (float)W / vw; mouse_y = (wy - vy) * (float)H / vh; mouse_active = 1; }
+            if (e.type != SDL_MOUSEMOTION) {
+                uint32_t mb = e.button.button == SDL_BUTTON_LEFT ? 0x4 : e.button.button == SDL_BUTTON_RIGHT ? 0x2 : e.button.button == SDL_BUTTON_MIDDLE ? 0x8 : 0;
+                if (e.type == SDL_MOUSEBUTTONDOWN) { key_held |= mb; key_tap |= mb; } else key_held &= ~mb;
+            }
         }
         else if (e.type == SDL_CONTROLLERDEVICEREMOVED) { if (pad_dev) SDL_GameControllerClose(pad_dev); pad_dev = 0; }
         else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad_dev) pad_dev = SDL_GameControllerOpen(e.cdevice.which);
@@ -358,8 +375,23 @@ GPU_EXPORT int rc_gpu_poll(uint32_t* out /* buttons_active_low, ltrig, rtrig, jx
         jx = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTX) + 32768) >> 8); jy = (uint32_t)((SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_LEFTY) + 32768) >> 8);
         { uint32_t l = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERLEFT) >> 7), r = (uint32_t)(SDL_GameControllerGetAxis(pad_dev, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) >> 7); if (l > lt) lt = l; if (r > rt) rt = r; }
     }
+    if (mouse_active && jx == 128 && jy == 128 && cur_wx >= 0) {              /* mouse steering: the stick byte moves the cursor by (byte - 128) * 0.02304 world units this frame */
+        float tx = (mouse_x - 136.92937f) / 38.139711f * 15.0f, ty = (mouse_y - 22.60363f) / 38.139711f * 15.0f, ex = tx - cur_wx, ey = ty - cur_wy;
+        int sx = (int)lroundf(ex / 0.02304f), sy = (int)lroundf(ey / 0.02304f);
+        if (sx > 127) sx = 127; if (sx < -128) sx = -128; if (sy > 127) sy = 127; if (sy < -128) sy = -128;
+        if (abs(sx) < 4) sx = 0; if (abs(sy) < 4) sy = 0;                              /* below 0.09 world units the game's dead zone zeroes it */
+        jx = (uint32_t)(128 + sx); jy = (uint32_t)(128 + sy);
+    }
     out[0] = 0xffffu & ~held; out[1] = lt; out[2] = rt; out[3] = jx > 255 ? 255 : jx; out[4] = jy > 255 ? 255 : jy;
     return quit;
+}
+GPU_EXPORT void rc_gpu_use_controller(int on) { use_controller = on; }
+GPU_EXPORT void rc_gpu_set_cursor(float wx, float wy) { cur_wx = wx; cur_wy = wy; }     /* the game's cursor (RAM 0x8c186cf0 +12, +20), before each poll */
+GPU_EXPORT void rc_gpu_push_mouse(int kind /* 0 move, 1 down, 2 up */, int wx, int wy, int button) {      /* tests: the same path a real mouse takes */
+    SDL_Event e; memset(&e, 0, sizeof e);
+    if (kind == 0) { e.type = SDL_MOUSEMOTION; e.motion.x = wx; e.motion.y = wy; }
+    else { e.type = kind == 1 ? SDL_MOUSEBUTTONDOWN : SDL_MOUSEBUTTONUP; e.button.x = wx; e.button.y = wy; e.button.button = (Uint8)button; e.button.state = kind == 1 ? SDL_PRESSED : SDL_RELEASED; }
+    SDL_PushEvent(&e);
 }
 GPU_EXPORT void rc_gpu_present(void) {
     if (!win) return;
