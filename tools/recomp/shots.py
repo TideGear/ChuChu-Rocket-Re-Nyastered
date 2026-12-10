@@ -6,7 +6,7 @@ import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 import boot, ta_render
-BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400}
+BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400, 'L': 0x10000, 'R': 0x20000}   # L / R are the analog triggers
 
 
 def main(a):
@@ -23,7 +23,7 @@ def main(a):
         held = 0
         for b, lo, hi in presses:
             if lo <= f <= hi: held |= b
-        L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        L.rc_set_pad(0, 0xffff & ~held, 255 if held & 0x10000 else 0, 255 if held & 0x20000 else 0, 128, 128)
         c = L.rc_frame_count()
         if c == st['last'] or not ((every and f % every == 0) or f in at): return
         if c == 0: return

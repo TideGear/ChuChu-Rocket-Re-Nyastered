@@ -109,6 +109,8 @@ def main(a):
         L.rc_pvr_word.restype = ctypes.c_uint32; L.rc_pvr_word.argtypes = [ctypes.c_uint32]; L.rc_set_pad.argtypes = [ctypes.c_int] + [ctypes.c_uint32] * 5
     r = boot.run(frames, quiet=True, trace=0, on_frame=on_frame, setup=setup)
     if mixer: mixer.close()
+    if sfx.get('arm') and os.environ.get('RC_SFX_BUS'):                                              # the driver's channel-register writes: sample,channel,offset,size,value
+        with open(os.environ['RC_SFX_BUS'], 'w') as bus: bus.writelines('%d,%d,%d,%d,%d' % v + chr(10) for v in sfx['arm'].voices)
     if sfx.get('all') and os.environ.get('RC_SFX_WAV'):                                              # the sound effects alone, for comparing with Flycast
         import wave; w = wave.open(os.environ['RC_SFX_WAV'], 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100); w.writeframes(np.concatenate(sfx['all']).astype('<i2').tobytes()); w.close()
     print('stopped:', r['what'], 'frames', r['frames'])

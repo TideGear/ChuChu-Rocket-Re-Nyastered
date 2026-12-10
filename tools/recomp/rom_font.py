@@ -3,7 +3,8 @@
 
 Layout (physical ROM 0x00100000, read by the game through the pointer the BIOS font call returns, 0xa0100020; see tools/export_dc_bios_font.py):
   ANSI    12 x 24, rows of 12 bits packed MSB first (36 bytes), char c at +0x20 + (c-0x20)*36, c in 0x20..0x7e
-  wide    24 x 24, rows of 3 bytes MSB first (72 bytes), JIS (row,col) at +10400 + ((row-0x21)*94 + (col-0x21))*72
+  wide    24 x 24, rows of 3 bytes MSB first (72 bytes), JIS (row,col) at +10400 + (r*94 + (col-0x21))*72, r = row-0x21 for rows 0x21-0x27, row-0x29 from 0x30
+          (the ROM leaves out JIS rows 0x28-0x2f: the kanji rows follow the symbol/kana rows directly)
 The game thickens each glyph (OR with itself shifted one pixel right, then down), so the glyphs are eroded one pixel first.
 Writes nothing but the returned 1 MiB image; boot.py caches it under local/recomp/."""
 import os
@@ -49,12 +50,12 @@ def build():
     for c in range(0x20, 0x7f):
         rom[0x20 + (c - 0x20) * 36:0x20 + (c - 0x20) * 36 + 36] = _pack(_render_ansi(mono, chr(c)))
     wide = ImageFont.truetype(os.path.join(FONTS, 'MPLUSRounded1c-Regular.ttf'), 22)
-    for row in range(0x21, 0x7f):
+    for row in [*range(0x21, 0x28), *range(0x30, 0x7f)]:
         for col in range(0x21, 0x7f):
             try: ch = bytes([0x1b, 0x24, 0x42, row, col, 0x1b, 0x28, 0x42]).decode('iso2022_jp')
             except UnicodeDecodeError: continue
             if ch.isspace() and ch != '　': continue
-            off = 10400 + ((row - 0x21) * 94 + (col - 0x21)) * 72
+            off = 10400 + ((row - (0x21 if row < 0x30 else 0x29)) * 94 + (col - 0x21)) * 72
             rom[off:off + 72] = _pack(_render(wide, ch, 24, 24, 20))
     return bytes(rom)
 

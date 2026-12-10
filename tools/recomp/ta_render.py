@@ -207,7 +207,7 @@ def blend_factor(i, srcc, dstc, srca, dsta, is_src):
 def draw_tri(color, depth, tri, p, img, dmode, zwrite, lt, src_i, dst_i, use_alpha, ign_ta, shade, filt, flip_u, flip_v, clamp_u, clamp_v):
     (x0, y0), (x1, y1), (x2, y2) = [(t['x'], t['y']) for t in tri]
     ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
-    if abs(ar) < 1e-9: return
+    if not np.isfinite(ar) or abs(ar) < 1e-9: return                    # NaN / infinite vertices draw nothing (Puzzle Edit's data check sends one NaN quad)
     xa = max(int(np.floor(min(x0, x1, x2))), 0); xb = min(int(np.ceil(max(x0, x1, x2))), W - 1)
     ya = max(int(np.floor(min(y0, y1, y2))), 0); yb = min(int(np.ceil(max(y0, y1, y2))), H - 1)
     if xa > xb or ya > yb: return
