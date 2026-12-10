@@ -26,6 +26,8 @@ Android's row order differs (a rotation), so the per-player row index mapping mu
 before calling the behaviour identical. Not done yet.
 
 ## Conclusion so far
+Update 2026-12-09: the Dreamcast selector and its 12 weight rows are identical to mobile (`tools/oracle/dc_roulette.py`, 3,000 cases; `docs/research_check.md`), so Dreamcast and mobile share the same eight outcomes. The GBA ROM has 12 effect handlers (`docs/rules_events.md`); which is which is open (`docs/combine.md` section 6).
+
 No extra roulette outcomes exist between the mobile builds. Any added possibilities are not visible
 in this data, so they may be in the Dreamcast or GBA versions, in the outcome handlers rather than
 the table, or in a game mode not yet examined. TODO: audit the Dreamcast `1ST_READ.BIN`/`2_DP.BIN`

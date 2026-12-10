@@ -2,7 +2,7 @@
 """Host loop for the recomp: runs the translated game, draws each new TA frame on the GPU (rc_gpu.dll), shows it in a window, reads the keyboard / first
 game controller and paces to 60 Hz.
 
-usage: play.py [--window] [--wav out.wav] [--sfx] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--bios dc_boot.bin] [--shot out.png]
+usage: play.py [--window] [--wav out.wav] [--sfx] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--report N] [--nodraw] [--bios dc_boot.bin] [--shot out.png]
   default (no --window): headless; the window is created hidden, nothing is shown and no input is read, so tests never take the screen; scripted --press only.
   --window: visible window, 60 Hz pacing (unless --fast); keys: arrows D-pad (cursor steps), W/A/S/D = Y/X/A/B (arrow up/left/down/right), Z = A, X = B,
   Enter or P = Start, Q = L trigger (Cancel), E or Space = R trigger (Puzzle: starts the mice; Start pauses), Esc quits. Mouse: move = left stick steers the
@@ -43,6 +43,7 @@ def main(a):
     presses = []
     for s in get('--press', '').split(','):
         if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
+    every = int(get('--report', '300')); nodraw = '--nodraw' in a                                  # fps line interval; --nodraw times the game without the GPU
     shot = get('--shot', ''); frames = int(get('--frames', '0')) or (1 << 40)
     st = {'last': -1, 'draw': 0, 't0': time.perf_counter(), 'next': time.perf_counter(), 'n0': 0, 'tt': time.perf_counter()}
     pad = (ctypes.c_uint32 * 5)(); out = np.zeros((480, 640, 3), np.uint8)
@@ -86,7 +87,7 @@ def main(a):
             extra = np.concatenate(parts); sfx.setdefault('all', []).append(extra)
         if mixer: mixer.frame(L, extra=extra)
         c = L.rc_frame_count()
-        if c and c != st['last']:
+        if c and c != st['last'] and not nodraw:
             st['last'] = c; i = (c - 1) & 3
             pal = np.array([L.rc_pvr_word(0x5f9000 + 4 * k) for k in range(1024)], dtype='<u4')
             last = (shot and f >= frames)
@@ -100,8 +101,8 @@ def main(a):
             if d > 0.002: time.sleep(d - 0.001)
             while time.perf_counter() < st['next']: pass
             if d < -0.25: st['next'] = time.perf_counter()
-        if f % 300 == 0:
-            n = time.perf_counter(); print('frame %d: %.1f fps, %d drawn' % (f, 300 / (n - st['tt']) if f else 0, st['draw'] - st['n0']), flush=True); st['tt'] = n; st['n0'] = st['draw']
+        if f % every == 0:
+            n = time.perf_counter(); print('frame %d: %.1f fps, %d drawn' % (f, every / (n - st['tt']) if f else 0, st['draw'] - st['n0']), flush=True); st['tt'] = n; st['n0'] = st['draw']
         return quit_
 
     def setup(L):

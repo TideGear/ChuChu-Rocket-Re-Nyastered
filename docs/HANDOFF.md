@@ -8,7 +8,7 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 
 ## Recomp/oracle loop (main work)
 
-1. GO confirmed 2026-12-09; milestone "Recomp playable" in goal.md. The translated game plays title -> VMU -> Mode Select -> Puzzle -> stage A1 and matches Flycast (mean 0.4-1.3, residue in moving sprites). Done: compare (`fly_compare.py`), idle skip (1,000+ fps headless), no-BIOS fallback (`RC_BIOS` optional), `rc_coro.c` (POSIX backend only cross-compiled), GPU renderer (`gpu/rc_gpu.c`, `rcbackend.py gpu`, matches `ta_render.py`; 100+ fps drawing). SDL host loop done: `tools/recomp/play.py [--window]` (headless by default; visible window and controller untried). Next: S5 sound, then play a whole mode. Run: `<py> tools/recomp/shots.py 1900 local/recomp/shots --every 100 --press START@720-730,START@900-910,DOWN@1300-1304,DOWN@1340-1344,START@1450-1460,START@1620-1630` (one comma list). Setup: `mkdisc.py`, `mkflash.py` (output in `local/recomp/`).
+1. Milestone "Recomp sound" (goal.md). Reached: Flycast compare (`fly_compare.py`), GPU renderer, SDL host (`play.py`, headless default, keyboard/mouse as pad, `--events`), CD music (`--wav`), sound effects through the original ARM7 driver (`arm7_aica.py`, `aica_voices.py`, `play.py --sfx`; title cue = Flycast register for register), Jump Pack device (`rc_hw.c`, `rc_vib_get`), all modes but Help/Network/Homepage headless. Next: ARM core + voices in C (Python runs 3 fps), Jump Pack vs Flycast (`local/recomp/pack/rumble.log`) and host rumble, fps via quiet.ps1 (`play.py --report 100 [--nodraw]`). Versions: `docs/combine.md`.
 2. Every translator or runtime claim is tested against `sh4.py` (0 mismatches) or a Flycast frame, never against the port.
 3. Generated C, binaries and RAM dumps stay under `local/`; commit only tools, runtime source, tests and docs.
 4. One finding line in `docs/recomp.md` per result (including negatives); commit and push per working step.
@@ -20,12 +20,12 @@ No more hand re-implementation of Dreamcast logic. Track 1 extends `tools/oracle
 3. End the row closed, or progressed (tries +1) with a new `VISIBLE:` next. A VISIBLE row is never blocked.
 4. One commit per row (code + test + row + one roadmap line). The pre-commit hook enforces the rules; never bypass or edit it.
 
-## State (2026-12-08)
+## State (2026-12-09)
 
-- `main` = `origin/main`, full suite 31/31. Puzzle checklist: 19 of 59 closed; VISIBLE rows T8c0145ee (cursor), P04 (pause buttons), P16 (frame pacing), T8c01c26e (parked dome scale table writer).
-- Recomp: `tools/recomp/` has `discover.py` (4,467 functions incl. IP.BIN), `boot.py`/`mkdisc.py`/`mkflash.py`, `runtime/rc_hw.c`+`rc_bios.c` (hardware and BIOS HLE), `seeds.txt`/`volatile.txt`, `translate.py` (C into `local/recomp/gen`), `runtime/rc_runtime.c`, `rcbackend.py` (`SH4_BACKEND=recomp` runs the oracles on the C), `diff_fuzz.py`. Whole-binary fuzz: 0 DIFF, 0 RCERR (S2 closed). Known for S3: 93 BIOS-area calls, `longjmp` at `0x8c075018`. `sh4.py` runs every instruction on the binary's code paths. Since 2026-12-09: ch2 DMA, Maple pad, setjmp/longjmp on fibers, `shots.py`, `ta_render.py`; the game reaches the VMU select screen.
-- Decision: fallback fonts stay and the BIOS is not mandatory; revisit at the 12-15 go/no-go with the S3 BIOS call list.
-- Caches: `local/cache-bios/assets` (v18 + BIOS font) for BIOS references; `local/cache/assets` (no BIOS) for tests. NumPy is in the bundled Python.
+- `main` = `origin/main`. Puzzle checklist: 19 of 59 closed (frozen).
+- Recomp tools in `tools/recomp/` (translate, rcbackend build/gpu, boot, play, shots, fly_compare, sound, arm7_aica, armd); runtime in `tools/recomp/runtime/`. Findings: `docs/recomp.md`.
+- Flycast sound reference: `FLYHOST_SYNC=1 FLYHOST_WAV=x.wav FLYCAST_AICA_BUS_TRACE=x.bus.raw` with `local/handoff-check/flycast-reference/flycast_libretro.dll` (absolute path); `FLYHOST_VARS=reicast_device_port1_slot2=Purupuru` adds a Jump Pack (rumble.log in the save dir).
+- Caches: `local/cache-bios/assets` (BIOS font) for references; `local/cache/assets` (no BIOS) for tests.
 
 ## Blocked (needs the user)
 

@@ -26,6 +26,7 @@ TeamBattle, Help, HelpOptions, Credits, End, Sega, SonicTeam.
 - `NetFourBattleGameScreen` exists in every iOS build, including 1.0.2 and HD 1.0.
 
 ## TODO
+Update 2026-12-09: Android `MenuScreen::handleInput` blocks menu items 1-3 (sound 3) until `Data::isTutorialCleared()`, and blocks item 2 while `AppData[0x13c]` is set; item 5 opens a sub-menu, the others change state to 0x13. Item labels not yet mapped. Dreamcast modes now run on the recomp (`docs/recomp.md`).
 Audit the Dreamcast (`1ST_READ.BIN`, `2_DP.BIN`) and GBA for modes, including Stage Challenge and team play.
 
 ## Local multiplayer input (app, 2026-11-13)

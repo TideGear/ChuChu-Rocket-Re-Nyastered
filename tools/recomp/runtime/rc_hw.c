@@ -147,6 +147,29 @@ static void vmu_cmd(int cmd, int src, uint32_t addr, uint32_t rx, uint32_t pl, i
     } else if (cmd == 13) { put32(rx, 7u | hd); }                                   /* get last error / sync: ok */
     else put32(rx, 0xffffffffu);
 }
+/* Jump Pack (vibration pack) in controller expansion socket 2 of port A (RC_NO_PACK=1: not inserted). Its identity is Flycast's reply as the game stored it.
+   Every command the game sends to it is recorded as {video frame, command, first word, second word}; the host turns them into rumble (rc_vib_get). */
+static uint32_t vib_ev[4096][4]; static int vib_n;
+RC_EXPORT_HW int rc_vib_count(void) { return vib_n; }
+RC_EXPORT_HW int rc_vib_get(int i, uint32_t* o) { if (i < 0 || i >= vib_n || i < vib_n - 4096) return 0; memcpy(o, vib_ev[i & 4095], 16); return 1; }
+static void pack_cmd(int cmd, int src, uint32_t sender, uint32_t rx, uint32_t data, int words) {
+    if (cmd == 1 || cmd == 2) {                                                /* device info: function 0x100 (vibration), function data 01 01, region ff */
+        uint32_t out[29] = { 0 };
+        out[0] = 5u | ((uint32_t)src << 8) | (sender << 16) | (28u << 24);
+        out[1] = 0x00010000u; out[2] = 0x00000101u;
+        uint8_t* b8 = (uint8_t*)out;
+        b8[20] = 0xff; b8[21] = 0;
+        memset(b8 + 22, ' ', 30); memcpy(b8 + 22, "Puru Puru Pack", 14);
+        memset(b8 + 52, ' ', 60); memcpy(b8 + 52, "Produced By or Under License From SEGA ENTERPRISES,LTD.", 55);
+        b8[112] = 0xc8; b8[113] = 0x00; b8[114] = 0x40; b8[115] = 0x06;        /* standby 200, max 1600 (0.1 mA units) */
+        for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
+        return;
+    }
+    uint32_t* e = vib_ev[vib_n & 4095];
+    e[0] = (uint32_t)(rc_ticks / FRAME_TICKS); e[1] = (uint32_t)cmd; e[2] = words > 0 ? get32(data) : 0; e[3] = words > 1 ? get32(data + 4) : 0; ++vib_n;
+    if (getenv("RC_MAPLE_LOG")) fprintf(stderr, "pack: frame %u cmd %d words %d data %08x %08x\n", e[0], cmd, words, e[2], e[3]);
+    put32(rx, 7u | ((uint32_t)src << 8) | (sender << 16));                     /* acknowledge */
+}
 static void maple_run(void) {
     uint32_t p = SBREG(0x005f6c04u) & 0x1fffffff;
     if (getenv("RC_MAPLE_DUMP")) { static int nd; if (nd++ < 12) { fprintf(stderr, "maple list @%08x:", p); for (int i = 0; i < 28; ++i) fprintf(stderr, " %08x", get32(p + 4 * i)); fprintf(stderr, "\n"); } }
@@ -162,7 +185,10 @@ static void maple_run(void) {
         uint32_t devaddr = (uint32_t)((port << 6) | 0x20);
         uint32_t sub = dst & 0x1f;                                                 /* addressed sub-unit: 0 main, bit 0 = unit 1 (the VMU) */
         int has_vmu = !getenv("RC_NO_VMU");                                       /* RC_NO_VMU=1: no memory card in slot A (shows the game's no-VMU message box) */
-        if (port == 0 && sub == 1 && !has_vmu) put32(rx, 0xffffffffu);
+        int has_pack = !getenv("RC_NO_PACK");
+        uint32_t units = (has_vmu ? 1u : 0u) | (has_pack ? 2u : 0u);                /* sub-units the controller reports in its sender address */
+        if (port == 0 && sub == 2 && has_pack) pack_cmd(cmd, src, (uint32_t)((port << 6) | 2), rx, p + 12, words);
+        else if (port == 0 && sub == 1 && !has_vmu) put32(rx, 0xffffffffu);
         else if (port == 0 && sub == 1 && !(cmd == 1 || cmd == 2)) vmu_cmd(cmd, src, (uint32_t)((port << 6) | 1), rx, p + 12, words);
         else if (port == 0 && sub == 1) {                                        /* VMU device info: storage + LCD + clock */
             uint32_t out[29] = { 0 };
@@ -177,7 +203,7 @@ static void maple_run(void) {
         } else if ((sub & ~1u) || port != 0) { put32(rx, 0xffffffffu); }
         else if (cmd == 1 || cmd == 2) {                                           /* device info request -> device status (5), 28 payload words */
             uint32_t out[29] = { 0 };
-            out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | (has_vmu ? 1u : 0u)) << 16) | (28u << 24);
+            out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | units) << 16) | (28u << 24);
             out[1] = 0x01000000u;                                                  /* function types: controller */
             out[2] = 0xfe060f00u;                                                  /* controller function data: C B A Start, D-pad, Y X, trigger and stick axes */
             out[3] = 0; out[4] = 0;
@@ -188,7 +214,7 @@ static void maple_run(void) {
             b8[112] = 0xae; b8[113] = 0x01; b8[114] = 0xf4; b8[115] = 0x01;        /* standby 430, max 500 (0.1 mA units) */
             for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
         } else if (cmd == 9) {                                                     /* get condition -> data transfer (8): function, buttons, triggers, stick */
-            put32(rx, 8u | ((uint32_t)src << 8) | ((devaddr | 1u) << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
+            put32(rx, 8u | ((uint32_t)src << 8) | ((devaddr | units) << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
             put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 16) & 0xff) << 16) | (((pad_ax[0] >> 24) & 0xff) << 24));      /* buttons (active low), right trigger, left trigger */
             put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);                                 /* stick X, stick Y, second stick centred */
         } else put32(rx, 0xffffffffu);                                             /* unsupported command: unknown-command response */
