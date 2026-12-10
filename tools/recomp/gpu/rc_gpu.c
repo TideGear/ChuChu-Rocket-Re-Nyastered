@@ -404,4 +404,18 @@ GPU_EXPORT void rc_gpu_present(void) {
     blit(0, 0, W, H, vx, vy, vx + vw, vy + vh, GL_COLOR_BUFFER_BIT, GL_LINEAR);   /* the target is already bottom-up in GL window space */
     SDL_GL_SwapWindow(win);
 }
+/* ---- audio out (play.py --window only): 44.1 kHz stereo 16-bit through SDL's queue; SDL_AUDIODRIVER=dummy opens no real device (tests) ---- */
+static SDL_AudioDeviceID adev;
+GPU_EXPORT int rc_audio_open(void) {
+    if (adev) return 1;
+    if (SDL_WasInit(SDL_INIT_AUDIO) == 0 && SDL_InitSubSystem(SDL_INIT_AUDIO) != 0) return 0;
+    SDL_AudioSpec want, have; SDL_zero(want); want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 1024;
+    adev = SDL_OpenAudioDevice(NULL, 0, &want, &have, 0); if (!adev) return 0;
+    SDL_PauseAudioDevice(adev, 0); return 1;
+}
+GPU_EXPORT int rc_audio_queue(const void* pcm, int bytes) {                 /* returns the bytes still queued; the host drops frames when it runs far ahead */
+    if (!adev) return -1;
+    if (SDL_GetQueuedAudioSize(adev) < 44100 * 4 / 2) SDL_QueueAudio(adev, pcm, (Uint32)bytes);
+    return (int)SDL_GetQueuedAudioSize(adev);
+}
 GPU_EXPORT void rc_gpu_set_title(const char* t) { if (win) SDL_SetWindowTitle(win, t); }

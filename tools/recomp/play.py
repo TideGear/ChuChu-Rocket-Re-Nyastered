@@ -35,7 +35,11 @@ def main(a):
     G.rc_gpu_set_cursor.argtypes = [ctypes.c_float, ctypes.c_float]; G.rc_gpu_push_key.argtypes = [ctypes.c_int, ctypes.c_int]; G.rc_gpu_push_mouse.argtypes = [ctypes.c_int] * 4
     mouse = [0, 0]
     import sound
-    mixer = sound.Mixer(os.environ.get('RC_CUE_DIR', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'local/direct-bios-cue-input')), get('--wav', '') or None) if '--wav' in a else None
+    sink = None
+    if window and G.rc_audio_open():                                                                 # audio plays only with --window (headless never opens a device)
+        G.rc_audio_queue.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        sink = lambda pcm: G.rc_audio_queue(pcm.ctypes.data, pcm.nbytes)
+    mixer = sound.Mixer(os.environ.get('RC_CUE_DIR', os.path.join(os.path.dirname(os.path.dirname(HERE)), 'local/direct-bios-cue-input')), get('--wav', '') or None, sink) if ('--wav' in a or sink) else None
     presses = []
     for s in get('--press', '').split(','):
         if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
