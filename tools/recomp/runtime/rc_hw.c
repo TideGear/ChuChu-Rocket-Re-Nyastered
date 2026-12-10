@@ -15,7 +15,8 @@
 uint8_t* rc_vram; uint8_t* rc_aram;
 static uint32_t sb[0x2000 / 4];       /* system bus ASIC, physical 0x005f6000..0x005f7fff */
 static uint32_t pvr[0x2000 / 4];      /* PVR registers, 0x005f8000..0x005f9fff (palette RAM at 0x1000) */
-static uint8_t aica[0x10000];         /* AICA registers, 0x00700000 */
+static uint8_t aica[0x10000];
+static int aica_log;   /* RC_AICA_LOG=1: every SH-4 write to AICA RAM / registers (sound-path survey) */         /* AICA registers, 0x00700000 */
 static uint32_t sq[2][8];             /* store queue buffers */
 typedef struct { uint32_t a, v; uint32_t n; } Slot;
 static Slot oc[2048];                 /* SH-4 on-chip registers and anything not modelled: value + access count */
@@ -204,6 +205,7 @@ RC_EXPORT_HW void rc_set_pad(int port, uint32_t buttons, uint32_t ltrig, uint32_
 /* ---- memory ---- */
 static uint32_t rd_bytes(const uint8_t* b, int size) { uint32_t v = 0; memcpy(&v, b, size); return v; }
 static void ensure_mem(void) {
+    aica_log = getenv("RC_AICA_LOG") != NULL;
     if (!rc_vram) { rc_vram = (uint8_t*)calloc(1, 0x800000); rc_aram = (uint8_t*)calloc(1, 0x200000); }
 }
 static uint32_t spg_status(void) {
@@ -234,7 +236,7 @@ uint32_t rc_mmio_rd(RcCtx* c, uint32_t a, int size) {
     if (p >= 0x0c000000u && p < 0x10000000u) return rd_bytes(rc_ram + (p & 0xffffff), size);
     if (p < 0x00200000u && rc_bios_on) return rd_bytes(rc_bios_rom + p, size);
     if (p >= 0x04000000u && p < 0x06000000u) return rd_bytes(rc_vram + (p & 0x7fffff), size);
-    if (p >= 0x00800000u && p < 0x00a00000u) return rd_bytes(rc_aram + (p - 0x00800000u), size);
+    if (p >= 0x00800000u && p < 0x00a00000u) { if (aica_log) { static int nr; if (nr++ < 40 || nr % 2000 == 0) fprintf(stderr, "aram r%u %06x = %08x  t=%llu\n", size, p - 0x00800000u, rd_bytes(rc_aram + (p - 0x00800000u), size), (unsigned long long)rc_ticks); } return rd_bytes(rc_aram + (p - 0x00800000u), size); }
     if (p >= 0x00700000u && p < 0x00710000u) return rd_bytes(aica + (p - 0x00700000u), size);
     if (p >= 0x005f6000u && p < 0x005f8000u) {
         if (p == 0x005f689cu) return 0x0b;                      /* SB_SBREV: Holly bus revision of a retail console */
@@ -270,6 +272,7 @@ static void sb_write(uint32_t p, uint32_t v, int size) {
     }
     if (p == 0x005f7818u && (v & 1) && SBREG(0x005f7814u)) {                      /* G2 AICA DMA start */
         uint32_t aaddr = SBREG(0x005f7800u) & 0x001ffffcu, saddr = SBREG(0x005f7804u) & 0x1fffffffu, len = SBREG(0x005f7808u) & 0x7fffffffu;
+        if (aica_log) fprintf(stderr, "g2dma %s aram %06x ram %08x len %u  t=%llu\n", (SBREG(0x005f780cu) & 1) ? "read" : "write", aaddr, saddr, len, (unsigned long long)rc_ticks);
         if (SBREG(0x005f780cu) & 1) { for (uint32_t i = 0; i < len; ++i) if (RC_INRAM(saddr + i)) rc_ram[RC_RAMOFF(saddr + i)] = rc_aram[(aaddr + i) & 0x1fffff]; }
         else { for (uint32_t i = 0; i < len; ++i) if (RC_INRAM(saddr + i)) rc_aram[(aaddr + i) & 0x1fffff] = rc_ram[RC_RAMOFF(saddr + i)]; }
         SBREG(0x005f7818u) = 0; if (SBREG(0x005f7808u) & 0x80000000u) SBREG(0x005f7814u) = 0;
@@ -296,8 +299,9 @@ void rc_mmio_wr(RcCtx* c, uint32_t a, uint32_t v, int size) {
     uint32_t p = a & 0x1fffffffu;
     if (p >= 0x0c000000u && p < 0x10000000u) { wr_bytes(rc_ram + (p & 0xffffff), v, size); return; }
     if (p >= 0x04000000u && p < 0x06000000u) { wr_bytes(rc_vram + (p & 0x7fffff), v, size); return; }
-    if (p >= 0x00800000u && p < 0x00a00000u) { wr_bytes(rc_aram + (p - 0x00800000u), v, size); return; }
+    if (p >= 0x00800000u && p < 0x00a00000u) { if (aica_log) fprintf(stderr, "aram w%u %06x = %08x  t=%llu\n", size, p - 0x00800000u, v, (unsigned long long)rc_ticks); wr_bytes(rc_aram + (p - 0x00800000u), v, size); return; }
     if (p >= 0x00700000u && p < 0x00710000u) {
+        if (aica_log) fprintf(stderr, "aica w%u %04x = %08x  t=%llu\n", size, p - 0x00700000u, v, (unsigned long long)rc_ticks);
         uint32_t old; memcpy(&old, aica + 0x2c00, 4);
         wr_bytes(aica + (p - 0x00700000u), v, size);
         if (p == 0x00702c00u) {                                                 /* AICA ARM reset: bit 0 set holds the ARM7 in reset */
@@ -326,7 +330,7 @@ void rc_pref_sq(RcCtx* c, uint32_t a) {
     if (dest >= 0x10800000u && dest < 0x11000000u) return;                           /* YUV converter: unused by this game */
     if (dest >= 0x0c000000u && dest < 0x10000000u) { memcpy(rc_ram + (dest & 0xffffe0), b, 32); return; }
     if (dest >= 0x04000000u && dest < 0x06000000u) { memcpy(rc_vram + (dest & 0x7fffe0), b, 32); return; }
-    if (dest >= 0x00800000u && dest < 0x00a00000u) { memcpy(rc_aram + (dest - 0x00800000u), b, 32); return; }
+    if (dest >= 0x00800000u && dest < 0x00a00000u) { if (aica_log) { uint32_t w[8]; memcpy(w, b, 32); fprintf(stderr, "sqaram %06x = %08x %08x %08x %08x %08x %08x %08x %08x  t=%llu\n", dest - 0x00800000u, w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7], (unsigned long long)rc_ticks); fflush(stderr); } memcpy(rc_aram + (dest - 0x00800000u), b, 32); return; }
     for (int i = 0; i < 8; ++i) rc_mmio_wr(c, dest + 4 * i, sq[bank][i], 4);
 }
 
@@ -388,3 +392,7 @@ RC_EXPORT_HW void rc_set_frame_cb(int (*cb)(int)) { rc_frame_cb = cb; }
 
 RC_EXPORT_HW const uint8_t* rc_vram_ptr(void) { ensure_mem(); return rc_vram; }
 RC_EXPORT_HW uint32_t rc_pvr_word(uint32_t phys) { ensure_mem(); return phys >= 0x005f8000u && phys < 0x005fa000u ? PVRREG(phys) : 0; }
+
+/* Host access to the AICA memories (the sound path: tools/recomp/sound.py runs the ARM7 driver on them). */
+RC_EXPORT uint8_t* rc_aram_ptr(void) { if (!rc_aram) rc_aram = (uint8_t*)calloc(1, 0x200000); return rc_aram; }
+RC_EXPORT uint8_t* rc_aica_regs_ptr(void) { return aica; }

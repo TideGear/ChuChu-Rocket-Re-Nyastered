@@ -192,8 +192,12 @@ static RcFn reloc_lookup(uint32_t a) {
     return 0;
 }
 
+static uint32_t calllog[16]; static int calllog_n = -1;                      /* RC_CALL_LOG=8c0ed744,8c13f4cc: print the first calls of these functions (sound-path survey) */
+RC_EXPORT uint64_t rc_call_count[16];
 void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     uint32_t a = canon(addr);
+    if (calllog_n < 0) { calllog_n = 0; const char* e = getenv("RC_CALL_LOG"); while (e && *e && calllog_n < 16) { calllog[calllog_n++] = (uint32_t)strtoul(e, (char**)&e, 16); if (*e == ',') ++e; } }
+    for (int i = 0; i < calllog_n; ++i) if (calllog[i] == a) { if (++rc_call_count[i] <= 3 || rc_call_count[i] % 500 == 0) fprintf(stderr, "call %08x #%llu t=%llu\n", a, (unsigned long long)rc_call_count[i], (unsigned long long)rc_ticks); }
     for (int i = 0; i < hook_count; ++i)
         if (hook_addr[i] == a) { if (hook_cb) hook_cb(a); return; }   /* like sh4.py: the hook runs, then pc = pr */
     if (a == RC_SENTINEL) return;
