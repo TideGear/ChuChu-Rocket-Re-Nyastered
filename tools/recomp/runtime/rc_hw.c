@@ -230,7 +230,9 @@ RC_EXPORT_HW void rc_set_pad(int port, uint32_t buttons, uint32_t ltrig, uint32_
 
 /* ---- memory ---- */
 static uint32_t rd_bytes(const uint8_t* b, int size) { uint32_t v = 0; memcpy(&v, b, size); return v; }
-static void ensure_mem(void) {
+static void ensure_mem(void) {                                                  /* runs on every MMIO access: read the environment once */
+    static int inited;
+    if (inited) return; inited = 1;
     aica_log = getenv("RC_AICA_LOG") != NULL;
     if (!rc_vram) { rc_vram = (uint8_t*)calloc(1, 0x800000); rc_aram = (uint8_t*)calloc(1, 0x200000); }
 }
