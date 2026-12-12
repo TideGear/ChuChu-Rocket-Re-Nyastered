@@ -75,7 +75,8 @@ def main(a):
             if 'arm' not in sfx:                                                                       # the original ARM7 driver runs on the recomp's sound RAM
                 import arm7_aica, aica_voices
                 ram = (ctypes.c_ubyte * 0x200000).from_address(L.rc_aram_ptr())
-                arm = arm7_aica.AicaArm(ram, ctypes.string_at(L.rc_aica_regs_ptr(), 0x8000)); arm.start()
+                arm = arm7_aica.CAicaArm(L) if os.environ.get('RC_SFX_C') else arm7_aica.AicaArm(ram, ctypes.string_at(L.rc_aica_regs_ptr(), 0x8000))
+                arm.start()
                 sfx.update(arm=arm, bank=aica_voices.VoiceBank(ram), seen=0)
             arm, bank = sfx['arm'], sfx['bank']; t0 = arm.clock; arm.advance(735)
             ev = arm.voices[sfx['seen']:]; sfx['seen'] = len(arm.voices); pos = 0; parts = []

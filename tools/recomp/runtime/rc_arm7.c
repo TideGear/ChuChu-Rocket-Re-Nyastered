@@ -29,8 +29,9 @@ static uint8_t *region(rc_arm7 *s, uint32_t a, uint32_t size, uint32_t *at) {
 }
 
 static uint32_t arm_read(rc_arm7 *s, uint32_t a, uint32_t size) {
-    uint32_t at;
+    uint32_t at, value;
     uint8_t *m;
+    if (s->io_read && (a & ~3u) - RC_ARM7_REG_BASE < RC_ARM7_REG_SIZE && s->io_read(s->io_ctx, a, size, &value)) return value;
     if (size == 4) {
         uint32_t w, sh = (a & 3) * 8;
         m = region(s, a & ~3u, 4, &at);
@@ -48,6 +49,9 @@ static uint32_t arm_read(rc_arm7 *s, uint32_t a, uint32_t size) {
 static void arm_write(rc_arm7 *s, uint32_t a, uint32_t size, uint32_t v) {
     uint32_t at;
     uint8_t *m;
+    int io = s->io_write && (a & ~3u) - RC_ARM7_REG_BASE < RC_ARM7_REG_SIZE;
+    if (a < RC_ARM7_RAM_SIZE) s->ram_stores++;
+    if (io) s->io_write(s->io_ctx, a, size, v);
     if (size == 4) {
         m = region(s, a & ~3u, 4, &at);
         if (m == s->regs) st16(m + at, v & 0xffff);   /* the register block is 16-bit wide */
@@ -59,6 +63,7 @@ static void arm_write(rc_arm7 *s, uint32_t a, uint32_t size, uint32_t v) {
         m = region(s, a, 1, &at);
         m[at] = (uint8_t)v;
     }
+    if (io) s->io_post(s->io_ctx, a, size);
 }
 
 static uint32_t reg_read(const rc_arm7 *s, uint32_t idx, uint32_t pc) {
@@ -420,6 +425,13 @@ void rc_arm7_init(rc_arm7 *s, uint8_t *ram, uint8_t *regs) {
     s->ram = ram;
     s->regs = regs;
     s->cpsr_low = 0x13;
+}
+
+int rc_arm7_step(rc_arm7 *s, uint32_t *pc) {
+    if (setjmp(s->trap)) return s->status;
+    s->status = RC_ARM7_OK;
+    *pc = step(s, *pc);
+    return RC_ARM7_OK;
 }
 
 int rc_arm7_run(rc_arm7 *s, uint32_t pc, uint32_t stop, uint64_t limit) {

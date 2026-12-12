@@ -9,7 +9,7 @@ event. Voice register writes (0x0000-0x1fff) are recorded for the voice renderer
 
 Register semantics follow the public AICA documentation and what the driver itself reads (0x2d00 interrupt level, 0x2810/0x2814 voice monitor, 0x2890 TIMA,
 0x289c SCIEB, 0x28a4 SCIRE, 0x28a8-0x28b0 SCILV, 0x2d00/0x2d04 SH-4 interface)."""
-import os, struct, sys
+import ctypes, os, struct, sys
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.dirname(HERE))
 import arm7_interp
 from arm7_interp import Arm7, ArmError, RAM_SIZE, REG_BASE
@@ -120,3 +120,42 @@ class AicaArm(Arm7):
                     pc = self.enter_exception(0x11, 0x1c, pc, 4)
             if self.steps - before > max_steps: raise ArmError('step budget')
         self.pc = pc
+
+
+class _Voice(ctypes.Structure):
+    _fields_ = [(n, ctypes.c_uint32) for n in ('clock', 'channel', 'offset', 'size', 'value')]
+
+
+class _CVoices:
+    """The C core's voice-write list: len(), indexing and slices, read in place (no copy of the whole list)."""
+    def __init__(self, L): self.L = L
+    def __len__(self): return self.L.rc_aica_voice_count()
+    def __getitem__(self, key):
+        if isinstance(key, slice): return [self[i] for i in range(*key.indices(len(self)))]
+        if not 0 <= key < len(self): raise IndexError(key)
+        v = ctypes.cast(self.L.rc_aica_voices(), ctypes.POINTER(_Voice))[key]
+        return (v.clock, v.channel, v.offset, v.size, v.value)
+    def __iter__(self): return (self[i] for i in range(len(self)))
+
+
+class CAicaArm:
+    """AicaArm on the C core (tools/recomp/runtime/rc_aica.c, built into rc.dll): the same start/advance/clock/voices surface.
+    `L` is the rc.dll handle from play.py."""
+    def __init__(self, L):
+        self.L = L
+        L.rc_aica_clock.restype = ctypes.c_int64; L.rc_aica_voice_count.restype = ctypes.c_uint32
+        L.rc_aica_voices.restype = ctypes.c_void_p; L.rc_aica_advance.argtypes = [ctypes.c_uint32]
+        L.rc_aica_start.restype = ctypes.c_int; L.rc_aica_advance.restype = ctypes.c_int
+        self.voices = _CVoices(L)
+        L.rc_aica_init()
+
+    @property
+    def clock(self): return self.L.rc_aica_clock()
+
+    def start(self):
+        st = self.L.rc_aica_start()
+        if st: raise ArmError('driver startup failed (status %d)' % st)
+
+    def advance(self, samples):
+        st = self.L.rc_aica_advance(samples)
+        if st: raise ArmError('driver run failed (status %d)' % st)

@@ -25,6 +25,13 @@ typedef struct rc_arm7 {
     uint8_t *ram;
     uint8_t *regs;
     int status;                      /* set when a run ends: RC_ARM7_OK, RC_ARM7_ERR or RC_ARM7_LIMIT */
+    uint64_t ram_stores;             /* writes below RC_ARM7_RAM_SIZE (the sound driver's idle test) */
+    /* Register-block hooks (rc_aica.c), called only for addresses inside the register block. read: return 1 with *value to
+       answer the read. write: runs before the store; post: runs after it. */
+    void *io_ctx;
+    int (*io_read)(void *ctx, uint32_t a, uint32_t size, uint32_t *value);
+    void (*io_write)(void *ctx, uint32_t a, uint32_t size, uint32_t v);
+    void (*io_post)(void *ctx, uint32_t a, uint32_t size);
     jmp_buf trap;
 } rc_arm7;
 
@@ -33,5 +40,7 @@ void rc_arm7_init(rc_arm7 *s, uint8_t *ram, uint8_t *regs);
 int rc_arm7_run(rc_arm7 *s, uint32_t pc, uint32_t stop, uint64_t limit);
 /* Takes an exception: saves CPSR to spsr[mode], banks, sets LR = pc + lr_offset. Returns the vector to continue at. */
 uint32_t rc_arm7_enter_exception(rc_arm7 *s, uint32_t mode, uint32_t vector, uint32_t pc, uint32_t lr_offset);
+/* Executes one instruction at *pc and updates it. Returns RC_ARM7_OK, or RC_ARM7_ERR when the instruction traps. */
+int rc_arm7_step(rc_arm7 *s, uint32_t *pc);
 
 #endif
