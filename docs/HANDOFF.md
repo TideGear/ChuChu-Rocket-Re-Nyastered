@@ -11,10 +11,10 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack, code first (Dec 12: caller chain found, payload writer open; see recomp.md).** Next: watch writes to the cmd 14 buffer (RC_MAPLE_LOG `p=`). Find the game's vibration wrapper and its callers in `analysis/decomp/dc_1st/1ST_READ.BIN.c` (library string "pdVib Ver 1.02" at `0x8c176981`; Maple command 14, function 0x100). Note each call site's trigger and the power/duration words. Then confirm in the recomp with a probe (pattern: `boot.run(N, on_frame=...)`, scores = 4 u32 at RAM `0x1af500`), compare with Flycast `rumble.log`, add SDL rumble to `play.py` (only used with `--window`).
+1. **Jump Pack (Dec 12: caller chain found; payload writer not found, 3 watch runs with 0 hits; see recomp.md).** Next: get a Jump Pack-on run first (the reconstructed DOWN×7 script hit the tutorial; `RC_MAPLE_LOG` shows the Options cmd 14 at ~2842 when it works). Find the writer of the `00142011`/`00144011` buffer in `analysis/decomp/dc_1st/1ST_READ.BIN.c` (`pdVib Ver 1.02` at `0x8c176981`; cmd 14, function 0x100). Compare with Flycast `rumble.log`. SDL rumble in `play.py` only with `--window`.
 2. **ARM7 + AICA voices in C (deferred Dec 11: ~1,100 lines of Python).** (new `tools/recomp/runtime/rc_arm7.c` or similar, built by `rcbackend.py`). Port `arm7_interp.py` (incl. FIQ banking of r8-r12), `arm7_aica.py` (keep the bank table save/restore around driver init at `ram[0x14000:0x14300]`), `aica_voices.py`. Pass: `RC_SFX_BUS` output identical to the Python path on the same run, then WAV vs Flycast (`local/recomp/se_ref/`). Start the driver when the game releases ARM reset (`0x702c00` bit 0, `rc_hw.c`) instead of `SFX_START = 300`.
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
-4. **fps per mode** via `tools/quiet.ps1` around `play.py --report 100 [--nodraw]`; CLEAN runs only; targets 60+ / 200+. Dec 12: quiet before/after, but `-Run` does not run the game; direct 4P battle 4–22 fps (nodraw). Not clean; fix the wrapper first.
+4. **fps per mode** via `tools/quiet.ps1` around `play.py --report 100 [--nodraw]`; CLEAN runs only; targets 60+ / 200+. Dec 12: `-Run` works with the python path (the `.cmd` wrapper was the failure). Clean 4P battle: 4–18 fps (nodraw); menus not sampled. Next: menus, then the battle hot path.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
 6. Then `docs/combine.md` section 6 checks (start with `gba_oracle.py`) and mobile vibration (audit.md claims table).
 
