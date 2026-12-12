@@ -4,15 +4,15 @@
 
 ## State (2026-12-12, latest)
 
-- Pushed: `main` = `origin/main` after the step 2a commit. Untracked `.vscode/` and `nul` are not ours: leave them.
+- Pushed: `main` = `origin/main` after the step 2b commit. Untracked `.vscode/` and `nul` are not ours: leave them.
 - Step 4 fps fixed (recomp.md). Recomp plays headless: title, VMU, Mode Select, 4P/Team Battle, Challenge, Puzzle, Puzzle Edit, Options, Help, Network, Homepage.
-- Music (CD audio, `sound.py`) matches Flycast. Effects: the original ARM7 driver runs in Python (`tools/arm7_interp.py`, `tools/recomp/arm7_aica.py`, `aica_voices.py` over `tools/aica_pcm.py`); title cue key-ons equal Flycast's, all 24 battle key-on settings appear. ARM7 core in C (`rc_arm7.c`, step 2a) matches the Python on 3,400 seeds; not called yet. About 3 fps, so `--window` has no real-time effects.
+- Music (CD audio, `sound.py`) matches Flycast. Effects: the ARM7 driver runs in C (`rc_arm7.c`, `rc_aica.c`, `RC_SFX_C=1`; bus and WAV identical to Python) over Python `aica_voices.py` and `tools/aica_pcm.py` (default path). Python path about 3 fps, C 46-600 fps.
 - Jump Pack: `rc_hw.c` answers as a pack in socket 2 and logs commands (`rc_vib_count`, `rc_vib_get` = frame, cmd, word0, word1). Options sends cmd 14 `00010000 00000010`; the writer is `FUN_8c141d0c` (slot 0xe, via `FUN_8c142c38`, `1ST_READ.BIN.c` 166717), not yet checked against Flycast. 4P battle `00142011`/`00144011` not reproduced (byte 2 0x20/0x40 = 18724/37448, unverified). No host rumble yet. Dec 12 (2nd session): recomp level-2 `00142011` at 5417 is deterministic, Flycast with the same keys does not reproduce it (recomp.md).
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
 1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; recomp level-2 `00142011` reproduces at 5417 with the 4P battle keys, but Flycast with the same keys does not (blocked, recomp.md). Next: find a Flycast input path that logs level 2, or record it as not reproducible; then replay in `play.py`. SDL rumble in `play.py` only with `--window`.
-2. **ARM7 + AICA voices in C (2a done Dec 12: `rc_arm7.c`, recomp.md).** 2b: AicaArm glue from `arm7_aica.py` (FIQ banking of r8-r12; keep the bank table save/restore around driver init at `ram[0x14000:0x14300]`). 2c: `aica_voices.py` over `tools/aica_pcm.py`. Pass: `RC_SFX_BUS` output identical to the Python path on the same run, then WAV
+2. **ARM7 + AICA in C (2a, 2b done Dec 12; recomp.md).** 2c not started: port `aica_voices.py` (56 lines) and `tools/aica_pcm.py` (554: float32 envelopes, LFO, filter, ADPCM) to C. Pass: `RC_SFX_WAV` identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`), then make C the default.
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
