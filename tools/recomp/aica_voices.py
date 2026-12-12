@@ -4,7 +4,7 @@ Every voice is a tools/aica_pcm.SampleStream (validated against Flycast). A writ
 KYONB set -> key on (a new stream from the registers), clear -> key off. Register writes to a running voice update its stream.
 Only direct output is mixed (no DSP returns); noise voices are skipped.
 """
-import os, struct, sys
+import ctypes, os, struct, sys
 import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'))
 import aica_pcm
@@ -54,3 +54,23 @@ class VoiceBank:
             if s.state['amplitude_state'] == 3 and s.state['amplitude_value'] >> 16 >= 0x3ff:
                 del self.live[ch]
         return np.clip(out, -32768, 32767).astype(np.int16)
+
+
+class CVoiceBank:
+    """VoiceBank on the C core (rc_aica_pcm.c in rc.dll): the same write/render surface. `L` is the rc.dll handle."""
+    def __init__(self, L):
+        self.L = L
+        L.rc_vb_write.argtypes = [ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint32]
+        L.rc_vb_render.argtypes = [ctypes.c_int, ctypes.c_void_p]; L.rc_vb_render.restype = ctypes.c_int
+        L.rc_vb_skipped.restype = ctypes.c_int
+        L.rc_vb_init()
+
+    @property
+    def skipped(self): return self.L.rc_vb_skipped()
+
+    def write(self, ch, off, size, value): self.L.rc_vb_write(ch, off, size, value)
+
+    def render(self, count):
+        out = np.zeros((count, 2), np.int16)
+        self.L.rc_vb_render(count, out.ctypes.data)
+        return out

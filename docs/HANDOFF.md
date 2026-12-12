@@ -12,7 +12,7 @@
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
 1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; recomp level-2 `00142011` reproduces at 5417 with the 4P battle keys, but Flycast with the same keys does not (blocked, recomp.md). Next: find a Flycast input path that logs level 2, or record it as not reproducible; then replay in `play.py`. SDL rumble in `play.py` only with `--window`.
-2. **ARM7 + AICA in C (2a, 2b done Dec 12; recomp.md).** 2c not started: port `aica_voices.py` (56 lines) and `tools/aica_pcm.py` (554: float32 envelopes, LFO, filter, ADPCM) to C. Pass: `RC_SFX_WAV` identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`), then make C the default.
+2. **ARM7 + AICA in C (done Dec 12; recomp.md).** 2a, 2b, 2c pass: C arm, glue and voices (`rc_aica_pcm.c`) give `RC_SFX_WAV` byte-identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`). Still open: make C the default (`RC_SFX_C=1` is opt-in).
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
@@ -43,7 +43,7 @@
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 
 - Build: `<py> tools/recomp/translate.py`; `<py> tools/recomp/rcbackend.py build` (and `gpu`); fuzz `<py> tools/recomp/diff_fuzz.py --cases 3`.
-- Run: `<py> tools/recomp/play.py --frames N --press START@720-730,START@900-910[,...] [--sfx] [--wav f] [--shot f]`. Shots: `<py> tools/recomp/shots.py <frames> <dir> --at f1,f2 --press ...` (L/R triggers). Env: `RC_VMU`, `RC_BIOS`, `RC_MAPLE_LOG=1`, `RC_NO_PACK`, `RC_SFX_WAV`, `RC_SFX_BUS`, `RC_AICA_LOG=1`.
+- Run: `<py> tools/recomp/play.py --frames N --press START@720-730,START@900-910[,...] [--sfx] [--wav f] [--shot f]`. Shots: `<py> tools/recomp/shots.py <frames> <dir> --at f1,f2 --press ...` (L/R triggers). Env: `RC_VMU`, `RC_BIOS`, `RC_MAPLE_LOG=1`, `RC_NO_PACK`, `RC_SFX_WAV`, `RC_SFX_BUS`, `RC_SFX_C=1` (C arm and voices), `RC_AICA_LOG=1`.
 - Menus: Mode Select ready ~1215 (order Help, 4P [cursor], Team, Challenge, Puzzle, Edit, Network, Homepage, Options; DOWN 40 frames apart). 4P with 3 CPUs: START@1300/1450/1600/1750/1900. Edit: 4×DOWN from 1300, START@1500, A@2500+A@2580. Jump Pack On: 7×DOWN, A@1620, A@1800, DOWN@1950, DOWN@1990, RIGHT@2030, B@2120, B@2220.
 - Flycast: `build/game/flyhost.exe <core> local/dcsys <save dir> "local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue" <frames> <prefix> [shots] [keys]`; keys `;`-separated, libretro B = DC A. `START@1350-1360;START@1510-1520` = Mode Select. Sound/pack core `local/handoff-check/flycast-reference/flycast_libretro.dll`; `FLYHOST_WAV`, `FLYCAST_AICA_BUS_TRACE`, `FLYHOST_VARS=reicast_device_port1_slot2=Purupuru`.
 - Port: `ninja -C build/game-zig ccr input_regression_test` (zig cache in `local/tools/windows`); `<py> tools/run_tests.py --assets local/cache/assets` before a port commit.
