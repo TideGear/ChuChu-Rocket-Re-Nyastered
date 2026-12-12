@@ -11,7 +11,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack: blocked (Dec 12, recomp.md).** Mode Select holds with no keys after START@1510. Seven DOWN from 4P Battle highlights Options (frame 2750). A@2750 gives the title screen at 2770, not an Options screen; `rumble.log` has no nonzero strength. Level 2 `00142011` (recomp 5417) is still not seen in Flycast. Next time: find how Options is entered before relying on A. Otherwise move on to step 5.
+1. **Jump Pack: blocked (Dec 12, recomp.md).** Mode Select holds with no keys after START@1510. Flycast Options works with `B` (DC A): 7×DOWN from 4P, B@1950 opens Options, General Settings Jump Pack On (recomp.md, Dec 12). A 4P battle with the pack on reached frame 5500 with no nonzero `rumble.log` (11 lines). Level 2 `00142011` (recomp 5417) is still unseen in Flycast. Next: a Flycast route to the level that writes 00142011, or move on to step 5.
 2. **ARM7 + AICA in C (done Dec 12; recomp.md).** 2a, 2b, 2c pass, and C is the default (`RC_SFX_PY=1` selects Python). Default `RC_SFX_WAV` and bus CSV are byte-identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`).
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
@@ -31,6 +31,7 @@
 
 - Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
 - In heredocs, `\n` inside Python/C strings breaks: use `chr(10)` or write the file with the Write tool.
+- Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names).
 - Puzzle Edit dialogs swallow presses: wait for the dialog; use L from File to reach Mice.
 - Flycast rumble/AICA frames vary between runs even with `FLYHOST_SYNC=1`; compare within one run.
 
