@@ -11,7 +11,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack: blocked (Dec 12, recomp.md).** Flycast path: START@1350, START@1510, A@1600 reaches a 4P match ("PRESS START BUTTON!", shot 3000). Level 2 `00142011` (recomp 5417) is still not seen in Flycast. Next: START to begin the match, find Options by shot, set Jump Pack on, then read `rumble.log` in the save dir. Else move on to step 5.
+1. **Jump Pack: blocked (Dec 12, recomp.md).** Flycast path is not reliable yet: START@1350, START@1510, A@1600 gave a 4P match by 3000 in one run, but START@1350, START@1510, 7 DOWN, A@2650 gave the title screen by 2700. Options is not located, and the frame-2450 Homepage reading was never verified. Level 2 `00142011` (recomp 5417) is still not seen in Flycast. Next: a shot after each DOWN to confirm Mode Select, then find Options, set Jump Pack on, and read `rumble.log` in the save dir. Else move on to step 5.
 2. **ARM7 + AICA in C (done Dec 12; recomp.md).** 2a, 2b, 2c pass: C arm, glue and voices (`rc_aica_pcm.c`) give `RC_SFX_WAV` byte-identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`). Still open: make C the default (`RC_SFX_C=1` is opt-in).
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
