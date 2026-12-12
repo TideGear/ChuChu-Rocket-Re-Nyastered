@@ -11,7 +11,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; recomp level-2 `00142011` reproduces at 5417 with the 4P battle keys, but Flycast with the same keys does not (blocked, recomp.md). Next: find a Flycast input path that logs level 2, or record it as not reproducible; then replay in `play.py`. SDL rumble in `play.py` only with `--window`.
+1. **Jump Pack: blocked (Dec 12, recomp.md).** Level 2 `00142011` (recomp 5417) is not reproduced in Flycast: three runs. The last (Jump Pack on, 6000 frames) stayed in the tutorial, so the Flycast key path to battle is unknown. Next: take a shot after each menu step to find that path before any rumble run; else move on to step 5. Flycast `rumble.log` goes to the save dir.
 2. **ARM7 + AICA in C (done Dec 12; recomp.md).** 2a, 2b, 2c pass: C arm, glue and voices (`rc_aica_pcm.c`) give `RC_SFX_WAV` byte-identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`). Still open: make C the default (`RC_SFX_C=1` is opt-in).
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
