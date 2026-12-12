@@ -11,7 +11,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack (Dec 12: writer found, see recomp.md).** Next: check the byte-2 level against Flycast `rumble.log`; reproduce a battle payload (`00142011`) with a run that reaches the 4P battle and sends it. SDL rumble in `play.py` only with `--window`.
+1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; `00142011` not yet reproduced (recomp.md). Next: a recomp run of about 8500+ frames to reach it. SDL rumble in `play.py` only with `--window`.
 2. **ARM7 + AICA voices in C (deferred Dec 11 and 12: ~1,100 lines of Python).** (new `tools/recomp/runtime/rc_arm7.c` or similar, built by `rcbackend.py`). Port `arm7_interp.py` (incl. FIQ banking of r8-r12), `arm7_aica.py` (keep the bank table save/restore around driver init at `ram[0x14000:0x14300]`), `aica_voices.py`. Pass: `RC_SFX_BUS` output identical to the Python path on the same run, then WAV
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode** via `tools/quiet.ps1 -Run "<py> tools\recomp\play.py --nodraw --frames N --report 100"` (backslashes; forward slashes fail in cmd); CLEAN runs only; targets 60+ / 200+. Dec 12: menus 250–490 fps (CLEAN, nodraw); clean 4P battle 4–18 fps. Next: the battle hot path.
