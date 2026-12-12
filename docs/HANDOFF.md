@@ -11,7 +11,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack: blocked (Dec 12, recomp.md).** Mode Select holds with no keys after START@1510. Seven DOWN from 4P Battle highlights Options (frame 2650). A@2750 gives the title screen at 2850, not an Options screen. Level 2 `00142011` (recomp 5417) is still not seen in Flycast. Next: shots every 20 frames from 2750 to 2850 to see what A does; then set Jump Pack on and read `rumble.log` in the save dir. Else move on to step 5.
+1. **Jump Pack: blocked (Dec 12, recomp.md).** Mode Select holds with no keys after START@1510. Seven DOWN from 4P Battle highlights Options (frame 2750). A@2750 gives the title screen at 2770, not an Options screen; `rumble.log` has no nonzero strength. Level 2 `00142011` (recomp 5417) is still not seen in Flycast. Next time: find how Options is entered before relying on A. Otherwise move on to step 5.
 2. **ARM7 + AICA in C (done Dec 12; recomp.md).** 2a, 2b, 2c pass, and C is the default (`RC_SFX_PY=1` selects Python). Default `RC_SFX_WAV` and bus CSV are byte-identical to Python on START@1350-1360, 1500 frames (`local/recomp/sfxc/`).
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
 4. **fps per mode (done Dec 12).** `RC_AICA_LOG` getenv per MMIO access (`rc_hw.c` `ensure_mem`) fixed. Battle (4P script, recomp.md) 1,300–1,500 fps nodraw, 143 fps drawn; menus 250–490 fps. Drawn path not CLEAN-sampled.
