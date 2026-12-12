@@ -2,7 +2,7 @@
 
 **Keep under 6,000 characters (`wc -m`).** State, next steps, rules, blocked, backlog, commands. Evidence: `docs/recomp.md` (one dated line per result), `docs/audit.md`, `docs/combine.md` section 6, `docs/roadmap.md`.
 
-## State (2026-12-12)
+## State (2026-12-12, later)
 
 - Pushed: `main` = `origin/main` at 3b46b67 plus this doc update. Untracked `.vscode/` and `nul` are not ours: leave them.
 - Recomp plays headless: title, VMU, Mode Select, 4P/Team Battle, Challenge, Puzzle, Puzzle Edit, Options, Help, Network, Homepage.
@@ -11,10 +11,10 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; `00142011` not yet reproduced (recomp.md). Next: a recomp run of about 8500+ frames to reach it. SDL rumble in `play.py` only with `--window`.
+1. **Jump Pack (Dec 12: writer found, see recomp.md).** Dec 12: Flycast levels 37448 and 18724 match the recomp level formula; recomp sent `00144011` (37448) at 7616; `00142011` not reproduced in a second run to 9500 frames; its level-2 key path is not known in Flycast or the recomp (recomp.md). Next: find that path in Flycast, then replay it. SDL rumble in `play.py` only with `--window`.
 2. **ARM7 + AICA voices in C (deferred Dec 11 and 12: ~1,100 lines of Python).** (new `tools/recomp/runtime/rc_arm7.c` or similar, built by `rcbackend.py`). Port `arm7_interp.py` (incl. FIQ banking of r8-r12), `arm7_aica.py` (keep the bank table save/restore around driver init at `ram[0x14000:0x14300]`), `aica_voices.py`. Pass: `RC_SFX_BUS` output identical to the Python path on the same run, then WAV
 3. **Help, Network, Homepage**: done Dec 11 (findings in recomp.md).
-4. **fps per mode** via `tools/quiet.ps1 -Run "<py> tools\recomp\play.py --nodraw --frames N --report 100"` (backslashes; forward slashes fail in cmd); CLEAN runs only; targets 60+ / 200+. Dec 12: menus 250–490 fps (CLEAN, nodraw); clean 4P battle 4–18 fps. Next: the battle hot path.
+4. **fps per mode** via `tools/quiet.ps1 -Run "<py> tools\recomp\play.py --nodraw --frames N --report 100"` (backslashes; forward slashes fail in cmd); CLEAN runs only; targets 60+ / 200+. Dec 12: menus 250–490 fps (CLEAN, nodraw); clean 4P battle 4–18 fps. Tried: caching the per-call env flags (`getenv`) left the battle unchanged (recomp.md); reverted. Next: find the battle hot spot without the sampler.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
 6. Then `docs/combine.md` section 6 checks (start with `gba_oracle.py`) and mobile vibration (audit.md claims table).
 
