@@ -5,11 +5,12 @@
 ## State (2026-12-14)
 
 - Untracked `.vscode/` and `nul` are not ours: leave them. A `python.exe` running `DeepAI Prompt Repeater` is not ours either.
-- Recomp plays headless: title, VMU, Mode Select, 4P/Team Battle, Challenge, Puzzle, Puzzle Edit, Options, Help, Network, Homepage (findings in recomp.md).
+- Recomp plays headless: all main screens (recomp.md).
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
 - fps (Dec 12, quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw, 143 drawn.
-- Jump Pack (step 1, partial): level = payload byte 1 high nibble, encoder `FUN_8c10f6e6`, writer `FUN_8c141d0c`. Level 2 callers and level 4 callers are in recomp.md (2026-12-14). Recomp level 2 at frame 5417 is deterministic; Flycast reproduces only level 4. No host rumble yet.
-- Mode Select (step 2): the recomp cursor does not move with the DOWN timings tried (recomp.md 2026-12-14). Puzzle SE is not compared.
+- Jump Pack (step 1, partial): level = payload byte 1 high nibble (`FUN_8c10f6e6`, `FUN_8c141d0c`); recomp level 2 at frame 5417, Flycast only level 4.
+- Steps 1-5 settled (recomp.md 2026-12-14). Step 6 partly blocked (Next 6).
+- Mode Select DOWN does not move the recomp cursor (step 2, negative).
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
@@ -18,7 +19,7 @@
 3. **Drawn fps under `quiet.ps1 -Run`** for menus and 4P battle (target 60+).
 4. **Web check (time-box one session)**: can the recomp build for web with Asyncify or JSPI (`rc_coro.c`)? Record yes/no, size, speed.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
-6. Then `docs/combine.md` section 6 checks (start with `gba_oracle.py`) and mobile vibration (audit.md claims table).
+6. `docs/combine.md` section 6, Roulette GBA: the oracle runs (`py -3`, ROM from the zip in `Original Game Files/Game Boy Advance/`, extracted to temp), but forcing an index needs the event record's RAM base (`0x08007840` dispatcher; recorded blocked in recomp.md 2026-12-14). Next: find that base from the handler code. Mobile vibration (audit.md line 251): blocked on finding the Android/iOS decompile paths.
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Flycast: shot after each menu step before a long run; put the key list in the finding line.
 
