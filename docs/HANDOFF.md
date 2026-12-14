@@ -2,20 +2,21 @@
 
 **Keep under 6,000 characters (`wc -m`).** Evidence: `docs/recomp.md` (one dated line per result), `docs/audit.md`, `docs/combine.md` section 6, `docs/roadmap.md`.
 
-## State (2026-12-12 evening)
+## State (2026-12-14)
 
-- Untracked `.vscode/` and `nul` are not ours: leave them.
+- Untracked `.vscode/` and `nul` are not ours: leave them. A `python.exe` running `DeepAI Prompt Repeater` is not ours either.
 - Recomp plays headless: title, VMU, Mode Select, 4P/Team Battle, Challenge, Puzzle, Puzzle Edit, Options, Help, Network, Homepage (findings in recomp.md).
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
-- fps (Dec 12, quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw, 143 drawn (drawn not CLEAN-sampled).
-- Jump Pack: command writer `FUN_8c141d0c` (via `FUN_8c142c38`, slot 0xe; `1ST_READ.BIN.c` 166717), sent from interrupt context. Payload byte 2 `>>4` = level; Flycast's 37448 = level 4 matches the recomp's `00144011`. The recomp's `00142011` (level 2, frame 5417 with the 4P keys) is deterministic; Flycast rumble frames vary per run, so frame matching failed (8+ runs). No host rumble yet.
+- fps (Dec 12, quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw, 143 drawn.
+- Jump Pack (step 1, partial): level = payload byte 1 high nibble, encoder `FUN_8c10f6e6`, writer `FUN_8c141d0c`. Level 2 callers and level 4 callers are in recomp.md (2026-12-14). Recomp level 2 at frame 5417 is deterministic; Flycast reproduces only level 4. No host rumble yet.
+- Mode Select (step 2): the recomp cursor does not move with the DOWN timings tried (recomp.md 2026-12-14). Puzzle SE is not compared.
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack: event match, then host rumble (one session, then move on).** Code first: follow `FUN_8c142c38`'s callers to the code that picks the level (which event gives 2 vs 4). Then one Flycast run with the pack on and `FLY_WATCH` on the scores (main RAM `0x1af500`, 16 bytes) to pair each nonzero `rumble.log` line with a score change in the same run; same in the recomp (`rc_vib_get`). Pass: each event type gives the same level in both. Then SDL rumble in `play.py`/`rc_gpu.c` (`--window` only; test the level-to-strength mapping headless). If Flycast still shows no level 2, record "level 2 partial (code + recomp only)" and go on.
-2. **SE per mode vs Flycast** (milestone): as the Dec 9 battle check (key-on settings from `FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`): Team Battle, Stage Challenge, Puzzle, Puzzle Edit, Options SE test. List each mode's SE calls from the decompile in audit.md first.
+1. **Jump Pack: finish the event match.** Find which event sets level 2 (callers of `f_8c0195d4`, `f_8c01c26e`, `f_8c013580`; `0x8c01faba` plays the record). Then one Flycast run with the pack on and `FLY_WATCH` on scores (main RAM `0x1af500`) to pair rumble lines with score changes. Stop after two more failed Flycast runs and record it blocked.
+2. **SE per mode vs Flycast**: fix the Mode Select DOWN input first (check how the recomp menu reads DOWN; `docs/dreamcast_models.md` line 77 script reached 4P Select Players in the recomp, not Puzzle). Then compare key-on sets (`FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`) for Puzzle, Stage Challenge, Puzzle Edit, Options SE test. 4P Battle is done (Dec 9, `audit.md`); Team Battle is not.
 3. **Drawn fps under `quiet.ps1 -Run`** for menus and 4P battle (target 60+).
-4. **Web check (time-box one session)**: can the recomp build for web with Asyncify or JSPI (coroutines in `rc_coro.c`)? Record yes/no and size/speed.
+4. **Web check (time-box one session)**: can the recomp build for web with Asyncify or JSPI (`rc_coro.c`)? Record yes/no, size, speed.
 5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
 6. Then `docs/combine.md` section 6 checks (start with `gba_oracle.py`) and mobile vibration (audit.md claims table).
 
