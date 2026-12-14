@@ -14,12 +14,12 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack: finish the event match.** Find which event sets level 2 (callers of `f_8c0195d4`, `f_8c01c26e`, `f_8c013580`; `0x8c01faba` plays the record). Then one Flycast run with the pack on and `FLY_WATCH` on scores (main RAM `0x1af500`) to pair rumble lines with score changes. Stop after two more failed Flycast runs and record it blocked.
-2. **SE per mode vs Flycast**: fix the Mode Select DOWN input first (check how the recomp menu reads DOWN; `docs/dreamcast_models.md` line 77 script reached 4P Select Players in the recomp, not Puzzle). Then compare key-on sets (`FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`) for Puzzle, Stage Challenge, Puzzle Edit, Options SE test. 4P Battle is done (Dec 9, `audit.md`); Team Battle is not.
-3. **Drawn fps under `quiet.ps1 -Run`** for menus and 4P battle (target 60+).
-4. **Web check (time-box one session)**: can the recomp build for web with Asyncify or JSPI (`rc_coro.c`)? Record yes/no, size, speed.
-5. Controllers 2-4 in the Maple model (only port A answers; manual: up to 4).
-6. `docs/combine.md` section 6, Roulette GBA: the oracle runs (`py -3`, ROM from the zip in `Original Game Files/Game Boy Advance/`, extracted to temp), but forcing an index needs the event record's RAM base (`0x08007840` dispatcher; recorded blocked in recomp.md 2026-12-14). Next: find that base from the handler code. Mobile vibration (audit.md line 251): blocked on finding the Android/iOS decompile paths.
+1. **Jump Pack, event match (partial, 2026-12-14)**: level 2 is set by `f_8c01faba` callers `f_8c0195d4`, `f_8c01bb5a`, `f_8c01c26e`, `f_8c013580` (recomp.md). Still open: name the event that runs at recomp frame 5417 and find a Flycast run with level 2. Flycast gave level 4 only (about 12 runs). Two more Flycast runs, then block with evidence.
+2. **SE per mode vs Flycast (negative 2026-12-14)**: Mode Select DOWN does not move the recomp cursor. Next: find the DOWN input the menu reads (`dreamcast_models.md` line 77 script reached 4P Select Players, not Puzzle), then compare key-on sets (`FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`) for Puzzle, Stage Challenge, Puzzle Edit, Options SE test. Team Battle is not done.
+3. **Drawn fps (pass 2026-12-14)**: menus 490-1,117 drawn; 4P battle 140-150 drawn from frame 6800. Open: the 4600-5000 dip (46-58 fps at match start).
+4. **Web (NO 2026-12-14)**: `rc_coro.c` ucontext (getcontext/makecontext/swapcontext) fails at wasm link. Next: a new coroutine design, not a flag.
+5. **Maple ports 2-4 (pass 2026-12-14)**: `RC_PADS=1` answers ports B-D; `RC_RAM_DUMP` matches Flycast's records.
+6. **combine.md section 6 (partial 2026-12-14)**: GBA roulette index forcing blocked (event record base `0x08007840` unknown); mobile vibration blocked (decompile paths not found).
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Flycast: shot after each menu step before a long run; put the key list in the finding line.
 
