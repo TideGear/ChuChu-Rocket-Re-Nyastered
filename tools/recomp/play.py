@@ -70,6 +70,8 @@ def main(a):
         if window or evs:                                                                              # the SDL path: keyboard, mouse emulation, controller (window only)
             quit_ = G.rc_gpu_poll(ctypes.addressof(pad)); L.rc_set_pad(0, pad[0] & ~held & 0xffff, pad[1], pad[2], pad[3], pad[4])
         else: L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        if os.environ.get('RC_RAM_DUMP') and f == int(os.environ['RC_RAM_DUMP'].split(':')[0]):   # RC_RAM_DUMP=frame:path writes main RAM (0x8c000000 +0) at that frame
+            open(os.environ['RC_RAM_DUMP'].split(':', 1)[1], 'wb').write(ctypes.string_at(L.rc_ram_ptr(), 0x1000000))
         extra = None
         if '--sfx' in a and f >= SFX_START:
             if 'arm' not in sfx:                                                                       # the original ARM7 driver runs on the recomp's sound RAM

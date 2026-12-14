@@ -170,6 +170,8 @@ static void pack_cmd(int cmd, int src, uint32_t sender, uint32_t rx, uint32_t da
     if (getenv("RC_MAPLE_LOG")) fprintf(stderr, "pack: frame %u cmd %d words %d data %08x %08x\n", e[0], cmd, words, e[2], e[3]);
     put32(rx, 7u | ((uint32_t)src << 8) | (sender << 16));                     /* acknowledge */
 }
+/* Controllers in ports B-D (Maple ports 2-4): RC_PADS=1 answers them like port A (Flycast with FLYHOST_PADS=1 does the same). */
+static int port_pad(int port) { static int on = -1; if (on < 0) on = getenv("RC_PADS") != NULL; return on && port >= 1 && port <= 3; }
 static void maple_run(void) {
     uint32_t p = SBREG(0x005f6c04u) & 0x1fffffff;
     if (getenv("RC_MAPLE_DUMP")) { static int nd; if (nd++ < 12) { fprintf(stderr, "maple list @%08x:", p); for (int i = 0; i < 28; ++i) fprintf(stderr, " %08x", get32(p + 4 * i)); fprintf(stderr, "\n"); } }
@@ -200,7 +202,7 @@ static void maple_run(void) {
             memset(b8 + 52, ' ', 60); memcpy(b8 + 52, "Produced By or Under License From SEGA ENTERPRISES,LTD.", 55);
             b8[112] = 0x7c; b8[113] = 0x00; b8[114] = 0x82; b8[115] = 0x00;
             for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
-        } else if ((sub & ~1u) || port != 0) { put32(rx, 0xffffffffu); }
+        } else if ((sub & ~1u) || (port != 0 && !port_pad(port))) { put32(rx, 0xffffffffu); }
         else if (cmd == 1 || cmd == 2) {                                           /* device info request -> device status (5), 28 payload words */
             uint32_t out[29] = { 0 };
             out[0] = 5u | ((uint32_t)src << 8) | ((devaddr | units) << 16) | (28u << 24);
@@ -215,8 +217,8 @@ static void maple_run(void) {
             for (int i = 0; i < 29; ++i) put32(rx + 4 * i, out[i]);
         } else if (cmd == 9) {                                                     /* get condition -> data transfer (8): function, buttons, triggers, stick */
             put32(rx, 8u | ((uint32_t)src << 8) | ((devaddr | units) << 16) | (3u << 24)); put32(rx + 4, 0x01000000u);
-            put32(rx + 8, (pad_btn[0] & 0xffff) | (((pad_ax[0] >> 16) & 0xff) << 16) | (((pad_ax[0] >> 24) & 0xff) << 24));      /* buttons (active low), right trigger, left trigger */
-            put32(rx + 12, ((pad_ax[0] >> 8) & 0xff) | ((pad_ax[0] & 0xff) << 8) | 0x80800000u);                                 /* stick X, stick Y, second stick centred */
+            put32(rx + 8, (pad_btn[port] & 0xffff) | (((pad_ax[port] >> 16) & 0xff) << 16) | (((pad_ax[port] >> 24) & 0xff) << 24));      /* buttons (active low), right trigger, left trigger */
+            put32(rx + 12, ((pad_ax[port] >> 8) & 0xff) | ((pad_ax[port] & 0xff) << 8) | 0x80800000u);                                 /* stick X, stick Y, second stick centred */
         } else put32(rx, 0xffffffffu);                                             /* unsupported command: unknown-command response */
         if (h & 0x80000000u) break;
         p += 12 + 4 * words;                                                       /* descriptor: header, receive address, then the command frame (header + data words) */

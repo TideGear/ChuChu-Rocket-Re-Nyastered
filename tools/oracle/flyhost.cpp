@@ -287,7 +287,7 @@ int main(int argc, char** argv) {
     retro_game_info gi{argv[4], nullptr, 0, nullptr};
     if (!retro_load_game(&gi)) { fprintf(stderr, "retro_load_game failed\n"); return 4; }
     retro_set_controller_port_device(0, joypadDevice);
-    for (unsigned port = 1; port < 4; ++port) retro_set_controller_port_device(port, 0);
+    for (unsigned port = 1; port < 4; ++port) retro_set_controller_port_device(port, getenv("FLYHOST_PADS") ? joypadDevice : 0);   // FLYHOST_PADS=1: controllers in ports B-D (Maple ports 2-4), no input
     retro_system_av_info av{}; retro_get_system_av_info(&av); gMaxW = av.geometry.max_width; gMaxH = av.geometry.max_height; fprintf(stderr, "av %ux%u max %ux%u fps %.2f\n", av.geometry.base_width, av.geometry.base_height, gMaxW, gMaxH, av.timing.fps);
     if (!gHwSet) { fprintf(stderr, "the core did not request a hardware context\n"); return 5; }
     makeFbo(); if (gHw.context_reset) gHw.context_reset(); gGlReady = true;
