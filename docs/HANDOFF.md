@@ -19,7 +19,7 @@
 3. **Drawn fps (pass 2026-12-14)**: menus 490-1,117 drawn; 4P battle 140-150 drawn from frame 6800. Open: the 4600-5000 dip (46-58 fps at match start).
 4. **Web (NO 2026-12-14)**: `rc_coro.c` ucontext (getcontext/makecontext/swapcontext) fails at wasm link. Next: a new coroutine design, not a flag.
 5. **Maple ports 2-4 (pass 2026-12-14)**: `RC_PADS=1` answers ports B-D; `RC_RAM_DUMP` matches Flycast's records.
-6. **combine.md section 6 (partial 2026-12-14)**: GBA roulette index forcing blocked (event record base `0x08007840` unknown); mobile vibration blocked (decompile paths not found).
+6. **combine.md section 6 (blocked 2026-12-14)**: no caller of dispatcher `0x08007840` in the ROM; no event record in RAM at 3000 frames (attract/menu). Next: script GBA presses into a battle (not built), then read the record base there. Mobile vibration: Android/iOS decompile paths not found.
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Flycast: shot after each menu step before a long run; put the key list in the finding line.
 
