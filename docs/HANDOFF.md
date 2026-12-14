@@ -14,7 +14,7 @@
 
 ## Next, in order (one finding line in recomp.md + commit + push per step)
 
-1. **Jump Pack, event match (partial, 2026-12-14)**: level 2 is set by `f_8c01faba` callers `f_8c0195d4`, `f_8c01bb5a`, `f_8c01c26e`, `f_8c013580` (recomp.md). Still open: name the event that runs at recomp frame 5417 and find a Flycast run with level 2. Flycast gave level 4 only (about 12 runs). Two more Flycast runs, then block with evidence.
+1. **Jump Pack, event match (partial, blocked 2026-12-14)**: level 2 is set by `f_8c01faba` callers `f_8c0195d4`, `f_8c01bb5a`, `f_8c01c26e`, `f_8c013580` (recomp.md). Blocked for the one session: Flycast gave level 4 only (about 12 runs); missing evidence is a Flycast run with level 2 and the event at recomp frame 5417. Not rerun.
 2. **SE per mode vs Flycast (negative 2026-12-14)**: Mode Select DOWN does not move the recomp cursor. Next: find the DOWN input the menu reads (`dreamcast_models.md` line 77 script reached 4P Select Players, not Puzzle), then compare key-on sets (`FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`) for Puzzle, Stage Challenge, Puzzle Edit, Options SE test. Team Battle is not done.
 3. **Drawn fps (pass 2026-12-14)**: menus 490-1,117 drawn; 4P battle 140-150 drawn from frame 6800. Open: the 4600-5000 dip (46-58 fps at match start).
 4. **Web (NO 2026-12-14)**: `rc_coro.c` ucontext (getcontext/makecontext/swapcontext) fails at wasm link. Next: a new coroutine design, not a flag.
