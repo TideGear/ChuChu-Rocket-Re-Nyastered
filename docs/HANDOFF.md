@@ -4,24 +4,25 @@
 
 ## State (2026-12-14)
 
-- Untracked `.vscode/` and `nul` are not ours: leave them. A `python.exe` running `DeepAI Prompt Repeater` is not ours either.
+- Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
 - Recomp plays headless: all main screens (recomp.md).
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
-- fps (Dec 12, quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw, 143 drawn.
-- Jump Pack (step 1, partial): level = payload byte 1 high nibble (`FUN_8c10f6e6`, `FUN_8c141d0c`); recomp level 2 at frame 5417, Flycast only level 4.
-- Steps 1-5 settled (recomp.md 2026-12-14). Step 6 partly blocked (Next 6).
-- Mode Select DOWN does not move the recomp cursor (step 2, negative).
+- fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
+- Jump Pack: level = payload byte 1 high nibble (`FUN_8c10f6e6`); level 2 unmatched in Flycast (partial).
+- Corrections (2026-12-14 review): step 2's DOWN script lacked `A@1600-1604` (VMU select), so Mode Select was never active; step 4's NO is wrong (Emscripten fibers fit `rc_coro.c`); the mobile decompile is in `analysis/decomp/android_arm/` and `ios_*`.
 
-## Next, in order (one finding line in recomp.md + commit + push per step)
+## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Jump Pack, event match (partial, blocked 2026-12-14)**: level 2 is set by `f_8c01faba` callers `f_8c0195d4`, `f_8c01bb5a`, `f_8c01c26e`, `f_8c013580` (recomp.md). Blocked for the one session: Flycast gave level 4 only (about 12 runs); missing evidence is a Flycast run with level 2 and the event at recomp frame 5417. Not rerun.
-2. **SE per mode vs Flycast (negative 2026-12-14)**: Mode Select DOWN does not move the recomp cursor. Next: find the DOWN input the menu reads (`dreamcast_models.md` line 77 script reached 4P Select Players, not Puzzle), then compare key-on sets (`FLYCAST_AICA_BUS_TRACE` vs `RC_SFX_BUS`) for Puzzle, Stage Challenge, Puzzle Edit, Options SE test. Team Battle is not done.
-3. **Drawn fps (pass 2026-12-14)**: menus 490-1,117 drawn; 4P battle 140-150 drawn from frame 6800. Open: the 4600-5000 dip (46-58 fps at match start).
-4. **Web (NO 2026-12-14)**: `rc_coro.c` ucontext (getcontext/makecontext/swapcontext) fails at wasm link. Next: a new coroutine design, not a flag.
-5. **Maple ports 2-4 (pass 2026-12-14)**: `RC_PADS=1` answers ports B-D; `RC_RAM_DUMP` matches Flycast's records.
-6. **combine.md section 6 (blocked 2026-12-14)**: no caller of dispatcher `0x08007840`; scripted presses reached PC `0x8025c79` but no battle (recomp.md, 2 sessions). Next: find the GBA menu route to battle in the ROM code, then read the record base. Mobile vibration: Android/iOS decompile paths not found.
+1. **Jump Pack host rumble**: the level comes from the original code (event table in recomp.md 2026-12-14). Add SDL rumble in `rc_gpu.c`/`play.py` (`--window` only): strength = level*65535/7 (Flycast level 4 = 37448 verified), duration from the payload; test the mapping headless from `rc_vib_get`. No more Flycast runs for level 2.
+2. **SE per mode vs Flycast**: Mode Select via HANDOFF Menus (`A@1600-1604` included), shot to confirm, then DOWN 40 frames apart, shot per step. Compare key-on sets (bus trace vs `RC_SFX_BUS`, as Dec 9) for Puzzle, Stage Challenge, Team Battle, Puzzle Edit, Options SE test; list each mode's SE calls from the decompile in audit.md.
+3. **Web coroutines**: add an `__EMSCRIPTEN__` backend to `rc_coro.c` with `emscripten_fiber_init`/`emscripten_fiber_swap` (needs `-sASYNCIFY`); link with `local/tools/emsdk` (D: paths, emsdk Python); record size, speed. JSPI only if Asyncify fails.
+4. **Mobile vibration in the port**: Android `Core::vibrate` sites and `java_vibrate(300)` in `analysis/decomp/android_arm/libccrjni.so.c` (audit.md line 251), iOS in `analysis/decomp/ios_*`. Port the 4 events, the option row (capable devices only) and SDL rumble; port tests.
+5. **GBA roulette (combine.md 6)**: find the menu route to battle in the GBA decompile (`analysis/decomp`, `analysis/gba`) before scripting `gba_oracle.py` (`py -3` has unicorn), then force each index.
+6. Open, low priority: drawn fps dip at frames 4600-5000 (46-58 fps, match start).
 
-**No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Flycast: shot after each menu step before a long run; put the key list in the finding line.
+Done 2026-12-14: drawn fps (battle 140-150, menus 490-1,117), Maple ports 2-4 (`RC_PADS=1`).
+
+**No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Shot after each menu step; put the key list in the finding line.
 
 ## Rules
 
