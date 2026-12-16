@@ -127,12 +127,12 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | 10_intro | Battle intro and countdown | `battle 0 1`, 10:220:30; countdown: `CCR_MINUTES=1`, 4150:4400:35 | `CCR_MINUTES=1 <py> tools/effects_sheet.py 10_intro 4150:4400:35 4150:4400:35 -- battle 0 1` | | |
 | 11_drum | Roulette drum: spin, stop, leave | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 235:375:20 | `CCR_ROULETTE_FORCE=2 <py> tools/effects_sheet.py 11_drum 235:375:20 235:375:20 -- battle 0 1` | | |
 | 12a_cat_attack | Cat Attack | `battle 0 1`, `CCR_ROULETTE_FORCE=6`, 360:500:20 | `CCR_ROULETTE_FORCE=6 <py> tools/effects_sheet.py 12a_cat_attack 260:380:20 260:380:20 -- battle 0 1` | | |
-| 12b_monopoly | Mouse Monopoly | `battle 0 1`, `CCR_ROULETTE_FORCE=7`, 360:640:40 | | | |
-| 13a_move | Everybody Move | `battle 0 1`, `CCR_ROULETTE_FORCE=5`, 360:500:20 | | | |
-| 13b_speed_up | Speed Up | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 360:500:20 | | | |
-| 13c_slow_down | Slow Down | `battle 0 1`, `CCR_ROULETTE_FORCE=3`, 360:500:20 | | | |
-| 14_crowns | Crowns, score boxes, cursors, trails | `battle 0 1`, 600:1300:100 | | | |
-| 15_result | Battle result, free-for-all | `battle 0 1`, `CCR_MINUTES=1 CCR_WINPOINT=0`, 4400 and later | | | |
+| 12b_monopoly | Mouse Monopoly | `battle 0 1`, `CCR_ROULETTE_FORCE=7`, 360:640:40 | `CCR_ROULETTE_FORCE=7 <py> tools/effects_sheet.py 12b_monopoly 240:310:10 240:310:10 -- battle 0 1` | | |
+| 13a_move | Everybody Move | `battle 0 1`, `CCR_ROULETTE_FORCE=5`, 360:500:20 | `CCR_ROULETTE_FORCE=5 <py> tools/effects_sheet.py 13a_move 240:310:10 240:310:10 -- battle 0 1` | | |
+| 13b_speed_up | Speed Up | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 360:500:20 | `CCR_ROULETTE_FORCE=2 <py> tools/effects_sheet.py 13b_speed_up 260:380:20 260:380:20 -- battle 0 1` | | |
+| 13c_slow_down | Slow Down | `battle 0 1`, `CCR_ROULETTE_FORCE=3`, 360:500:20 | `CCR_ROULETTE_FORCE=3 <py> tools/effects_sheet.py 13c_slow_down 260:380:20 260:380:20 -- battle 0 1` | | |
+| 14_crowns | Crowns, score boxes, cursors, trails | `battle 0 1`, 600:1300:100 | `<py> tools/effects_sheet.py 14_crowns 600:1300:100 600:1300:100 -- battle 0 1` | | |
+| 15_result | Battle result, free-for-all | `battle 0 1`, `CCR_MINUTES=1 CCR_WINPOINT=0`, 4400 and later | `CCR_MINUTES=1 CCR_WINPOINT=0 <py> tools/effects_sheet.py 15_result 4370:4398:4 4370:4398:4 -- battle 0 1` | | |
 | 16_pause | Pause | `battle 0 1`, `CCR_KEY_TICK=200`, key from main.cpp | | | |
 | 17a_credits_start | Credits: opening | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS`: run the tool once per mode; only the matching row counts | | | |
 | 17b_credits_middle | Credits: characters and text moving | as 17a, 8 ticks spread over the whole sequence | | | |
