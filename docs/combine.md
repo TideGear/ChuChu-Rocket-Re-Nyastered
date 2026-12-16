@@ -107,11 +107,11 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 
 | Sheet | Effect | Start from | Command used | Difference | User's pick |
 |---|---|---|---|---|---|
-| 01_title | Title intro and idle | `STARTUP`, 30:590:80 and later | | | |
-| 02a_mode_select | Main menu: opening, moving mascot and background | `menu`, 5:60:8 then 60:480:60 | | | |
-| 02b_menu_move | Main menu: selection moving, marker animation | `menu`, `CCR_KEYS=D CCR_KEY_TICK=120`, 116:148:4 | | | |
-| 02c_menu_enter | Main menu: choosing an entry, change to the next screen | `menu`, `CCR_KEYS=E CCR_KEY_TICK=120`, 116:172:8 | | | |
-| 02d_battle_setup | Battle setup: opening, cursor, changing a player | `BATTLE`, 5:60:8; `CCR_KEYS=D` | | | |
+| 01_title | Title intro and idle | `STARTUP`, 30:590:80 and later | `<py> tools/effects_sheet.py 01_title 30:1150:160 30:1150:160 -- STARTUP` | | |
+| 02a_mode_select | Main menu: opening, moving mascot and background | `menu`, 5:60:8 then 60:480:60 | not found: `<py> tools/effects_sheet.py 02a_mode_select 5:61:8 60:480:60 -- menu`; `... 02a_mode_select 0:56:8 0:420:60 -- menu`; `... 02a_mode_select 0:56:8 1:57:8 -- menu`; `... 02a_mode_select 0:560:80 1:57:8 -- menu` | | |
+| 02b_menu_move | Main menu: selection moving, marker animation | `menu`, `CCR_KEYS=D CCR_KEY_TICK=120`, 116:148:4 | `CCR_KEYS=D CCR_KEY_TICK=120 <py> tools/effects_sheet.py 02b_menu_move 116:144:4 116:144:4 -- menu` | | |
+| 02c_menu_enter | Main menu: choosing an entry, change to the next screen | `menu`, `CCR_KEYS=E CCR_KEY_TICK=120`, 116:172:8 | `CCR_KEYS=E CCR_KEY_TICK=120 <py> tools/effects_sheet.py 02c_menu_enter 116:172:8 116:172:8 -- menu` | | |
+| 02d_battle_setup | Battle setup: opening, cursor, changing a player | `BATTLE`, 5:60:8; `CCR_KEYS=D` | `CCR_KEYS=D <py> tools/effects_sheet.py 02d_battle_setup 0:56:8 0:56:8 -- BATTLE` | | |
 | 02e_stage_select | Puzzle stage select: opening, cursor, preview, tick marks | `STAGES`, 5:60:8; `CCR_KEYS=R` | | | |
 | 02f_challenge_select | Challenge stage select | `CHALLENGE_SELECT` (Dreamcast); on Mobile the direct entry skips to play, so reach it from `menu` | | | |
 | 02g_help | Help menu and a help page | `HELP`, 5:60:8; `CCR_KEYS=E CCR_KEY_TICK=120` | | | |
