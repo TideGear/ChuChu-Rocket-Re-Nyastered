@@ -63,7 +63,7 @@ V = verified against that version's own code or run (the source is named), S = r
 
 | Row | Dreamcast | Mobile (Android / iOS) | GBA | Class so far | Next check |
 |---|---|---|---|---|---|
-| Roulette outcomes | 8, selector V (`dc_roulette.py`, 3,000 cases), weights byte-identical to mobile | 8, V (26/26 whole battles per outcome); all builds same 12 weight rows (Android rotated) | 12 effect handlers S (`0x08007840`); "Night Time!" seen in the demo; 13 events C | DC = mobile: same; GBA: union or choice | sound IDs per GBA index done (`rules_events.md`, 2026-12-16); map to DC/mobile outcomes and read the banner |
+| Roulette outcomes | 8, selector V (`dc_roulette.py`, 3,000 cases), weights byte-identical to mobile | 8, V (26/26 whole battles per outcome); all builds same 12 weight rows (Android rotated) | 12 effect handlers S (`0x08007840`); "Night Time!" seen in the demo; 12 events V (reel, 2026-12-16) | DC = mobile: same; GBA: union or choice | names and sound IDs per GBA index done (`rules_events.md`, 2026-12-16): the 8 shared events plus Stealing Mania, Blindfold the Winner, Kitten Mania, Night Time; read the rules of those four from their handlers |
 | Game speed table | fastest scale 4.0, V (SH-4 run of `GA_OnGameFlag`) | fastest 2.0, V (getters) | ? | choice | difference test on a battle seed; GBA table from ROM |
 | CPU players | RNG V; placements 10/10 on one recorded set (partial) | V, identical in Android 1.14/1.15 and all iOS builds (50/50) | code located S; port smoke test scores 170.8 vs 520.8 (not diff-tested) | choice (2-3 values) | SH-4 whole-battle CPU; GBA CPU diff in the harness |
 | Puzzle main 100 | V: `PZSTAGE100.DAT` boards = mobile main 100, same order | V | ? | same | GBA board scan |

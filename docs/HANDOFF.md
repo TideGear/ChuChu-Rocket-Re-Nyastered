@@ -10,15 +10,15 @@
 - fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
 - Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
 - Web (2026-12-16, verified): `rc.wasm` (93 MB, emcc, fiber backend) boots under node to the title, 600 frames, frame 600 byte-identical to native. Harness in `local/recomp/web/`; not yet in the repo.
-- Mobile vibration (20989e7): done (Next 1, 2026-12-16), see recomp.md.
+- Mobile vibration: events match the Android sites (64403ae); see audit.md.
 - GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2700 <index>` forces any of the 12 outcomes; it logs sound ids (`local/gba_roulette/snd/`).
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Mobile vibration events**: done 2026-12-16 (`vibration_test`, recomp.md log). Open in that row: the `FUN_0003b8f0` gate.
-2. **GBA roulette outcomes** (partial 2026-12-16, rules_events.md table): sound id per index 0-11 known; open: map to the Dreamcast/mobile 8, read the banner (frames show battle only; try a clip near frame 2640).
-3. **SE per mode vs Flycast** (partial, session 1 of 2): `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>` (Dec 9 battle pair checked; do not count register 0 bit 15, a strobe). Stage Challenge Dec 15: states not matched, no verdict. Next: same-state shots both sides, then Stage Challenge, Puzzle, Team Battle, Puzzle Edit, Options SE test.
-4. Done 2026-12-16 (web build, see above).
+1. **Web build scripts into the repo** (`tools/recomp/web/`): compile, link and node boot, no Temp or `/tmp` paths. Pass: a clean run rebuilds `rc.wasm` and frame 600 equals native `shots.py`. Sources: `local/recomp/web/` (its `build.sh` lacks the link command, see recomp.md).
+2. **SE per mode vs Flycast**: Stage Challenge up to Stage Select is verified, key lists in recomp.md (2026-12-16 Review). Same method for a Stage Challenge run, Puzzle, Team Battle, Puzzle Edit, Options SE test: shots of both sides first, then `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>`. Pass: same screen, recomp-only 0, Flycast-only 2 (boot).
+3. **GBA-only roulette rules**: read handlers 6, 8, 10, 11 (Stealing Mania, Blindfold the Winner, Kitten Mania, Night Time; names in rules_events.md) and record what each does, with addresses.
+4. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 5. Low priority: drawn fps dip at frames 4600-5000 (46-58 fps).
 
 Before recording "blocked": search docs/, tools/ and analysis/decomp for the subject and name what you searched; view a frame to confirm which screen the run is on.
@@ -37,7 +37,7 @@ Before recording "blocked": search docs/, tools/ and analysis/decomp for the sub
 ## Pitfalls
 
 - Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
-- Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names).
+- Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names). Flycast has no VMU prompt, so it needs one confirm fewer. Recomp: press START by frame 730, or the attract demo starts and adds its sounds.
 - Flycast rumble/AICA frames vary between runs even with `FLYHOST_SYNC=1`; compare within one run.
 
 ## Frozen / blocked / backlog
