@@ -20,7 +20,7 @@ struct Settings {
     std::string soundSource = "auto";    // music and effects: "dreamcast" (CD tracks, CHU2_SE cues), "mobile" (iOS/Android Ogg files), or "auto" (Dreamcast first, mobile fills gaps)
     bool models3d = true;        // mobile presentation only: draw the field with the Dreamcast 3D characters and board when dreamcast/models.bin exists (the Dreamcast presentation always does)
     bool unlockAll = false;      // open every puzzle group and costume without clearing the stages (the original opens group n after all 25 stages of group n-1 are cleared)
-    bool vibration = true;       // mobile only: rumble a pad that has it on a mouse rocket arrival, a puzzle rocket and the congratulations (iOS Core::vibrate)
+    bool vibration = true;       // mobile only: rumble a pad on a 50 or ? mouse entering a rocket, a rocket departure and the congratulations (Android Core::vibrate)
     int characterStyle = 0;      // Dreamcast mouse appearance: 0 Normal, 1 Chao, 2 Pians
     int battleTime = 3, battleSpeed = 3, battleMice = 0, battleArrow = 0;
     int soundOutput = 1, jumpPack = 0, musicTest = 0, seTest = 0;
@@ -79,7 +79,7 @@ inline std::string settingsText(const Settings& s) {
         "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
         "# With the mobile presentation: draw cats, mice and boards with the Dreamcast 3D models when setup provides them (the Dreamcast presentation always does).\nmodels_3d = %s\n\n"
         "# Open every puzzle group and costume without playing for them: true or false (the original unlocks them by clearing stages).\nunlock_all = %s\n\n"
-        "# Rumble a game controller with rumble on rocket arrivals and congratulations: true or false (mobile only).\nvibration = %s\n\n"
+        "# Rumble a game controller with rumble on 50 or ? mouse rocket arrivals, rocket departures and congratulations: true or false (mobile only).\nvibration = %s\n\n"
         "# Dreamcast mouse appearance: 0 = Normal, 1 = Chao, 2 = Pians (requires the original unlock conditions).\ncharacter_style = %d\n\n"
         "# Dreamcast Options 4P/Team values: play time 1-3, speed 1-5, High mice, and arrow reset.\n"
         "battle_time = %d\nbattle_speed = %d\nbattle_mice = %d\nbattle_arrow = %d\n\n"

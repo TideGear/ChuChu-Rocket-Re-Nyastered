@@ -10,12 +10,12 @@
 - fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
 - Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
 - Web: `rc_coro.c` fiber backend passes a ping-pong harness; the game itself is not built for web yet.
-- Mobile vibration (20989e7): option row and 300 ms are right, **the events are wrong** (Next 1).
+- Mobile vibration (20989e7): done (Next 1, 2026-12-16), see recomp.md.
 - GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2800 <index>` forces any of the 12 outcomes.
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Fix the mobile vibration events** (`libccrjni.so.c`, audit.md "Mobile vibration" row). Android buzzes on: a 50 or ? mouse entering a battle rocket, never a normal mouse (`FUN_00035488`: type 1 or 2); each rocket departure after a battle, with SE 0x15 (`FUN_0003bb18`); the 1P rocket departure (`FUN_0003b8f0`); the congratulations (`FUN_0002a81c`). The port buzzes on every mouse, only in ChallengeMode; BattleMode has just the congratulations, PuzzleMode nothing. Remove the stale "duration is an assumption" comment. Add a test that counts requests per event.
+1. **Mobile vibration events**: done 2026-12-16 (`vibration_test`, recomp.md log). Open in that row: the `FUN_0003b8f0` gate.
 2. **GBA roulette outcomes** (combine.md 6): for each index 0-11 run `gba_roulette.py` with a PNG prefix, read the banner and effect from frames and the handler code, map to the Dreamcast/mobile 8, update combine.md and rules_events.md.
 3. **SE per mode vs Flycast**: `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>` (checked on the Dec 9 battle pair; do not count register 0 bit 15, it is only a strobe). Stage Challenge Dec 15 traces: 14 common, 2 Flycast-only (sample 0x042e24), states not matched. Same-run shots on both sides, then Stage Challenge, Puzzle, Team Battle, Puzzle Edit, Options SE test.
 4. **Recomp web build**: link the generated C with the fiber backend, run it under node to the title, record size and fps.

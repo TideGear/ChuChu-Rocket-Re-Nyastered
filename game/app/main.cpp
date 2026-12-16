@@ -1842,7 +1842,7 @@ struct OpenControllers {
         devices.clear();
     }
 };
-// One 300 ms full rumble per tick that had a vibration event; the Android pattern is not decompiled, so the duration is an assumption.
+// One 300 ms full rumble per tick that had a vibration event (Android java_vibrate(300), libccrjni.so.c line 67941).
 inline void App::flushVibration() { if (!vibrationPending) return; vibrationPending = false; if (pads) for (auto* d : pads->devices) SDL_GameControllerRumble(d, 0x8000, 0x8000, 300); }
 inline bool App::padHasRumble() const { if (pads) for (auto* d : pads->devices) if (SDL_GameControllerHasRumble(d)) return true; return false; }
 
@@ -4503,7 +4503,7 @@ struct PuzzleMode : Screen {
                 if (!launchSoundStarted) {
                     launchSoundStarted = true;
                     for (int cell = 0; cell < kCols * kRows; ++cell)
-                        if (stages.list[cur].st.tiles[cell] == T_Rocket) a.playSfx(21);
+                        if (stages.list[cur].st.tiles[cell] == T_Rocket) { a.playSfx(21); a.requestVibration(); }   // FUN_0003b8f0: the 1P rocket departure
                 }
                 for (int pass = 0; pass < (dash ? 2 : 1); ++pass)
                     for (int cell = 0; cell < kCols * kRows; ++cell)
@@ -5044,10 +5044,10 @@ struct ChallengeMode : Screen {
             if (game.sim.now != beforeSimNow && (before == ChallengeGame::Countdown || before == ChallengeGame::Play)) {
                 for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5 per mouse arrival
                 domePulse = std::max(1.0f, domePulse - 0.05f);   // 0x8c01c380: -0.05 per pass, floor 1
-                for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket || ev.kind == Event::PuzzleRocketCue) a.requestVibration();
                 challengeAudio.afterSimulationPass(game.sim.events, [&](int cue) { playCue(a, cue); });
             }
             if (!battle && (phase() == ChallengeGame::Success || (phase() == ChallengeGame::Result && launchAge_ >= 0))) {
+                if (launchAge_ < 0) a.requestVibration();   // FUN_0003b8f0: the 1P rocket departure, once per solo clear
                 launchAge_ = (phase() == ChallengeGame::Success ? 0 : ChallengeGame::kSuccessFrames) + game.phaseFrame;
                 for (int cell = 0; cell < kCols * kRows; ++cell) if (stages.list[cur].st.tiles[cell] == T_Rocket) launchLids[cell].tick(a.globalTime, cell);
             }
@@ -6041,7 +6041,7 @@ struct BattleMode : Screen {
         if (mouseCursor && aim.inside) { game.humanCell[0][0] = aim.cellX(); game.humanCell[0][1] = aim.cellY(); }
         const int previousClock = game.clock;
         const int simNow = game.sim.now;
-        if (mode == 2 || mode == 3) game.tick();
+        if (mode == 2 || mode == 3) { game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick(); }   // FUN_00035488: a 50 or ? mouse enters a rocket
         mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
@@ -6062,9 +6062,9 @@ struct BattleMode : Screen {
     }
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round
         if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}; int tr[2] = {ts[0] >= ts[1] ? 0 : 1, ts[1] >= ts[0] ? 0 : 1}; for (int p = 0; p < 4; p++) rank[p] = tr[p & 1]; modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
-            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); rockets_.push_back({4 + w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
+            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); rockets_.push_back({4 + w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
         int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int cnt = 0, w = 0; for (int p = 0; p < 4; p++) { int r = 0; for (int q = 0; q < 4; q++) if (sc[q] > sc[p]) { bool dup = false; for (int k = 0; k < q; k++) if (sc[k] == sc[q]) dup = true; if (!dup) r++; } rank[p] = r; if (r == 0) { cnt++; w = p; } }
-        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
+        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
     void nextRound() { roundNo++; cur = (cur + 1) % (int)stages.list.size(); restart(); mode = 2; }   // GA_SetStageNumber(stage + 1, wrapping to 0)
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }

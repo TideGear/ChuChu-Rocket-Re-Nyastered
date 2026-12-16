@@ -65,6 +65,10 @@ add_executable(battle_test tests/battle_test.cpp)
 if(MSVC)
   target_compile_options(battle_test PRIVATE /W3 /fp:precise)
 endif()
+add_executable(vibration_test tests/vibration_test.cpp)
+if(MSVC)
+  target_compile_options(vibration_test PRIVATE /W3 /fp:precise)
+endif()
 
 # Web app (Emscripten): SDL2 comes from the Emscripten port; assets are preloaded from RN_WEB_ASSETS (a staging folder of the user's extracted data) for local testing
 option(RN_WEB_APP "Build the browser app with Emscripten" OFF)
