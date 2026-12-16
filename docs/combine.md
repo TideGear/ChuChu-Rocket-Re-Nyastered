@@ -95,27 +95,38 @@ V = verified against that version's own code or run (the source is named), S = r
 
 Look is one switch today (Dreamcast or Mobile), so a player cannot get the nicer effect from each version. Compare first; the user then picks per row: winner, choice, or leave it with its look.
 
-Rules for the comparison: same stage, seed and event in both looks; at least 4 frames across the animation, because stills hide motion; record what differs (pieces, length in frames, motion, colour) and never which is nicer. If one look borrows the other's effect or draws none, read that version's decompile and say whether the original has it. "Same" needs a measured difference, not an impression.
+Two separate jobs:
 
-| # | Effect | Dreamcast | Mobile | Sheet | User's pick |
+**Capture (pass/fail).** One command per sheet, Dreamcast on top, Mobile below:
+
+`<py> tools/effects_sheet.py <name> <dc ticks> <mobile ticks> -- <mode> [stage] [seed]` (settings go in front as environment variables; ticks are `270,285,300` or `start:end:step`, at most 8). Tested example: `CCR_ROULETTE_FORCE=6 <py> tools/effects_sheet.py 12a_cat_attack 360:500:20 360:500:20 -- battle 0 1`.
+
+A row passes when `local/effects/<name>.png` exists, was opened, and both rows of pictures show the named effect from before it starts to after it ends. If it does not show, widen or shift the ticks; the two looks may need different ticks. After 4 tries write "not found" with the commands tried and go on. Record only the working command in "Command used". No descriptions, causes or opinions.
+
+**Compare (not part of the capture job).** For each captured row: what differs (pieces, length, motion), and where one look borrows or lacks an effect, what that version's own code does. Then the user picks: winner, choice, or leave it with its look.
+
+| Sheet | Effect | Start from | Command used | Difference | User's pick |
 |---|---|---|---|---|---|
-| 1 | Title intro and idle | | | | |
-| 2 | Menu selection marker and screen change | | | | |
-| 3 | Arrow placed, worn and removed | | | | |
-| 4 | Mouse enters a rocket (plain, 50, ?) | | | | |
-| 5 | Mouse eaten; mouse or cat falls in a hole | | | | |
-| 6 | Cat enters a rocket | | | | |
-| 7 | Rocket lift-off, smoke, puzzle clear | | | | |
-| 8 | Puzzle failure | | | | |
-| 9 | Challenge start, time up, result | | | | |
-| 10 | Battle intro and countdown | | | | |
-| 11 | Roulette drum (spin, stop, leave) | | | | |
-| 12 | Cat Attack and Mouse Monopoly | | | | |
-| 13 | Everybody Move, Speed Up, Slow Down | | | | |
-| 14 | Crowns, score boxes, cursors and trails | | | | |
-| 15 | Battle result, free-for-all and team | | | | |
-| 16 | Pause | | | | |
-| 17 | Credits / staff roll | | | | |
+| 01_title | Title intro and idle | `STARTUP`, 30:590:80 and later | | | |
+| 02_menu | Menu marker and screen change | `menu`; `CCR_KEYS=D CCR_KEY_TICK=120`, then `CCR_KEYS=E` | | | |
+| 03_arrow | Arrow placed, worn, removed | `battle 0 1`, ticks 160-600 | | | |
+| 04_rocket_in | Mouse enters a rocket (plain, 50, ?) | `battle 0 1`; `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=8` gives 50s | | | |
+| 05_mouse_dies | Mouse eaten; falls in a hole | `battle 0 1` (cat); `battle 1 1` and `battle 5 1` have holes | | | |
+| 06_cat_in | Cat enters a rocket | `battle 0 1` with `CCR_ROULETTE_FORCE=0` (Cat Mania) | | | |
+| 07_liftoff | Rocket lift-off and puzzle clear | `puzzle <n> 1`, `CCR_KEYS=' ' CCR_KEY_TICK=60`; needs a stage that clears, see `tools/parity.py` cases | | | |
+| 08_fail | Puzzle failure | as 07 on a stage with a hole or cat; stage 0 never fails | | | |
+| 09_challenge | Challenge start, time up, result | `challenge 0 1` | | | |
+| 10_intro | Battle intro and countdown | `battle 0 1`, 10:220:30; countdown: `CCR_MINUTES=1`, 4150:4400:35 | | | |
+| 11_drum | Roulette drum: spin, stop, leave | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 235:375:20 | | | |
+| 12a_cat_attack | Cat Attack | `battle 0 1`, `CCR_ROULETTE_FORCE=6`, 360:500:20 | | | |
+| 12b_monopoly | Mouse Monopoly | `battle 0 1`, `CCR_ROULETTE_FORCE=7`, 360:640:40 | | | |
+| 13a_move | Everybody Move | `battle 0 1`, `CCR_ROULETTE_FORCE=5`, 360:500:20 | | | |
+| 13b_speed_up | Speed Up | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 360:500:20 | | | |
+| 13c_slow_down | Slow Down | `battle 0 1`, `CCR_ROULETTE_FORCE=3`, 360:500:20 | | | |
+| 14_crowns | Crowns, score boxes, cursors, trails | `battle 0 1`, 600:1300:100 | | | |
+| 15_result | Battle result, free-for-all | `battle 0 1`, `CCR_MINUTES=1 CCR_WINPOINT=0`, 4400 and later | | | |
+| 16_pause | Pause | `battle 0 1`, `CCR_KEY_TICK=200`, key from main.cpp | | | |
+| 17_credits | Credits / staff roll | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS` (two modes: two runs) | | | |
 
 ## 7. Steps
 

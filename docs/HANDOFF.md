@@ -15,7 +15,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Effects comparison: fill the 17 rows of "Animations and effects" in `docs/combine.md`, one row per commit, following the rules above that table. Capture both looks from the port (`CCR_PRESENTATION=dreamcast|mobile`, `CCR_SHOT`, `CCR_TICKS`; battle commands at the end of `docs/rules_events.md`). Sheet: `local/effects/<row>.png`, Dreamcast frames on top, Mobile below, tick under each; open it and look before writing. Columns 3-4: facts and the code address or port function. Leave "User's pick" empty. No port code changes.
+1. Effect pictures, capture only: do the **Capture** job in `docs/combine.md`, "Animations and effects" (20 sheets). Fill "Command used" and nothing else; leave Difference and User's pick empty. No code changes, no decompile reading. Commit the table every 5 sheets; sheets stay in `local/`.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 3. Low: drawn fps dip at frames 4600-5000.
 
