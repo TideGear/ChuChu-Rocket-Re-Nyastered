@@ -9,13 +9,13 @@
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
 - fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
 - Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
-- Web (2026-12-16, verified): `rc.wasm` (93 MB, emcc, fiber backend) boots under node to the title, 600 frames, frame 600 byte-identical to native. Harness in `local/recomp/web/`; not yet in the repo.
+- Web (2026-12-16, verified): `rc.wasm` (38 MB, emcc, fiber backend) boots under node to the title, 600 frames, frame 600 byte-identical to native. Harness in `tools/recomp/web/` (build.sh, boot_web.mjs, render.py).
 - Mobile vibration: events match the Android sites (64403ae); see audit.md.
 - GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2700 <index>` forces any of the 12 outcomes; it logs sound ids (`local/gba_roulette/snd/`).
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Web build scripts into the repo** (`tools/recomp/web/`): compile, link and node boot, no Temp or `/tmp` paths. Pass: a clean run rebuilds `rc.wasm` and frame 600 equals native `shots.py`. Sources: `local/recomp/web/` (its `build.sh` lacks the link command, see recomp.md).
+1. **Web build scripts into the repo** (`tools/recomp/web/`): done 2026-12-16. `build.sh OUT`, then `node boot_web.mjs OUT 600`, then `py -3 render.py OUT/dump OUT/web600.png`; byte-identical to native `shots.py` frame 600 (recomp.md).
 2. SE per mode vs Flycast: done 2026-12-16 with `<py> tools/recomp/se_compare.py <name> <frames> <KEY@t,...> <shots>` (all 128 SE test cues match; timelines in recomp.md).
 3. GBA-only roulette rules: done 2026-12-16 (13 outcomes, rules_events.md). Not ported.
 4. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
