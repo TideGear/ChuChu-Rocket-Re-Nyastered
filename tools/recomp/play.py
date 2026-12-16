@@ -20,7 +20,7 @@ def jp_strength(w1):
     """Jump Pack strength from the command's payload word (encoder FUN_8c10f6e6): level in bits 12-14, strength level*65535//7 (Flycast's values: level 4 = 37448, level 2 = 18724)."""
     return ((w1 >> 12) & 7) * 65535 // 7
 
-BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400}
+BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400, 'L': 0x10000, 'R': 0x20000}   # L / R are the analog triggers, as in shots.py
 
 def main(a):
     get = lambda k, d: a[a.index(k) + 1] if k in a else d
@@ -75,7 +75,7 @@ def main(a):
                 if lo <= f <= hi: held |= b
         if window or evs:                                                                              # the SDL path: keyboard, mouse emulation, controller (window only)
             quit_ = G.rc_gpu_poll(ctypes.addressof(pad)); L.rc_set_pad(0, pad[0] & ~held & 0xffff, pad[1], pad[2], pad[3], pad[4])
-        else: L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        else: L.rc_set_pad(0, 0xffff & ~held, 255 if held & 0x10000 else 0, 255 if held & 0x20000 else 0, 128, 128)
         for i in range(st['vib'], L.rc_vib_count()):                                                  # Jump Pack commands (rc_hw.c): the strength holds until the next command
             ev = (ctypes.c_uint32 * 4)(); L.rc_vib_get(i, ev)
             if ev[1] in (12, 14): st['rum'] = jp_strength(ev[3])
