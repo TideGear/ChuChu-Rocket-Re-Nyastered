@@ -17,7 +17,7 @@
 
 1. **Web build scripts into the repo** (`tools/recomp/web/`): compile, link and node boot, no Temp or `/tmp` paths. Pass: a clean run rebuilds `rc.wasm` and frame 600 equals native `shots.py`. Sources: `local/recomp/web/` (its `build.sh` lacks the link command, see recomp.md).
 2. **SE per mode vs Flycast**: Stage Challenge up to Stage Select is verified, key lists in recomp.md (2026-12-16 Review). Same method for a Stage Challenge run, Puzzle, Team Battle, Puzzle Edit, Options SE test: shots of both sides first, then `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>`. Pass: same screen, recomp-only 0, Flycast-only 2 (boot).
-3. **GBA-only roulette rules**: read handlers 6, 8, 10, 11 (Stealing Mania, Blindfold the Winner, Kitten Mania, Night Time; names in rules_events.md) and record what each does, with addresses.
+3. GBA-only roulette rules: done 2026-12-16 (13 outcomes, rules_events.md). Not ported.
 4. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 5. Low priority: drawn fps dip at frames 4600-5000 (46-58 fps).
 

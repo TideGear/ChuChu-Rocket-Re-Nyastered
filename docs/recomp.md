@@ -200,3 +200,4 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-16 Review, correction to the Step 3 line above: a new pair was run that session (`local/recomp/se_s3`), with wrong keys: recomp B@1820 is Cancel, and Flycast has no VMU prompt, so its B@1600 entered 4P Battle.
 - 2026-12-16 Review, web build: `local/recomp/web/build.sh` is not reproducible as saved (it sources `/tmp/wenv.sh`, writes to a removed Temp folder, and has no link command).
 - 2026-12-16 Review, vibration: iOS 1.1.2 names the fourth site `RO_PuzzleRocketExec` (0x15c9c), so `FUN_0003b8f0` is the Puzzle rocket departure. The variable that gates it is still unidentified. `vibration_test` covers mouse arrivals only, not departures.
+- 2026-12-16 HANDOFF Next 3, GBA-only roulette rules (done): 13 outcomes, correcting the "12 events, not 13" in the line above; rules, addresses and checks in `docs/rules_events.md`. Open: what places the Night Time rectangle.
