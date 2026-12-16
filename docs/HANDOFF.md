@@ -8,23 +8,22 @@
 - Recomp plays headless: all main screens (recomp.md).
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
 - fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
-- Jump Pack: level = payload byte 1 high nibble (`FUN_8c10f6e6`); `rc_gpu_rumble` and `play.py --rumble-log` (strength level*65535//7). Level 2 unmatched in Flycast (partial).
-- Mobile vibration: Options Vibration row, pad rumble on mouse, puzzle rocket and congratulations events (20989e7). 300 ms matches Android `java_vibrate(300)`; port page screenshotted. Pad rumble output not observed headless (partial, recomp.md).
-- Web coroutines: `__EMSCRIPTEN__` fiber backend in `rc_coro.c` (asyncify), verified.
-- Corrections (2026-12-14 review): step 2's DOWN script lacked `A@1600-1604` (VMU select), so Mode Select was never active; step 4's NO is wrong (Emscripten fibers fit `rc_coro.c`); the mobile decompile is in `analysis/decomp/android_arm/` and `ios_*`.
+- Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
+- Web: `rc_coro.c` fiber backend passes a ping-pong harness; the game itself is not built for web yet.
+- Mobile vibration (20989e7): option row and 300 ms are right, **the events are wrong** (Next 1).
+- GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2800 <index>` forces any of the 12 outcomes.
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Jump Pack host rumble**: partial, blocked on evidence. Needs a Flycast level 2 run (event at recomp frame 5417). Do not repeat the level 4 check.
-2. **SE per mode vs Flycast**: partial (two sessions, Stage Challenge). Left: Puzzle, Team Battle, Puzzle Edit, Options SE test. Mode Select via the Menus line (`A@1600-1604` included), DOWN 40 frames apart, shot per step.
-3. **Web coroutines**: done (b801fb1).
-4. **Mobile vibration**: partial, two sessions. Verified: 300 ms and the gate (Android `libccrjni.so.c` 67941), port page layout. Not observed: pad rumble output (no pad headless). Closed.
-5. **GBA roulette (combine.md 6)**: blocked. No GBA battle route in `analysis/gba` (ROM only) or the docs; two 2026-12-14 sessions negative. Needs a battle entry route (inputs or save state) from outside the docs.
-6. Open, low priority: drawn fps dip at frames 4600-5000 (46-58 fps, match start).
+1. **Fix the mobile vibration events** (`libccrjni.so.c`, audit.md "Mobile vibration" row). Android buzzes on: a 50 or ? mouse entering a battle rocket, never a normal mouse (`FUN_00035488`: type 1 or 2); each rocket departure after a battle, with SE 0x15 (`FUN_0003bb18`); the 1P rocket departure (`FUN_0003b8f0`); the congratulations (`FUN_0002a81c`). The port buzzes on every mouse, only in ChallengeMode; BattleMode has just the congratulations, PuzzleMode nothing. Remove the stale "duration is an assumption" comment. Add a test that counts requests per event.
+2. **GBA roulette outcomes** (combine.md 6): for each index 0-11 run `gba_roulette.py` with a PNG prefix, read the banner and effect from frames and the handler code, map to the Dreamcast/mobile 8, update combine.md and rules_events.md.
+3. **SE per mode vs Flycast**: `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>` (checked on the Dec 9 battle pair; do not count register 0 bit 15, it is only a strobe). Stage Challenge Dec 15 traces: 14 common, 2 Flycast-only (sample 0x042e24), states not matched. Same-run shots on both sides, then Stage Challenge, Puzzle, Team Battle, Puzzle Edit, Options SE test.
+4. **Recomp web build**: link the generated C with the fiber backend, run it under node to the title, record size and fps.
+5. Low priority: drawn fps dip at frames 4600-5000 (46-58 fps).
 
-Done 2026-12-14: drawn fps (battle 140-150, menus 490-1,117), Maple ports 2-4 (`RC_PADS=1`).
+Before recording "blocked": search docs/, tools/ and analysis/decomp for the subject and name what you searched; view a frame to confirm which screen the run is on.
 
-**No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Shot after each menu step; put the key list in the finding line.
+**No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
 
 ## Rules
 
@@ -38,9 +37,7 @@ Done 2026-12-14: drawn fps (battle 140-150, menus 490-1,117), Maple ports 2-4 (`
 ## Pitfalls
 
 - Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
-- In heredocs, `\n` inside Python/C strings breaks: use `chr(10)` or write the file with the Write tool.
 - Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names).
-- Puzzle Edit dialogs swallow presses: wait for the dialog; use L from File to reach Mice.
 - Flycast rumble/AICA frames vary between runs even with `FLYHOST_SYNC=1`; compare within one run.
 
 ## Frozen / blocked / backlog
