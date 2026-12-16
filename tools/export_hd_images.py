@@ -1,11 +1,11 @@
 """Exports HD 1.0 `Render::drawImage` images by id (AppData::loadResources: texture tex[id] / frames frm[id] through the pad resource table) to <ret_all>/img/hd_<id>.{tex,frames}.bin;
-images whose records live in the language pack (resource id >= 885) go to <ret_all>/loc_<lang>/img_<id> for every Latin language.
+images whose records live in the language pack (resource id >= 885) go to <ret_all>/loc_<lang>/img_<id> for every language.
 usage: export_hd_images.py <thin armv7> <extracted ccrpad dir> <ret_all dir> [ids ...]   (default: tools/hd_image_ids.txt)"""
 import os, shutil, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from macho import Macho
 import textures as T
-LANGS = ['en', 'fr', 'it', 'de', 'es']
+LANGS = ['en', 'fr', 'it', 'de', 'es', 'ja']
 def main(thin, pack, out, ids, count=885):
     m = Macho(thin)
     def rd(a, n):
@@ -25,6 +25,7 @@ def main(thin, pack, out, ids, count=885):
         else:
             for lg in LANGS:
                 lp = pack + '_' + lg
+                if not os.path.isdir(lp): continue
                 if lg not in loc_ts: loc_ts[lg] = {x['rec']: x for x in T.textures(lp)}
                 dst = os.path.join(out, 'loc_' + lg); os.makedirs(dst, exist_ok=True)
                 write(dst, 'img_%d' % i, loc_ts[lg][t - count], os.path.join(lp, '%04d.bin' % (f - count)))

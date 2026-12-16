@@ -42,10 +42,10 @@ public:
 
     void load(const std::string& root) {
         if (loaded_) return; loaded_ = true;
-        const LabelImage gba = read(root + "/gba/roulette_labels.tex.bin", 128, 576), hd = read(root + "/ret_all/loc_en/img_99.tex.bin", 0, 0);
+        const LabelImage gba = read(root + "/gba/roulette_labels.tex.bin", 128, 576);
         static constexpr int rom[NameCount] = {3, 0, 1, 5, 4, 2, 9, 7, 10, 6, 8, 11};
         if (gba.ok()) for (int ja = 0; ja < 2; ++ja) for (int n = 0; n < NameCount; ++n) images_[Gba][ja][n] = crop(gba, {0, ((ja ? 0 : 12) + rom[n]) * 24, 128, 24});
-        if (hd.w >= 364 && hd.h >= 513) for (int n = 0; n < 8; ++n) images_[Hd][0][n] = crop(hd, {14, 1 + 64 * n, 350, 64});
+        for (int ja = 0; ja < 2; ++ja) { const LabelImage hd = read(root + (ja ? "/ret_all/loc_ja/img_99.tex.bin" : "/ret_all/loc_en/img_99.tex.bin"), 0, 0); if (hd.w >= 364 && hd.h >= 513) for (int n = 0; n < 8; ++n) images_[Hd][ja][n] = crop(hd, {14, 1 + 64 * n, 350, 64}); }
         const std::string dc[2] = {root + "/ret_all/dc_roulette.tex.bin", root + "/ret_all/dc_loc_ja/dc_roulette.tex.bin"};
         for (int ja = 0; ja < 2; ++ja) { const LabelImage sheet = read(dc[ja], 256, 256); if (sheet.ok()) for (int n = 0; n < 8; ++n) images_[Dreamcast][ja][n] = turn(crop(sheet, kDcFace[n])); }
     }
@@ -56,7 +56,7 @@ public:
         for (Source s : {w, Hd, Dreamcast, Gba}) if (has(s)) return s;
         return w;
     }
-    // Japanese shared labels exist on the Dreamcast and the GBA but not among the HD files.
+    // A source without Japanese labels (an install made before they were exported) borrows the Dreamcast's, then the GBA's.
     const LabelImage* image(Source s, bool japanese, int name) const {
         if (name >= 8) s = Gba;
         if (japanese) for (Source k : {s, Dreamcast, Gba}) if (images_[k][1][name].ok()) return &images_[k][1][name];

@@ -295,6 +295,9 @@ Dated trace notes that used to follow these tables are in [archive/audit_notes_2
 
 - **Dreamcast look:** 0 of 21 differ, after fixing three leaks: the mobile star sprites (image 154) over the field, the iPad Round/count banners (images 95, 107-109) over the Battle HUD, and the mobile rocket pad (atlas frame 6) under the 3D domes.
 - **Mobile look** (`CCR_MODELS=0`): 0 Dreamcast-art leaks. The title differs only in logo-animation progress (same mobile art); its cause is not traced.
+- **Mobile look, lost images (fixed 2026-12-16):** `tools/hd_image_ids.txt` had been replaced instead of extended by several commits, so setup no longer exported images 93, 98, 107-109, 135-137, 144, 145 (Round, START, 3-2-1, time left, result pieces). Restored from the file's history; `tools/test_hd_image_ids.py` checks every id drawn by number. Existing installs need setup run again.
+- **Mobile look in Japanese:** HD 1.0 does have Japanese pictures (`ccrpad_ja`); they are exported now. Its menu text is not decoded (single-byte codes, not Shift-JIS or UTF-8), so that text shows in English; before, it was blank. **Open:** decode it and find its font.
+- **Dreamcast look, battle result:** the winner panel, player boxes and Pause label are the mobile pictures (seen at tick 4450, `effects_sheet.py 15_result`). **Open:** port the Dreamcast's own result task.
 - The audit also found a crash, now fixed: `DC_TITLE` on a mobile-only install. `DC_TITLE` falls back to the mobile title and opens the Dreamcast title only in the Dreamcast look.
 - **Mode Select B/idle:** draw callback `0x8c022e76` returns to mode 2 when any pad has B pressed or the update counter exceeds 0x708 (1800); D-pad movement resets that counter in `0x8c022fbc`. The port maps B and the 1801st idle tick to Dreamcast Title; Escape remains a port-only keyboard exit. Keyboard navigation/confirm now ignores SDL repeat events like the original pressed-word poll. Transition capture parity remains open.
 

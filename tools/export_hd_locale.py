@@ -1,9 +1,9 @@
-"""Per-language HD 1.0 assets: the language-pack sheets (puzzle HUD strip, pause banner, stage-select / menu / options headers) and the text table of every Latin language pack,
+"""Per-language HD 1.0 assets: the language-pack sheets (puzzle HUD strip, pause banner, stage-select / menu / options headers) and the text table (Latin languages only: the app's HD fonts have no Japanese glyphs) of every language pack,
 written to <assets>/ret_all/loc_<lang>/ (hd_<name>.tex.bin / .frames.bin, hd_text.tsv). usage: export_hd_locale.py <HD 1.0 app dir> <thin armv7> <ccrpad extracted dir> <ret_all dir>
-Language order of the original: 0 en, 1 fr, 2 it, 3 de, 4 es, 5 ja (HD 1.0 has no ja pack)."""
+Language order of the original: 0 en, 1 fr, 2 it, 3 de, 4 es, 5 ja."""
 import os, shutil, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-LANGS = ['en', 'fr', 'it', 'de', 'es']
+LANGS = ['en', 'fr', 'it', 'de', 'es', 'ja']
 LOCALE_SHEETS = {'hd_phud5c': (27, 31), 'hd_pause79': (65, 70), 'hd_ss_hdr': (20, 26), 'hd_mn_deco': (7, 9), 'hd_op_hdr': (14, 16)}   # (texture record, frame record) inside the language pack
 def main(app, thin, pack, out, count=885):
     import extract_ios_locale, textures as T
@@ -18,6 +18,7 @@ def main(app, thin, pack, out, count=885):
             t = ls[tx]; im = T.to_image(t).convert('RGBA')
             with open(os.path.join(dst, name + '.tex.bin'), 'wb') as f: f.write(struct.pack('<2I', t['w'], t['h'])); f.write(im.tobytes())
             shutil.copyfile(os.path.join(lp, '%04d.bin' % fr), os.path.join(dst, name + '.frames.bin'))
+        if lg == 'ja': print(lg, 'images only'); continue
         rows = []
         for r in range(965 - count, 1220 - count):
             f = os.path.join(lp, '%04d.bin' % r)
