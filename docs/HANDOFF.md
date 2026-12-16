@@ -7,19 +7,21 @@
 - Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
 - Recomp plays headless: all main screens (recomp.md).
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
-- fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
-- Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
-- Web (2026-12-16, verified): `rc.wasm` (38 MB, emcc, fiber backend) boots under node to the title, 600 frames, frame 600 byte-identical to native. Harness in `tools/recomp/web/` (build.sh, boot_web.mjs, render.py).
-- Mobile vibration: events match the Android sites (64403ae); see audit.md.
-- GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2700 <index>` forces any of the 12 outcomes; it logs sound ids (`local/gba_roulette/snd/`).
+- fps (quiet, nodraw): menus 250-490; 4P battle 1,300-1,500.
+- Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted).
+- Web: `tools/recomp/web/` builds and boots under node; frame 600 byte-identical to native (rebuilt and checked twice).
+- Mobile vibration matches the Android sites (audit.md).
+- GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2700 <index>` forces an outcome.
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **Web build scripts into the repo** (`tools/recomp/web/`): done 2026-12-16. `build.sh OUT`, then `node boot_web.mjs OUT 600`, then `py -3 render.py OUT/dump OUT/web600.png`; byte-identical to native `shots.py` frame 600 (recomp.md).
-2. SE per mode vs Flycast: done 2026-12-16 with `<py> tools/recomp/se_compare.py <name> <frames> <KEY@t,...> <shots>` (all 128 SE test cues match; timelines in recomp.md).
-3. GBA-only roulette rules: done 2026-12-16 (13 outcomes, rules_events.md). Not ported.
-4. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
-5. Low priority: drawn fps dip at frames 4600-5000 (46-58 fps).
+1. **GBA roulette labels in setup (Haiku)**: `do_gba` in `tools/extract_all.py` also writes `<assets>/gba/roulette_labels.tex.bin`. Put the code in a new `tools/export_gba_roulette.py`. Layout: u32 width 128, u32 height 576 (little endian), then RGBA rows, alpha 255; 24 labels of 128x24 stacked, first the 12 Japanese, then the 12 English, in ROM order.
+   ROM (file offset = address - 0x08000000): pointers at 0x90ad4 (u32: Japanese, English) to GBA LZ77 data (type 0x10) of 0x4800 bytes = 12 x 0x600. A label is 16x3 tiles, 8x8, 4 bits per pixel, low nibble = left pixel. Palettes: 48 u16 at 0x90adc (3 x 16, BGR555; channel = c*255//31). Palette of label i = (u16 at 0x90cbc + 2*i) >> 12.
+   Pass: SHA-256 of the file from `analysis/gba/ccr.gba` is `32dd527d8040804fa0cd1a976c681b83abedde009b715c494bb00f08a0de337a` (294,920 bytes). A ROM that does not fit (pointer outside, wrong type or size) writes no file, adds a note to `entry`, and setup goes on; a stale file is removed.
+   Do not touch `game/`: the five GBA events and the Roulette Graphics option are being ported there by Opus.
+2. Web build, SE per mode, GBA rules: done (recomp.md, rules_events.md).
+3. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
+4. Low: drawn fps dip at frames 4600-5000.
 
 Before recording "blocked": search docs/, tools/ and analysis/decomp for the subject and name what you searched; view a frame to confirm which screen the run is on.
 

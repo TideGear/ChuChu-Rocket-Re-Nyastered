@@ -84,6 +84,13 @@ V = verified against that version's own code or run (the source is named), S = r
 | Options | Character, Sound output, Jump Pack, Music/SE test, battle settings, Records, Language (5), F-keys, V (recomp today) | music/SFX volume sliders, vibration, costumes, V (HD 1.0 Unicorn probe) | ? | union | GBA options screen |
 | Languages | ja, en, de, fr, es, V | en, de, fr text files S (others ?) | ja, en, fr, de, es (title) C | union | mobile string tables |
 
+### GBA roulette, decisions (user, 2026-12-16)
+
+- **GBA roulette** (off by default) adds the five GBA-only events and their weights. It needs the GBA ROM, because the four new names exist only there.
+- **Roulette Graphics**: 1. Dreamcast labels + GBA (default with Dreamcast files and no HD files); 2. HD labels + GBA (default with HD files, also when both are present); 3. GBA only. "+ GBA" means GBA pictures for the four new names. No free-font labels.
+- Japanese labels when the game language is Japanese (Dreamcast and GBA have them; none found yet for HD).
+- **Blindfold the Winner** on a shared screen is our adaptation: a dark patch around every leader's rocket. With one player per screen, the original rule applies.
+
 ## 7. Steps
 
 1. Build the differences table from the decompiles and the manual (rows and code addresses only).
