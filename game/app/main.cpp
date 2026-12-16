@@ -294,6 +294,7 @@ static std::string dcMouseModelName(int type, int frame, int style = 0) {
 }
 
 struct App;
+struct OpenControllers;
 struct StarBackground {
     struct Star { float x, y, speed; int frame; };
     struct Twinkle { float x, y; int period, remaining; };
@@ -340,6 +341,10 @@ struct App {
     // Presentation (settings.ini "presentation", CCR_PRESENTATION overrides): dcLook = the Dreamcast screens, menus, HUDs, cursors and 3D field; otherwise the mobile ones.
     // Resolved once at start by resolvePresentation(): "auto" takes the Dreamcast look whenever its art was extracted, and either choice falls back to the other when its own art is missing.
     bool dcLook = false, mobileArt = false, dcArt = false;
+    bool vibrationPending = false; OpenControllers* pads = nullptr;   // mobile vibration: an event sets the flag when settings.vibration is on; flushVibration() rumbles the pads once per tick
+    void requestVibration() { if (settings.vibration) vibrationPending = true; }
+    void flushVibration();
+    bool padHasRumble() const;
     bool mobileSound = false;   // sound_source = mobile and the iOS/Android audio is installed: mobile music and cues 0..28 first, Dreamcast fills the rest
     bool useModels3d() { if (!models3dTried) { models3dTried = true; const char* force = getenv("CCR_MODELS"); if (dcLook || (force && *force ? atoi(force) != 0 : settings.models3d)) models3d.load(ren, root + "/dreamcast/models.bin"); } return !models3d.models.empty(); }
     // An environment/launcher override (CCR_PRESENTATION, CCR_SOUND_SOURCE) wins until the player changes that row in Options, which clears it.
@@ -354,7 +359,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortUnlock, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortUnlock, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -365,6 +370,7 @@ struct App {
         case Port3d: return dcLook ? std::string("3D characters: On (Dreamcast look)") : std::string("3D characters: ") + (st.models3d ? "On" : "Off");
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "Dreamcast");
         case PortUnlock: return std::string("Unlock all: ") + (st.unlockAll ? "On" : "Off");
+        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no pad with rumble)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return "Scaling: " + st.filter;
@@ -381,6 +387,7 @@ struct App {
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
         case PortUnlock: st.unlockAll = !st.unlockAll; break;
+        case PortVibration: st.vibration = !st.vibration; break;
         case PortFullscreen: st.fullscreen = !st.fullscreen; if (win) SDL_SetWindowFullscreen(win, st.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); break;
         case PortVsync: st.vsync = !st.vsync; vsync = st.vsync; if (ren) SDL_RenderSetVSync(ren, vsync); break;
         case PortFilter: st.filter = st.filter == "linear" ? "nearest" : "linear"; break;
@@ -1835,6 +1842,9 @@ struct OpenControllers {
         devices.clear();
     }
 };
+// One 300 ms full rumble per tick that had a vibration event; the Android pattern is not decompiled, so the duration is an assumption.
+inline void App::flushVibration() { if (!vibrationPending) return; vibrationPending = false; if (pads) for (auto* d : pads->devices) SDL_GameControllerRumble(d, 0x8000, 0x8000, 300); }
+inline bool App::padHasRumble() const { if (pads) for (auto* d : pads->devices) if (SDL_GameControllerHasRumble(d)) return true; return false; }
 
 // Developer/preview screen: the Dreamcast 3D character models drawn live (cat, and the basic mouse's eight walk keyframes played as an animation). Start with: ccr <assets> models
 struct ModelViewerMode : Screen {
@@ -3314,7 +3324,7 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 5, PY0 = 173, PPITCH = 90;   // port settings rows (App::portSettingLabel order) in two columns of five: game choices left, display/system right
+    static constexpr int PR = App::PortRowCount, PCOL = 6, PY0 = 173, PPITCH = 75;   // port settings rows (App::portSettingLabel order) in two columns: six game choices left (Vibration last), five display/system right
     static int portX(int i) { return i < PCOL ? 120 : 567; }
     static int portY(int i) { return PY0 + PPITCH * (i % PCOL); }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
@@ -3323,7 +3333,7 @@ struct OptionsMode : Screen {
         return a.portSettingLabel(i); }
     int portHit(float lx, float ly, App& a) { for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = a.ssArrows.box[0].x, bh = a.ssArrows.box[0].y; if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
     // Two-column grid: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column; Enter/A changes the value.
-    void portMove(App& a, int dCol, int dRow) { int col = sel / PCOL, row = sel % PCOL; if (dCol) col ^= 1; row = (row + dRow + PCOL) % PCOL; sel = col * PCOL + row; a.playSfx(0); }
+    void portMove(App& a, int dCol, int dRow) { int col = sel / PCOL, row = sel % PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
     void portAct(App& a, int i, int dir = 1) { if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
     int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234;
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
@@ -3570,7 +3580,7 @@ struct DcOptionsMode : Screen {
     static constexpr int kRows[7] = {172, 204, 236, 268, 300, 332, 364};   // the original leaves y 332 empty; the port row uses it so nothing overlaps the controls strip at y 407
     static constexpr int kMenuRows = 7, kPortMenuRow = 5, kPortPage = 5;
     int portRow = 0, portCapture = -1; std::array<int, 4> portPending{};
-    static constexpr int kPortTop = 156, kPortPitch = 25;   // below the 64 px title plate at y 88, above the controls strip at y 407
+    static constexpr int kPortTop = 156, kPortPitch = 23;   // below the 64 px title plate at y 88, above the controls strip at y 407
     void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
         if (portCapture >= 0) return;
@@ -5021,6 +5031,7 @@ struct ChallengeMode : Screen {
             else if (countdownFrame == 108) playCue(a, 19);
         }
         if (battle) {
+            bgame.game.vibrate = [&a] { a.requestVibration(); };
             bgame.game.sfx = [this, &a](int cue) {
                 if (sfx) sfx(cue);
                 else a.playBattleSfx(cue);
@@ -5033,6 +5044,7 @@ struct ChallengeMode : Screen {
             if (game.sim.now != beforeSimNow && (before == ChallengeGame::Countdown || before == ChallengeGame::Play)) {
                 for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5 per mouse arrival
                 domePulse = std::max(1.0f, domePulse - 0.05f);   // 0x8c01c380: -0.05 per pass, floor 1
+                for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket || ev.kind == Event::PuzzleRocketCue) a.requestVibration();
                 challengeAudio.afterSimulationPass(game.sim.events, [&](int cue) { playCue(a, cue); });
             }
             if (!battle && (phase() == ChallengeGame::Success || (phase() == ChallengeGame::Result && launchAge_ >= 0))) {
@@ -6022,7 +6034,7 @@ struct BattleMode : Screen {
                 else if (sub5 == 0) { if (game.teamMode) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
                 else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
                 else if (sub5 == 2) { if (--cnt5 < 0) { sub5 = 3; cnt5 = 0; } }
-                else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } } }
+                else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } } }
             return; }   // mode 4: JudgeWin until 0xf0 ticks and a touch   // mode 4: JudgeWin until 0xf0 ticks and a touch; mode 5: until a touch (the original waits at most 0x538 ticks)
         if (mode == 3) { modeTick++; if (modeTick > 0x3b) endRound(); }
         for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; for (int q = 0; q < 4; q++) { game.humanCell[q][0] = curX[q]; game.humanCell[q][1] = curY[q]; }
@@ -6490,7 +6502,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app;
-    OpenControllers openControllers; openControllers.openExisting();
+    OpenControllers openControllers; openControllers.openExisting(); app.pads = &openControllers;
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }
     std::unique_ptr<Screen> mode;
@@ -6897,6 +6909,7 @@ int main(int argc, char** argv) {
             for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) if (SDL_GameController* c = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i))) { if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitA) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitB)) a1 = a2 = true; }
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }
             mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
+        app.flushVibration();
         app.pumpMusic(mode->music());
         { const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
           // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is

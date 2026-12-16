@@ -79,6 +79,7 @@ public:
     void setCpu(int p, int level) { cpuLevel[p] = level; }
     bool rouletteManager = true;                 // false: emulated-original harness never starts the roulette manager (table of zeros)
     int gtOff = 0; int fixedGameTime = -1, fixedBcd = -1;   // test harness: the emulated original never advances TI_GetGameTime / the BCD timer (both 0)
+    std::function<void()> vibrate;               // mobile vibration hook: a mouse reaches a rocket (iOS Core::vibrate)
     std::function<void(int)> sfx;                // sound hook: ChuSECall ids (0x13 refused, 1 arrow placed, 6 mouse home, 7 cat in rocket, 10 roulette)
     int localPlayer = 0;
     int activeEventKind() const { return evs_.empty() ? -1 : evs_.back().kind; }   // roulette outcome (0..7) of the running event, or -1 (Android/HD music selection)
@@ -230,6 +231,7 @@ private:
         if (debug) printf("f%d event kind %d player %d type %d\n", frame, (int)e.kind, e.player, e.type);
         switch (e.kind) {
         case Event::MouseRocket: {
+            if (vibrate) vibrate();
             { float& q = puku[e.player & 3]; q += 0.2f; if (q > 1.5f) q = 1.5f; }
             static const int value[3] = {1, 50, 1};
             score.add(e.player, value[e.type]); updateRanks(); if (sfx) sfx(6); if (!decFromFree) decMice(e.type, 1);

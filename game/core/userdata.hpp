@@ -20,6 +20,7 @@ struct Settings {
     std::string soundSource = "auto";    // music and effects: "dreamcast" (CD tracks, CHU2_SE cues), "mobile" (iOS/Android Ogg files), or "auto" (Dreamcast first, mobile fills gaps)
     bool models3d = true;        // mobile presentation only: draw the field with the Dreamcast 3D characters and board when dreamcast/models.bin exists (the Dreamcast presentation always does)
     bool unlockAll = false;      // open every puzzle group and costume without clearing the stages (the original opens group n after all 25 stages of group n-1 are cleared)
+    bool vibration = true;       // mobile only: rumble a pad that has it on a mouse rocket arrival, a puzzle rocket and the congratulations (iOS Core::vibrate)
     int characterStyle = 0;      // Dreamcast mouse appearance: 0 Normal, 1 Chao, 2 Pians
     int battleTime = 3, battleSpeed = 3, battleMice = 0, battleArrow = 0;
     int soundOutput = 1, jumpPack = 0, musicTest = 0, seTest = 0;
@@ -44,6 +45,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "sound_source") { if (v == "auto" || v == "dreamcast" || v == "mobile") s.soundSource = v; }
         else if (k == "models_3d") s.models3d = parseBool(v, s.models3d);
         else if (k == "unlock_all") s.unlockAll = parseBool(v, s.unlockAll);
+        else if (k == "vibration") s.vibration = parseBool(v, s.vibration);
         else if (k == "character_style") s.characterStyle = std::max(0, std::min(2, atoi(v.c_str())));
         else if (k == "battle_time") s.battleTime = std::max(1, std::min(3, atoi(v.c_str())));
         else if (k == "battle_speed") s.battleSpeed = std::max(1, std::min(5, atoi(v.c_str())));
@@ -77,6 +79,7 @@ inline std::string settingsText(const Settings& s) {
         "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
         "# With the mobile presentation: draw cats, mice and boards with the Dreamcast 3D models when setup provides them (the Dreamcast presentation always does).\nmodels_3d = %s\n\n"
         "# Open every puzzle group and costume without playing for them: true or false (the original unlocks them by clearing stages).\nunlock_all = %s\n\n"
+        "# Rumble a game controller with rumble on rocket arrivals and congratulations: true or false (mobile only).\nvibration = %s\n\n"
         "# Dreamcast mouse appearance: 0 = Normal, 1 = Chao, 2 = Pians (requires the original unlock conditions).\ncharacter_style = %d\n\n"
         "# Dreamcast Options 4P/Team values: play time 1-3, speed 1-5, High mice, and arrow reset.\n"
         "battle_time = %d\nbattle_speed = %d\nbattle_mice = %d\nbattle_arrow = %d\n\n"
@@ -84,7 +87,7 @@ inline std::string settingsText(const Settings& s) {
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
-        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.characterStyle,
+        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.characterStyle,
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;
