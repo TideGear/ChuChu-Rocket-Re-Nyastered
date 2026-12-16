@@ -63,7 +63,7 @@ V = verified against that version's own code or run (the source is named), S = r
 
 | Row | Dreamcast | Mobile (Android / iOS) | GBA | Class so far | Next check |
 |---|---|---|---|---|---|
-| Roulette outcomes | 8, selector V (`dc_roulette.py`, 3,000 cases), weights byte-identical to mobile | 8, V (26/26 whole battles per outcome); all builds same 12 weight rows (Android rotated) | 12 effect handlers S (`0x08007840`); "Night Time!" seen in the demo; 13 outcomes V (12 handlers + special Mouse Mania, 2026-12-16) | DC = mobile: same; GBA: union or choice | names and sound IDs per GBA index done (`rules_events.md`, 2026-12-16): the 8 shared events plus 5 GBA-only ones, rules read and seen running; next: port the five behind the rule-set option and test against the ROM |
+| Roulette outcomes | 8, selector V (`dc_roulette.py`, 3,000 cases), weights byte-identical to mobile | 8, V (26/26 whole battles per outcome); all builds same 12 weight rows (Android rotated) | 12 effect handlers S (`0x08007840`); "Night Time!" seen in the demo; 13 outcomes V (12 handlers + special Mouse Mania, 2026-12-16) | DC = mobile: same; GBA: union or choice | names and sound IDs per GBA index done (`rules_events.md`, 2026-12-16): the 8 shared events plus 5 GBA-only ones, rules read and seen running; ported as the GBA roulette option (off by default), `gba_roulette_test` (`rules_events.md`) |
 | Game speed table | fastest scale 4.0, V (SH-4 run of `GA_OnGameFlag`) | fastest 2.0, V (getters) | ? | choice | difference test on a battle seed; GBA table from ROM |
 | CPU players | RNG V; placements 10/10 on one recorded set (partial) | V, identical in Android 1.14/1.15 and all iOS builds (50/50) | code located S; port smoke test scores 170.8 vs 520.8 (not diff-tested) | choice (2-3 values) | SH-4 whole-battle CPU; GBA CPU diff in the harness |
 | Puzzle main 100 | V: `PZSTAGE100.DAT` boards = mobile main 100, same order | V | ? | same | GBA board scan |
@@ -88,8 +88,34 @@ V = verified against that version's own code or run (the source is named), S = r
 
 - **GBA roulette** (off by default) adds the five GBA-only events and their weights. It needs the GBA ROM, because the four new names exist only there.
 - **Roulette Graphics**: 1. Dreamcast labels + GBA (default with Dreamcast files and no HD files); 2. HD labels + GBA (default with HD files, also when both are present); 3. GBA only. "+ GBA" means GBA pictures for the four new names. No free-font labels.
-- Japanese labels when the game language is Japanese (Dreamcast and GBA have them; none found yet for HD).
+- Japanese labels when the game language is Japanese. No Japanese HD labels were found, so HD falls back to the Dreamcast's, then the GBA's.
 - **Blindfold the Winner** on a shared screen is our adaptation: a dark patch around every leader's rocket. With one player per screen, the original rule applies.
+
+### Animations and effects (question from the user, 2026-12-16; not compared yet)
+
+Look is one switch today (Dreamcast or Mobile), so a player cannot get the nicer effect from each version. Compare first; the user then picks per row: winner, choice, or leave it with its look.
+
+Rules for the comparison: same stage, seed and event in both looks; at least 4 frames across the animation, because stills hide motion; record what differs (pieces, length in frames, motion, colour) and never which is nicer. If one look borrows the other's effect or draws none, read that version's decompile and say whether the original has it. "Same" needs a measured difference, not an impression.
+
+| # | Effect | Dreamcast | Mobile | Sheet | User's pick |
+|---|---|---|---|---|---|
+| 1 | Title intro and idle | | | | |
+| 2 | Menu selection marker and screen change | | | | |
+| 3 | Arrow placed, worn and removed | | | | |
+| 4 | Mouse enters a rocket (plain, 50, ?) | | | | |
+| 5 | Mouse eaten; mouse or cat falls in a hole | | | | |
+| 6 | Cat enters a rocket | | | | |
+| 7 | Rocket lift-off, smoke, puzzle clear | | | | |
+| 8 | Puzzle failure | | | | |
+| 9 | Challenge start, time up, result | | | | |
+| 10 | Battle intro and countdown | | | | |
+| 11 | Roulette drum (spin, stop, leave) | | | | |
+| 12 | Cat Attack and Mouse Monopoly | | | | |
+| 13 | Everybody Move, Speed Up, Slow Down | | | | |
+| 14 | Crowns, score boxes, cursors and trails | | | | |
+| 15 | Battle result, free-for-all and team | | | | |
+| 16 | Pause | | | | |
+| 17 | Credits / staff roll | | | | |
 
 ## 7. Steps
 

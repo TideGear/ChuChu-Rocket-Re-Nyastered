@@ -1,6 +1,7 @@
 // Battle-mode mouse/cat generators (original GE_Generator4Exe). Verified against the original's spawn logs (tests/gen_test.cpp).
 #pragma once
 #include "rng.hpp"
+#include "roulette_gba.hpp"
 #include <vector>
 namespace ccr {
 struct GenCell { int x, y, dir; };
@@ -21,7 +22,14 @@ public:
     std::vector<Spawn> spawns;
     GenParams& params() { return p_; }
     Rng& rng() { return rng_; }          // shared with the cat respawn (FUN_000292c0 draws from the same stream)
+    // GBA roulette events replace the generator routine (0x080022a4, 0x08002474, 0x08002384).
+    enum GbaMode { GbaOff, GbaGolden, GbaNone, GbaKitten } gbaMode = GbaOff;
+    int gbaGolden = 0, gbaGolden3 = 0, gbaKittens = 0;                 // alive now, counted by the battle before every frame
+    int gbaRotation = 0;                                               // 0x03002c01: the generator whose turn it is
+    int draw15() { return (int)(rng_.next() * 32768.0f) & 0x7fff; }
+    void startGba(GbaMode mode) { gbaMode = mode; gbaRotation = (int)cells_.size() - 1; catOut = false; timer = 0; }
     void frame(int f) {
+        if (gbaMode != GbaOff) { gbaFrame(f); return; }
         if (lock2_ > 0) lock2_--;
         if (lock1_ > 0) lock1_--;
         lagC_ = lagB_; lagB_ = lagA_; lagA_ = 0;
@@ -41,6 +49,26 @@ public:
         timer = catOut ? 0 : timer + 1;
     }
 private:
+    void gbaFrame(int f) {
+        const int n = (int)cells_.size();
+        for (int i = 0; i < n; i++) {
+            const GenCell& g = cells_[i];
+            if (gbaMode == GbaGolden) {                                // one type 3 and n - 1 golden mice alive, the generators taking turns
+                if (i != gbaRotation) continue;
+                if (gbaGolden3 == 0) { put(f, false, g, MouseGolden3); gbaGolden3++; }
+                else if (gbaGolden < n - 1) { put(f, false, g, 1); gbaGolden++; cnt1++; if (--gbaRotation < 0) gbaRotation = n - 1; }
+            } else if (gbaMode == GbaKitten) {
+                bool cat = !catOut && timer > 299;
+                if (!cat) {
+                    if (gbaKittens >= gbaroulette::kCap || draw15() > gbaroulette::kKitten) continue;
+                    const int second = draw15();
+                    cat = !catOut && second <= gbaroulette::kKittenCat;
+                }
+                if (cat) { put(f, true, g, 0); catOut = true; } else { put(f, false, g, MouseKitten); gbaKittens++; }
+            }
+        }
+        timer = catOut ? 0 : timer + 1;
+    }
     void put(int f, bool cat, const GenCell& g, int type) { spawns.push_back({f, cat, g.x, g.y, g.dir, type}); }
     std::vector<GenCell> cells_; Rng rng_; GenParams p_; int lock1_ = 0, lock2_ = 0;
 };

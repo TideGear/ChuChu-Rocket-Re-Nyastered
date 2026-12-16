@@ -514,6 +514,7 @@ def main(prs_png, out, png=None):
         ('PUZZLEMENU_pzright.png', 'dc_puzzle_panel', prs_png),
         ('PUZZLEMENU_stage.png', 'dc_puzzle_stage', prs_png),
         ('BATTLEMODELS_s01.png', 'dc_cursor_bracket', prs_png),
+        ('BATTLEMODELS_rue729.png', 'dc_roulette', prs_png),   # roulette drum labels, kept whole: game/app/roulette_labels.hpp cuts the faces
     ):
         if not src_dir: continue
         p = os.path.join(src_dir, src)
@@ -525,7 +526,7 @@ def main(prs_png, out, png=None):
             im = im.transpose(Image.Transpose.ROTATE_270).transpose(Image.Transpose.FLIP_LEFT_RIGHT)
         # The bottom panel is two 256 x 96 quads of one texture (rows 0-95 and 96-191), so it keeps its full size.
         # The R/L Trigger panels are full 128 x 128 quads at (5, 32) and (5, 160) of 640 x 480 (Flycast frame 2390), so they keep their whole texture too.
-        if name not in ('dc_puzzle_panel', 'dc_puzzle_stage', 'dc_puzzle_start', 'dc_puzzle_cancel'): im = im.crop(im.getbbox())
+        if name not in ('dc_roulette', 'dc_puzzle_panel', 'dc_puzzle_stage', 'dc_puzzle_start', 'dc_puzzle_cancel'): im = im.crop(im.getbbox())
         # Kept raw: the game samples these over UV 0..255/256 (panel halves 95/96 rows) itself with App::copyTexels, like the PowerVR, instead of a baked resample.
         w, h = im.size
         with open(os.path.join(out, name + '.tex.bin'), 'wb') as f: f.write(struct.pack('<2I', w, h)); f.write(im.tobytes())

@@ -16,6 +16,8 @@ struct Settings {
     std::string filter = "linear";   // "linear" or "nearest" scaling
     int width = 0, height = 0;   // window size, 0 = default
     std::string cpuStyle = "dreamcast";   // computer opponents in Battle: "dreamcast" (the Dreamcast/iOS/Android placement rules) or "gba"
+    bool gbaRoulette = false;    // Battle: the GBA game's 13 roulette outcomes and weights (needs the GBA ROM at setup)
+    std::string rouletteGraphics = "auto";   // labels on the roulette drum: "dreamcast" or "hd" (GBA pictures for the GBA-only names), "gba", or "auto" (HD when installed, else Dreamcast)
     std::string presentation = "auto";   // screens, menus, HUDs and fonts: "dreamcast", "mobile", or "auto" (Dreamcast when its art is installed, else mobile)
     std::string soundSource = "auto";    // music and effects: "dreamcast" (CD tracks, CHU2_SE cues), "mobile" (iOS/Android Ogg files), or "auto" (Dreamcast first, mobile fills gaps)
     bool models3d = true;        // mobile presentation only: draw the field with the Dreamcast 3D characters and board when dreamcast/models.bin exists (the Dreamcast presentation always does)
@@ -56,6 +58,8 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "music_test") s.musicTest = std::max(0, std::min(14, atoi(v.c_str())));
         else if (k == "se_test") s.seTest = std::max(0, std::min(127, atoi(v.c_str())));
         else if (k == "cpu_style") { if (v == "dreamcast" || v == "gba") s.cpuStyle = v; }
+        else if (k == "gba_roulette") s.gbaRoulette = parseBool(v, s.gbaRoulette);
+        else if (k == "roulette_graphics") { if (v == "auto" || v == "dreamcast" || v == "hd" || v == "gba") s.rouletteGraphics = v; }
         else if (k == "window_width") s.width = std::max(0, atoi(v.c_str()));
         else if (k == "window_height") s.height = std::max(0, atoi(v.c_str()));
         else if (k == "log_level") s.logLevel = std::max(0, std::min(2, atoi(v.c_str())));
@@ -65,7 +69,7 @@ inline Settings parseSettings(const std::string& text) {
     return s;
 }
 inline std::string settingsText(const Settings& s) {
-    char b[3400];
+    char b[4000];
     snprintf(b, sizeof b,
         "# ChuChu Rocket! Re-Nyastered settings (an unofficial fan project, not affiliated with SEGA).\n"
         "# Edit with any text editor; the game reads this file at start. Lines starting with # are comments.\n"
@@ -75,6 +79,8 @@ inline std::string settingsText(const Settings& s) {
         "# How the picture is scaled: linear (smooth) or nearest (sharp pixels).\nfilter = %s\n\n"
         "# Window size in pixels; 0 uses the default size.\nwindow_width = %d\nwindow_height = %d\n\n"
         "# Battle computer players: dreamcast or gba (the GBA game's placement rules).\ncpu_style = %s\n\n"
+        "# Battle roulette of the GBA game: five more events and its own odds (true or false; needs the GBA ROM at setup).\ngba_roulette = %s\n\n"
+        "# Labels on the roulette drum: dreamcast or hd (with GBA pictures for the GBA-only events), gba, or auto (hd when installed, otherwise dreamcast).\nroulette_graphics = %s\n\n"
         "# Look of the screens, menus and HUDs: dreamcast, mobile, or auto (Dreamcast when its art was extracted, otherwise mobile).\npresentation = %s\n\n"
         "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
         "# With the mobile presentation: draw cats, mice and boards with the Dreamcast 3D models when setup provides them (the Dreamcast presentation always does).\nmodels_3d = %s\n\n"
@@ -87,7 +93,7 @@ inline std::string settingsText(const Settings& s) {
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
-        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.characterStyle,
+        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.characterStyle,
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;

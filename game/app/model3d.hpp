@@ -52,6 +52,8 @@ struct ModelPack {
         textures.clear();
         models.clear(); cpuPixels.clear(); cpuSize.clear();
     }
+    // Replaces the pixels the software rasteriser reads (the battle roulette drum).
+    void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); }
     const Model3D* find(const std::string& n) const { for (const auto& m : models) if (m.name == n) return &m; return nullptr; }
     bool load(SDL_Renderer* ren, const std::string& path) {
         ModelPack loaded;

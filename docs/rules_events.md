@@ -78,3 +78,11 @@ Correction: there are 13 outcomes, not 12. The roll (`0x08007c0c`) picks a posit
 - **Kitten Mania**, 10 (`0x08007b6c`): clears the board; the generators make kittens (type 5, up to 64) and at most one normal cat. A kitten entering a rocket costs 1 point, never below 0 (`0x08003644`). Seen: 64 kittens, the leader drops from 6 to 0.
 - **Night Time**, 11 (`0x08007b88`): display state 5. The board (tiles, walls, arrows, rockets) is black except one rectangle; mice, cats, marks and cursors are still drawn over the black. The rectangle is a 12x12-tile hole (96x96 px = 6x6 cells) in the black layer, set at `0x08006c14`-`0x08006cf0`: scroll x = 16 - 8*x, y = 54 - 8*y of the local player's rocket (`0x03002c68`, half cells). That centres it on that player's own rocket, so each player sees 3 cells each way around their rocket. Seen: rocket 0 at (4,4), hole x 16-112, y to 74.
 Frames and logs: `local/gba_roulette/v/` (the demo ends near frame 3050; ignore later rows).
+
+### The port's GBA roulette option (2026-12-16)
+Options > Settings > GBA roulette, off by default, offered only when the ROM's labels are installed. Rules in `game/core/roulette_gba.hpp`, `battle.hpp`, `generator.hpp`, `sim.hpp`; outcomes 8-12 = special Mouse Mania, Stealing, Blindfold, Kitten, Night Time. `gba_roulette_test` checks the selector against 3,520 cases produced by the ROM's own routine, the rules of the new events, and that the option changes a battle. With the option off, 25 stages x 4 setups give the same battle hash as before the change.
+- Kittens are drawn with the normal cat at 0.6 scale (user decision; no new art).
+- Blindfold: with one human, the GBA rule (mice and cats vanish while that player leads, marks stay). With several humans on one screen, a black 5x5-cell patch over each leader's rocket; nobody is covered while all scores are 0.
+- Night Time: 6x6 cells stay lit around every human's rocket.
+- The four new names have no voice clip (the ROM has none). Special Mouse Mania uses Mouse Mania's label, voice and music.
+- Headless checks: `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=<0-12> CCR_ROULETTE_GRAPHICS=dreamcast|hd|gba CCR_SHOT=x.bmp CCR_TICKS=n build/game/ccr.exe local/cache/assets battle 0 1` (lowercase `battle` starts a match directly; the roulette starts near tick 260).

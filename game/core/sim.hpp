@@ -199,7 +199,7 @@ public:
         Entity e; e.mouse = mouse; e.type = type; e.heading = heading & 3; e.gx = gx; e.gy = gy; e.fresh = fresh;
         e.slot = allocSlot((int)ents.size());
         e.x = (gx + 0.5f) * kCell; e.z = (gy + 0.5f) * kCell;
-        if (dreamcastMouseHop && e.mouse) {
+        if (dreamcastMouseHop && e.mouse && type != 4) {
             e.height = e.previousHeight = -10.0f;
             e.verticalVelocity = 6.0f;
         }
@@ -262,7 +262,7 @@ public:
             if (!e.reg) continue;                    // entries registered this frame count even if the task is deleted later in the frame
             int gx = e.gx, gy = e.gy, ty = e.type;                       // fields are read from whatever task occupies the slot now
             if (e.slot >= 0) { int c = content[e.slot]; if (c >= 0) { gx = ents[c].gx; gy = ents[c].gy; ty = ents[c].type; } else { gx = 0; gy = 0; ty = 0; } }
-            int v = e.mouse ? mouseValue[ty & 3] : -100;
+            int v = !e.mouse ? -100 : ty == 4 ? -1 : mouseValue[ty & 3];   // type 4: a GBA kitten, it costs its rocket one point
             if (gx < 0 || gx >= kCols || gy < 0 || gy >= kRows) continue;
             if (e.mouse && v == 1) { heat[gy * kCols + gx] += 1; continue; }
             uint8_t visited[kRows * kCols] = {};
@@ -344,7 +344,7 @@ private:
         e.catHoleFallTick = -1;
         e.catRespawned = false;
         if (e.mouse && e.jime) { jimeStep(e); return; }
-        const float speed = e.mouse ? mouseSpeed : catSpeed;
+        const float speed = e.mouse && e.type != 3 ? mouseSpeed : catSpeed;   // type 3 (GBA roulette only) walks at cat speed (0x08002ca8)
         float thr = speed * (e.mouse ? 0.52f : 0.51f);
         if (thr < 0.01f) thr = 0.01f;
         static const float sinv[4] = {0, 1, 0, -1}, cosv[4] = {1, 0, -1, 0};   // sin/cos of heading*90 degrees
@@ -409,12 +409,12 @@ public:
     void resolveNewMice(size_t firstNew) {              // a mouse registers for collision when it is put; a cat only on its first tick (measured)
         for (size_t i = firstNew; i < ents.size(); i++) { Entity& m = ents[i]; if (!m.mouse) continue;
             for (size_t j = 0; j < firstNew; j++) { Entity& c = ents[j]; if (c.mouse || !c.alive || c.done || c.rocketIn) continue;
-                if (m.jime) continue;
+                if (m.jime || m.type == 4) continue;
                 float ax = c.x - m.x, az = c.z - m.z; if (std::sqrt(ax * ax + az * az) < 5.0f) m.hit = true; } }
     }
     void resolveCats() {                               // SmpColAnalyze: cat and mouse closer than 5.0 (registered end-of-tick positions)
         for (auto& c : ents) if (!c.mouse && c.alive && !c.done && !c.rocketIn && !c.fresh && !(catRespawnNoContact && c.catRespawned))   // a cat respawned this tick runs the rocket-in state function, which does not register contact
-            for (auto& m : ents) if (m.mouse && m.alive && !m.done && !m.fresh && !m.jime) {
+            for (auto& m : ents) if (m.mouse && m.alive && !m.done && !m.fresh && !m.jime && m.type != 4) {
                 float ax = c.x - m.x, az = c.z - m.z;
                 if (std::sqrt(ax * ax + az * az) < 5.0f) m.hit = true;
             }

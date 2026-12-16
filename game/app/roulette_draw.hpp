@@ -1,5 +1,6 @@
 #pragma once
 
+#include "roulette_labels.hpp"
 #include "roulette_mesh.hpp"
 #include <SDL.h>
 #include <cstdio>
@@ -10,7 +11,7 @@
 class RouletteDraw {
     int width_ = 0, height_ = 0;
     RouletteMesh mesh_{};
-    std::vector<Uint8> art_, pixels_;
+    std::vector<Uint8> art_, native_, pixels_;
     bool tried_ = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> overlay_{nullptr, SDL_DestroyTexture};
 
@@ -34,6 +35,7 @@ class RouletteDraw {
             art_.clear();
             return false;
         }
+        native_ = art_;
         // SetTextureAnchor insets the frame by one texel in the 1024-square atlas.
         // With the inset, every sample lies within the extracted tile, regardless of its atlas position.
         mesh_ = makeRouletteMesh((frame[6] + 1) / 1024.0f, (frame[8] + 1) / 1024.0f,
@@ -66,6 +68,13 @@ class RouletteDraw {
 
 public:
     void reset() { overlay_.reset(); }
+    // Labels for the eight faces; null keeps the drum's own.
+    void setFaces(const std::string& base, const std::array<const LabelImage*, 8>& faces) {
+        if (!tried_) { tried_ = true; load(base); }
+        if (native_.empty() || width_ < 364 || height_ < 513) return;
+        art_ = native_;
+        for (int i = 0; i < 8; ++i) if (faces[i]) RouletteLabels::paint(art_, width_, height_, *faces[i], {14, 1 + 64 * i, 350, 64}, 0);
+    }
 
     void draw(SDL_Renderer* renderer, const std::string& base, const RoulettePose& pose, int width, int height) {
         if (!tried_) { tried_ = true; load(base); }

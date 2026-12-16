@@ -359,18 +359,20 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortUnlock, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortRouletteArt, PortUnlock, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
-        const Settings& st = settings; char b[96];
+        const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (not installed)"); return b;
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (not installed)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D characters: On (Dreamcast look)") : std::string("3D characters: ") + (st.models3d ? "On" : "Off");
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "Dreamcast");
+        case PortGbaRoulette: return std::string("GBA roulette: ") + (st.gbaRoulette ? "On" : "Off") + (rouletteLabels.has(RouletteLabels::Gba) ? "" : " (needs GBA ROM)");
+        case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Graphics: ") + (s == RouletteLabels::Gba ? "GBA only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortUnlock: return std::string("Unlock all: ") + (st.unlockAll ? "On" : "Off");
-        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no pad with rumble)");
+        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no rumble pad)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return "Scaling: " + st.filter;
@@ -386,6 +388,12 @@ struct App {
         case PortSound: st.soundSource = nextChoice(st.soundSource, dir); ccrSetEnv("CCR_SOUND_SOURCE", "", 1); reloadSounds(); break;
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
+        case PortGbaRoulette: if (!gbaRouletteInstalled()) return; st.gbaRoulette = !st.gbaRoulette; break;
+        case PortRouletteArt: {   // only the label sets that are installed
+            static const char* const names[] = {"dreamcast", "hd", "gba"};
+            rouletteLabels.load(root); int s = rouletteLabels.resolve(st.rouletteGraphics);
+            for (int k = 0; k < 3; ++k) { s = (s + (dir < 0 ? 2 : 1)) % 3; if (rouletteLabels.has((RouletteLabels::Source)s)) break; }
+            st.rouletteGraphics = names[s]; break; }
         case PortUnlock: st.unlockAll = !st.unlockAll; break;
         case PortVibration: st.vibration = !st.vibration; break;
         case PortFullscreen: st.fullscreen = !st.fullscreen; if (win) SDL_SetWindowFullscreen(win, st.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); break;
@@ -450,6 +458,39 @@ struct App {
     Sheet atlas, cat, mouse, gold, digits, crowns, timefont, font;
     BattlePreviewAtlas battlePreviewAtlas;
     RouletteDraw rouletteDraw;
+    mutable RouletteLabels rouletteLabels;
+    std::string rouletteKey; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0;
+    // Puts the labels of the Roulette Graphics option on the drum that is about to be drawn. A drum whose eight labels are its own is left as it came.
+    void prepareRoulette(bool dcModel, int outcome, bool gbaRoulette, int spin) {
+        rouletteLabels.load(root);
+        const char* forced = getenv("CCR_ROULETTE_GRAPHICS");
+        const auto source = rouletteLabels.resolve(forced ? forced : settings.rouletteGraphics);
+        const bool japanese = lang == 5;
+        const auto names = RouletteLabels::faces(outcome, gbaRoulette, spin);
+        std::string key = std::string(dcModel ? "d" : "m") + char('0' + source) + (japanese ? "j" : "e"); for (int n : names) key += char('a' + n);
+        const Model3D* drum = dcModel ? models3d.find("roulette") : nullptr;
+        const int texture = drum && !drum->tris.empty() && drum->tris[0].mat < drum->matTex.size() ? (int)drum->matTex[drum->tris[0].mat] : -1;
+        if (dcModel && (texture < 0 || texture >= (int)models3d.cpuPixels.size())) return;
+        if (key == rouletteKey && (!dcModel || models3d.cpuSize[texture].x == drumWidth)) return;   // the width differs after the model pack was loaded again
+        rouletteKey = key;
+        std::array<const LabelImage*, 8> art{}; bool own = true;
+        const auto native = dcModel ? RouletteLabels::Dreamcast : RouletteLabels::Hd;
+        for (int i = 0; i < 8; ++i) {
+            art[i] = rouletteLabels.image(source, japanese, names[i]);
+            if (names[i] == i && !japanese && source == native) art[i] = nullptr;   // the drum already carries this label
+            own = own && !art[i];
+        }
+        if (!dcModel) { rouletteDraw.setFaces(root + "/ret_all/loc_en/img_99", art); return; }
+        if (dcDrum.empty()) { dcDrum = models3d.cpuPixels[texture]; dcDrumSize = models3d.cpuSize[texture]; }
+        if (own || dcDrumSize.x != 256 || dcDrumSize.y != 256) { models3d.setCpuTexture(texture, dcDrumSize.x, dcDrumSize.y, dcDrum); drumWidth = dcDrumSize.x; return; }
+        constexpr int k = 4;   // room for the sharper HD and GBA labels
+        LabelImage big = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k);
+        for (int i = 0; i < 8; ++i) if (art[i]) { const auto& r = RouletteLabels::kDcFace[i]; RouletteLabels::paint(big.rgba, big.w, big.h, RouletteLabels::turn(*art[i]), {r.x * k, r.y * k, r.w * k, r.h * k}, k); }
+        models3d.setCpuTexture(texture, big.w, big.h, std::move(big.rgba)); drumWidth = big.w;
+    }
+    bool gbaRouletteInstalled() { rouletteLabels.load(root); return rouletteLabels.has(RouletteLabels::Gba); }
+    int fieldPass = 0;              // drawFieldObjects: 0 everything, 1 rockets only, 2 everything but rockets
+    bool hideCharacters = false;    // GBA Blindfold the Winner: mice and cats are not drawn, their 50 and ? marks are
     Stages battlePreviewStages;
     bool battlePreviewLoaded = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
@@ -1564,7 +1605,7 @@ struct App {
         }
         for (size_t i = 0; i < sim.ents.size(); i++) {
             const Entity& e = sim.ents[i];
-            if (e.mouse || !e.alive || e.catRespawned) continue;
+            if ((e.mouse && e.type != MouseKitten) || !e.alive || e.catRespawned) continue;
             const bool dcCat = useModels3d();
             // CatWalkExe still reaches its +0x30 phase update at 0x8c01170c when movement/collision registration is absent.
             // Keep the old registration hold for the mobile fallback, whose scale/phase mapping is separate.
@@ -1598,7 +1639,7 @@ struct App {
                 if (e.rocketCounter > 0.0f && e.rocketCounter < entryScale) angs[i] += 0x1000;
             } else if (!effectsOnly) {
                 if (e.catRespawned) angs[i] = ((e.heading << 14) + 0x1000) & 0xffff;
-                else angs[i] = stepAngle(angs[i], e.heading, e.mouse ? sim.mouseSpeed : sim.catSpeed);
+                else angs[i] = stepAngle(angs[i], e.heading, e.mouse && e.type != MouseGolden3 ? sim.mouseSpeed : sim.catSpeed);
             }
         }
     }
@@ -1635,7 +1676,7 @@ struct App {
         }
         else if (en.type == 1 || en.type == 2) frame = mouseFrame & 7;
         const bool costumed = en.mouse && costume && m == models3d.find(dcMouseModelName(en.type, mouseFrame, costume));   // dispatcher 0x8c019e26 styles 1 and 2: njScale(1.3, 1.3, 1.3) (vector 0x8c0b4c18) before the selected costume model
-        models3d.drawDcCharacter(ren, *m, {x, z}, {GW / 2.0f, GH / 2.0f}, cell / 15.0f, -turn, en.mouse ? 3.0f : 2.5f, en.mouse ? mouseLight : catLight, frame, phase, en.mouse ? 1 : 0, costumed ? (costume == 1 ? 0x30u : 0x51u) : (en.mouse ? 1u : 2u),   /* costume materials whose textures carry alpha are blended: Chao c_chao03/c_chao08 (slots 4, 5), Pian chu_p01/p05/p07 (0, 4, 6); Flycast puzzle01_chao/pian 2.35/3.17 -> 2.08/2.48 */ en.type == 2 && !costumed ? kind2Remap : nullptr, (en.mouse && !specialMouse) ? 178.0f / 255.0f : 1.0f, height, (costumed ? 1.3f : 1.0f) * fallScale);   // (njScale after the lift: only the model is scaled) second list in the real stream: the mouse's eyes (material 0, c_mouse01) and the cat's arms and body (material 1, tex 16385); drawn after everything opaque
+        if (!hideCharacters) models3d.drawDcCharacter(ren, *m, {x, z}, {GW / 2.0f, GH / 2.0f}, cell / 15.0f, -turn, en.mouse ? 3.0f : 2.5f, en.mouse ? mouseLight : catLight, frame, phase, en.mouse ? 1 : 0, costumed ? (costume == 1 ? 0x30u : 0x51u) : (en.mouse ? 1u : 2u),   /* costume materials whose textures carry alpha are blended: Chao c_chao03/c_chao08 (slots 4, 5), Pian chu_p01/p05/p07 (0, 4, 6); Flycast puzzle01_chao/pian 2.35/3.17 -> 2.08/2.48 */ en.type == 2 && !costumed ? kind2Remap : nullptr, (en.mouse && !specialMouse) ? 178.0f / 255.0f : 1.0f, height, (costumed ? 1.3f : 1.0f) * fallScale);   // (njScale after the lift: only the model is scaled) second list in the real stream: the mouse's eyes (material 0, c_mouse01) and the cat's arms and body (material 1, tex 16385); drawn after everything opaque
 
         // FUN_8c056e1e -> FUN_8c056d00: type 1 (golden) and type 2 (roulette) mice carry a 13.5-unit marker quad (texture 46 + 3 * kind of the CHALLENGECLEAR list: plus50, hatena) at
         // (x, height 9.5, z - 10), RotateY(0x8000); perspective 218 / (218 - 9.5) as for the crown.
@@ -1702,6 +1743,7 @@ struct App {
         for (const FieldObject& object : fieldObjects) {
             const float x = field.x(object.x / kCell), z = field.y(object.z / kCell);
             size_t i = object.index;
+            if ((fieldPass == 1 && !object.rocket) || (fieldPass == 2 && object.rocket) || (hideCharacters && object.ghost)) continue;
             if (object.ghost) {
                 const auto& ghost = sim.effects[i];
                 if (headless && getenv("CCR_ENT_TRACE"))
@@ -1743,7 +1785,11 @@ struct App {
                 blit(rk[i], 0, x, z, (puku ? puku[i] : 1.0f) * 0.8f * field.scale());
                 continue;
             }
-            const Entity& en = sim.ents[i];
+            Entity drawn = sim.ents[i];
+            const bool kitten = drawn.mouse && drawn.type == MouseKitten;   // the original cat, smaller
+            if (kitten) drawn.mouse = false;
+            if (drawn.type == MouseGolden3) drawn.type = 1;                 // looks like any golden mouse
+            const Entity& en = drawn; constexpr float kKittenScale = 0.6f; const float bodyScale = kitten ? kKittenScale : 1.0f;
             const int entityMouseFrame = dcMouseFrameForEntity(dcProjection, mousePoseOverride >= 0, en.mouse, en.walkFrameHeld, en.walkFrame, mouseFrame, mouseFrameOverride);
             int ang = (i < angs.size() ? angs[i] : en.heading << 14);
             if (headless && getenv("CCR_ENT_TRACE")) printf("ent %zu %s type %d world %.2f %.2f ang %04x frame %d phase %.3f\n", i, en.mouse ? "mouse" : "cat", en.type, object.x / kCell * 15.0f, object.z / kCell * 15.0f, ang & 0xffff, entityMouseFrame, i < cphase.size() ? cphase[i] : -1.0f);
@@ -1761,14 +1807,15 @@ struct App {
             if (useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
             if (useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
-                draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, 1.0f, drawHeight, alpha)) continue;
+                draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, bodyScale, drawHeight, alpha)) continue;
+            if (hideCharacters) continue;
             if (en.drawsHoleFall()) {
                 drawImage(0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * field.scale(), 255);
                 if (headless && getenv("CCR_CAT_HOLE_TRACE"))
                     printf("cat hole %d %.3f %.3f %.6f\n", (ang & 0xffff) >> 11, x, z, en.rocketCounter);
                 continue;
             }
-            const float walkScale = en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? 1.0f : en.catWalkScale);
+            const float walkScale = en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale);
             if (en.rocketIn || en.catWalkScale >= 0.0f) {
                 const unsigned angle = static_cast<unsigned>(ang);
                 const int image = angle >= 0x6001 && angle <= 0xa000 ? 41 :
@@ -3324,7 +3371,7 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 6, PY0 = 173, PPITCH = 75;   // port settings rows (App::portSettingLabel order) in two columns: six game choices left (Vibration last), five display/system right
+    static constexpr int PR = App::PortRowCount, PCOL = 7, PY0 = 173, PPITCH = 75;   // port settings rows (App::portSettingLabel order) in two columns: seven game choices left, vibration and five display/system right
     static int portX(int i) { return i < PCOL ? 120 : 567; }
     static int portY(int i) { return PY0 + PPITCH * (i % PCOL); }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
@@ -3409,7 +3456,8 @@ struct OptionsMode : Screen {
         a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h);
         if (sub == 3) {
             for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
-                const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(portLabel(a, i), (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
+                const std::string label = portLabel(a, i); const float room = (float)w - 50.0f, wide = (float)a.hdTextWidth(label, 0, 0.6667f, 1); const float sc = wide > room ? 0.6667f * room / wide : 0.6667f;   // long labels shrink to stay inside the bar
+                const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
                 if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
             a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y); return; }
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
@@ -3580,7 +3628,7 @@ struct DcOptionsMode : Screen {
     static constexpr int kRows[7] = {172, 204, 236, 268, 300, 332, 364};   // the original leaves y 332 empty; the port row uses it so nothing overlaps the controls strip at y 407
     static constexpr int kMenuRows = 7, kPortMenuRow = 5, kPortPage = 5;
     int portRow = 0, portCapture = -1; std::array<int, 4> portPending{};
-    static constexpr int kPortTop = 156, kPortPitch = 23;   // below the 64 px title plate at y 88, above the controls strip at y 407
+    static constexpr int kPortTop = 152, kPortPitch = 19;   // below the 64 px title plate at y 88, above the controls strip at y 407
     void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
         if (portCapture >= 0) return;
@@ -5831,8 +5879,10 @@ struct BattleMode : Screen {
         game.rocketPulseDecay = dcProjection ? 0.05f : 0.0f;
         game.gbaCpu = getenv("CCR_CPU") ? std::string(getenv("CCR_CPU")) == "gba" : (gApp && gApp->settings.cpuStyle == "gba");
         game.rouletteManager = true;
+        game.gbaRoulette = getenv("CCR_GBA_ROULETTE") ? atoi(getenv("CCR_GBA_ROULETTE")) != 0 : gApp && gApp->settings.gbaRoulette && gApp->gbaRouletteInstalled();
         game.rotateOwn = !game.dreamcastRng;
         game.generatorParams = GenParams{};
+        if (const char* force = getenv("CCR_ROULETTE_FORCE")) { game.forceOutcome = atoi(force); game.generatorParams.pSpecial2 = 0.9f; }   // headless checks: this outcome, and ? mice from the start
         if (const char* gp = getenv("CCR_GOLDEN_P")) game.generatorParams.pSpecial1 = (float)atof(gp);   // headless comparison: the original's pSpecial1 lives at RAM 0x8c1ae8f8 (flyhost FLY_POKE 1.0 forces golden mice)
         if (rules) {
             // HD 1.0 GA_OnGameFlag and GE_StartGenerator4Manager.
@@ -6083,7 +6133,12 @@ struct BattleMode : Screen {
         const int seconds = (left + 59) / 60;
         if (!dcHud) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
-        for (int p = 0; p < 4; ++p) {
+        const int eventKind = game.over ? -1 : game.activeEventKind();
+        const bool night = eventKind == GbaNight; int humans = 0, human = 0;
+        for (int p = 3; p >= 0; --p) if (lv[p] < 0) { humans++; human = p; }
+        // GBA: the leader's own screen loses its mice and cats. Several players on one screen: a dark patch over every leader's rocket instead (this port's adaptation, docs/combine.md).
+        const bool blindSolo = eventKind == GbaBlindfold && humans == 1, blindShared = eventKind == GbaBlindfold && humans != 1;
+        auto brackets = [&] { for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             const bool mouse = p == 0 && mouseCursor && !cpuCursor;
             if ((lv[p] >= 0 && !cpuCursor) || (mouse && !aim.inside)) continue;
@@ -6091,14 +6146,38 @@ struct BattleMode : Screen {
             const int x = cpuCursor ? cpuX : mouse ? aim.cellX() : curX[p];
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
             if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
-        }
+        } };
+        if (!night && !blindShared) brackets();
         { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
         for (auto& ar : game.sim.arrows) if (ar.live) {
             if (a.headless && getenv("CCR_ENT_TRACE")) printf("arrow cell %d %d dir %d owner %d hits %d ttl %d\n", ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl);
             a.arrow(ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl, field);
         }
         a.mousePoseOverride = dcProjection ? mousePose : -1;
-        { static const int kTeam[4] = {2, 3, 0, 1}; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); }
+        { static const int kTeam[4] = {2, 3, 0, 1}; 
+          auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
+          auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return std::round(v * s) / s; };   // whole output pixels, so neighbours leave no seam
+              const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l, snap(field.y(y1), sy) - t}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
+          a.hideCharacters = blindSolo && game.blindfolded(human);
+          if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
+              objects(1);
+              std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (lv[p] < 0 || (!humans && p == 0)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
+              constexpr float edge = 0.4f;   // covers the outer walls
+              std::vector<float> xs{-edge, kCols + edge}, ys{-edge, kRows + edge};
+              for (const auto& c : lit) for (float d : {-3.0f, 3.0f}) { xs.push_back(std::clamp(c.x + d, -edge, kCols + edge)); ys.push_back(std::clamp(c.y + d, -edge, kRows + edge)); }
+              std::sort(xs.begin(), xs.end()); std::sort(ys.begin(), ys.end());
+              for (size_t y = 0; y + 1 < ys.size(); ++y) for (size_t x = 0; x + 1 < xs.size(); ++x) {
+                  if (xs[x + 1] - xs[x] < 1e-4f || ys[y + 1] - ys[y] < 1e-4f) continue;
+                  const float mx = (xs[x] + xs[x + 1]) / 2, my = (ys[y] + ys[y + 1]) / 2;
+                  if (std::none_of(lit.begin(), lit.end(), [&](const SDL_FPoint& c) { return std::fabs(mx - c.x) < 3.0f && std::fabs(my - c.y) < 3.0f; })) black(xs[x], ys[y], xs[x + 1], ys[y + 1]);
+              }
+              objects(2); brackets(); a.flushBrackets(field);
+          } else objects(0);
+          a.hideCharacters = false;
+          if (blindShared) {
+              for (int p = 0; p < 4; ++p) if (game.blindfolded(p)) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
+              brackets(); a.flushBrackets(field);
+          } }
         a.mousePoseOverride = -1;
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
@@ -6147,10 +6226,13 @@ struct BattleMode : Screen {
         int rollTick, roller, outcome;
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];
-            const auto pose = battleRoulettePose(rollTick, cell[0], cell[1], outcome, field.left, field.top, field.cell / kCell);
+            const bool dcDrum = dcProjection && a.models3d.find("roulette");
+            a.prepareRoulette(dcDrum, outcome, game.gbaRoulette, (int)game.lastRoll.size());
+            const int stop = RouletteLabels::poseOutcome(outcome);
+            const auto pose = battleRoulettePose(rollTick, cell[0], cell[1], stop, field.left, field.top, field.cell / kCell);
             // Slot 99 is byte-identical across the five exported iPad language packs.
-            if (dcProjection && a.models3d.find("roulette")) {
-                const auto native = dreamcastRoulettePose(rollTick, cell[0], cell[1], outcome);
+            if (dcDrum) {
+                const auto native = dreamcastRoulettePose(rollTick, cell[0], cell[1], stop);
                 a.models3d.drawDcRoulette(a.ren, *a.models3d.find("roulette"),
                     {field.x(native.x / kCell), field.y(native.z / kCell)}, {GW / 2.0f, GH / 2.0f},
                     field.cell / kCell, native.height, native.angle * (6.283185307179586f / 65536.0f), native.scale);
@@ -6206,6 +6288,7 @@ struct DcAttractMode : BattleMode {
         game.dreamcastRng = true;
         if (!load(a.root, 0, 0xdead0cabu, nullptr, 0)) return false;
         a.resetEntityAnim();
+        game.gbaRoulette = false; // a recorded Dreamcast battle
         game.rotateOwn = false; // original arrow manager flag at 0x8c186171 is zero
         game.gtOff = -1; // first roll: original TI_GetGameTime 309, simulation frame 310
         return true;

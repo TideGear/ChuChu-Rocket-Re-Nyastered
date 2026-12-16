@@ -237,7 +237,7 @@ The goal text covers them only through its general version-comparison duties; th
 | Claim | Status |
 |---|---|
 | Eight roulette events on Dreamcast, same on mobile | **verified** (selector, weights and handlers; Dreamcast selector exact; mobile 26/26 whole-battle) |
-| GBA adds five roulette events (13 total): Mouse Mania (Special), KapuKapu Kittens, Stealing Mania, Blindfold the Winner, Night Time | **confirmed** (2026-12-16): the ROM's roll table `0x080945b3` has 13 outcomes: 12 handlers plus a special Mouse Mania (value `0x80`). The GBA-only ones are that variant, Kitten Mania, Stealing Mania, Blindfold the Winner and Night Time; rules in `docs/rules_events.md` |
+| GBA adds five roulette events (13 total): Mouse Mania (Special), KapuKapu Kittens, Stealing Mania, Blindfold the Winner, Night Time | **confirmed** (2026-12-16): the ROM's roll table `0x080945b3` has 13 outcomes: 12 handlers plus a special Mouse Mania (value `0x80`). The GBA-only ones are that variant, Kitten Mania, Stealing Mania, Blindfold the Winner and Night Time; rules in `docs/rules_events.md`. Ported behind the GBA roulette option, off by default (`gba_roulette_test`) |
 | GBA KapuKapu grow after 50 mice eaten | **open** |
 | GBA multiplayer handicap system | **open** |
 | Mobile builds do or do not carry the GBA events | **open** (mobile selector has eight outcomes and identical weight tables, so no extra events found there) |
