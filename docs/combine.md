@@ -122,11 +122,11 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | 05_mouse_dies | Mouse eaten; falls in a hole | `battle 0 1` (cat); `battle 1 1` and `battle 5 1` have holes | `<py> tools/effects_sheet.py 05_mouse_dies 320:460:20 320:460:20 -- battle 1 1` | | |
 | 06_cat_in | Cat enters a rocket | `battle 0 1` with `CCR_ROULETTE_FORCE=0` (Cat Mania) | not found: `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=0 <py> tools/effects_sheet.py 06_cat_in 240:380:20 240:380:20 -- battle 0 1`; `... 06_cat_in 400:540:20 400:540:20 -- battle 0 1`; `... 06_cat_in 480:620:20 480:620:20 -- battle 0 1`; `... 06_cat_in 80:220:20 80:220:20 -- battle 0 1` | | |
 | 07_liftoff | Rocket lift-off and puzzle clear | `puzzle <n> 1`, `CCR_KEYS=' ' CCR_KEY_TICK=60`; needs a stage that clears, see `tools/parity.py` cases | not found: `CCR_KEYS=' ' CCR_KEY_TICK=60 <py> tools/effects_sheet.py 07_liftoff 60:300:40 60:300:40 -- puzzle 1 1`; `... 07_liftoff 120:190:10 120:190:10 -- puzzle 1 1`; `... 07_liftoff 220:290:10 220:290:10 -- puzzle 1 1`; `... 07_liftoff 280:350:10 280:350:10 -- puzzle 1 1` | | |
-| 08_fail | Puzzle failure | as 07 on a stage with a hole or cat; stage 0 never fails | | | |
-| 09_challenge | Challenge start, time up, result | `challenge 0 1` | | | |
-| 10_intro | Battle intro and countdown | `battle 0 1`, 10:220:30; countdown: `CCR_MINUTES=1`, 4150:4400:35 | | | |
-| 11_drum | Roulette drum: spin, stop, leave | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 235:375:20 | | | |
-| 12a_cat_attack | Cat Attack | `battle 0 1`, `CCR_ROULETTE_FORCE=6`, 360:500:20 | | | |
+| 08_fail | Puzzle failure | as 07 on a stage with a hole or cat; stage 0 never fails | not found: `<py> tools/effects_sheet.py 08_fail 40:320:40 40:320:40 -- puzzle 1 1`; `... -- puzzle 2 1`; `... -- puzzle 4 1`; `... -- puzzle 3 1` | | |
+| 09_challenge | Challenge start, time up, result | `challenge 0 1` | `<py> tools/effects_sheet.py 09_challenge 2150:2300:25 2150:2300:25 -- challenge 0 1` | | |
+| 10_intro | Battle intro and countdown | `battle 0 1`, 10:220:30; countdown: `CCR_MINUTES=1`, 4150:4400:35 | `CCR_MINUTES=1 <py> tools/effects_sheet.py 10_intro 4150:4400:35 4150:4400:35 -- battle 0 1` | | |
+| 11_drum | Roulette drum: spin, stop, leave | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 235:375:20 | `CCR_ROULETTE_FORCE=2 <py> tools/effects_sheet.py 11_drum 235:375:20 235:375:20 -- battle 0 1` | | |
+| 12a_cat_attack | Cat Attack | `battle 0 1`, `CCR_ROULETTE_FORCE=6`, 360:500:20 | `CCR_ROULETTE_FORCE=6 <py> tools/effects_sheet.py 12a_cat_attack 260:380:20 260:380:20 -- battle 0 1` | | |
 | 12b_monopoly | Mouse Monopoly | `battle 0 1`, `CCR_ROULETTE_FORCE=7`, 360:640:40 | | | |
 | 13a_move | Everybody Move | `battle 0 1`, `CCR_ROULETTE_FORCE=5`, 360:500:20 | | | |
 | 13b_speed_up | Speed Up | `battle 0 1`, `CCR_ROULETTE_FORCE=2`, 360:500:20 | | | |
