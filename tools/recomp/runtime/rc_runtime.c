@@ -50,7 +50,7 @@ void rc_bad(RcCtx* c, uint32_t pc, const char* what, uint32_t value) {
 
 /* ---- machine-state helpers used by translated code ---- */
 void rc_fpu_mode(uint32_t fpscr) {
-#if defined(__SSE__)
+#if defined(__SSE__) && !defined(__EMSCRIPTEN__)   /* wasm has no MXCSR: the web build keeps the default rounding and denormals */
     unsigned m = _mm_getcsr() & ~((3u << 13) | (1u << 15) | (1u << 6));
     if ((fpscr & 3) == 1) m |= 3u << 13;                       /* RM=1: round toward zero (interrupt handlers run this way) */
     if (fpscr & 0x40000u) m |= (1u << 15) | (1u << 6);          /* DN=1: denormals flush to zero, as on the SH-4 */

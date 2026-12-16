@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from gba_oracle import GBA
 from gba_session import run
 from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R0
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1
 HANDLERS = (0x0800796C, 0x080079B4, 0x080079D0, 0x080079E4, 0x080079F8, 0x08007A60, 0x08007ADC, 0x08007AF8, 0x08007B34, 0x08007B44, 0x08007B6C, 0x08007B88)
 
 def main(rom, frames=5100, force=None, png=None):
@@ -16,9 +16,13 @@ def main(rom, frames=5100, force=None, png=None):
         if force is not None: uc.mem_write(rec + 0x19, bytes([force]))
         state = (rec, uc.mem_read(rec + 0x19, 1)[0])
         if state != last[0]: last[0] = state; print('frame %d: record 0x%08x index %d countdown %d' % (g.frame, rec, state[1], uc.mem_read(rec + 0x1a, 1)[0]), flush=True)
-    def effect(uc, addr, size, ud): hits.append((g.frame, HANDLERS.index(addr))); print('frame %d: effect handler %d (0x%08x)' % (g.frame, HANDLERS.index(addr), addr), flush=True)
+    cur = [None]
+    def effect(uc, addr, size, ud): cur[0] = HANDLERS.index(addr); hits.append((g.frame, cur[0])); print('frame %d: effect handler %d (0x%08x)' % (g.frame, cur[0], addr), flush=True)
+    def sound(uc, addr, size, ud):                        # bl 0x08024930: r0 = sound id (first argument)
+        print('frame %d: handler %s sound r0=%d r1=%d' % (g.frame, cur[0], uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)), flush=True)
     g.uc.hook_add(UC_HOOK_CODE, entry, begin=0x08007838, end=0x08007838)
     for h in HANDLERS: g.uc.hook_add(UC_HOOK_CODE, effect, begin=h, end=h)
+    g.uc.hook_add(UC_HOOK_CODE, sound, begin=0x08024930, end=0x08024930)
     run(g, 600, {420: 'A', 520: 'A'})                      # language, then the save notice; the title demo battle starts around frame 2100
     while g.frame < frames:
         g.run_frames(min(60, frames - g.frame), 0)

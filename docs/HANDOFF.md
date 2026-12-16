@@ -9,16 +9,16 @@
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`). 136-600 fps headless with `--sfx`.
 - fps (quiet): menus 250-490 nodraw; 4P battle 1,300-1,500 nodraw.
 - Jump Pack: `play.py --rumble-log`, SDL rumble with `--window` (strength level*65535//7). Level 2 unmatched in Flycast (accepted, no more runs).
-- Web: `rc_coro.c` fiber backend passes a ping-pong harness; the game itself is not built for web yet.
+- Web (2026-12-16, verified): `rc.wasm` (93 MB, emcc, fiber backend) boots under node to the title, 600 frames, frame 600 byte-identical to native. Harness in `local/recomp/web/`; not yet in the repo.
 - Mobile vibration (20989e7): done (Next 1, 2026-12-16), see recomp.md.
-- GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2800 <index>` forces any of the 12 outcomes.
+- GBA battles run in the title demo: `py -3 tools/oracle/gba_roulette.py analysis/gba/ccr.gba 2700 <index>` forces any of the 12 outcomes; it logs sound ids (`local/gba_roulette/snd/`).
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
 1. **Mobile vibration events**: done 2026-12-16 (`vibration_test`, recomp.md log). Open in that row: the `FUN_0003b8f0` gate.
-2. **GBA roulette outcomes** (combine.md 6): for each index 0-11 run `gba_roulette.py` with a PNG prefix, read the banner and effect from frames and the handler code, map to the Dreamcast/mobile 8, update combine.md and rules_events.md.
-3. **SE per mode vs Flycast**: `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>` (checked on the Dec 9 battle pair; do not count register 0 bit 15, it is only a strobe). Stage Challenge Dec 15 traces: 14 common, 2 Flycast-only (sample 0x042e24), states not matched. Same-run shots on both sides, then Stage Challenge, Puzzle, Team Battle, Puzzle Edit, Options SE test.
-4. **Recomp web build**: link the generated C with the fiber backend, run it under node to the title, record size and fps.
+2. **GBA roulette outcomes** (partial 2026-12-16, rules_events.md table): sound id per index 0-11 known; open: map to the Dreamcast/mobile 8, read the banner (frames show battle only; try a clip near frame 2640).
+3. **SE per mode vs Flycast** (partial, session 1 of 2): `<py> tools/recomp/keyons.py <RC_SFX_BUS csv> <FLYCAST_AICA_BUS_TRACE csv>` (Dec 9 battle pair checked; do not count register 0 bit 15, a strobe). Stage Challenge Dec 15: states not matched, no verdict. Next: same-state shots both sides, then Stage Challenge, Puzzle, Team Battle, Puzzle Edit, Options SE test.
+4. Done 2026-12-16 (web build, see above).
 5. Low priority: drawn fps dip at frames 4600-5000 (46-58 fps).
 
 Before recording "blocked": search docs/, tools/ and analysis/decomp for the subject and name what you searched; view a frame to confirm which screen the run is on.
