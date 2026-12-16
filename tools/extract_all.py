@@ -168,6 +168,9 @@ def do_gba(src, work, assets, entry):
     import export_testdata
     export_testdata.G.ROM = rom_path
     export_testdata.main(os.path.join(out, 'gba_stages.bin'))
+    import export_gba_roulette
+    note = export_gba_roulette.export(rom_path, os.path.join(out, 'roulette_labels.tex.bin'))
+    if note: entry['roulette_labels_note'] = note
 
 
 def clear_dreamcast_cache(assets):

@@ -15,13 +15,9 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. **GBA roulette labels in setup (Haiku)**: `do_gba` in `tools/extract_all.py` also writes `<assets>/gba/roulette_labels.tex.bin`. Put the code in a new `tools/export_gba_roulette.py`. Layout: u32 width 128, u32 height 576 (little endian), then RGBA rows, alpha 255; 24 labels of 128x24 stacked, first the 12 Japanese, then the 12 English, in ROM order.
-   ROM (file offset = address - 0x08000000): pointers at 0x90ad4 (u32: Japanese, English) to GBA LZ77 data (type 0x10) of 0x4800 bytes = 12 x 0x600. A label is 16x3 tiles, 8x8, 4 bits per pixel, low nibble = left pixel. Palettes: 48 u16 at 0x90adc (3 x 16, BGR555; channel = c*255//31). Palette of label i = (u16 at 0x90cbc + 2*i) >> 12.
-   Pass: SHA-256 of the file from `analysis/gba/ccr.gba` is `32dd527d8040804fa0cd1a976c681b83abedde009b715c494bb00f08a0de337a` (294,920 bytes). A ROM that does not fit (pointer outside, wrong type or size) writes no file, adds a note to `entry`, and setup goes on; a stale file is removed.
-   Do not touch `game/`: Opus is porting the GBA events there.
-2. Web build, SE per mode, GBA rules: done (recomp.md, rules_events.md).
-3. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
-4. Low: drawn fps dip at frames 4600-5000.
+1. Web build, SE per mode, GBA rules: done (recomp.md, rules_events.md).
+2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
+3. Low: drawn fps dip at frames 4600-5000.
 
 Before recording "blocked": search docs/, tools/ and analysis/decomp for the subject and name what you searched; view a frame to confirm which screen the run is on.
 
