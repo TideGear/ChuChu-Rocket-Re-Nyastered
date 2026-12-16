@@ -2,7 +2,7 @@
 """Host loop for the recomp: runs the translated game, draws each new TA frame on the GPU (rc_gpu.dll), shows it in a window, reads the keyboard / first
 game controller and paces to 60 Hz.
 
-usage: play.py [--window] [--wav out.wav] [--sfx] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--report N] [--nodraw] [--bios dc_boot.bin] [--shot out.png]
+usage: play.py [--window] [--wav out.wav] [--sfx] [--vmu FILE] [--frames N] [--press START@720-730,...] [--fast] [--pace] [--report N] [--nodraw] [--bios dc_boot.bin] [--shot out.png] [--rumble-log FILE]
   default (no --window): headless; the window is created hidden, nothing is shown and no input is read, so tests never take the screen; scripted --press only.
   --window: visible window, 60 Hz pacing (unless --fast); keys: arrows D-pad (cursor steps), W/A/S/D = Y/X/A/B (arrow up/left/down/right), Z = A, X = B,
   Enter or P = Start, Q = L trigger (Cancel), E or Space = R trigger (Puzzle: starts the mice; Start pauses), Esc quits. Mouse: move = left stick steers the
@@ -10,11 +10,16 @@ usage: play.py [--window] [--wav out.wav] [--sfx] [--vmu FILE] [--frames N] [--p
   --events "key:S@2010-2014,mouse:300,200@2000-2200,click:L@2100-2104": headless input pushed as SDL events (the path a window takes): key:<letter or name>,
     mouse:x,y (640x480 frame pixels) every frame of the range, click:L|R|M.
   --wav out.wav: record the audio (CD audio tracks the game plays, sound.py) as a 44.1 kHz stereo WAV; works headless, opens no audio device. RC_CUE_DIR = the disc's cue folder.
+  --rumble-log FILE: each Jump Pack command (rc_vib_get) with the strength the host plays for it (headless too; the mapping test).
   --pace: the 60 Hz pacing without a window (tests).   --vmu: memory card image (128 KB, formatted on first use); default local/recomp/vmu.bin.   --bios: optional BIOS for the original ROM font.
 Needs the local build: `rcbackend.py build` and `rcbackend.py gpu`, plus the disc image and flash from mkdisc.py / mkflash.py (docs/recomp.md)."""
 import ctypes, os, struct, sys, time
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
+def jp_strength(w1):
+    """Jump Pack strength from the command's payload word (encoder FUN_8c10f6e6): level in bits 12-14, strength level*65535//7 (Flycast's values: level 4 = 37448, level 2 = 18724)."""
+    return ((w1 >> 12) & 7) * 65535 // 7
+
 BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400}
 
 def main(a):
@@ -31,7 +36,8 @@ def main(a):
     for it in [x for x in get('--events', '').split(';') if x]:
         what, r = it.split('@'); lo, hi = (r.split('-') + [r])[:2]; k, arg = what.split(':', 1)
         evs.append((k, arg, int(lo), int(hi)))
-    G.rc_gpu_use_controller(1 if window else 0)
+    G.rc_gpu_use_controller(1 if window else 0); G.rc_gpu_rumble.argtypes = [ctypes.c_int, ctypes.c_int]
+    vlog = open(get('--rumble-log', ''), 'w') if '--rumble-log' in a else None
     G.rc_gpu_set_cursor.argtypes = [ctypes.c_float, ctypes.c_float]; G.rc_gpu_push_key.argtypes = [ctypes.c_int, ctypes.c_int]; G.rc_gpu_push_mouse.argtypes = [ctypes.c_int] * 4
     mouse = [0, 0]; sfx = {}; SFX_START = 300
     import sound
@@ -45,7 +51,7 @@ def main(a):
         if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
     every = int(get('--report', '300')); nodraw = '--nodraw' in a                                  # fps line interval; --nodraw times the game without the GPU
     shot = get('--shot', ''); frames = int(get('--frames', '0')) or (1 << 40)
-    st = {'last': -1, 'draw': 0, 't0': time.perf_counter(), 'next': time.perf_counter(), 'n0': 0, 'tt': time.perf_counter()}
+    st = {'last': -1, 'draw': 0, 't0': time.perf_counter(), 'next': time.perf_counter(), 'n0': 0, 'tt': time.perf_counter(), 'vib': 0, 'rum': 0}
     pad = (ctypes.c_uint32 * 5)(); out = np.zeros((480, 640, 3), np.uint8)
 
     def on_frame(L, mv, f):
@@ -70,6 +76,12 @@ def main(a):
         if window or evs:                                                                              # the SDL path: keyboard, mouse emulation, controller (window only)
             quit_ = G.rc_gpu_poll(ctypes.addressof(pad)); L.rc_set_pad(0, pad[0] & ~held & 0xffff, pad[1], pad[2], pad[3], pad[4])
         else: L.rc_set_pad(0, 0xffff & ~held, 0, 0, 128, 128)
+        for i in range(st['vib'], L.rc_vib_count()):                                                  # Jump Pack commands (rc_hw.c): the strength holds until the next command
+            ev = (ctypes.c_uint32 * 4)(); L.rc_vib_get(i, ev)
+            if ev[1] in (12, 14): st['rum'] = jp_strength(ev[3])
+            if vlog: vlog.write('frame %d cmd %d %08x %08x strength %d\n' % (ev[0], ev[1], ev[2], ev[3], st['rum']))
+        st['vib'] = L.rc_vib_count()
+        if window: G.rc_gpu_rumble(st['rum'], 50)                                                    # re-sent every frame, so the motors hold between events
         if os.environ.get('RC_RAM_DUMP') and f == int(os.environ['RC_RAM_DUMP'].split(':')[0]):   # RC_RAM_DUMP=frame:path writes main RAM (0x8c000000 +0) at that frame
             open(os.environ['RC_RAM_DUMP'].split(':', 1)[1], 'wb').write(ctypes.string_at(L.rc_ram_ptr(), 0x1000000))
         extra = None
@@ -111,9 +123,11 @@ def main(a):
 
     def setup(L):
         L.rc_ram_ptr.restype = ctypes.c_void_p; L.rc_aram_ptr.restype = ctypes.c_void_p; L.rc_aica_regs_ptr.restype = ctypes.c_void_p; L.rc_cdda_get.argtypes = [ctypes.c_int, ctypes.c_void_p]; L.rc_vram_ptr.restype = ctypes.c_void_p; L.rc_frame_data.restype = ctypes.c_void_p; L.rc_frame_count.restype = ctypes.c_int; L.rc_frame_len.restype = ctypes.c_size_t
+        L.rc_vib_count.restype = ctypes.c_int; L.rc_vib_get.argtypes = [ctypes.c_int, ctypes.c_void_p]
         L.rc_pvr_word.restype = ctypes.c_uint32; L.rc_pvr_word.argtypes = [ctypes.c_uint32]; L.rc_set_pad.argtypes = [ctypes.c_int] + [ctypes.c_uint32] * 5
     r = boot.run(frames, quiet=True, trace=0, on_frame=on_frame, setup=setup)
     if mixer: mixer.close()
+    if vlog: vlog.close()
     if sfx.get('arm') and os.environ.get('RC_SFX_BUS'):                                              # the driver's channel-register writes: sample,channel,offset,size,value
         with open(os.environ['RC_SFX_BUS'], 'w') as bus: bus.writelines('%d,%d,%d,%d,%d' % v + chr(10) for v in sfx['arm'].voices)
     if sfx.get('all') and os.environ.get('RC_SFX_WAV'):                                              # the sound effects alone, for comparing with Flycast

@@ -386,6 +386,7 @@ GPU_EXPORT int rc_gpu_poll(uint32_t* out /* buttons_active_low, ltrig, rtrig, jx
     return quit;
 }
 GPU_EXPORT void rc_gpu_use_controller(int on) { use_controller = on; }
+GPU_EXPORT void rc_gpu_rumble(int strength, int ms) { if (pad_dev && use_controller) SDL_GameControllerRumble(pad_dev, (Uint16)strength, (Uint16)strength, (Uint32)ms); }   /* Jump Pack: both motors, 0..65535; 0 stops */
 GPU_EXPORT void rc_gpu_set_cursor(float wx, float wy) { cur_wx = wx; cur_wy = wy; }     /* the game's cursor (RAM 0x8c186cf0 +12, +20), before each poll */
 GPU_EXPORT void rc_gpu_push_mouse(int kind /* 0 move, 1 down, 2 up */, int wx, int wy, int button) {      /* tests: the same path a real mouse takes */
     SDL_Event e; memset(&e, 0, sizeof e);
