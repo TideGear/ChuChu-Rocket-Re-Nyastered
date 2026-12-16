@@ -530,7 +530,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis;
+    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -624,6 +624,7 @@ struct App {
         freeSheet(dcBattleCount); loadSheet(dir + "dc_battle_count", dcBattleCount);
         freeSheet(dcBattleRound); loadSheet(dir + "dc_battle_round", dcBattleRound);
         freeSheet(dcPauseBoxes); loadSheet(dir + "dc_pause_boxes", dcPauseBoxes);
+        freeSheet(dcBattleResult); loadSheet(dir + "dc_battle_result", dcBattleResult);
         freeSheet(dcPauseTeam); loadSheet(dir + "dc_pause_team", dcPauseTeam);
         freeSheet(dcPauseMarks); loadSheet(dir + "dc_pause_marks", dcPauseMarks);
         freeSheet(dcCursorBracket); loadSheet(dir + "dc_cursor_bracket", dcCursorBracket);
@@ -1194,6 +1195,62 @@ struct App {
 
     bool useDcBattleHud() {
         return dcLook && dcBattleHud.tex && dcBattleHud.fr.size() >= 31 && useModels3d();
+    }
+
+    // Round result of the Dreamcast (4P task 0x8c028360, Team task 0x8c028560; win rockets 0x8c01a620, "1 more to win" 0x8c01a7c0): sprites on the 640 x 480 screen.
+    enum DcResultFrame { DcrBox = 0, DcrBoxEnd = 4, DcrScore = 8, DcrScoreEnd = 12, DcrWinner = 16, DcrDraw = 17, DcrBurst = 19, DcrBurstEnd = 20, DcrStar = 21, DcrDigit = 23, DcrPlayer = 33, DcrReach = 37, DcrCongra = 39, DcrTeamBox = 42, DcrSmoke = 46, DcrNamePlate = 61, DcrNameCpu = 62, DcrFrames = 63 };
+    bool hasDcResult() { return dcLook && dcBattleResult.tex && dcBattleResult.fr.size() >= DcrFrames && dcPauseMarks.tex; }
+    static float dcWinMarkX(bool team, int side, int wp, int k) {   // table 0x8c0b46dc, by rounds needed
+        static const float dx[6][5] = {{}, {50}, {25, 75}, {8, 48, 88}, {2, 32, 62, 92}, {-3, 22, 47, 72, 97}};
+        return (team ? 183.0f + 150.0f * side : 30.0f + 152.0f * side) + dx[std::clamp(wp + 1, 0, 5)][std::clamp(k, 0, 4)];
+    }
+    void dcResultSprite(Sheet& sheet, int frame, float x, float y, float scale = 1.0f, SDL_Color c = {255, 255, 255, 255}, SDL_BlendMode blend = SDL_BLENDMODE_BLEND) {
+        constexpr float k = GW / 640.0f; const SDL_Rect& r = sheet.fr[frame];
+        float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so split panels leave no seam (the renderer truncates: stay just above the pixel)
+        const float x0 = snap(x * k, sx), y0 = snap(y * k, sy); const SDL_FRect d{x0, y0, snap((x + r.w * scale) * k, sx) - x0 + 0.01f / sx, snap((y + r.h * scale) * k, sy) - y0 + 0.01f / sy};
+        SDL_SetTextureColorMod(sheet.tex, c.r, c.g, c.b); SDL_SetTextureAlphaMod(sheet.tex, c.a); SDL_SetTextureBlendMode(sheet.tex, blend);
+        SDL_RenderCopyF(ren, sheet.tex, &r, &d);
+        SDL_SetTextureColorMod(sheet.tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet.tex, 255); SDL_SetTextureBlendMode(sheet.tex, SDL_BLENDMODE_BLEND);
+    }
+    void dcWinMark(int tile, float x, float y, float scale) {
+        constexpr float k = GW / 640.0f; const SDL_Rect r{64 * tile, 0, 64, 64}; const SDL_FRect d{x * k, y * k, 64 * scale * k, 64 * scale * k};
+        SDL_RenderCopyF(ren, dcPauseMarks.tex, &r, &d);
+    }
+    void drawDcBattleResult(bool team, const int* scores, const int* wins, int winner, bool draw, int wp, int reach, bool rocketShown) {
+        auto at = [&](int frame, float x, float y) { dcResultSprite(dcBattleResult, frame, x, y); };
+        const int sides = team ? 2 : 4;
+        if (team) { at(DcrTeamBox, 16, 267); at(DcrTeamBox + 1, 272, 267); at(DcrTeamBox + 2, 320, 267); at(DcrTeamBox + 3, 576, 267); }
+        else for (int p = 0; p < 4; ++p) { const float x = 16.0f + 152.0f * p; at(DcrBox + p, x, 256); at(DcrBoxEnd + p, x + 128, 256); at(DcrScore + p, x, 384); at(DcrScoreEnd + p, x + 128, 384); }
+        for (int p = 0; p < sides; ++p) {
+            const float x = team ? 199.0f + 154.0f * p : 46.0f + 152.0f * p, y = team ? 396.0f : 398.0f;
+            const int s = std::clamp(scores[p], 0, 999); const int digit[3] = {s / 100, s / 10 % 10, s % 10};
+            for (int i = 0; i < 3; ++i) at(DcrDigit + digit[i], x + 32.0f * i, y);
+        }
+        const bool ja = lang == 5;   // language flag 0x8c0521f2: the Japanese banner sits lower and further right
+        if (draw) { at(DcrDraw, 162, 84); at(DcrDraw + 1, 418, 84); }
+        else {
+            static const SDL_Color side[4] = {{21, 78, 197, 255}, {255, 178, 32, 255}, {218, 35, 44, 255}, {0, 167, 83, 255}};   // 0x8c0ba0d8
+            at(DcrStar, ja ? 156 : 128, ja ? 60 : 32); at(DcrStar + 1, ja ? 412 : 384, ja ? 60 : 32);
+            dcResultSprite(dcBattleResult, DcrBurst, ja ? 200 : 176, ja ? 71 : 64, 1.0f, side[winner & 3]);
+            if (!ja) dcResultSprite(dcBattleResult, DcrBurstEnd, 432, 64, 1.0f, side[winner & 3]);
+            at(DcrWinner, ja ? 215 : 190, ja ? 87 : 74);
+            if (team) { at(DcrPlayer + winner, 120, 208); at(DcrPlayer + winner + 2, 336, 208); } else at(DcrPlayer + winner, 228, 194);
+        }
+        const float markY = team ? 340.0f : 297.0f;
+        for (int p = 0; p < sides; ++p) for (int k = 0; k <= wp; ++k) {
+            const bool lit = k < wins[p] - (rocketShown && p == winner ? 1 : 0);   // the round's own win is the flying rocket
+            dcWinMark(lit ? (team ? 5 : 1) + p : 0, dcWinMarkX(team, p, wp, k), markY, 1.0f);
+        }
+        for (int p = 0; p < sides; ++p) if (reach >> p & 1) { const float x = team ? 168.0f + 152.0f * p : 16.0f + 152.0f * p, y = team ? 277.0f : 238.0f; at(DcrReach, x, y); at(DcrReach + 1, x + 128, y); }
+    }
+    void drawDcCongratulations(bool team, int winner, bool cpu, int age) {   // 0x8c0133e0 / 0x8c013410 / 0x8c0134a4: grows from 0.01 in seven ticks, overshooting once
+        static const float grow[7] = {0.05f, 0.13f, 0.29f, 0.61f, 1.25f, 1.0f, 1.0f}; const float s = age < 7 ? grow[std::max(0, age)] : 1.0f;
+        static const float cx[3] = {292, 36, -220};
+        for (int i = 0; i < 3; ++i) dcResultSprite(dcBattleResult, DcrCongra + i, 320 - cx[i] * s, 184 - 92 * s, s);
+        auto at = [&](int frame, float x, float y) { dcResultSprite(dcBattleResult, frame, x, y); };
+        if (team) { at(DcrPlayer + winner, 320 - 108 - 94, 298); at(DcrPlayer + winner + 2, 320 + 108 - 94, 298); } else at(DcrPlayer + winner, 320 - 94, 298);   // 0x8c0139ee
+        if (cpu) at(DcrNameCpu, 320 - 102, 360);   // 0x8c013a7c: one Computer plate, or a name plate per player (the VMU name itself has no source here)
+        else if (team) { at(DcrNamePlate, 320 - 108 - 102, 360); at(DcrNamePlate, 320 + 108 - 102, 360); } else at(DcrNamePlate, 320 - 102, 360);
     }
 
     void dcBattleSprite(int frame, float x, float y, float width, float height) {
@@ -6075,14 +6132,14 @@ struct BattleMode : Screen {
         gTime++;
         for (auto& rk : rockets_) { if (rk.state == 0) { rk.y -= 2.0f; if (rk.y > rk.tx) { if ((gTime & 7) == 0) smokes_.push_back({rk.x, rk.y, 0}); } else { rk.state = 1; rk.scale = 1.0f; rk.dscale = 0.4f; flashes_.push_back({rk.x + 17.0f, rk.tx + 32.0f, 0.1f, 0.4f}); rk.y = rk.tx; if (gApp) { gApp->playSfx(0x14); } } }
             else if (rk.state == 1) { if (rk.scale >= 1.0f) { rk.scale += rk.dscale; if (rk.scale >= 4.0f) rk.dscale = -rk.dscale; } else { rk.scale = 1.0f; rk.state = 2; } } }
-        for (auto& s : smokes_) s.n++; smokes_.erase(std::remove_if(smokes_.begin(), smokes_.end(), [](const Smoke& s) { return s.n > 8; }), smokes_.end());
+        for (auto& s : smokes_) s.n++; smokes_.erase(std::remove_if(smokes_.begin(), smokes_.end(), [&](const Smoke& s) { return s.n > (gApp && gApp->hasDcResult() ? 15 : 8); }), smokes_.end());
         for (auto& f : flashes_) { if (f.scale < 0.1f) { f.scale = -1.0f; continue; } f.scale += f.delta; if (f.scale >= 1.4f) f.delta = -f.delta; } flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [](const Flash& f) { return f.scale < 0.0f; }), flashes_.end());
         if (mode == 2 && game.over) { mode = 3; modeTick = 0; }
         if (mode >= 4) { modeTick++;
             if (mode == 4 && modeTick > 0xf0 && tapped) { tapped = false; nextRound(); }
             else if (mode == 5) {   // FourBattleLoop mode 5 sub-states 0..3 (0x1c5c4): wait for the rocket, 30 ticks, 180 ticks (song 0x11), then the congratulations after 0xf0 ticks; a touch or 0x538 ticks ends
                 if (tapped && sub5 >= 1) { playBattleExitSound(a); back = true; }
-                else if (sub5 == 0) { if (game.teamMode) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
+                else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
                 else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
                 else if (sub5 == 2) { if (--cnt5 < 0) { sub5 = 3; cnt5 = 0; } }
                 else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } } }
@@ -6113,9 +6170,9 @@ struct BattleMode : Screen {
     }
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round
         if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}; int tr[2] = {ts[0] >= ts[1] ? 0 : 1, ts[1] >= ts[0] ? 0 : 1}; for (int p = 0; p < 4; p++) rank[p] = tr[p & 1]; modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
-            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); rockets_.push_back({4 + w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
+            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({4 + w, 0, App::dcWinMarkX(true, w, winPoint, k), 620.0f, 340.0f, 1.0f, 0.4f}); else rockets_.push_back({4 + w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
         int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int cnt = 0, w = 0; for (int p = 0; p < 4; p++) { int r = 0; for (int q = 0; q < 4; q++) if (sc[q] > sc[p]) { bool dup = false; for (int k = 0; k < q; k++) if (sc[k] == sc[q]) dup = true; if (!dup) r++; } rank[p] = r; if (r == 0) { cnt++; w = p; } }
-        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
+        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
     void nextRound() { roundNo++; cur = (cur + 1) % (int)stages.list.size(); restart(); mode = 2; }   // GA_SetStageNumber(stage + 1, wrapping to 0)
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
@@ -6132,7 +6189,8 @@ struct BattleMode : Screen {
         const bool dcPlayerOverlays = dcHud && a.dcBattleHud.fr.size() >= 39;
         const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock);
         const int seconds = (left + 59) / 60;
-        if (!dcHud) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
+        const bool dcResult = mode >= 4 && a.hasDcResult();
+        if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
@@ -6157,8 +6215,8 @@ struct BattleMode : Screen {
         a.mousePoseOverride = dcProjection ? mousePose : -1;
         { static const int kTeam[4] = {2, 3, 0, 1}; 
           auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
-          auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return std::round(v * s) / s; };   // whole output pixels, so neighbours leave no seam
-              const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l, snap(field.y(y1), sy) - t}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
+          auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so neighbours leave no seam
+              const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
           a.hideCharacters = blindSolo && game.blindfolded(human);
           if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
               objects(1);
@@ -6207,7 +6265,7 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p)
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
-        if (!dcHud) { SDL_RenderSetViewport(a.ren, nullptr);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
+        if (!dcHud && !dcResult) { SDL_RenderSetViewport(a.ren, nullptr);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
           int mm = seconds / 60, ss = seconds % 60;
           const float y = 84.0f; float x = 78.0f; const float step = 14.0f;
@@ -6243,11 +6301,22 @@ struct BattleMode : Screen {
                        cell[0], cell[1], pose.x, pose.y, pose.degrees, pose.scale);
         }
         if (mode >= 4) { int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int reach = 0; if (!(gTime & 0x20) && !matchOver) for (int p = 0; p < 4; p++) if (wins[p] == winPoint) reach |= 1 << p;   // PM_DispReach: blinks with the global time, none when the match is over
+            if (dcResult) {
+                SDL_RenderSetViewport(a.ren, nullptr);
+                const int ts[2] = {game.score.team[0], game.score.team[1]};
+                if (mode == 4 || sub5 < 3) {   // the match-over phase that counts up to Congratulations no longer draws the panels (0x8c028280)
+                a.drawDcBattleResult(game.teamMode, game.teamMode ? ts : sc, wins, roundWinner, drawFlag != 0, winPoint, game.teamMode ? reach & 3 : reach, !rockets_.empty());
+                for (auto& s : smokes_) if (s.n >= 1) a.dcResultSprite(a.dcBattleResult, App::DcrSmoke + std::min(14, s.n - 1), s.x + 15.0f - 17.6f, s.y + 40.0f - 17.6f, 1.1f, {255, 255, 255, 255}, SDL_BLENDMODE_ADD);
+                for (auto& f : flashes_) a.dcResultSprite(a.dcBattleResult, App::DcrBurst, f.x - 128.0f * f.scale, f.y - 64.0f * f.scale, f.scale, {204, 204, 204, 178}, SDL_BLENDMODE_ADD);
+                for (auto& rk : rockets_) a.dcWinMark(rk.player + 1, rk.x + 14.0f - 14.0f * rk.scale, rk.y + 19.0f - 19.0f * rk.scale, rk.scale);
+                }
+                if (congra) a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0);
+            } else {
             if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, true); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, true);
             for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
             for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
             if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990 (the congratulation rockets, CongraRocketCons, are not ported)
-            for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); }
+            for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
         SDL_RenderSetViewport(a.ren, nullptr);
         if (paused && dcProjection && a.dcPause.tex) {
             if (game.teamMode && a.dcPauseTeam.tex) {   // Team Battle: four quads at y 352 (Flycast team pause frame): 256 x 128 at x 16 and 320, 64 x 128 at x 272 and 576

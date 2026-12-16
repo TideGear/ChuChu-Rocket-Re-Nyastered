@@ -67,6 +67,25 @@ def export_battle_hud(prs_png, out):
     tiles += [scores.crop((0, 160, 256, 256)), timer_panel.crop((0, 0, 256, 97))]
     export_atlas(out, 'dc_battle_hud', tiles)
 
+def export_battle_result(prs_png, out):
+    """Round result screens (tasks 0x8c028360 and 0x8c028560): frame order is DcResultFrame in game/app/main.cpp. Square textures are stored transposed."""
+    names = [f'PLAYERCLEAR_newwinbox{i}' for i in (1, 3, 5, 7, 2, 4, 6, 8, 11, 21, 31, 41, 12, 22, 32, 42)]
+    names += ['PLAYERCLEAR_' + n for n in ('wintitle', 'drowtitle0', 'drowtitle1', 'fukidasi6', 's128_sad3', 'winstar0', 'winstar1')]
+    names += [f'PLAYERCLEAR_winno{i}' for i in range(10)] + [f'PLAYERCLEAR_player{i}' for i in range(1, 5)]
+    names += ['PLAYERCLEAR_' + n for n in ('s128_lieti1', 's128_lieti2', 'congratulation0', 'congratulation1', 'congratulation2')]
+    names += [f'TEAMCLEAR_teamwinbox{i}' for i in range(5, 9)] + [f'EFFECT_smoke{i:02}' for i in range(1, 16)]
+    names += ['PLAYERCLEAR_nameita', 'PLAYERCLEAR_namecpu']
+    paths = [os.path.join(prs_png, name + '.png') for name in names]
+    if not all(os.path.isfile(path) for path in paths):
+        return
+    tiles = []
+    for path in paths:
+        tile = Image.open(path).convert('RGBA')
+        if 'PLAYERCLEAR_name' in path:   # sprites 0x8c0856f4 show the 128 x 32 plates 256 wide
+            tile = tile.resize((256, 32), Image.Resampling.BILINEAR)
+        tiles.append(tile.transpose(Image.Transpose.TRANSPOSE) if tile.width == tile.height else tile)
+    export_atlas(out, 'dc_battle_result', tiles)
+
 def export_atlas(out, name, tiles):
     width = max(tile.width for tile in tiles)
     positions = []
@@ -623,6 +642,7 @@ def main(prs_png, out, png=None):
     export_player_sheet(prs_png, out, [f'BATTLEMODELS_newk{i}s.png' for i in range(1, 5)],
                         'dc_cursor_trail', transpose=True, gutter=1)
     export_battle_hud(prs_png, out)
+    export_battle_result(prs_png, out)
 
 if __name__ == '__main__':
     if len(sys.argv) > 4: LANG = sys.argv[4]
