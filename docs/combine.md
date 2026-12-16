@@ -117,11 +117,11 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | 02g_help | Help menu and a help page | `HELP`, 5:60:8; `CCR_KEYS=E CCR_KEY_TICK=120` | `CCR_KEYS=E CCR_KEY_TICK=60 CCR_CLICKS=60:296,222 <py> tools/effects_sheet.py 02g_help 0:280:40 0:280:40 -- HELP` | | |
 | 02h_options | Options and a sub-page | `OPTIONS`, 5:60:8; `CCR_KEYS=E CCR_KEY_TICK=120` | not found: `<py> tools/effects_sheet.py 02h_options 5:60:8 5:60:8 -- OPTIONS`; `CCR_KEYS=A CCR_KEY_TICK=60 ... 02h_options 0:280:40 0:280:40 -- OPTIONS`; `CCR_KEYS=E CCR_KEY_TICK=60 ... 02h_options 0:280:40 0:280:40 -- OPTIONS`; `CCR_KEYS=E CCR_KEY_TICK=60 CCR_CLICKS=60:518,464 ... 02h_options 0:280:40 0:280:40 -- OPTIONS` | | |
 | 02i_back | Going back one screen | `OPTIONS`, `CCR_CLICKS=120:25,735` on Mobile | `CCR_KEYS=E CCR_KEY_TICK=60 CCR_KEYS2=$'\x1b' CCR_KEY_TICK2=120 CCR_CLICKS=120:25,735 <py> tools/effects_sheet.py 02i_back 0:280:40 0:280:40 -- OPTIONS` | | |
-| 03_arrow | Arrow placed, worn, removed | `battle 0 1`, ticks 160-600 | | | |
-| 04_rocket_in | Mouse enters a rocket (plain, 50, ?) | `battle 0 1`; `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=8` gives 50s | | | |
-| 05_mouse_dies | Mouse eaten; falls in a hole | `battle 0 1` (cat); `battle 1 1` and `battle 5 1` have holes | | | |
-| 06_cat_in | Cat enters a rocket | `battle 0 1` with `CCR_ROULETTE_FORCE=0` (Cat Mania) | | | |
-| 07_liftoff | Rocket lift-off and puzzle clear | `puzzle <n> 1`, `CCR_KEYS=' ' CCR_KEY_TICK=60`; needs a stage that clears, see `tools/parity.py` cases | | | |
+| 03_arrow | Arrow placed, worn, removed | `battle 0 1`, ticks 160-600 | `<py> tools/effects_sheet.py 03_arrow 160:600:60 160:600:60 -- battle 0 1` | | |
+| 04_rocket_in | Mouse enters a rocket (plain, 50, ?) | `battle 0 1`; `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=8` gives 50s | `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=8 <py> tools/effects_sheet.py 04_rocket_in 240:380:20 240:380:20 -- battle 0 1` | | |
+| 05_mouse_dies | Mouse eaten; falls in a hole | `battle 0 1` (cat); `battle 1 1` and `battle 5 1` have holes | `<py> tools/effects_sheet.py 05_mouse_dies 320:460:20 320:460:20 -- battle 1 1` | | |
+| 06_cat_in | Cat enters a rocket | `battle 0 1` with `CCR_ROULETTE_FORCE=0` (Cat Mania) | not found: `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=0 <py> tools/effects_sheet.py 06_cat_in 240:380:20 240:380:20 -- battle 0 1`; `... 06_cat_in 400:540:20 400:540:20 -- battle 0 1`; `... 06_cat_in 480:620:20 480:620:20 -- battle 0 1`; `... 06_cat_in 80:220:20 80:220:20 -- battle 0 1` | | |
+| 07_liftoff | Rocket lift-off and puzzle clear | `puzzle <n> 1`, `CCR_KEYS=' ' CCR_KEY_TICK=60`; needs a stage that clears, see `tools/parity.py` cases | not found: `CCR_KEYS=' ' CCR_KEY_TICK=60 <py> tools/effects_sheet.py 07_liftoff 60:300:40 60:300:40 -- puzzle 1 1`; `... 07_liftoff 120:190:10 120:190:10 -- puzzle 1 1`; `... 07_liftoff 220:290:10 220:290:10 -- puzzle 1 1`; `... 07_liftoff 280:350:10 280:350:10 -- puzzle 1 1` | | |
 | 08_fail | Puzzle failure | as 07 on a stage with a hole or cat; stage 0 never fails | | | |
 | 09_challenge | Challenge start, time up, result | `challenge 0 1` | | | |
 | 10_intro | Battle intro and countdown | `battle 0 1`, 10:220:30; countdown: `CCR_MINUTES=1`, 4150:4400:35 | | | |
