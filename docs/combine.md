@@ -108,7 +108,15 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | Sheet | Effect | Start from | Command used | Difference | User's pick |
 |---|---|---|---|---|---|
 | 01_title | Title intro and idle | `STARTUP`, 30:590:80 and later | | | |
-| 02_menu | Menu marker and screen change | `menu`; `CCR_KEYS=D CCR_KEY_TICK=120`, then `CCR_KEYS=E` | | | |
+| 02a_mode_select | Main menu: opening, moving mascot and background | `menu`, 5:60:8 then 60:480:60 | | | |
+| 02b_menu_move | Main menu: selection moving, marker animation | `menu`, `CCR_KEYS=D CCR_KEY_TICK=120`, 116:148:4 | | | |
+| 02c_menu_enter | Main menu: choosing an entry, change to the next screen | `menu`, `CCR_KEYS=E CCR_KEY_TICK=120`, 116:172:8 | | | |
+| 02d_battle_setup | Battle setup: opening, cursor, changing a player | `BATTLE`, 5:60:8; `CCR_KEYS=D` | | | |
+| 02e_stage_select | Puzzle stage select: opening, cursor, preview, tick marks | `STAGES`, 5:60:8; `CCR_KEYS=R` | | | |
+| 02f_challenge_select | Challenge stage select | `CHALLENGE_SELECT` (Dreamcast); on Mobile the direct entry skips to play, so reach it from `menu` | | | |
+| 02g_help | Help menu and a help page | `HELP`, 5:60:8; `CCR_KEYS=E CCR_KEY_TICK=120` | | | |
+| 02h_options | Options and a sub-page | `OPTIONS`, 5:60:8; `CCR_KEYS=E CCR_KEY_TICK=120` | | | |
+| 02i_back | Going back one screen | `OPTIONS`, `CCR_CLICKS=120:25,735` on Mobile | | | |
 | 03_arrow | Arrow placed, worn, removed | `battle 0 1`, ticks 160-600 | | | |
 | 04_rocket_in | Mouse enters a rocket (plain, 50, ?) | `battle 0 1`; `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=8` gives 50s | | | |
 | 05_mouse_dies | Mouse eaten; falls in a hole | `battle 0 1` (cat); `battle 1 1` and `battle 5 1` have holes | | | |
@@ -126,7 +134,9 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | 14_crowns | Crowns, score boxes, cursors, trails | `battle 0 1`, 600:1300:100 | | | |
 | 15_result | Battle result, free-for-all | `battle 0 1`, `CCR_MINUTES=1 CCR_WINPOINT=0`, 4400 and later | | | |
 | 16_pause | Pause | `battle 0 1`, `CCR_KEY_TICK=200`, key from main.cpp | | | |
-| 17_credits | Credits / staff roll | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS` (two modes: two runs) | | | |
+| 17a_credits_start | Credits: opening | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS`: run the tool once per mode; only the matching row counts | | | |
+| 17b_credits_middle | Credits: characters and text moving | as 17a, 8 ticks spread over the whole sequence | | | |
+| 17c_credits_end | Credits: ending and return | as 17a, the last 120 ticks | | | |
 
 ## 7. Steps
 
