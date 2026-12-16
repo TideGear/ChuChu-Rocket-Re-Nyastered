@@ -133,10 +133,10 @@ A row passes when `local/effects/<name>.png` exists, was opened, and both rows o
 | 13c_slow_down | Slow Down | `battle 0 1`, `CCR_ROULETTE_FORCE=3`, 360:500:20 | `CCR_ROULETTE_FORCE=3 <py> tools/effects_sheet.py 13c_slow_down 260:380:20 260:380:20 -- battle 0 1` | | |
 | 14_crowns | Crowns, score boxes, cursors, trails | `battle 0 1`, 600:1300:100 | `<py> tools/effects_sheet.py 14_crowns 600:1300:100 600:1300:100 -- battle 0 1` | | |
 | 15_result | Battle result, free-for-all | `battle 0 1`, `CCR_MINUTES=1 CCR_WINPOINT=0`, 4400 and later | `CCR_MINUTES=1 CCR_WINPOINT=0 <py> tools/effects_sheet.py 15_result 4370:4398:4 4370:4398:4 -- battle 0 1` | | |
-| 16_pause | Pause | `battle 0 1`, `CCR_KEY_TICK=200`, key from main.cpp | | | |
-| 17a_credits_start | Credits: opening | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS`: run the tool once per mode; only the matching row counts | | | |
-| 17b_credits_middle | Credits: characters and text moving | as 17a, 8 ticks spread over the whole sequence | | | |
-| 17c_credits_end | Credits: ending and return | as 17a, the last 120 ticks | | | |
+| 16_pause | Pause | `battle 0 1`, `CCR_KEY_TICK=200`, key from main.cpp | not found: `CCR_KEYS=p CCR_KEY_TICK=200 <py> tools/effects_sheet.py 16_pause 180:250:10 180:250:10 -- battle 0 1`; `CCR_PAUSE_TICK=200 <py> tools/effects_sheet.py 16_pause 180:250:10 180:250:10 -- battle 0 1`; `CCR_KEYS=p CCR_KEY_TICK=100 <py> tools/effects_sheet.py 16_pause 90:160:10 90:160:10 -- battle 0 1`; `CCR_KEYS=' ' CCR_KEY_TICK=100 <py> tools/effects_sheet.py 16_pause 90:160:10 90:160:10 -- battle 0 1` (Dreamcast look pauses, mobile look does not) | | |
+| 17a_credits_start | Credits: opening | Dreamcast `DC_STAFFROLL`, Mobile `CREDITS`: run the tool once per mode; only the matching row counts | `<py> tools/effects_sheet.py 17a_credits_start 0:70:10 0:70:10 -- DC_STAFFROLL` (Dreamcast look); `-- CREDITS` with the same ticks (Mobile look) | | |
+| 17b_credits_middle | Credits: characters and text moving | as 17a, 8 ticks spread over the whole sequence | `<py> tools/effects_sheet.py 17b_credits_middle 100:1500:200 100:1500:200 -- CREDITS` (Mobile look); `-- DC_STAFFROLL` with the same ticks (Dreamcast look) | | |
+| 17c_credits_end | Credits: ending and return | as 17a, the last 120 ticks | `<py> tools/effects_sheet.py 17c_credits_end 3800:5200:200 3800:5200:200 -- DC_STAFFROLL` (Dreamcast look); `-- CREDITS` with the same ticks (Mobile look) | | |
 
 ## 7. Steps
 
