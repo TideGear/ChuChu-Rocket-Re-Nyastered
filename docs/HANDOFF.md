@@ -19,8 +19,7 @@
    d. Package: `powershell -File tools/package-release.ps1 -Version 2026.12.17 -SkipBuild -OutputDirectory R/dist`; unzip to `R/pkg`; pass if `ccr.exe` and `recomplauncher.json` are at its root and `tools/` exists.
    e. New user: `CCR_HEADLESS=1 R/pkg/ccr.exe --prepare "<CUE>"` (note where it wrote); record exit code, the reported modes and any error text.
    Stop after step 1 and report.
-2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
-3. Low: drawn fps dip at frames 4600-5000.
+2. Low: drawn fps dip at frames 4600-5000.
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
 
