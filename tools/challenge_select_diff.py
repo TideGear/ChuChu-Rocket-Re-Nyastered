@@ -16,13 +16,13 @@ for sel, mask, times, fade, state in cases:
         elif l[0] == 'RenderFilledRect': exp.append('FR %d %d %d %d %d' % (l[1], l[2], l[3], l[4], l[8]))
         else: exp.append('PS %s %.1f %.1f %d %d %d %d %.3f %d' % (l[1].replace(chr(10), '|'), l[2], l[3], l[4], l[5], l[6], l[7], l[8], l[9]))
     arg = '%d,%d,%.1f,%d;%s' % (sel, mask, fade, state, ','.join(map(str, times)))
-    for attempt in range(3):   # a freshly linked ccr.exe can be locked for a moment (WinError 5 on the first run after a build)
+    for attempt in range(10):   # a freshly linked ccr.exe can be locked for a moment (WinError 5 on the first run after a build)
         try:
             out = subprocess.run([exe, os.path.join(ROOT, 'local', 'cache', 'assets')], env=dict(os.environ, CCR_CSTEST=arg, CCR_HEADLESS='1', CCR_PRESENTATION='mobile'), capture_output=True, text=True).stdout.strip().splitlines()
             break
         except PermissionError:
-            if attempt == 2: raise
-            __import__('time').sleep(2)
+            if attempt == 9: raise
+            __import__("time").sleep(3)
     ok = exp == out; bad += 0 if ok else 1; calls += len(exp); print('OK ' if ok else 'DIFF', (sel, hex(mask), fade, hex(state)), len(exp))
     if not ok:
         for i in range(max(len(exp), len(out))):
