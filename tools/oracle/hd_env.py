@@ -78,7 +78,7 @@ def place_stage_select(e):
 def anchor_frames(e):
     """BHLib_SetTextureAnchor (0xb194) runs on every image the game loads: each frame's size shorts (+0x10, +0x12) shrink by 2 (its UVs are rebuilt from the pixel rect
     inset one texel, not compared here). make() loads the raw records; call this for draw sizes as the game has them."""
-    o = e.o; seen = set()
+    o = e.o; seen = set(); e.anchored = {}
     for k in range(175):
         t = o.u32(e.appdata + 0x3cc + 4 * k)
         if not t or t in seen: continue
@@ -87,4 +87,8 @@ def anchor_frames(e):
         except Exception: continue
         for i in range(n if n < 4096 else 0):
             a = f + 4 + 0x24 * i; w, h = struct.unpack('<hh', bytes(o.read(a + 0x10, 4)))
-            if w: o.write(a + 0x10, struct.pack('<hh', w - 2, h - 2))
+            if w: o.write(a + 0x10, struct.pack('<hh', w - 2, h - 2)); e.anchored.setdefault(t, []).append(a)
+    def undo(uc, address, size, user):   # the emulated game anchors a texture itself (AllocFromTextureSpace -> 0xb194): restore the raw sizes first, so it is anchored once
+        for a in e.anchored.pop(uc.reg_read(UC_ARM_REG_R0), []):
+            w, h = struct.unpack('<hh', bytes(uc.mem_read(a + 0x10, 4))); uc.mem_write(a + 0x10, struct.pack('<hh', w + 2, h + 2))
+    o.uc.hook_add(UC_HOOK_CODE, undo, begin=0xb194, end=0xb194)

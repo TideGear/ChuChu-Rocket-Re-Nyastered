@@ -18,6 +18,12 @@ def make(music=128, sfx=128, vib=1, drag=2, lang_ja=False):
     def texobj(rec, space): p = o.alloc(0x40); o.write(p + 8, struct.pack('<I', space)); o.write(p + 0x28, struct.pack('<I', table(rec))); return p
     appdata = o.alloc(0x2800)
     for off, rec, sp in ((0x400, 165, 1), (0x410, 174, 2), (0x428, 229, 3)): o.write(appdata + off, struct.pack('<I', texobj(rec, sp)))
+    if not os.environ.get('HD_RAW_FRAMES'):   # BHLib_SetTextureAnchor (0xb194) as the game loads each image: nonzero size shorts (+0x10, +0x12) shrink by 2 (as hd_env.anchor_frames)
+        for off in (0x400, 0x410, 0x428):
+            f = o.u32(o.u32(appdata + off) + 0x28)
+            for i in range(o.u32(f)):
+                a = f + 4 + 0x24 * i; w, h = struct.unpack('<hh', bytes(o.read(a + 0x10, 4)))
+                if w: o.write(a + 0x10, struct.pack('<hh', w - 2, h - 2))
     ft = texobj(3, 4); w874 = open(os.path.join(PACK, 'ccrpad', '0874.bin'), 'rb').read(); widths = put(w874)
     ftab = o.read(o.u32(ft + 0x28), 4 + 36 * 256); lineh = struct.unpack_from('<h', ftab, 4 + 36 * 91 + 22)[0]
     font = o.alloc(0x20); o.write(font, struct.pack('<IIIII', ft, lineh, 255, len(w874), widths)); o.write(appdata + 0x64c, struct.pack('<I', font))

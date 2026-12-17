@@ -15,6 +15,7 @@ from ios_oracle import f2u
 
 
 def main():
+    os.environ["HD_RAW_FRAMES"] = "1"   # this tool runs BHLib_SetTextureAnchor (0xb194) on its images itself
     env = hd_env.make()
     o = env.o
     screen = env.alloc(0x2000)

@@ -12,11 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Release check c, fourth run (third run reviewed: `local/cache` predates the BIOS font export and has none, and Settings rows rightly show which optional files exist, e.g. "GBA Roulette: No ROM"). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check` (never committed); `OGF` = `Original Game Files`; `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`. First `ninja -C build/game-zig ccr`.
-   Build three file folders (copies), then `<py> tools/extract_all.py --game-files R/<name>_files --cache R/<name>_cache` for each; each log must show exit 0, and the full and dc ones `[bios]`:
-   - `full`: all of `OGF/Android`, `OGF/iOS`, `OGF/Dreamcast` (zip and DLC), `OGF/Game Boy Advance` as subfolders, plus `local/dcsys/dc/dc_boot.bin`.
-   - `dcg`: `OGF/Dreamcast` (zip and DLC), `OGF/Game Boy Advance`, `dc_boot.bin`.
-   - `mobg`: `OGF/Android`, `OGF/iOS`, `OGF/Game Boy Advance`.
+1. Release check c, fifth run (fourth run was blocked only because another session held `build/game/ccr.exe` open; that session now stays off it). Reuse the caches the fourth run built: `R/full_cache`, `R/dcg_cache`, `R/mobg_cache` (do not rebuild them). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check` (never committed); `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`. First `git pull`, then `ninja -C build/game-zig` (all targets); if the link reports Permission denied, list running `ccr.exe` processes in the line and stop (do not kill them).
    Then `<py> tools/look_leak.py <exe> R/dcg_cache/assets R/full_cache/assets R/leak_dcg --look dreamcast` and `<py> tools/look_leak.py <exe> R/mobg_cache/assets R/full_cache/assets R/leak_mobg --look mobile`. Pass: 0 differ each. Keep `R/leak_*/<name>_pair.png` for differing screens and list the names. Also `<py> tools/run_tests.py --assets R/full_cache/assets` (record counts).
    Stop after step 1 and report.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).

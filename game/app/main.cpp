@@ -644,7 +644,7 @@ struct App {
         for (uint32_t i = 0; i < n; i++) { const float* e = &fl[i * 9];
             if (anchorRect) { int16_t r[4]; memcpy(r, &e[7], 8); s.fr.push_back({r[0] + 1, r[2] + 1, std::max(0, r[1] - r[0] - 2), std::max(0, r[3] - r[2] - 2)}); }
             else s.fr.push_back({(int)std::lround(e[0] * s.w), (int)std::lround(e[1] * s.h), (int)std::lround((e[2] - e[0]) * s.w), (int)std::lround((e[3] - e[1]) * s.h)});
-            int16_t v[10]; memcpy(v, &e[4], 20); s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back({v[0], v[1]}); }
+            int16_t v[10]; memcpy(v, &e[4], 20); s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back(anchorRect && v[0] ? SDL_Point{v[0] - 2, v[1] - 2} : SDL_Point{v[0], v[1]}); }   // anchorRect: the size shorts as the game holds them (-2)
         // Atlas bleed: frames sit edge to edge in the sheet, and when the 640x480 screen is scaled to the window the sampler reads the texel row/column just outside a
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
@@ -1110,6 +1110,7 @@ struct App {
     std::vector<std::string>* uiLog = nullptr;   // when set, rtex / rtexRaw / printString / fillRect record 'RT x y w h', 'PS text x y scale align' and 'FR x y w h' instead of drawing
     void logRT(float x, float y, int w, int h) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d", x, y, w, h); uiLog->push_back(t); }
     void fillRect(int x, int y, int w, int h, int r, int g, int bl, int al) { if (uiLog) { char t[100]; snprintf(t, sizeof t, "FR %d %d %d %d", x, y, w, h); uiLog->push_back(t); return; } SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, r, g, bl, al); SDL_Rect q{x, y, w, h}; SDL_RenderFillRect(ren, &q); }
+    void imgQuad(Sheet& sh, int frame, float x, float y, int w, int h, int alpha = 255) { if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); SDL_SetTextureAlphaMod(sh.tex, 255); }   // imgSheet frames: BHLib_RenderTexture maps the whole inset rect (SetTextureAnchor UVs) onto the quad
     void rtex(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; s.x += 1; s.y += 1; s.w = w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // the 1 px ring around each frame is padding: the call's size (frame box - 2) is the inner area
     void rtexRaw(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); }   // frames without the 1 px ring (exact sheets)
     void rtexScaled(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; if (s.w <= 0 || s.h <= 0) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // full source frame, independently sized destination for layouts with non-native aspect ratios
@@ -1191,7 +1192,7 @@ struct App {
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
-        SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)};
+        const SDL_Point& sz = sh->sz[frame]; SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(sz.x * scale), (int)std::lround(sz.y * scale)};   // Render::drawImage: the quad is the frame's size shorts (after SetTextureAnchor), the UVs its inset rect
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); SDL_RenderCopyEx(ren, sh->tex, &fr, &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh->tex, 255); }
 
     bool useDcBattleHud() {
@@ -2253,9 +2254,9 @@ struct StartupMode : Screen {
         SDL_RenderClear(app.ren);
         const auto* sheet = app.imgSheet(splash.image());
         const auto& frame = sheet->fr[0];
-        const int w = sheet->sz[0].x - 2, h = sheet->sz[0].y - 2;
+        const int w = sheet->sz[0].x, h = sheet->sz[0].y;   // size shorts after SetTextureAnchor; the frame rect is already inset by one texel
         const int trimTop = sonic ? 0 : 1;
-        const SDL_Rect source{frame.x + 1, frame.y + 1 + trimTop, w, h - trimTop};
+        const SDL_Rect source{frame.x, frame.y + trimTop, frame.w, frame.h - trimTop};
         const SDL_Rect destination{(GW - w) / 2, (GH - h) / 2 + trimTop, w, h - trimTop};
         SDL_SetTextureAlphaMod(sheet->tex, static_cast<Uint8>(splash.opacity()));
         SDL_RenderCopy(app.ren, sheet->tex, &source, &destination);
@@ -2892,7 +2893,9 @@ struct HelpMode : Screen {
     static constexpr int px[N] = {145, 225, 305, 385, 465, 545}, py[N] = {173, 263, 353, 433, 523, 613};
     static bool ok(App& a) { return a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
     int music() override { return phase == 0x14 ? -1 : 5; }
-    int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
+    // sizes below are the anchored frame sizes (BHLib_SetTextureAnchor: size shorts - 2), as init (0x26218) and render (0x25314) read them
+    static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
+    int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
     void event(App& a, const SDL_Event& e) override {
         if (phase != 0x15 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int x = (int)lx, y = (int)ly;
@@ -2914,27 +2917,32 @@ struct HelpMode : Screen {
             else if (a34 != 1) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } } } }
     const char* next() override { if (!leave) return nullptr; leave = false; return "OPTIONS"; }
     // the frame of a page: filled panel, side edges and a top / bottom row of 8 px tiles (offsets of the pad layout)
-    void panel(App& a) {
-        a.fillRect(211, 90, 596, 223, 255, 255, 255, 255);
-        a.rtexRaw(a.hlFrm, 0, 208, 87, 8, 229); a.rtexRaw(a.hlFrm, 2, 808, 87, 8, 229);
-        for (int x = 216; x <= 800; x += 8) { a.rtexRaw(a.hlFrm, 1, (float)x, 87, 8, 8); a.rtexRaw(a.hlFrm, 3, (float)x, 309, 8, 7); }
-        a.rtexRaw(a.hlFrm, 1, 800, 87, 8, 8); a.rtexRaw(a.hlFrm, 3, 800, 309, 8, 7); }
+    void panel(App& a) {   // render 0x25314: edges at (208, 87) and (W - 208 - right width); (W - 2 * (208 + left width)) / tile width tiles, then one more ending at the right edge
+        if (a.hlFrm.sz.size() < 4) return;
+        const int px = 208, py = 87; const SDL_Point s0 = asz(a.hlFrm, 0), s1 = asz(a.hlFrm, 1), s2 = asz(a.hlFrm, 2), s3 = asz(a.hlFrm, 3);
+        a.fillRect(px + 3, py + 3, GW - 2 * (px + s0.x) + 4, s0.y - 6, 255, 255, 255, 255);
+        a.rtex(a.hlFrm, 0, px, py, s0.x, s0.y); a.rtex(a.hlFrm, 2, (float)(GW - px - s2.x), py, s2.x, s2.y);
+        const int n = (int)((float)(GW - 2 * (px + s0.x)) / (float)s1.x); int x = px + s0.x;
+        for (int i = 0; i < n; i++, x += s1.x) { a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
+        x = GW - px - s0.x - s1.x; a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         if (a31 || a34 < 0) {
-            a.rtexRaw(a.hlHdr, 0, 208, 50, 350, 34);
-            for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
-                if (const std::string* s = a.hdString(key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
-                if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.w), (float)(py[i] + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } } }
+            { const SDL_Point h = asz(a.hlHdr, 0); a.rtex(a.hlHdr, 0, 208, 50, h.x, h.y); }
+            const SDL_Point bar = asz(a.mnBars, 0);   // the menu items' size (init: the bar frame's size shorts)
+            for (int i = 0; i < N; i++) { const SDL_Point b = asz(a.mnBars, i == sel ? 1 : 0); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], b.x, b.y);
+                if (const std::string* s = a.hdString(key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + bar.x / 2), (float)py[i] + ((float)bar.y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+                if (i == sel) { const SDL_Point m = asz(a.mnMasc, mascot); a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.x), (float)(py[i] + (bar.y - m.y) / 2), m.x, m.y); } } }
         else {
-            panel(a); a.rtexRaw(a.hlTab, 0, 208, 50, 263, 38);
+            panel(a); { const SDL_Point t = asz(a.hlTab, 0); a.rtex(a.hlTab, 0, 208, 50, t.x, t.y); }
             if (const std::string* s = a.hdString(key[topic])) a.printString(*s, 228, 55, 16, 16, 112, 255, 0.4f, 1, false, 1);
-            if (const std::string* s = a.hdString(firstKey[topic] + page)) a.printString(*s, 216, 95, 16, 16, 112, 255, 0.4f, 1, false, 1);
-            if (topic == 0 && page == 1) a.rtexRaw(a.hlDia, 0, 332, 146, 360, 163); else if (topic == 0 && page == 2) a.rtexRaw(a.hlDia, 1, 242, 121, 540, 188); else if (topic == 1 && page == 1) a.rtexRaw(a.hlDia, 2, 242, 177, 540, 132);
-            a.rtex(a.ssTab, 0, 360, 727, 303, 41);
-            if (const std::string* f = a.hdString(0x17f)) { char tx[128]; snprintf(tx, sizeof tx, f->c_str(), page + 1, pagesN[topic]); a.printString(tx, 512, 735, 16, 16, 112, 255, 0.4f, 0, false, 1); } }
+            if (const std::string* s = a.hdString(firstKey[topic] + page)) a.printString(*s, (float)(208 + asz(a.hlFrm, 0).x), (float)(87 + asz(a.hlFrm, 1).x), 16, 16, 112, 255, 0.4f, 1, false, 1);   // the panel's corner + the edge frame's width, + the tile frame's width
+            { const int f = topic == 0 && page == 1 ? 0 : topic == 0 && page == 2 ? 1 : topic == 1 && page == 1 ? 2 : -1;   // diagram: centred, its bottom on the panel's bottom tile row
+              if (f >= 0 && f < (int)a.hlDia.sz.size() && a.hlFrm.sz.size() >= 4) { const SDL_Point d = asz(a.hlDia, f); const int bottom = 87 + asz(a.hlFrm, 0).y - asz(a.hlFrm, 3).y; a.rtex(a.hlDia, f, (float)((GW - d.x) / 2), (float)(bottom - d.y), d.x, d.y); } }
+            { const SDL_Point t = asz(a.ssTab, 0); a.rtex(a.ssTab, 0, (float)((GW - t.x) / 2), (float)(GH - t.y), t.x, t.y); }
+            if (const std::string* f = a.hdString(0x17f)) { char tx[128]; snprintf(tx, sizeof tx, f->c_str(), page + 1, pagesN[topic]); a.printString(tx, 512, (float)(GH - asz(a.ssTab, 0).y + 8), 16, 16, 112, 255, 0.4f, 0, false, 1); } }   // the bar's top + 4, + 4 more on the iPad
         a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (!(phase == 0x15 && a34 == 1)) a.fillRect(0, 0, GW, GH, 0, 0, 0, (int)(a20 / 500000.0 * 255.0));
     }
@@ -3021,15 +3029,14 @@ struct PlayersFrame {
                 x += sheet->off[frame].x;
                 y += sheet->off[frame].y;
             }
-            const int w = tile ? 128 : sheet->sz[frame].x - 2;
-            const int h = tile ? 128 : sheet->sz[frame].y - 2;
+            const int w = tile ? 128 : sheet->sz[frame].x;   // the anchored size shorts (imgSheet)
+            const int h = tile ? 128 : sheet->sz[frame].y;
             if (app.uiLog) {
                 char line[128];
                 snprintf(line, sizeof line, "RT %d %d %.4f %.4f %d %d", id, frame, x, y, w, h);
                 app.uiLog->push_back(line);
             } else {
-                const SDL_Rect& frameRect = sheet->fr[frame];
-                const SDL_Rect src{frameRect.x + 1, frameRect.y + 1, w, h};
+                const SDL_Rect src = tile ? SDL_Rect{sheet->fr[frame].x, sheet->fr[frame].y, std::min(128, sheet->fr[frame].w), std::min(128, sheet->fr[frame].h)} : sheet->fr[frame];   // the inset rect (SetTextureAnchor)
                 const SDL_FRect dst{x, y, static_cast<float>(w), static_cast<float>(h)};
                 SDL_RenderCopyF(app.ren, sheet->tex, &src, &dst);
             }
@@ -3086,12 +3093,12 @@ struct PlayersPane {
         const auto texture = [&](int image, int frame, int x, int y) {
             Sheet* sheet = a.imgSheet(image);
             if (!sheet || frame >= static_cast<int>(sheet->sz.size())) return;
-            const int w = sheet->sz[frame].x - 2, h = sheet->sz[frame].y - 2;
+            const int w = sheet->sz[frame].x, h = sheet->sz[frame].y;   // anchored sizes (entry +0x14/+0x16)
             if (trace) {
                 char line[128];
                 snprintf(line, sizeof line, "RT %d %d %d %d %d %d", image, frame, x, y, w, h);
                 trace->push_back(line);
-            } else a.rtex(*sheet, frame, x, y, w, h);
+            } else a.imgQuad(*sheet, frame, x, y, w, h);
         };
         const auto label = [&](int key, int x, int y, int width, int height,
                                float scale, int color, bool shrink) {
@@ -3113,7 +3120,10 @@ struct PlayersPane {
             } else a.printString(*text, static_cast<float>(center), top, color, color, color, 255, scale, 0, false);
         };
 
-        for (int p = 0; p < 4; ++p) texture(35, p, 213 + 151 * p, 178);
+        if (Sheet* panes = a.imgSheet(35)) {   // x starts at 213 and steps by each pane's anchored width + 5
+            int x = 213;
+            for (int p = 0; p < 4 && p < static_cast<int>(panes->sz.size()); ++p) { texture(35, p, x, 178); x += panes->sz[p].x + 5; }
+        }
         for (int p = 0; p < 4; ++p) {
             texture(36, human[p] ? 3 : 2, 234 + 151 * p, 219);
             texture(36, human[p] ? 2 : 3, 234 + 151 * p, 278);
@@ -3154,15 +3164,16 @@ struct PlayersPane {
         auto txt = [&](const std::string& s, float x, float y, float sc) {
             if (log) { char t[200]; snprintf(t, sizeof t, "PS %s %.1f %.1f %.3f 0", s.c_str(), x, y, sc); log->push_back(t); return; }
             a.printString(s, x, y, 255, 255, 255, 255, sc, 0, false, 0); };
-        for (int p = 0; p < 4; p++) rt(a.plPanels, 148 * p, 0, 148, 311, 15.0f + 153.0f * p, 50.0f, 148, 311);   // panels: sheet 35 frame strip, u = p / 4
-        for (int p = 0; p < 4; p++) { float sx = 31.0f + 153.0f * p;   // slot labels (sheet 36): 'Human' row at y 81 (lit when human), 'Computer' row at y 125
-            rt(a.plLabels, 107, human[p] ? 33 : 0, 105, 33, sx, 81.0f, 105, 33); rt(a.plLabels, 107, human[p] ? 0 : 33, 105, 33, sx, 125.0f, 105, 33); }
-        rt(a.plBottom, 0, 128, 308, 62, 84.0f, 287.0f, 308, 62); rt(a.plBottom, 0, 128, 308, 62, 262.0f, 287.0f, 308, 62);   // bottom sheets: image 12 frame 2 (u 0, v .5, 308 x 62)
-        for (int p = 0; p < 4; p++) { float sx = 31.0f + 153.0f * p; txt("Human", sx + 52.0f, 88.7f, 0.5f); txt("Computer", sx + 52.0f, 132.7f, 0.5f); }
-        for (int p = 0; p < 4; p++) {   // level tags: 106 x 31 at y 151 (lit state not traced: drawn at the default frame)
-            float sx = 37.0f + 153.0f * p; rt(a.plLabels, 107, 66, 106, 31, sx, 151.0f, 106, 31);
-            if (const std::string* s = a.hdString(0x1e1 + (p == 0 ? 0 : level[p]))) txt(*s, sx + 53.0f, 158.5f, 0.5f); }   // player 0 uses the constant key 0x1e1; players 1..3 read their field (+0xd4c, +0xd50, +0xd54)   // level tag text = key 0x1e1 + the player's CPU type (0 Weak, 1 Hates Cats, 2 Loves Mice, 3 Tough, 4 Random, 5 None)
-        rt(a.ssArrows, 0, 0, 59, 59, 0.0f, 709.0f, 59, 59); rt(a.ssArrows, 60, 0, 59, 59, 965.0f, 709.0f, 59, 59);   // back button (image 17 frame 0) and the corner button (frame 1), both 59 x 59
+        // sizes are the anchored frame sizes (BHLib_SetTextureAnchor: raw - 2) and the sources their pixel rects inset one texel; panes step by width + 5
+        for (int p = 0; p < 4; p++) rt(a.plPanels, 148 * p + 1, 1, 146, 309, 15.0f + 151.0f * p, 50.0f, 146, 309);   // panels: sheet 35 frame strip
+        for (int p = 0; p < 4; p++) { float sx = 31.0f + 151.0f * p;   // slot labels (sheet 36): 'Human' row at y 81 (lit when human), 'Computer' row at y 125
+            rt(a.plLabels, 108, human[p] ? 34 : 1, 103, 31, sx, 81.0f, 103, 31); rt(a.plLabels, 108, human[p] ? 1 : 34, 103, 31, sx, 125.0f, 103, 31); }
+        rt(a.plBottom, 1, 129, 306, 60, 84.0f, 287.0f, 306, 60); rt(a.plBottom, 1, 129, 306, 60, 262.0f, 287.0f, 306, 60);   // bottom sheets: image 12 frame 2
+        for (int p = 0; p < 4; p++) { float sx = 31.0f + 151.0f * p; txt("Human", sx + 51.0f, 87.7f, 0.5f); txt("Computer", sx + 51.0f, 131.7f, 0.5f); }
+        for (int p = 0; p < 4; p++) {   // level tags: 104 x 29 at y 151 (lit state not traced: drawn at the default frame)
+            float sx = 37.0f + 151.0f * p; rt(a.plLabels, 108, 67, 104, 29, sx, 151.0f, 104, 29);
+            if (const std::string* s = a.hdString(0x1e1 + (p == 0 ? 0 : level[p]))) txt(*s, sx + 52.0f, 157.5f, 0.5f); }   // player 0 uses the constant key 0x1e1; players 1..3 read their field (+0xd4c, +0xd50, +0xd54); text = key 0x1e1 + the CPU type (0 Weak, 1 Hates Cats, 2 Loves Mice, 3 Tough, 4 Random, 5 None)
+        rt(a.ssArrows, 1, 1, 57, 57, 0.0f, 711.0f, 57, 57); rt(a.ssArrows, 61, 1, 57, 57, 967.0f, 711.0f, 57, 57);   // back button (image 17 frame 0) and the corner button (frame 1), both 57 x 57
     }
 };
 
@@ -3255,12 +3266,12 @@ struct SettingsPaneItems {
     static void drawPadTexture(App& app, std::vector<std::string>* trace, int image, int frame, int x, int y) {
         Sheet* sheet = app.imgSheet(image);
         if (!sheet || frame >= static_cast<int>(sheet->sz.size())) return;
-        const int w = sheet->sz[frame].x - 2, h = sheet->sz[frame].y - 2;
+        const int w = sheet->sz[frame].x, h = sheet->sz[frame].y;   // anchored sizes (entry +0x14/+0x16)
         if (trace) {
             char line[96];
             snprintf(line, sizeof line, "RT %d %d %d %d %d %d", image, frame, x, y, w, h);
             trace->push_back(line);
-        } else app.rtex(*sheet, frame, x, y, w, h);
+        } else app.imgQuad(*sheet, frame, x, y, w, h);
     }
 
     // HD 1.0 renderSettingsPane: the three backgrounds and the 25 stage cells.
@@ -3565,7 +3576,7 @@ struct OptionsMode : Screen {
     // Two-column grid: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column; Enter/A changes the value.
     void portMove(App& a, int dCol, int dRow) { int col = sel / PCOL, row = sel % PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
     void portAct(App& a, int i, int dir = 1) { if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
-    int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234;
+    int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234, DW = 232;   // SW: the hit and drag width (+0xa3c = the slider frame's box, 234); DW: the drawn width (its anchored size, 232)
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
     int music() override { return phase == 0x11 ? -1 : 5; }
     int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
@@ -3617,12 +3628,12 @@ struct OptionsMode : Screen {
     // renderSoundMenuItems 0x22dcc (checked against the original with tools/oracle/hd_options_probe.py, tools/options_diff.py); log != nullptr records the calls instead of drawing
     void drawSounds(App& a, int music, int sfx, int dragState, std::vector<std::string>* log) {
         auto rt = [&](Sheet& sh, int fr, float x, float y, int w, int h, int srcw) { if (log) { char t[120]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %.1f", x, y, w, h, fr == 1 && &sh == &a.opSld ? 0.5f : 0.0f); log->push_back(t); return; }
-            SDL_Rect s = sh.fr[fr]; if (srcw >= 0) s.w = srcw; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(a.ren, sh.tex, &s, &d); };
+            SDL_Rect s = sh.fr[fr]; s.x += 1; s.y += 1; s.w = srcw >= 0 ? srcw : w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(a.ren, sh.tex, &s, &d); };   // source: the pixel rect inset one texel (BHLib_SetTextureAnchor)
         const int sx = sliderX(a); int vol[2] = {music, sfx};
-        for (int i = 0; i < 2; i++) rt(a.opSnd, 0, 283, (float)(SY0 + SPITCH * i), 460, 38, -1);
+        for (int i = 0; i < 2; i++) rt(a.opSnd, 0, 283, (float)(SY0 + SPITCH * i), 458, 36, -1);   // anchored size (460 x 38 - 2)
         for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) { float y = (float)(SY0 + SPITCH * i) + ((float)40 - (float)a.hdFont.box[91].y) * 0.5f;
             if (log) { char t[200]; snprintf(t, sizeof t, "PS %s %.1f %.1f %.1f %d", s->c_str(), (float)sx, y, 1.0f, 2); log->push_back(t); } else a.printString(*s, (float)sx, y, 255, 255, 255, 255, 1.0f, 2, false); }
-        for (int i = 0; i < 2; i++) { float y = (float)(SY0 + SPITCH * i + 7); int fw = (int)((float)vol[i] / 255.0f * (float)SW); rt(a.opSld, 0, (float)sx, y, SW, 23, -1); rt(a.opSld, 1, (float)sx, y, fw, 23, fw);
+        for (int i = 0; i < 2; i++) { float y = (float)(SY0 + SPITCH * i + 7); int fw = (int)((float)vol[i] / 255.0f * (float)DW); rt(a.opSld, 0, (float)sx, y, DW, 21, -1); rt(a.opSld, 1, (float)sx, y, fw, 21, fw);
             if (dragState == i) { char tx[16]; snprintf(tx, sizeof tx, "%d%%", (int)((float)vol[i] / 255.0f * 100.0f)); int tw = a.hdTextWidth(tx, 0, 0.5f); float kx = (float)(sx + fw); float rx = kx - (float)tw * 0.5f;
                 if (log) { char t[200]; snprintf(t, sizeof t, "FR %.1f %.1f %.1f %d", rx, y - 16, (float)tw + 2, 16); log->push_back(t); snprintf(t, sizeof t, "PS %s %.1f %.1f %.1f %d", tx, kx + 1, y - 16, 0.5f, 0); log->push_back(t); }
                 else { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 192); SDL_Rect r{(int)rx, (int)(y - 16), tw + 2, 16}; SDL_RenderFillRect(a.ren, &r); a.printString(tx, kx + 1, y - 16, 255, 255, 255, 255, 0.5f, 0, false); } } }
@@ -5750,7 +5761,7 @@ struct HdChallengeSelectMode : Screen {
     struct Item { int x, y, w, h; };
     static Item item(App& a, int i) {   // init: stage items 46 x 30 from (228, 259), 54 / 34 apart; item 0x19 the back arrow at the bottom left (slot 0x410 frame 0 size)
         if (i < kStages) return {228 + 54 * (i % 5), 259 + 34 * (i / 5), 46, 30};
-        const Sheet* b = a.imgSheet(17); const int w = b ? b->sz[0].x - 2 : 0, h = b ? b->sz[0].y - 2 : 0; return {0, GH - h, w, h};
+        const Sheet* b = a.imgSheet(17); const int w = b ? b->sz[0].x : 0, h = b ? b->sz[0].y : 0; return {0, GH - h, w, h};
     }
     void rt(App& a, int id, int frame, float x, float y, int w, int h, int al = 255) {
         if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", x, y, w, h, al); a.uiLog->push_back(t); return; }
@@ -5758,7 +5769,7 @@ struct HdChallengeSelectMode : Screen {
         SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh->tex, (Uint8)al); SDL_RenderCopy(a.ren, sh->tex, &sh->fr[frame], &d); SDL_SetTextureAlphaMod(sh->tex, 255);
     }
     void box(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->box.size()) rt(a, id, frame, x, y, sh->box[frame].x - 2, sh->box[frame].y - 2); }
-    void size(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->sz.size()) rt(a, id, frame, x, y, sh->sz[frame].x - 2, sh->sz[frame].y - 2); }   // the size shorts, already reduced by 2 at load (SetTextureAnchor)
+    void size(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->sz.size()) rt(a, id, frame, x, y, sh->sz[frame].x, sh->sz[frame].y); }   // the size shorts as loaded (SetTextureAnchor -2)
     void text(App& a, const std::string& s, float x, float y, int r, int g, int b, int al, int align) {
         const bool ja = a.lang == 5; const float sc = ja ? 1.0f : 0.45f;   // render: scale 1.0 in Japanese, else 0.45 (0x3949c); the screen's font is AppData +0x64c in Japanese, +0x384 otherwise
         if (a.uiLog) { char t[300]; snprintf(t, sizeof t, "PS %s %.1f %.1f %d %d %d %d %.3f %d", s.c_str(), x, y, r, g, b, al, sc, align); a.uiLog->push_back(t); return; }
