@@ -41,6 +41,7 @@ struct Entity {
     float height = 0.0f, previousHeight = 0.0f, verticalVelocity = 0.0f; // Dreamcast Battle mouse task position +0x18 and velocity +0x30
     bool rocketIn = false; float rocketCounter = 1.0f;   // cat exit animation scale; Battle respawns when it reaches zero
     int catHoleFallTick = -1;
+    uint8_t gbaAte = 0; int gbaEaten = 0;   // GBA cat record: byte +3 bits 0x80 (ate this frame) and 0x40 (one was a roulette mouse), count +0x19 (0x080031a0)
     bool puzzleRocketEntryPending = false;  // source update installs 0x8c0195d4, which deletes the mouse on the next task pass
     bool catRespawned = false;  // the generator snap happened on this tick
     float catWalkScale = -1.0f;  // negative until the original scaled walking task is selected
@@ -60,7 +61,7 @@ struct Entity {
 };
 
 // Events produced by Sim (consumed by BattleGame or Puzzle audio routing).
-struct Event { enum Kind { MouseRocket, PuzzleRocket, PuzzleRocketCue, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; };   // slot: pool slot of the task that raised it
+struct Event { enum Kind { MouseRocket, PuzzleRocket, PuzzleRocketCue, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; int eaten = 0; };   // slot: pool slot of the task that raised it
 
 struct Result { int mice = 0, saved = 0, killed = 0, cats = 0; bool stuck = false; int ticks = 0; int byCat = 0, byHole = 0, catRocket = 0, broken = 0; };
 
@@ -357,7 +358,7 @@ private:
         if (std::sqrt(ddx * ddx + ddz * ddz) < thr) {            // at a cell centre
             uint32_t f = coll[e.gy][e.gx];
             if (battle && (f & kRocket)) {
-                events.push_back({e.mouse ? Event::MouseRocket : Event::CatRocket, rocketOwner[e.gy][e.gx], e.type, e.slot});
+                events.push_back({e.mouse ? Event::MouseRocket : Event::CatRocket, rocketOwner[e.gy][e.gx], e.type, e.slot, e.mouse ? 0 : e.gbaEaten});
                 if (e.mouse || !rnd) e.done = true;
                 else {
                     e.rocketIn = true;
@@ -407,20 +408,20 @@ private:
             e.catRespawned = true;
             e.catWalkScale = 0.0f;
         }
-        e.rocketIn = false;
+        e.rocketIn = false; e.gbaEaten = 0;   // 0x080046b6: a cat leaving the field forgets what it ate
     }
 public:
     void resolveNewMice(size_t firstNew) {              // a mouse registers for collision when it is put; a cat only on its first tick (measured)
         for (size_t i = firstNew; i < ents.size(); i++) { Entity& m = ents[i]; if (!m.mouse) continue;
             for (size_t j = 0; j < firstNew; j++) { Entity& c = ents[j]; if (c.mouse || !c.alive || c.done || c.rocketIn) continue;
                 if (m.jime || m.type == 4) continue;
-                float ax = c.x - m.x, az = c.z - m.z; if (std::sqrt(ax * ax + az * az) < 5.0f) m.hit = true; } }
+                float ax = c.x - m.x, az = c.z - m.z; if (std::sqrt(ax * ax + az * az) < 5.0f) { m.hit = true; c.gbaAte |= m.type == 2 ? 0xC0 : 0x80; } } }
     }
     void resolveCats() {                               // SmpColAnalyze: cat and mouse closer than 5.0 (registered end-of-tick positions)
         for (auto& c : ents) if (!c.mouse && c.alive && !c.done && !c.rocketIn && !c.fresh && !(catRespawnNoContact && c.catRespawned))   // a cat respawned this tick runs the rocket-in state function, which does not register contact
             for (auto& m : ents) if (m.mouse && m.alive && !m.done && !m.fresh && !m.jime && m.type != 4) {
                 float ax = c.x - m.x, az = c.z - m.z;
-                if (std::sqrt(ax * ax + az * az) < 5.0f) m.hit = true;
+                if (std::sqrt(ax * ax + az * az) < 5.0f) { m.hit = true; c.gbaAte |= m.type == 2 ? 0xC0 : 0x80; }   // GBA collision (IWRAM 0x03003868): every cat in range is flagged, 0x40 for a roulette mouse (type 2)
             }
     }
 };

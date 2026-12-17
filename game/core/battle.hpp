@@ -96,6 +96,8 @@ public:
     }
     // GBA roulette (option): 13 outcomes, the ROM's weights and its five extra events (roulette_gba.hpp).
     bool gbaRoulette = false;
+    bool gbaCatHit = false;                      // GBA cat-in-rocket loss (Scoreboard::gbaCatHit) instead of the Dreamcast third
+    bool gbaCatGrowth = false;                   // GBA 4P/Team Battle: cats count the mice they eat (0x08003190); 50 makes a big cat, over 99 it leaves the field
     uint8_t gbaMode = 0;                         // 0x03002990 for the GBA CPU: 0 battle and the GBA Challenge final, 6 GBA Challenge "Cat soccer" (the personality step clears flag bit 6 in mode 6)
     int gbaRank(int p) const {                   // 0x03002c12: -1 while every score is 0; Team Battle ranks the two teams
         if (teamMode) return score.team[0] + score.team[1] == 0 ? -1 : score.team[p & 1] < score.team[(p & 1) ^ 1] ? 1 : 0;
@@ -185,6 +187,7 @@ public:
         prepareSpeedChange();
         sim.events.clear(); if (!m2) sim.tick(); else for (auto& e : sim.ents) e.reg = false;
         for (const Event& e : sim.events) handle(e);
+        gbaCatsEat();
         if (pairLag && eatenTick_ >= 2) { pendMice_ -= eatenNormal_; extraMice_ += eatenNormal_; }   // hypothesis: a same-frame pair of eaten mice leaves the counter one tick later
         eatenTick_ = eatenNormal_ = 0;
         if (decFromFree) for (int t : sim.freedMice) decMice(t, 4);
@@ -266,6 +269,14 @@ private:
         for (size_t i = 0; i < holeQueue_.size();) { if (holeQueue_[i].first <= frame) { const int t = holeQueue_[i].second; if (t == 0) gen->mice--; if (t == 1) gen->cnt1--; if (t == 2) gen->cnt2--; holeQueue_.erase(holeQueue_.begin() + i); } else i++; }
         if (decLag == 3) { gen->mice -= pend3Mice_; gen->cnt1 -= pend3Cnt1_; gen->cnt2 -= pend3Cnt2_; pend3Mice_ = pend2Mice_; pend3Cnt1_ = pend2Cnt1_; pend3Cnt2_ = pend2Cnt2_; pend2Mice_ = pendMice_; pend2Cnt1_ = pendCnt1_; pend2Cnt2_ = pendCnt2_; pendMice_ = pendCnt1_ = pendCnt2_ = 0; return; }
         if (decLag == 1) { gen->mice -= pendMice_; gen->cnt1 -= pendCnt1_; gen->cnt2 -= pendCnt2_; pendMice_ = pendCnt1_ = pendCnt2_ = 0; return; } gen->mice -= pend2Mice_; gen->cnt1 -= pend2Cnt1_; gen->cnt2 -= pend2Cnt2_; pend2Mice_ = pendMice_; pend2Cnt1_ = pendCnt1_; pend2Cnt2_ = pendCnt2_; pendMice_ = pendCnt1_ = pendCnt2_ = 0; }
+    void gbaCatsEat() {                          // 0x0800317e: once per frame per cat that ate; +1, or +50 for a roulette mouse
+        for (Entity& c : sim.ents) { if (c.mouse) continue; const uint8_t ate = c.gbaAte; c.gbaAte = 0;
+            if (!(ate & 0x80) || !gbaCatGrowth || c.rocketIn || c.done) continue;
+            const int before = c.gbaEaten; c.gbaEaten = (ate & 0x40) ? before + 50 : before + 1;
+            if (c.gbaEaten >= 50 && before < 50) continue;                   // grows (SE 0x2a; the GBA draws it from the big-cat tables)
+            if (c.gbaEaten > 99) { c.rocketIn = true; c.rocketCounter = c.catWalkScale < 0.0f ? 1.0f : c.catWalkScale; }   // 0x08004698: leaves like a cat entering a rocket, no score change, and respawns
+        }
+    }
     void handle(const Event& e) {
         if (debug) printf("f%d event kind %d player %d type %d\n", frame, (int)e.kind, e.player, e.type);
         switch (e.kind) {
@@ -283,7 +294,7 @@ private:
         case Event::MouseEaten: case Event::MouseHole:
             if (e.kind == Event::MouseHole && holeLag > 0) holeQueue_.push_back({frame + holeLag, e.type}); else if (!decFromFree) decMice(e.type, e.kind == Event::MouseEaten ? 2 : 3); if (e.kind == Event::MouseEaten) { eatenTick_++; if (e.type == 0) eatenNormal_++; } break;
         case Event::CatRocket:
-            if (e.player >= 0) { score.catHasCome(e.player); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
+            if (e.player >= 0) { if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50); else score.catHasCome(e.player); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
             // (hole: no score change; the cat respawns at a generator too, so it stays 'out')
             break;                                   // GE_CatIsLost
         }

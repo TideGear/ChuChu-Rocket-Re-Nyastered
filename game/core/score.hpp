@@ -18,6 +18,11 @@ public:
         team[p & 1] += (team[p & 1] + 2) / -3; if (team[p & 1] < 0) team[p & 1] = 0;
         if (--catCounter[p & 1] < 0) catCounter[p & 1] = 0;
     }
+    void gbaCatHit(int p, bool big) {        // GBA 0x08003408: a third (a half from a cat that ate 50 mice), rounded down but at least 1; nothing from 0. Team Battle uses the team's slot (owner & 1, 0x08003570)
+        auto take = [big](int& s) { if (s <= 0) return; const int loss = big ? s / 2 : s / 3; s -= loss ? loss : 1; };
+        take(player[p]); take(team[p & 1]);
+        if (--catCounter[p & 1] < 0) catCounter[p & 1] = 0;
+    }
     int catDemerit(int p, bool teamMode) const { return ((teamMode ? team[p & 1] : player[p]) + 2) / 3; }   // SC_GetCatDemerit
 };
 } // namespace ccr

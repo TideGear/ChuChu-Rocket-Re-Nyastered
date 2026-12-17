@@ -242,8 +242,8 @@ The goal text covers them only through its general version-comparison duties; th
 |---|---|
 | Eight roulette events on Dreamcast, same on mobile | **verified** (selector, weights and handlers; Dreamcast selector exact; mobile 26/26 whole-battle) |
 | GBA adds five roulette events (13 total): Mouse Mania (Special), KapuKapu Kittens, Stealing Mania, Blindfold the Winner, Night Time | **confirmed** (2026-12-16): the ROM's roll table `0x080945b3` has 13 outcomes: 12 handlers plus a special Mouse Mania (value `0x80`). The GBA-only ones are that variant, Kitten Mania, Stealing Mania, Blindfold the Winner and Night Time; rules in `docs/rules_events.md`. Ported behind the GBA roulette option, off by default (`gba_roulette_test`) |
-| GBA KapuKapu grow after 50 mice eaten | **open** |
-| GBA multiplayer handicap system | **open** |
+| GBA KapuKapu grow after 50 mice eaten | **confirmed** (2026-12-17, ROM `0x0800317e`/`0x08004698`): 50 makes a big cat (half loss), over 99 it leaves; engine flag `gbaCatGrowth`, `gba_battle_test`; not offered yet |
+| GBA multiplayer handicap system | **confirmed** (2026-12-17, ROM `0x08003466`): levels 1-5 per human, link setup only; not ported |
 | Mobile builds do or do not carry the GBA events | **open** (mobile selector has eight outcomes and identical weight tables, so no extra events found there) |
 | Dreamcast Puzzle Edit with VMU save and online sharing | **partial** (storage decoded from Android and the Dreamcast writer matches the original packs; editor UI and in-app export are open) |
 | GBA Puzzle Edit with link-cable trading; Character Edit (four custom sprite groups) | **open** (goal.md covers it only through its "also cover what the claims imply" line) |

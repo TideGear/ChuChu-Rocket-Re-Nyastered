@@ -31,6 +31,7 @@ public:
         game = BattleGame(); game.roundFrames = type == 5 ? limit_ : 1 << 30; game.baseScale = gba ? 224.0f * 15.0f / 4096.0f : 1.0f; game.rouletteEnabled = type == 5; game.rouletteManager = type == 5; if (type == 5) { game.fixedGameTime = 0; game.freezeOnRoll = true; game.cpuRunsOnFreeze = true; game.ffaShuffle = true; game.catManiaLimit = 600; game.heatArrowLag = true; }   // ChallengeLoop never advances TI_GetGameTime (only EditplayLoop and the battle loops call TI_CountUpGameTimer)
         if (type == 4) { game.cpuLevel[1] = game.cpuLevel[3] = 0; }
         if (type == 5) { game.cpuLevel[1] = game.cpuLevel[3] = 3; }
+        game.gbaCatHit = gba && type != 4;   // GBA modes 5 (100 mice) and the final take 0x08003408's loss; Cat soccer (mode 6) only counts down
         if (gba && type >= 4) { game.cpuLevel[3] = -1; game.gbaCpu = true; game.gbaType[1] = type == 5 ? 4 : 2; game.gbaMode = type == 5 ? 0 : 6; game.gbaRoulette = type == 5; }
         game.start(st, seed);
         if (type == 3) { game.gen->flags = 6; game.gen->params().pSpawn = 0.075f; }

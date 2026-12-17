@@ -231,3 +231,7 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Check run, GBA board settings (0e10f6b, Haiku): PASS. Build exit 0; 33/33 tests; battle board 4 captures differ between `CCR_BATTLE_BOARDS=gba` and `dreamcast`; the mobile Settings page shows "Puzzle 100" and "Battle Boards" at the top of the right column.
 
 2026-12-17 Check run, GBA Challenge set (59a8515, Haiku): build and test targets PASS; `CHALLENGE 24` with `CCR_CHALLENGE_BOARDS=gba` shows 0:23 and Player/Computer (PASS). Tests 32/33: "Challenge mouse turn updates match the Dreamcast task step" failed once. Cause: battle-engine Challenge stages seed from `SDL_GetTicks()` (main.cpp `bgame.start`), and with some seeds a speed-up event in stage 24 makes the mouse speed 3, so a pass turns 8192 (the Dreamcast formula, matched exactly) against the check's fixed 4096. A tick sweep 0-799 failed 11 values before the fix and none after. The check now bounds each pass by the step for the current speed.
+
+2026-12-17 Check run, turn-step fix (3fbdd12/8924c6f, Haiku): PASS. Build and test targets exit 0; 33/33, no STALE; `--only input_regression` 20/20.
+
+2026-12-17 GBA cat rules (engine flags, not offered): `gba_battle_test` passes the GBA loss table, the eat-counter steps and 25 whole battles with the rule (163 cats grew, 74 left the field, none past 99); without the flags the whole-battle totals equal HEAD's (205.9 / 364.8); 33/33.
