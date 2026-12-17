@@ -12,12 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Release prep (2026-12-17). Pass/fail only; no code changes; one dated line per part in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check`; `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`; `CUE` = `local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue`.
-   a. `git pull`; `ninja -C build/game-zig` (all targets) exit 0.
-   b. Cache: rename `local/cache` to `local/cache_prev_20261216`, then `<py> tools/extract_all.py --game-files R/full_files --cache local/cache`; exit 0 and `[bios]` in the log. Then `<py> tools/run_tests.py --assets local/cache/assets` (record counts).
-   c. Diffs: every `tools/*_diff.py` with `py -3` (pass `<exe>` to `challenge_select_diff.py`; skip `battle_preview_diff.py`); log each to `R/diffs/<name>.txt`; record each failing tool's name and last line.
-   d. Package: `powershell -File tools/package-release.ps1 -Version 2026.12.17 -SkipBuild -OutputDirectory R/dist`; unzip to `R/pkg`; pass if `ccr.exe` and `recomplauncher.json` are at its root and `tools/` exists.
-   e. New user: `CCR_HEADLESS=1 R/pkg/ccr.exe --prepare "<CUE>"` (note where it wrote); record exit code, the reported modes and any error text.
+1. Recomp fps per mode (2026-12-17). Measure only; no code changes; one dated line in `docs/recomp.md` listing each result; commit as TideGear; push. For each mode in `stage puzzle team edit options`, run `.\tools\quiet.ps1 -Run '<py> tools/recomp/fps_modes.py <mode>' -Label fps_<mode>` and then the same with `--nodraw` added after the mode. Record the printed line of each run (mode, windows, fps min/max) and whether quiet.ps1 said CLEAN or TAINTED. Pass: drawn min >= 60 and nodraw min >= 200. A TAINTED run is rerun once; if it is TAINTED again, record it as blocked.
    Stop after step 1 and report.
 2. Low: drawn fps dip at frames 4600-5000.
 
@@ -33,6 +28,8 @@
 - Long runs: run in background, redirect to a file under `local/`, use `python -u`; stop what you start.
 
 ## Pitfalls
+
+- `ccr --prepare` writes the user's real data folder: never run it in checks; use `setup.cmd -GameFiles <x> -Cache <empty folder>`.
 
 - Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
 - Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names). Flycast has no VMU prompt, so it needs one confirm fewer. Recomp: press START by frame 730, or the attract demo starts and adds its sounds.
