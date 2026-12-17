@@ -12,11 +12,11 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Release checks (pass/fail only; no code changes; record one dated line per check in `docs/verification.md`, commit as TideGear, push). `R` = `local/release_check` (never committed). First `ninja -C build/game-zig ccr`.
+1. Release checks c and d again (a, b, e passed 2026-12-16; c and d used the cache root by mistake). Pass/fail only; no code changes; record one dated line per check in `docs/verification.md`, commit as TideGear, push). `R` = `local/release_check` (never committed). First `ninja -C build/game-zig ccr`.
    a. Dreamcast-only setup: copy the disc zip from `Original Game Files/Dreamcast/` (zip only, not DLC) into `R/dc_files`, then `<py> tools/extract_all.py --game-files R/dc_files --cache R/dc_cache`. Pass: exit 0.
    b. Mobile-only setup: `<py> tools/extract_all.py --game-files "Original Game Files/Android" --cache R/mob_cache`. Pass: exit 0.
-   c. Leaks: `<py> tools/look_leak.py build/game/ccr.exe R/dc_cache local/cache/assets R/leak_dc --look dreamcast`, and the same with `R/mob_cache`, `R/leak_mob`, `--look mobile`. Pass: 0 differing screens; else list the screen names.
-   d. Tests on each new cache: `<py> tools/run_tests.py --assets R/dc_cache`, then `R/mob_cache`. Record pass/fail counts and failing test names.
+   c. Leaks: `<py> tools/look_leak.py build/game/ccr.exe R/dc_cache/assets local/cache/assets R/leak_dc --look dreamcast`, and the same with `R/mob_cache/assets`, `R/leak_mob`, `--look mobile`. Pass: 0 differing screens; else list the screen names.
+   d. Tests on each new cache: `<py> tools/run_tests.py --assets R/dc_cache/assets`, then `R/mob_cache/assets` (the setup writes the game files under `<cache>/assets`). Record pass/fail counts and failing test names.
    e. Package: `powershell -NoProfile -File tools/package-release.ps1 -Version 9.9.9 -SkipBuild -OutputDirectory R/dist`. List the zip. Pass: `ccr.exe` and `recomplauncher.json` at the top, and nothing from `local/`, `Original Game Files/` or any cache.
    Stop after step 1 and report.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
