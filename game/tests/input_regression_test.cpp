@@ -461,14 +461,14 @@ int main(int argc, char** argv) {
               app.loadSheet(app.root + "/ret_all/hd_ss_arrows", app.ssArrows) &&
               app.ssPanel.w == 2048 && app.ssPanel.fr.size() == 3 &&
               app.ssPanel.fr[2].w == 42 && app.ssPanel.fr[2].h == 110 &&
-              app.ssPanel.box[2].x - 2 == 40 && app.ssPanel.box[2].y - 2 == 123 &&
+              app.ssPanel.sz[2].x - 2 == 40 && app.ssPanel.sz[2].y - 2 == 108 &&
               app.ssArrows.w == 2048 && app.ssArrows.fr.size() == 2,
               "HD Stage Select atlases pad frame edges while retaining logical sprite dimensions");
         std::vector<std::string> draws; app.uiLog = &draws;
-        app.rtexScaled(app.ssPanel, 2, 508, 351, app.ssPanel.box[2].x - 2, app.ssPanel.box[2].y - 2);
+        app.rtexScaled(app.ssPanel, 2, 508, 351, app.ssPanel.sz[2].x - 2, app.ssPanel.sz[2].y - 2);
         app.uiLog = nullptr;
-        check(draws.size() == 1 && draws[0] == "RT 508.0 351.0 40 123",
-              "HD Stage Select right panel uses box-minus-two destination sizing from the source callback");
+        check(draws.size() == 1 && draws[0] == "RT 508.0 351.0 40 108",
+              "HD Stage Select connector panel uses its anchored size shorts (render 0x10b54 +0x5c, SetTextureAnchor -2)");
         app.freeSheet(app.ssPanel); app.freeSheet(app.ssArrows);
         app.ssPanel = std::move(oldPanel); app.ssArrows = std::move(oldArrows);
     }

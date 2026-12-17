@@ -68,12 +68,13 @@ class IOSOracle:
                 token = match.group()
                 if token == '%%': return '%'
                 value = next(args)
-                if token == '%d': return str(s32(value))
+                if token[-1] == 'd': return token % s32(value)
+                if token == '%c': return chr(value & 0xff)
                 result = bytearray()
                 while (byte := self.read(value + len(result), 1)) != b'\0':
                     result.extend(byte)
                 return result.decode('latin-1')
-            txt = re.sub(r'%[ds%]', substitute, fmt.decode('latin-1'))
+            txt = re.sub(r'%(?:0?\d*d|[cs%])', substitute, fmt.decode('latin-1'))
             self.write(r[0], txt.encode('latin-1') + bytes(1)); ret = len(txt)
         elif name == '_malloc': ret = self.alloc(r[0])
         elif name == '_calloc': ret = self.alloc(r[0] * r[1])

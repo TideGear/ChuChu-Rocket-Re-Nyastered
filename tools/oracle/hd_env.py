@@ -62,6 +62,7 @@ def make(lang='en'):
         uc.reg_write(UC_ARM_REG_R0, 0); uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
     for a in HOOKS: o.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a + 2)
     e.raw = {}; e.put = put; e.alloc = o.alloc
+    if not os.environ.get("HD_RAW_FRAMES"): anchor_frames(e)   # the frame records as the game holds them after loading (HD_RAW_FRAMES=1: the raw records)
     return e
 
 def place_stage_select(e):
@@ -73,3 +74,17 @@ def place_stage_select(e):
     for sp in range(11): o.write(ad + 0x3a0 + 4 * sp, struct.pack('<I', o.call(0xb3f8, 0x400)))
     for slot, sp in {0x94: 1, 0x26: 1, 0x22: 1, 0x1d: 1, 0x20: 1, 0x21: 1, 0x11: 1, 0x1e: 1, 0x1f: 1, 0x1c: 0}.items():
         assert o.call(0xcff0, ad, slot, sp) == 1, hex(slot)
+
+def anchor_frames(e):
+    """BHLib_SetTextureAnchor (0xb194) runs on every image the game loads: each frame's size shorts (+0x10, +0x12) shrink by 2 (its UVs are rebuilt from the pixel rect
+    inset one texel, not compared here). make() loads the raw records; call this for draw sizes as the game has them."""
+    o = e.o; seen = set()
+    for k in range(175):
+        t = o.u32(e.appdata + 0x3cc + 4 * k)
+        if not t or t in seen: continue
+        seen.add(t)
+        try: f = o.u32(t + 0x28); n = o.u32(f) if f else 0
+        except Exception: continue
+        for i in range(n if n < 4096 else 0):
+            a = f + 4 + 0x24 * i; w, h = struct.unpack('<hh', bytes(o.read(a + 0x10, 4)))
+            if w: o.write(a + 0x10, struct.pack('<hh', w - 2, h - 2))

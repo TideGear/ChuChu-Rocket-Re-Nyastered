@@ -2892,7 +2892,7 @@ struct HelpMode : Screen {
     static constexpr int px[N] = {145, 225, 305, 385, 465, 545}, py[N] = {173, 263, 353, 433, 523, 613};
     static bool ok(App& a) { return a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
     int music() override { return phase == 0x14 ? -1 : 5; }
-    int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = a.ssArrows.box[0].x, bh = a.ssArrows.box[0].y; if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
+    int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
     void event(App& a, const SDL_Event& e) override {
         if (phase != 0x15 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int x = (int)lx, y = (int)ly;
@@ -2935,7 +2935,7 @@ struct HelpMode : Screen {
             if (topic == 0 && page == 1) a.rtexRaw(a.hlDia, 0, 332, 146, 360, 163); else if (topic == 0 && page == 2) a.rtexRaw(a.hlDia, 1, 242, 121, 540, 188); else if (topic == 1 && page == 1) a.rtexRaw(a.hlDia, 2, 242, 177, 540, 132);
             a.rtex(a.ssTab, 0, 360, 727, 303, 41);
             if (const std::string* f = a.hdString(0x17f)) { char tx[128]; snprintf(tx, sizeof tx, f->c_str(), page + 1, pagesN[topic]); a.printString(tx, 512, 735, 16, 16, 112, 255, 0.4f, 0, false, 1); } }
-        a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y);
+        a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (!(phase == 0x15 && a34 == 1)) a.fillRect(0, 0, GW, GH, 0, 0, 0, (int)(a20 / 500000.0 * 255.0));
     }
 };
@@ -3561,16 +3561,16 @@ struct OptionsMode : Screen {
     std::string portLabel(App& a, int i) {
         if (i == App::PortRemap && capture >= 0) { char b[96]; snprintf(b, sizeof b, "Press pad button for arrow %s", dirName(capture)); return b; }
         return a.portSettingLabel(i); }
-    int portHit(float lx, float ly, App& a) { for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = a.ssArrows.box[0].x, bh = a.ssArrows.box[0].y; if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
+    int portHit(float lx, float ly, App& a) { for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
     // Two-column grid: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column; Enter/A changes the value.
     void portMove(App& a, int dCol, int dRow) { int col = sel / PCOL, row = sel % PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
     void portAct(App& a, int i, int dir = 1) { if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
     int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234;
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
     int music() override { return phase == 0x11 ? -1 : 5; }
-    int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = a.ssArrows.box[0].x, bh = a.ssArrows.box[0].y; if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
+    int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
         for (int i = 0; i < N; i++) if (shown(i)) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; }
-        int bw = a.ssArrows.box[0].x, bh = a.ssArrows.box[0].y; if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(); return -1; }
+        int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(); return -1; }
     void setVol(App& a, int which, float lx) { int v = (int)((lx - (float)sliderX(a)) * (255.0f / (float)SW)); v = std::max(0, std::min(255, v)); if (which == 0) a.musicVol = v; else a.sfxVol = v; }
     void event(App& a, const SDL_Event& e) override {
         if (phase == 0x12 && sub == 3) {
@@ -3626,7 +3626,7 @@ struct OptionsMode : Screen {
             if (dragState == i) { char tx[16]; snprintf(tx, sizeof tx, "%d%%", (int)((float)vol[i] / 255.0f * 100.0f)); int tw = a.hdTextWidth(tx, 0, 0.5f); float kx = (float)(sx + fw); float rx = kx - (float)tw * 0.5f;
                 if (log) { char t[200]; snprintf(t, sizeof t, "FR %.1f %.1f %.1f %d", rx, y - 16, (float)tw + 2, 16); log->push_back(t); snprintf(t, sizeof t, "PS %s %.1f %.1f %.1f %d", tx, kx + 1, y - 16, 0.5f, 0); log->push_back(t); }
                 else { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 192); SDL_Rect r{(int)rx, (int)(y - 16), tw + 2, 16}; SDL_RenderFillRect(a.ren, &r); a.printString(tx, kx + 1, y - 16, 255, 255, 255, 255, 0.5f, 0, false); } } }
-        rt(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y, -1); }
+        rt(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2), -1); }
     void tick(App& a) override {
         if (phase == 0x11) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0x12; } }
         else if (phase == 0x12) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } }
@@ -3644,19 +3644,20 @@ struct OptionsMode : Screen {
                 const std::string label = portLabel(a, i);
                 const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
                 if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
-            a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y); return; }
+            a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2)); return; }
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
         for (int i = 0; i < N; i++) { if (!shown(i)) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
             if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(px[i] + w / 2 + o.x), (float)(py[i] + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.w), (float)(py[i] + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
-        a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y);
+        a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
 };
 
 // ---------------------------------------------------------------- main menu, iPad layout (HD 1.0 MenuScreen: init 0xfcb0, handleInput 0xf584, process 0xf410, render 0xf640)
+static bool hdChallengeSelectOk(App& a);   // HdChallengeSelectMode::ok, defined after it
 struct HdMenuMode : Screen {
     int phase = 0xe, sel = 0, chosen = -1; double fade = 500000.0, t1 = 0, t2 = 0; int bubbleFrame = 0, mascot = 0, descKey = -1; bool leave = false;
     static constexpr int N = 5; static constexpr int lab[N] = {0x14d, 0x14e, 0x14f, 0x150, 0x151}, desc[N] = {0x152, 0x153, 0x154, 0x155, 0x156};   // label / description text keys (hdTextMap)
@@ -3680,7 +3681,7 @@ struct HdMenuMode : Screen {
         if (phase == 0xe) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0xf; } }
         else if (phase == 0xf) { t1 += 16384.0; if (t1 >= 500000.0) { t1 -= 500000.0; bubbleFrame = (bubbleFrame + 1) & 1; } t2 += 16384.0; if (t2 >= 166666.671875) { t2 -= 166666.671875; mascot = (mascot + 1) % 12; } }
         else if (phase == 0x10) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
-    const char* next() override { if (!leave) return nullptr; leave = false; static const char* to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS"}; return to[chosen]; }
+    const char* next() override { if (!leave) return nullptr; leave = false; static const char* to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen]; }   // MenuScreen::process: item 2 opens screen 0xb, ChallengeSelectScreen
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,0,0,0,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,28,28,29,30,31,32,33,34,35,34,34,36,37,38,39};   // tilemap resource 0x124 (HD ccrpad rec 878)
@@ -5726,6 +5727,119 @@ struct ChallengeSelectMode : Screen {
 
 // Dreamcast 4P Battle setup: "Select Players" then "Stage Select" (Flycast frames 1900 and 2300; every packet matched to a disc texture with 0 differing values, layout and depth order in docs/HANDOFF.md).
 // Players: P1 Human, P2-P4 Computer, CPU type Weak / Hates cats / Loves mice / Tough (levels 0-3, docs/cpu_ai.md), Random (4), None (no player). The original's type pop-up list is not captured yet: Enter cycles the types.
+// HD 1.0 ChallengeSelectScreen, iPad branch (flag +0xa18: device code > 10, iPad1,1 / iPad2,1): constructor 0x3aadc, init 0x39090, process 0x38ff0,
+// handleInput 0x38cc0, render 0x393a8. Image slots by AppData offset: 0x43c bg tiles (28), 0x454 header (34, frame +0xa1c = 1), 0x464 panels (38),
+// 0x448 stage cells (31: 0 normal, 1 selected, 4 clear mark), 0x440 time panel (29, frame 1), 0x444 title bubble (30), 0x61c preview (0x94), 0x410 back (17).
+// tools/oracle/hd_cs_probe.py runs the original; tools/challenge_select_diff.py compares its draw calls with CCR_CSTEST.
+struct HdChallengeSelectMode : Screen {
+    static constexpr int kStages = 25, kFinal = 24;
+    Stages stages; ChallengeMode::Save progress;
+    int phase = 0x28, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
+    static bool ok(App& a) {
+        if (a.dcLook || !a.hdFont1.tex || a.hdFontW1.empty()) return false;
+        for (int id : {17, 28, 29, 30, 31, 34, 38}) if (!a.imgSheet(id)) return false;
+        return a.imgSheet(31)->box.size() > 4 && a.imgSheet(34)->box.size() > 1 && a.imgSheet(38)->box.size() > 2 && a.imgSheet(29)->box.size() > 1;
+    }
+    bool load(App& a) {
+        if (!loadStages((a.root + "/battle_stages.bin").c_str(), stages, 3) || (int)stages.list.size() < kStages) return false;
+        progress = ChallengeMode::loadSave(a.saveDir);   // the constructor reads VMU::getChallengeTime for every stage once
+        return true;
+    }
+    bool finalAvailable() const { return (progress.mask & 0xffffff) == 0xffffff; }   // VMU::isChallengeFinalAvailable (0x370f0)
+    static int total(const ChallengeMode::Save& s) { int t = 0; for (uint32_t v : s.best) t += (int)v; return t; }
+    struct Item { int x, y, w, h; };
+    static Item item(App& a, int i) {   // init: stage items 46 x 30 from (228, 259), 54 / 34 apart; item 0x19 the back arrow at the bottom left (slot 0x410 frame 0 size)
+        if (i < kStages) return {228 + 54 * (i % 5), 259 + 34 * (i / 5), 46, 30};
+        const Sheet* b = a.imgSheet(17); const int w = b ? b->sz[0].x - 2 : 0, h = b ? b->sz[0].y - 2 : 0; return {0, GH - h, w, h};
+    }
+    void rt(App& a, int id, int frame, float x, float y, int w, int h, int al = 255) {
+        if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", x, y, w, h, al); a.uiLog->push_back(t); return; }
+        Sheet* sh = a.imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return;
+        SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh->tex, (Uint8)al); SDL_RenderCopy(a.ren, sh->tex, &sh->fr[frame], &d); SDL_SetTextureAlphaMod(sh->tex, 255);
+    }
+    void box(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->box.size()) rt(a, id, frame, x, y, sh->box[frame].x - 2, sh->box[frame].y - 2); }
+    void size(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->sz.size()) rt(a, id, frame, x, y, sh->sz[frame].x - 2, sh->sz[frame].y - 2); }   // the size shorts, already reduced by 2 at load (SetTextureAnchor)
+    void text(App& a, const std::string& s, float x, float y, int r, int g, int b, int al, int align) {
+        const bool ja = a.lang == 5; const float sc = ja ? 1.0f : 0.45f;   // render: scale 1.0 in Japanese, else 0.45 (0x3949c); the screen's font is AppData +0x64c in Japanese, +0x384 otherwise
+        if (a.uiLog) { char t[300]; snprintf(t, sizeof t, "PS %s %.1f %.1f %d %d %d %d %.3f %d", s.c_str(), x, y, r, g, b, al, sc, align); a.uiLog->push_back(t); return; }
+        a.printString(s, x, y, r, g, b, al, sc, align, false, ja ? 0 : 1);
+    }
+    static int titleKey(int stage) { static const int k[5] = {0x191, 0x194, 0x197, 0x199, 0x19c}; return stage == kFinal ? 0x19f : k[stage % 5]; }   // constructor: per stage type, 0x19f for the last
+    void preview(App& a) {   // Render::createPlayfieldPreview(2, stage, 0x94): Challenge colours, floor 1 and wall 1, at (32, 32) in the 832 x 640 preview texture
+        if (sel == prevKey && a.ssPrev) return; prevKey = sel; a.ssPrevKey = -1;
+        if (!a.ssPrev) { a.ssPrev = SDL_CreateTexture(a.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 832, 640); SDL_SetTextureBlendMode(a.ssPrev, SDL_BLENDMODE_BLEND); }
+        SDL_SetRenderTarget(a.ren, a.ssPrev); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0); SDL_RenderClear(a.ren);
+        a.board(stages.list[sel].st, 1, 1, {32, 32}); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
+    }
+    void render(App& a) {
+        static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tile map resource 0x126: 8 x 6 tiles of 128 px
+        for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) rt(a, 28, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
+        box(a, 34, 1, 208, 50);   // header frame +0xa1c = 1 ("Stage Challenge")
+        size(a, 38, 0, 208, 247); size(a, 38, 1, 548, 361); size(a, 38, 2, 508, 351);
+        const Sheet* cells = a.imgSheet(31); const int cw = cells->box[0].x, chh = cells->box[0].y - 2, mw = cells->box[4].x - 2, mh = cells->box[4].y - 2;
+        const bool ja = a.lang == 5;
+        for (int i = 0; i < kStages; i++) {
+            const Item t = item(a, i); box(a, 31, i == sel ? 1 : 0, (float)t.x, (float)t.y);
+            std::string label; int al = 255;
+            if (i == kFinal) { if (const std::string* s = a.hdString(0x17e)) label = *s; al = finalAvailable() ? 255 : 100; }
+            else { char b[8]; snprintf(b, sizeof b, "%c%d", 'A' + i % 5, i / 5 + 1); label = b; }
+            text(a, label, (float)(t.x + cw / 2), (float)(t.y + (ja ? 4 : 1)), 255, 255, 255, al, 0);
+            if ((progress.mask >> i) & 1) box(a, 31, 4, (float)(t.x + (cw - 2) / 2 - mw / 2), (float)(t.y + chh / 2 - mh / 2));   // VMU::isChallengeCleared
+        }
+        box(a, 29, 1, 208, 453);
+        auto clock = [&](int s, float y) {   // ':' centred, minutes right-aligned ("%02d "), seconds left-aligned (" %02d"), all at x 446
+            char m[16], sc[16]; snprintf(m, sizeof m, "%02d ", s / 60); snprintf(sc, sizeof sc, " %02d", s % 60);
+            text(a, ":", 446, y, 255, 255, 255, 255, 0); text(a, m, 446, y, 255, 255, 255, 255, 2); text(a, sc, 446, y, 255, 255, 255, 255, 1); };
+        clock((int)progress.best[sel], 458); clock(total(progress), 505);
+        box(a, 30, 0, 548, 292);
+        if (const std::string* s = a.hdString(titleKey(sel))) text(a, *s, 682, (float)(299 + (ja ? 3 : 0)), 0, 0, 0, 255, 0);
+        if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", 564.0, 367.0, 234, 188, 255); a.uiLog->push_back(t); }
+        else if (a.ssPrev) { SDL_Rect d{564, 367, 234, 188}; SDL_RenderCopy(a.ren, a.ssPrev, nullptr, &d); }
+        { const Item b = item(a, 25); size(a, 17, 0, (float)b.x, (float)b.y); }
+        if (phase == 0x28 || phase == 0x2a) {   // fade: alpha = timer / 500000 * 255
+            const int al = (int)(timer / 500000.0 * 255.0);
+            if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "FR 0 0 %d %d %d", GW, GH, al); a.uiLog->push_back(t); } else a.fillRect(0, 0, GW, GH, 0, 0, 0, al);
+        }
+    }
+    void draw(App& a, float) override {
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); preview(a);
+        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); render(a);
+    }
+    void start(App& a, int stage) { a.playSfx(2); chosen = stage; leaveBack = false; timer = 0; phase = 0x2a; }
+    void tap(App& a, int hit) {   // handleInput, iPad branch, state 0x29
+        const int before = lastItem; if (hit >= 0) lastItem = hit;   // AppScreen::updateMenuItemFromTouchEvent moves the current item first
+        if (hit == 25) { a.playSfx(3); leaveBack = true; timer = 0; phase = 0x2a; return; }
+        if (hit == kFinal && !finalAvailable()) return;
+        if (before != hit) { a.playSfx(0); sel = hit; preview(a); } else start(a, hit);
+    }
+    void event(App& a, const SDL_Event& e) override {
+        if (phase != 0x29) return;
+        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); const int px = (int)lx, py = (int)ly;
+            int hit = -1; for (int i = 0; i <= 25 && hit < 0; i++) { const Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // inclusive rects, first match
+            if (hit >= 0) { tap(a, hit); return; }
+            if (px >= 0x234 && px <= 0x31e && py >= 0x16f && py <= 0x22b && !(sel == kFinal && !finalAvailable())) start(a, sel);   // the preview (+0x1438..+0x1444) starts the selected stage
+            return;
+        }
+        // Port additions (keys and pads): move the selection like a tap on another stage, confirm like a second tap, back like the arrow.
+        int dir = 0; bool ok = false, cancel = false;
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) { const SDL_Keycode k = e.key.keysym.sym; dir = k == SDLK_LEFT ? -1 : k == SDLK_RIGHT ? 1 : k == SDLK_UP ? -5 : k == SDLK_DOWN ? 5 : 0; ok = k == SDLK_RETURN || k == SDLK_SPACE; cancel = k == SDLK_ESCAPE || k == SDLK_BACKSPACE; }
+        else if (e.type == SDL_CONTROLLERBUTTONDOWN) { const int b = e.cbutton.button; dir = b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? -1 : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 1 : b == SDL_CONTROLLER_BUTTON_DPAD_UP ? -5 : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 5 : 0; ok = b == SDL_CONTROLLER_BUTTON_A || b == SDL_CONTROLLER_BUTTON_START; cancel = b == SDL_CONTROLLER_BUTTON_B; }
+        if (cancel) tap(a, 25);
+        else if (ok) { lastItem = sel; tap(a, sel); }
+        else if (dir) { int t = sel + dir; if (t < 0 || t >= kStages) return; if (t == kFinal && !finalAvailable()) return; lastItem = sel; tap(a, t); }
+    }
+    void tick(App& a) override {   // process: fade in 0.5 s, then song 5; fade out 0.5 s, then the game (0x12) or the menu (4)
+        if (phase == 0x28) { timer -= 16384.0; if (timer <= 0) { timer = 0; phase = 0x29; } }
+        else if (phase == 0x2a) { timer += 16384.0; if (timer >= 500000.0) { timer = 500000.0; leave = true; } }
+        (void)a;
+    }
+    int music() override { return phase == 0x28 ? -1 : 5; }
+    const char* next() override { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; if (gApp) gApp->nextStage = chosen; return "CHALLENGE_FROM_SELECT"; }
+};
+
+static bool hdChallengeSelectOk(App& a) { return HdChallengeSelectMode::ok(a); }
+
 struct DcBattleSetupMode : Screen {
     int phase = 0, col = 0, row = 0, stage = 0, points = 3, ticks = 0; bool team = false; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0};
     Stages stages; const char* destination = nullptr; bool leave = false;
@@ -5944,7 +6058,7 @@ struct StageSelectMode : Screen {
     int phase = 0x20, selPage = 0, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
     bool orig() { return gApp && gApp->stageSet == 0 && gApp->ssBg.tex && gApp->ssCells.tex && gApp->hdFont1.tex && gApp->ssArrows.tex && gApp->ssPanel.tex && gApp->ssTab.tex && gApp->ssHdr.tex && gApp->ssBubble.tex && stages.list.size() >= 100; }
     struct Item { int x, y, w, h; };
-    Item item(App& a, int i) { if (i < 25) return {228 + 54 * (i % 5), 259 + 34 * (i / 5), 46, 30}; if (i == 25) return {208, 444, 40, 40}; if (i == 26) return {468, 444, 40, 40}; return {0, 768 - a.ssArrows.box[0].y, a.ssArrows.box[0].x, a.ssArrows.box[0].y}; }   // MenuItems 0..0x1b from StageSelectScreen::init
+    Item item(App& a, int i) { if (i < 25) return {228 + 54 * (i % 5), 259 + 34 * (i / 5), 46, 30}; if (i == 25) return {208, 444, 40, 40}; if (i == 26) return {468, 444, 40, 40}; return {0, 768 - (a.ssArrows.sz[0].y - 2), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2)}; }   // MenuItems 0..0x1b from StageSelectScreen::init
     void preview(App& a) {   // Render::createPlayfieldPreview(3, stage, 0x94): the field (floor colour (stage / 25 & 3) + 2, wall colour 2) at (32, 32) in an 832 x 640 texture
         int s = selPage * 25 + sel; if (s == prevKey && a.ssPrev) return; prevKey = s;
         if (!a.ssPrev) { a.ssPrev = SDL_CreateTexture(a.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 832, 640); SDL_SetTextureBlendMode(a.ssPrev, SDL_BLENDMODE_BLEND); }
@@ -5972,7 +6086,7 @@ struct StageSelectMode : Screen {
         static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tilemap resource 0x126 (HD ccrpad rec 880): 8 x 6 tiles of 128 px
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.ssBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         a.rtexBox(a.ssHdr, 0, 208, 50);   // slot 0x454 frame a20 (0 = Puzzle)
-        a.rtexScaled(a.ssPanel, 0, 208, 247, a.ssPanel.box[0].x - 2, a.ssPanel.box[0].y - 2); a.rtexScaled(a.ssPanel, 1, 548, 361, a.ssPanel.box[1].x - 2, a.ssPanel.box[1].y - 2); a.rtexScaled(a.ssPanel, 2, 508, 351, a.ssPanel.box[2].x - 2, a.ssPanel.box[2].y - 2);
+        for (int k = 0; k < 3; k++) { static const int px[3] = {208, 548, 508}, py[3] = {247, 361, 351}; a.rtexScaled(a.ssPanel, k, (float)px[k], (float)py[k], a.ssPanel.sz[k].x - 2, a.ssPanel.sz[k].y - 2); }   // render 0x10b54 reads each frame's size shorts (+0x14, +0x38, +0x5c), which SetTextureAnchor reduced by 2; frame 2's box is 15 px taller than its size
         for (int i = 0; i < 25; i++) { Item t = item(a, i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)t.x, (float)t.y);
             char nb[16]; snprintf(nb, sizeof nb, "%d", i + 1); a.printString(nb, (float)(t.x + (a.ssCells.box[0].x) / 2), (float)t.y + 1.0f, 255, 255, 255, 255, 0.45f, 0, false, 1);
             if (a.isCleared(selPage * 25 + i)) a.rtexBox(a.ssCells, 4, (float)(t.x + (a.ssCells.box[0].x - 2) / 2 - (a.ssCells.box[4].x - 2) / 2), (float)(t.y + (a.ssCells.box[0].y - 2) / 2 - (a.ssCells.box[4].y - 2) / 2)); }
@@ -5980,7 +6094,7 @@ struct StageSelectMode : Screen {
         a.rtexBox(a.ssBubble, 0, 548, 292);
         if (const std::string* nm = a.hdString(0x1e8 + sel + selPage * 25)) a.printString(*nm, 682.0f, 299.0f, 0, 0, 0, 255, 0.45f, 0, false, 1);
         if (a.uiLog) a.logRT(564, 367, 234, 188); else if (a.ssPrev) { SDL_Rect d{564, 367, 234, 188}; SDL_RenderCopy(a.ren, a.ssPrev, nullptr, &d); }
-        a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y);
+        a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (timer > 0) a.fillRect(0, 0, GW, GH, 0, 0, 0, (int)(timer / 500000.0 * 255.0));
     }
     void event(App& a, const SDL_Event& e) override {
@@ -6870,6 +6984,12 @@ int main(int argc, char** argv) {
             app.nextStage = -1;
             mode = std::move(m);
         }
+        else if (name == "CHALLENGE_SELECT" && HdChallengeSelectMode::ok(app)) {
+            auto m = std::make_unique<HdChallengeSelectMode>();
+            if (!m->load(app)) { puts("cannot load challenge stages"); return false; }
+            app.nextStage = -1;
+            mode = std::move(m);
+        }
         else if (name == "CHALLENGE" || name == "challenge" || name == "CHALLENGE_FROM_SELECT" || name == "CHALLENGE_SELECT") {
             auto m = std::make_unique<ChallengeMode>();
             if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { puts("cannot load challenge stages"); return false; }
@@ -6938,6 +7058,14 @@ int main(int argc, char** argv) {
     };
     if (const char* bt = getenv("CCR_BUBBLE")) {   // development check: CCR_BUBBLE="x,y,w,flags,p6,alpha|text" prints the draw calls of Render::drawBubble (tools/bubble_diff.py compares them with the original)
         int x, y, w, fl, p6, al; int n = 0; if (sscanf(bt, "%d,%d,%d,%d,%d,%d|%n", &x, &y, &w, &fl, &p6, &al, &n) >= 6 && n > 0) { std::vector<std::string> lg; app.bubbleLog = &lg; app.drawBubble(x, y, w, bt + n, fl, p6, al); for (auto& s : lg) printf("%s\n", s.c_str()); } return 0; }
+    if (const char* cst = getenv("CCR_CSTEST")) {   // "sel,mask,fade,state;t0,...,t24": HdChallengeSelectMode::render's draw calls (tools/challenge_select_diff.py)
+        int sel = 0, state = 0x29; unsigned mask = 0; double fade = 0; std::vector<std::string> lg; HdChallengeSelectMode m;
+        if (sscanf(cst, "%d,%u,%lf,%d", &sel, &mask, &fade, &state) == 4 && HdChallengeSelectMode::ok(app)) {
+            m.progress.mask = mask; if (const char* t = strchr(cst, ';')) for (int i = 0; i < 25 && *t; i++) { m.progress.best[i] = (uint32_t)strtoul(t + 1, (char**)&t, 10); if (*t != ',') break; }
+            m.sel = sel; m.timer = fade; m.phase = state; app.uiLog = &lg; m.render(app); app.uiLog = nullptr; for (auto& l : lg) printf("%s%c", l.c_str(), 10);
+        } else puts("CSTEST unavailable");
+        return 0;
+    }
     if (const char* sst = getenv("CCR_SSTEST")) { int pg, sl; unsigned b0; if (sscanf(sst, "%d,%d,%u", &pg, &sl, &b0) == 3) { std::vector<std::string> lg; app.uiLog = &lg; app.loadProgress(); for (int i = 0; i < 4; i++) app.clr[i] = 0; app.clr[0] = b0; StageSelectMode ss; ss.selPage = pg; ss.sel = sl; ss.phase = 0x21; ss.timer = 0; ss.origDraw(app); for (auto& l : lg) printf("%s%c", l.c_str(), 10); } return 0; }
     if (const char* ht = getenv("CCR_HELPTEST")) { int tp, pg; if (sscanf(ht, "%d,%d", &tp, &pg) == 2) { std::vector<std::string> lg; app.uiLog = &lg; HelpMode hm; hm.phase = 0x15; hm.a20 = 0; if (tp < 0) hm.a34 = -1; else { hm.a34 = 1; hm.topic = tp; hm.page = pg; } hm.draw(app, 0); for (auto& l : lg) printf("%s%c", l.c_str(), 10); } return 0; }
     if (const char* jt = getenv("CCR_JUDGET")) { int s[2], r[2], wn[2], rw, df, wp, rc; if (sscanf(jt, "%d,%d;%d,%d;%d,%d;%d,%d,%d,%d", s, s + 1, r, r + 1, wn, wn + 1, &rw, &df, &wp, &rc) == 10) { std::vector<std::string> lg; app.imgLog = &lg; app.judgeWinTeam(s, r, wn, rw, df, wp, rc); for (auto& l : lg) printf("%s%c", l.c_str(), 10); } return 0; }
