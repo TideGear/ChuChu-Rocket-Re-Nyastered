@@ -365,14 +365,14 @@ struct App {
     std::string portSettingLabel(int i) const {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
-        case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (not installed)"); return b;
-        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (not installed)" : ""); return b;
+        case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (missing)"); return b;
+        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D characters: On (Dreamcast look)") : std::string("3D characters: ") + (st.models3d ? "On" : "Off");
-        case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "Dreamcast/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
-        case PortGbaRoulette: return std::string("GBA roulette: ") + (st.gbaRoulette ? "On" : "Off") + (rouletteLabels.has(RouletteLabels::Gba) ? "" : " (needs GBA ROM)");
-        case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Graphics: ") + (s == RouletteLabels::Gba ? "GBA only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
+        case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
+        case PortGbaRoulette: return std::string("GBA roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "no ROM" : st.gbaRoulette ? "On" : "Off");
+        case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette art: ") + (s == RouletteLabels::Gba ? "GBA only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortUnlock: return std::string("Unlock all: ") + (st.unlockAll ? "On" : "Off");
-        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no rumble pad)");
+        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no pad)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return "Scaling: " + st.filter;
@@ -3513,8 +3513,10 @@ struct OptionsMode : Screen {
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h);
         if (sub == 3) {
+            float sc = 0.6667f;   // one size for every label: the largest at which all of them fit inside their bars
+            for (int i = 0; i < PR; i++) { const float room = (float)a.mnBars.box[0].x - 50.0f, wide = (float)a.hdTextWidth(portLabel(a, i), 0, 0.6667f, 1); if (wide > room) sc = std::min(sc, 0.6667f * room / wide); }
             for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
-                const std::string label = portLabel(a, i); const float room = (float)w - 50.0f, wide = (float)a.hdTextWidth(label, 0, 0.6667f, 1); const float sc = wide > room ? 0.6667f * room / wide : 0.6667f;   // long labels shrink to stay inside the bar
+                const std::string label = portLabel(a, i);
                 const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
                 if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
             a.rtex(a.ssArrows, 0, 0, (float)(768 - a.ssArrows.box[0].y), a.ssArrows.box[0].x, a.ssArrows.box[0].y); return; }

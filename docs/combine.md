@@ -87,7 +87,7 @@ V = verified against that version's own code or run (the source is named), S = r
 ### GBA roulette, decisions (user, 2026-12-16)
 
 - **GBA roulette** (off by default) adds the five GBA-only events and their weights. It needs the GBA ROM, because the four new names exist only there.
-- **Roulette Graphics**: 1. Dreamcast labels + GBA (default with Dreamcast files and no HD files); 2. HD labels + GBA (default with HD files, also when both are present); 3. GBA only. "+ GBA" means GBA pictures for the four new names. No free-font labels.
+- **Roulette Graphics** (on screen "Roulette art", so every settings label fits at one size): 1. Dreamcast labels + GBA (default with Dreamcast files and no HD files); 2. HD labels + GBA (default with HD files, also when both are present); 3. GBA only. "+ GBA" means GBA pictures for the four new names. No free-font labels.
 - Japanese labels when the game language is Japanese. All three sources have them (HD 1.0 `ccrpad_ja`; an earlier note here said HD had none, which was wrong).
 - **Blindfold the Winner** on a shared screen is our adaptation: a dark patch around every leader's rocket. With one player per screen, the original rule applies.
 
