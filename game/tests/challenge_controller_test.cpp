@@ -55,6 +55,7 @@ int main(int argc, char** argv) {
           app.voices.back().slot == 0,
           "ordinary Battle roulette sound stays in the standard SFX slots");
     app.voices.clear();
+    if (std::filesystem::exists(app.root + "/dreamcast")) {   // a mobile-only cache has no Dreamcast cues
     check(!app.sfx[117].empty() && !app.sfxJapanese[117].empty(),
           "Dreamcast image supplies English and Japanese roulette voice cue WAVs");
     app.rouletteVoice[0].clear();
@@ -84,6 +85,7 @@ int main(int argc, char** argv) {
               app.voices.back().slot == 5,
               "final Challenge BattleGame hook routes Dreamcast-only roulette cue through its dedicated voice slot");
         app.voices.clear();
+    }
     }
     {
         ChallengeMode challenge;

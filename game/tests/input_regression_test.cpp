@@ -455,7 +455,7 @@ int main(int argc, char** argv) {
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
     app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
     check(app.ren != nullptr, "software renderer creation");
-    {
+    if (std::filesystem::exists(app.root + "/ret_all/hd_ss_panel.tex.bin")) {   // HD 1.0 art: absent from disc-only and Android-only caches
         Sheet oldPanel = std::move(app.ssPanel), oldArrows = std::move(app.ssArrows);
         check(app.loadSheet(app.root + "/ret_all/hd_ss_panel", app.ssPanel) &&
               app.loadSheet(app.root + "/ret_all/hd_ss_arrows", app.ssArrows) &&
@@ -1533,12 +1533,12 @@ int main(int argc, char** argv) {
             rocketEntry.ents.push_back(enteringCat);
             app.cphase = {7.5f}; app.cphasePrev = {7.5f}; app.cphaseSampleTime = app.globalTime;
             app.stepCatWalk(rocketEntry);
-            check(app.cphase[0] == 7.5f && app.drawnCatPhase(0, 0.75f) == 7.5f,
+            if (app.useModels3d()) check(app.cphase[0] == 7.5f && app.drawnCatPhase(0, 0.75f) == 7.5f,
                   "Dreamcast cat holds its walk morph after switching to rocket-entry callbacks");
             app.globalTime = 101; app.cphase = {23.75f}; app.cphasePrev = {23.5f}; app.cphaseSampleTime = 100;
             Sim wrapping; Entity walkingCat; walkingCat.mouse = false; wrapping.ents.push_back(walkingCat);
             app.stepCatWalk(wrapping);
-            check(app.cphase[0] == 0.0f && app.cphasePrev[0] == 23.75f &&
+            if (app.useModels3d()) check(app.cphase[0] == 0.0f && app.cphasePrev[0] == 23.75f &&
                   std::fabs(app.drawnCatPhase(0, 0.5f) - 23.875f) < 1e-6f,
                   "Dreamcast cat advances through 23.75 to the source 24-frame wrap and interpolates across it");
             Sim unregisteredRespawn;
@@ -1546,7 +1546,7 @@ int main(int argc, char** argv) {
             unregisteredRespawn.ents.push_back(respawnedCat);
             app.cphase = {7.5f}; app.cphasePrev = {7.5f}; app.cphaseSampleTime = app.globalTime;
             app.stepCatWalk(unregisteredRespawn);
-            check(std::fabs(app.cphase[0] - 7.75f) < 1e-6f,
+            if (app.useModels3d()) check(std::fabs(app.cphase[0] - 7.75f) < 1e-6f,
                   "Dreamcast cat morph advances when respawned but not yet movement-registered");
             App mobileAnim; mobileAnim.settings.models3d = false;
             Sim mobileEntry;
@@ -2205,10 +2205,14 @@ int main(int argc, char** argv) {
                 check(challenge.cur == (mask == 0x00ffffff ? 24 : 0),
                       "Dreamcast Next gates stage 25 on all first 24 clears");
             }
-            app.dcLook = false; app.challengeMask = 0;
-            challenge.begin(23); challenge.bgame.phase = ChallengeGame::Result;
-            challenge.nextStageRequested = true; challenge.tick(app);
-            check(challenge.cur == 24, "mobile Challenge Next retains its progression");
+            app.dcLook = false;
+            for (uint32_t mask : {0x007fffffu, 0x00ffffffu}) {   // HD 1.0 0x361da: 23 -> 24 only with all 24 clears, else 0
+                app.challengeMask = mask; app.challengeMaskLoaded = true;
+                challenge.begin(23); challenge.bgame.phase = ChallengeGame::Result;
+                challenge.nextStageRequested = true; challenge.tick(app);
+                check(challenge.cur == (mask == 0x00ffffff ? 24 : 0), "mobile Challenge Next gates stage 25 on all first 24 clears");
+            }
+            app.challengeMask = 0;
             SDL_RenderSetLogicalSize(app.ren, oldLogicalWidth, oldLogicalHeight);
             app.dcLook = oldDcLook; app.testRun = oldTestRun; app.saveDir = oldSaveDir;
             app.challengeMask = oldChallengeMask; app.challengeMaskLoaded = oldChallengeLoaded;

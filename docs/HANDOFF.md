@@ -12,12 +12,11 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Release checks c and d again (a, b, e passed 2026-12-16; c and d used the cache root by mistake). Pass/fail only; no code changes; record one dated line per check in `docs/verification.md`, commit as TideGear, push). `R` = `local/release_check` (never committed). First `ninja -C build/game-zig ccr`.
-   a. Dreamcast-only setup: copy the disc zip from `Original Game Files/Dreamcast/` (zip only, not DLC) into `R/dc_files`, then `<py> tools/extract_all.py --game-files R/dc_files --cache R/dc_cache`. Pass: exit 0.
-   b. Mobile-only setup: `<py> tools/extract_all.py --game-files "Original Game Files/Android" --cache R/mob_cache`. Pass: exit 0.
-   c. Leaks: `<py> tools/look_leak.py build/game/ccr.exe R/dc_cache/assets local/cache/assets R/leak_dc --look dreamcast`, and the same with `R/mob_cache/assets`, `R/leak_mob`, `--look mobile`. Pass: 0 differing screens; else list the screen names.
-   d. Tests on each new cache: `<py> tools/run_tests.py --assets R/dc_cache/assets`, then `R/mob_cache/assets` (the setup writes the game files under `<cache>/assets`). Record pass/fail counts and failing test names.
-   e. Package: `powershell -NoProfile -File tools/package-release.ps1 -Version 9.9.9 -SkipBuild -OutputDirectory R/dist`. List the zip. Pass: `ccr.exe` and `recomplauncher.json` at the top, and nothing from `local/`, `Original Game Files/` or any cache.
+1. Release checks c and d, third run (2026-12-16 reruns: c's diffs were the BIOS font and Android-vs-iPad layouts, not leaks; d's were checks needing other platforms' files, now skipped). Pass/fail only; no code changes; one dated line per check in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check` (never committed). First `ninja -C build/game-zig ccr input_regression_test challenge_controller_test playthrough_test`. Use the absolute exe path `C:/Dev/ChuChu Rocket/build/game/ccr.exe`.
+   c1. Disc + BIOS cache: new folder `R/dcb_files` with the disc zip from `Original Game Files/Dreamcast/` (zip only) and `local/dcsys/dc/dc_boot.bin`; `<py> tools/extract_all.py --game-files R/dcb_files --cache R/dcb_cache` (log must show `[bios]`). Then `<py> tools/look_leak.py <exe> R/dcb_cache/assets local/cache/assets R/leak_dcb --look dreamcast`. Pass: 0 differ.
+   c2. All-mobile cache: new folder `R/mall_files` with copies of `Original Game Files/Android` and `Original Game Files/iOS` as subfolders; `<py> tools/extract_all.py --game-files R/mall_files --cache R/mall_cache`. Then `<py> tools/look_leak.py <exe> R/mall_cache/assets local/cache/assets R/leak_mall --look mobile`. Pass: 0 differ.
+   For any differing screen, keep `R/leak_*/<name>_pair.png` (left: single cache, right: full) and list the names; do not delete the folders.
+   d. `<py> tools/run_tests.py --assets X` for X in `R/dc_cache/assets`, `R/mob_cache/assets`, `R/dcb_cache/assets`, `R/mall_cache/assets`, `local/cache/assets`. Record pass/fail counts and failing test names per cache.
    Stop after step 1 and report.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 3. Low: drawn fps dip at frames 4600-5000.

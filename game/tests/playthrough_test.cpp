@@ -122,7 +122,7 @@ int main(int argc, char** argv) {
     namespace fs = std::filesystem; std::error_code ec;
     const fs::path saves = fs::temp_directory_path(ec) / ("ccr-playthrough-" + std::to_string(SDL_GetPerformanceCounter())); fs::create_directories(saves, ec);
     const auto solutions = readSolutions(std::string(argv[1]) + "/dreamcast_puzzles.bin");
-    if (solutions.empty()) { fprintf(stderr, "no dreamcast_puzzles.bin in %s (the solutions come from the disc)\n", argv[1]); return 2; }
+    if (solutions.empty()) { printf("SKIP: no dreamcast_puzzles.bin in %s (the solutions come from the disc)\n", argv[1]); return 0; }
     App app; app.root = argv[1]; app.saveDir = saves.string(); app.testRun = true;
     SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");   // the hidden window never has focus, and SDL drops pad presses without it
     if (!app.init()) return 2;
