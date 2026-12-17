@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, on 3fbdd12): `git pull`; build with `ninja -C build/game-zig` and `ninja -C build/game-zig input_regression_test playthrough_test challenge_controller_test`; `<py> tools/run_tests.py --assets local/cache/assets` (expect 33 pass, no STALE); then `--only input_regression` 20 times in a row (expect 20 passes). Run every step one after another, never two at once. Reply PASS/FAIL per item with the commit hash and any FAIL lines verbatim.
+1. Haiku harness job (no build, do not touch build/ or game/): run `py -3 tools/oracle/gba_cat_growth_probe.py analysis/gba/ccr.gba N` for N = 20000, 60000 and 120000, one after another, output to `local/shots/haiku/growth_N.txt`. Reply with each output line verbatim. Note it if a run takes over 9 minutes.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
