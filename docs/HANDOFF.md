@@ -12,7 +12,8 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
+1. Haiku check job (check only; do not edit code or docs except the result line): at the latest commit run `ninja -C build/game-zig`, `<py> tools/run_tests.py --assets local/cache/assets` (expect 33 pass), and in build/game, headless: `CCR_PRESENTATION=mobile CCR_BATTLE_BOARDS=gba CCR_SHOT=../../local/shots/haiku/b3_gba.png CCR_TICKS=200 ./ccr.exe ../../local/cache/assets battle 3 1` and the same with `CCR_BATTLE_BOARDS=dreamcast` (b3_dc.png); PASS if the two boards differ. Also `CCR_PRESENTATION=mobile CCR_SHOT=../../local/shots/haiku/opt.png CCR_TICKS=400 CCR_CLICKS="70:450,460;100:450,460" ./ccr.exe ../../local/cache/assets OPTIONS`: PASS if rows "Puzzle 100" and "Battle Boards" show at the top of the right column. Reply PASS/FAIL per item with the commit hash.
+1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA sets (combine.md; user said yes 2026-12-17): Puzzle 100 and Battle Boards settings done; GBA Challenge set open: decode its per-stage rules from the GBA code (0xa7778 records), then offer it.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
