@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Check run (2026-12-17). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `git pull`; `ninja -C build/game-zig` (all targets) exit 0; `<py> tools/run_tests.py --assets local/cache/assets` (record counts and any failing test names); every `tools/*_diff.py` with `py -3` (pass `C:/Dev/ChuChu Rocket/build/game/ccr.exe` to `challenge_select_diff.py`; skip `battle_preview_diff.py`), logs in `local/release_check/diffs2/`; record each failing tool's name and last line. A tool that fails is rerun once; record both results.
+1. Effect sheets (2026-12-17). Capture only; no code changes. For every row of the "Animations and effects" table in `docs/combine.md` (section 6, line ~108) whose "Command used" cell holds a command (skip rows that start "not found"), run that command as written (`<py>` = the project Python) from the repo root; each writes `local/effects/<sheet>.png`. Then one dated line in `docs/verification.md`: how many sheets were written, and each row whose command failed with its last error line. Commit as TideGear; push.
    Stop after step 1 and report.
 2. Low: drawn fps dip at frames 4600-5000.
 
@@ -39,7 +39,7 @@
 
 - Puzzle checklist loop frozen (19/59): only playability blockers.
 - Blocked on the user: license choice before reusing Flycast (GPL-2) code.
-- Backlog: Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
+- Backlog: Android-only Mobile Challenge placeholder (audit.md, needs an Android libccrjni trace); challenge_select_diff's first run after a build fails with Access is denied (exe still locked), rerun passes; Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 

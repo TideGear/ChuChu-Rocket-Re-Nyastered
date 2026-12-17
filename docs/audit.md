@@ -16,6 +16,7 @@ Status words: **done** (implemented and checked, evidence named), **partial** (w
 - Startup, main menu, Options (Sounds, Language, Credits, How to Play), Help: **partial** (iPad HD 1.0 layouts reproduced and diffed against the original for several screens; The Basics, Costumes, roulette wheel art, celebration rockets, phone/larger-device HUD layouts, tutorial highlights, split-screen are open; see roadmap "Phase A leftovers").
 - Settings page and controller remap: **done** (screenshot read; pad remap untested on hardware).
 - Pad prompts in the HUD: **open** (`padButtonLabel` exists).
+- Mobile look with Android-only files (phone layout): Stage Challenge is **open and shows a port placeholder line** ("STAGE CHALLENGE 1 CLICK TO START", no HUD; 2026-12-17 capture with `local/release_check/mob_cache`). Android 1.15 has no Challenge screen render of its own: the HUD comes from game tasks (`DrawTimeWatch` 0x2c8fc has no direct caller in the decompile), so it needs a Unicorn trace of libccrjni.so's ChallengeLoop like the existing Android oracle. Highest visible gap.
 ## B. Rules and modes
 - 26 whole-battle cases per forced roulette outcome: **done in the harness** (26/26 for outcomes 0-7, natural, Team); **done** against the real loop too: the original freezes the action while the wheel spins (task mask 0x1f / 0x13); recordings through the mask (`MASK=1`) are 26/26 for all eight outcomes.
 - Rank thresholds: **partial** (covered by the 26 cases; no separate check).
