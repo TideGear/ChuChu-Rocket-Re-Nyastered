@@ -54,7 +54,9 @@ int main(int argc, char** argv) {
                 int lost[4] = {0, 0, 0, 0}; bool cat = false;
                 for (auto& e : g.sim.events) { if (e.kind == Event::MouseRocket) { CHECK(e.type == MouseKitten); lost[e.player]++; } if (e.kind == Event::CatRocket) cat = true; CHECK(e.kind != Event::MouseEaten); }
                 if (!cat) for (int p = 0; p < 4; p++) CHECK(after[p] == std::max(0, before[p] - lost[p]));
-                CHECK(count(g, true, 0) == 0 && count(g, false, 0) <= 1 && count(g, true, MouseKitten) <= 64); maxKittens = std::max(maxKittens, count(g, true, MouseKitten));
+                CHECK(count(g, true, 0) == 0 && count(g, false, 0) <= 1 && count(g, true, MouseKitten) <= 64);
+                maxKittens = std::max(maxKittens, count(g, true, MouseKitten));
+                if (count(g, false, 0) == 0) for (int16_t h : g.sim.heat) CHECK(h == 0);   // with no cat the map is empty: kittens are not on the CPU map (GBA task 0x080037A1 joins neither CPU list)
             }
             CHECK(count(g, true, MouseKitten) == 0);
         }

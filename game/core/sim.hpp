@@ -262,7 +262,11 @@ public:
             if (!e.reg) continue;                    // entries registered this frame count even if the task is deleted later in the frame
             int gx = e.gx, gy = e.gy, ty = e.type;                       // fields are read from whatever task occupies the slot now
             if (e.slot >= 0) { int c = content[e.slot]; if (c >= 0) { gx = ents[c].gx; gy = ents[c].gy; ty = ents[c].type; } else { gx = 0; gy = 0; ty = 0; } }
-            int v = !e.mouse ? -100 : ty == 4 ? -1 : mouseValue[ty & 3];   // type 4: a GBA kitten, it costs its rocket one point
+            // GBA-only objects are valued as the GBA CPU sees them (seeding 0x08008FDC, weights 0x080A949C = 1, 50, 25, 25): kittens (type 4 here) run their own
+            // task 0x080037A1, which never joins the CPU's cat or mouse list, so they are not on the map at all; the GBA golden mouse of special Mouse Mania (type 3
+            // here, the only type-3 mouse in the port) is worth 25.
+            if (e.mouse && ty == 4) continue;
+            int v = !e.mouse ? -100 : ty == 3 ? 25 : mouseValue[ty & 3];
             if (gx < 0 || gx >= kCols || gy < 0 || gy >= kRows) continue;
             if (e.mouse && v == 1) { heat[gy * kCols + gx] += 1; continue; }
             uint8_t visited[kRows * kCols] = {};
