@@ -5235,6 +5235,38 @@ struct ChallengeMode : Screen {
             paused = true; pconf = false; a.playSfx(4); return true; }
         return false;
     }
+    bool phoneEvent(App& a, const SDL_Event& e) {   // ChallengeGameScreen::handleInput (Android 0x2f5cc) with the rects process 0x302e8 registers from dataPhone (inclusive): 0 pause (0,275)-(60,320), 1 Resume (33,148)-(204,215), 2 Quit (265,148)-(440,215); buttons 200 x 40 centred: 0xe/0xf failure (240,200)/(240,245), 0x10/0x11 clear (240,246)/(240,291)
+        const int ph = phase();
+        float x = -1, y = -1; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
+        if (click) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); x = (lx - kPhoneX) / 2; y = (ly - kPhoneY) / 2; }
+        const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
+        const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
+        auto rect = [&](float x0, float y0, float x1, float y1) { return click && x >= x0 && x <= x1 && y >= y0 && y <= y1; };
+        auto button = [&](float cx, float cy) { return rect(cx - 100, cy - 20, cx + 100, cy + 20); };
+        if (ph == ChallengeGame::Result) {
+            if (button(240, 246)) pickResult(a, 0); else if (button(240, 291)) pickResult(a, 1);
+            else if (move) pickResult(a, resultChoice ^ 1);
+            else if (ok) { resultChoice = std::clamp(resultChoice, 0, 1); pickResult(a, resultChoice); }
+            else if (key && k == SDLK_ESCAPE) { a.playSfx(2); a.nextStage = cur; fromStageSelect = true; back = true; }
+            return click || key;
+        }
+        if (ph == ChallengeGame::Failure) {
+            if (!failureInputOpen()) return click || key;
+            if (button(240, 200)) pickFailure(a, 0); else if (button(240, 245)) pickFailure(a, 1);
+            else if (move) pickFailure(a, failureChoice ^ 1);
+            else if (ok) { failureChoice = std::clamp(failureChoice, 0, 1); finishFailure(a); }
+            else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
+            return click || key;
+        }
+        if (paused && (click || key)) {
+            const bool first = rect(33, 148, 204, 215) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE);
+            if (first) { if (!pconf) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
+            else if (second) { if (!pconf) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
+            return true;
+        }
+        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { paused = true; pconf = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
+        return false;
+    }
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
     uint64_t previousTotal = 0, resultTotal = 0;
     bool dcLayout(App& a) const { return a.useModels3d() && a.useDcBattleHud(); }
@@ -5304,6 +5336,7 @@ struct ChallengeMode : Screen {
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
         if (ipadHold > 0) return;   // handleInput acts only in state 0x3a
         if (supportedNow() && ipad(a) && ipadEvent(a, e)) return;
+        if (supportedNow() && !ipad(a) && phone(a) && phoneEvent(a, e)) return;
         if (phase() == ChallengeGame::Result && a.dcChallengeResult.tex) {
             if (e.type == SDL_KEYDOWN) {
                 if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_SPACE) {

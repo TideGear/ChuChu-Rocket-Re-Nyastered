@@ -13,7 +13,6 @@
 ## Next, in order (per step: recomp.md line, commit, push)
 
 1. Check run (2026-12-17, Android panels). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `git pull`; `ninja -C build/game-zig` exit 0; `<py> tools/run_tests.py --assets local/cache/assets` (counts); every `tools/*_diff.py` with `py -3` (pass `C:/Dev/ChuChu Rocket/build/game/ccr.exe` to `challenge_select_diff.py`; skip `battle_preview_diff.py`; a failure is rerun once), logs in `local/release_check/diffs4/`. Then `<py> tools/extract_all.py --game-files "Original Game Files/Android" --cache local/release_check/mob_cache3` (exit 0) and check that these files exist: `C:/Dev/ChuChu Rocket/local/release_check/mob_cache3/assets/ret_all/phone_img/font0_widths.bin` and `.../phone_img/and_171.tex.bin`.
-1a. (Not Haiku) Android Challenge tap targets: trace handleInput 0x2f5cc and use its rects (audit.md).
 2. GBA battle and Challenge board extraction for docs/combine.md (rows "Battle stages", "Challenge"); check that the port offers the GBA main 100 with its two different boards (#3 Bus, #12 Dream catch!).
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
