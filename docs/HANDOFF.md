@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, on HEAD 59a8515): your last run had `input_regression_test` fail "Challenge mouse turn updates match the Dreamcast task step on all 25 stages"; it passes 15/15 for me. Make sure no `ccr.exe` is running (`tasklist | findstr ccr`), then in the same shell you used before: print `env | grep CCR_`, `git status --short`, `git rev-parse --short HEAD`; run `<py> tools/run_tests.py --assets local/cache/assets --only input_regression` three times and paste each last line plus any FAIL lines. Then open a fresh shell (no CCR_ variables) and run it once more. Reply with all outputs verbatim.
+1. Haiku check job (check only, on 3fbdd12): `git pull`; build with `ninja -C build/game-zig` and `ninja -C build/game-zig input_regression_test playthrough_test challenge_controller_test`; `<py> tools/run_tests.py --assets local/cache/assets` (expect 33 pass, no STALE); then `--only input_regression` 20 times in a row (expect 20 passes). Run every step one after another, never two at once. Reply PASS/FAIL per item with the commit hash and any FAIL lines verbatim.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
@@ -31,6 +31,7 @@
 
 ## Pitfalls
 
+- Never run tests and `ccr.exe` captures at the same time.
 - `ccr --prepare` writes the user's real data folder: never run it in checks; use `setup.cmd -GameFiles <x> -Cache <empty folder>`.
 
 - Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
