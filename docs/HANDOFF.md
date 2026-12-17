@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Effect sheets (2026-12-17). Capture only; no code changes. For every row of the "Animations and effects" table in `docs/combine.md` (section 6, line ~108) whose "Command used" cell holds a command (skip rows that start "not found"), run that command as written (`<py>` = the project Python) from the repo root; each writes `local/effects/<sheet>.png`. Then one dated line in `docs/verification.md`: how many sheets were written, and each row whose command failed with its last error line. Commit as TideGear; push.
+1. Final release check (2026-12-17). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check`; `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`. `git pull`; `ninja -C build/game-zig` (all targets) exit 0. Then `<py> tools/look_leak.py <exe> R/dcg_cache/assets R/full_cache/assets R/leak_dcg6 --look dreamcast` and `<py> tools/look_leak.py <exe> R/mobg_cache/assets R/full_cache/assets R/leak_mobg6 --look mobile` (pass: 0 differ each; list differing names), and `<py> tools/run_tests.py --assets` on `R/full_cache/assets`, `R/dcg_cache/assets`, `R/mobg_cache/assets` and `local/cache/assets` (record counts per cache).
    Stop after step 1 and report.
 2. Low: drawn fps dip at frames 4600-5000.
 
