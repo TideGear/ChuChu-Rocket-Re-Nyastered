@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (no build, do not touch build/ or game/): run `py -3 tools/oracle/gba_cat_growth_probe.py analysis/gba/ccr.gba N` for N = 20000, 60000 and 120000, one after another, output to `local/shots/haiku/growth_N.txt`. Reply with each output line verbatim. Note it if a run takes over 9 minutes.
+1. Haiku harness job (no build): `gba_cat_growth_probe.py` crashes (UC_ERR_READ_UNMAPPED, gba_oracle.py:139) somewhere between N=20000 (ok) and 60000. Bisect N to within 500 frames (each run under a minute), then for the last good N and the first bad N report the output lines and the traceback's last 6 lines, plus `sed -n 125,145p tools/oracle/gba_oracle.py`. Files to `local/shots/haiku/bisect_N.txt`. Reply verbatim; change nothing.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats/handicap decoded (gba_notes.md "GBA cats"); engine flags done. Decisions for the user: (a) offer the GBA cat rules (growth after 50, half loss, leaving over 99) as a Battle setting, and how to show a big cat without new art (scale the model?); (b) offer the GBA handicap (needs a per-player setup control). Next: GBA CPU whole-battle diff, then goal step 3.
 2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
