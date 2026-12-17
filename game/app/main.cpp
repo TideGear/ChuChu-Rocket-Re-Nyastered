@@ -365,19 +365,19 @@ struct App {
     std::string portSettingLabel(int i) const {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
-        case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (missing)"); return b;
-        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (missing)" : ""); return b;
-        case Port3d: return dcLook ? std::string("3D characters: On (Dreamcast look)") : std::string("3D characters: ") + (st.models3d ? "On" : "Off");
+        case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
+        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
+        case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
-        case PortGbaRoulette: return std::string("GBA roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "no ROM" : st.gbaRoulette ? "On" : "Off");
-        case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette art: ") + (s == RouletteLabels::Gba ? "GBA only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
-        case PortUnlock: return std::string("Unlock all: ") + (st.unlockAll ? "On" : "Off");
-        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (no pad)");
+        case PortGbaRoulette: return std::string("GBA Roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "No ROM" : st.gbaRoulette ? "On" : "Off");
+        case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
+        case PortUnlock: return std::string("Unlock All: ") + (st.unlockAll ? "On" : "Off");
+        case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (No Pad)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
-        case PortFilter: return "Scaling: " + st.filter;
-        case PortLog: snprintf(b, sizeof b, "Log detail: %d", st.logLevel); return b;
-        default: return "Remap arrow buttons";
+        case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
+        case PortLog: snprintf(b, sizeof b, "Log Detail: %d", st.logLevel); return b;
+        default: return "Remap Arrow Buttons";
         }
     }
     // Changes one row (dir -1 or +1; the On/Off rows toggle) and saves settings.ini. PortRemap is handled by the page, which captures controller buttons.

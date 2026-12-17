@@ -59,7 +59,7 @@ Run `build.cmd --target ccr` to rebuild only the game. For an offline build, set
 
 `logs/ccr.log` rotates by size (`ccr.1.log`, `ccr.2.log`, ...) and records sessions and, at `log_level = 2`, every screen change.
 
-**Unlock all.** Options > Settings has an "Unlock all" row (`unlock_all` in `settings.ini`): it opens every puzzle group without clearing the stages before it, as the original opens them only in order.
+**Unlock all.** Options > Settings has an "Unlock All" row (`unlock_all` in `settings.ini`): it opens every puzzle group without clearing the stages before it, as the original opens them only in order.
 
 **Controller.** In local Battle, press a button on each controller in player order to claim the next available human slot. If a controller disconnects, press a button on a replacement to reclaim the open slot. Button assignments live in `controls.ini` beside `settings.ini`. Hold Back + Start for two seconds to quit with the default bindings.
 
