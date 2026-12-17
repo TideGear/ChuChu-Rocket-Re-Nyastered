@@ -2,7 +2,7 @@
 
 **Keep under 6,000 characters (`wc -m`).** Evidence: `docs/recomp.md` (one dated line per result), `docs/audit.md`, `docs/combine.md` section 6, `docs/roadmap.md`.
 
-## State (2026-12-16)
+## State (2026-12-17)
 
 - Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
 - Recomp plays headless: all main screens (recomp.md).
@@ -12,9 +12,10 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Final release check (2026-12-17). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check`; `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`. `git pull`; `ninja -C build/game-zig` (all targets) exit 0. Then `<py> tools/look_leak.py <exe> R/dcg_cache/assets R/full_cache/assets R/leak_dcg6 --look dreamcast` and `<py> tools/look_leak.py <exe> R/mobg_cache/assets R/full_cache/assets R/leak_mobg6 --look mobile` (pass: 0 differ each; list differing names), and `<py> tools/run_tests.py --assets` on `R/full_cache/assets`, `R/dcg_cache/assets`, `R/mobg_cache/assets` and `local/cache/assets` (record counts per cache).
-   Stop after step 1 and report.
-2. Low: drawn fps dip at frames 4600-5000.
+1. Android-only Mobile Challenge (top visible gap; audit.md, ui_art.md "Android 1.15 Challenge HUD"): find the Android image id -> resource record mapping (`AppData::getActualResourceID` / the texture-slot table), export images 106 and 126 for the phone layout, then port the traced HUD (`tools/oracle/android_challenge_hud_calls.py`), the clock (`DrawTimeWatch` 0x2c8fc) and the panels. Investigation: not a Haiku job.
+2. GBA battle and Challenge board extraction for docs/combine.md (rows "Battle stages", "Challenge"); check that the port offers the GBA main 100 with its two different boards (#3 Bus, #12 Dream catch!).
+3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
+4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
 
