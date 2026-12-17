@@ -12,7 +12,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Recomp fps per mode (2026-12-17). Measure only; no code changes; one dated line in `docs/recomp.md` listing each result; commit as TideGear; push. For each mode in `stage puzzle team edit options`, run `.\tools\quiet.ps1 -Run '<py> tools/recomp/fps_modes.py <mode>' -Label fps_<mode>` and then the same with `--nodraw` added after the mode. Record the printed line of each run (mode, windows, fps min/max) and whether quiet.ps1 said CLEAN or TAINTED. Pass: drawn min >= 60 and nodraw min >= 200. A TAINTED run is rerun once; if it is TAINTED again, record it as blocked.
+1. Check run (2026-12-17). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `git pull`; `ninja -C build/game-zig` (all targets) exit 0; `<py> tools/run_tests.py --assets local/cache/assets` (record counts and any failing test names); every `tools/*_diff.py` with `py -3` (pass `C:/Dev/ChuChu Rocket/build/game/ccr.exe` to `challenge_select_diff.py`; skip `battle_preview_diff.py`), logs in `local/release_check/diffs2/`; record each failing tool's name and last line. A tool that fails is rerun once; record both results.
    Stop after step 1 and report.
 2. Low: drawn fps dip at frames 4600-5000.
 
