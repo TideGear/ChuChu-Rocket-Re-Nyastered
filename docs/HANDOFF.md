@@ -12,8 +12,12 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Release check c, fifth run (fourth run was blocked only because another session held `build/game/ccr.exe` open; that session now stays off it). Reuse the caches the fourth run built: `R/full_cache`, `R/dcg_cache`, `R/mobg_cache` (do not rebuild them). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check` (never committed); `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`. First `git pull`, then `ninja -C build/game-zig` (all targets); if the link reports Permission denied, list running `ccr.exe` processes in the line and stop (do not kill them).
-   Then `<py> tools/look_leak.py <exe> R/dcg_cache/assets R/full_cache/assets R/leak_dcg --look dreamcast` and `<py> tools/look_leak.py <exe> R/mobg_cache/assets R/full_cache/assets R/leak_mobg --look mobile`. Pass: 0 differ each. Keep `R/leak_*/<name>_pair.png` for differing screens and list the names. Also `<py> tools/run_tests.py --assets R/full_cache/assets` (record counts).
+1. Release prep (2026-12-17). Pass/fail only; no code changes; one dated line per part in `docs/verification.md`; commit as TideGear; push. `R` = `local/release_check`; `<exe>` = `C:/Dev/ChuChu Rocket/build/game/ccr.exe`; `CUE` = `local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue`.
+   a. `git pull`; `ninja -C build/game-zig` (all targets) exit 0.
+   b. Cache: rename `local/cache` to `local/cache_prev_20261216`, then `<py> tools/extract_all.py --game-files R/full_files --cache local/cache`; exit 0 and `[bios]` in the log. Then `<py> tools/run_tests.py --assets local/cache/assets` (record counts).
+   c. Diffs: every `tools/*_diff.py` with `py -3` (pass `<exe>` to `challenge_select_diff.py`; skip `battle_preview_diff.py`); log each to `R/diffs/<name>.txt`; record each failing tool's name and last line.
+   d. Package: `powershell -File tools/package-release.ps1 -Version 2026.12.17 -SkipBuild -OutputDirectory R/dist`; unzip to `R/pkg`; pass if `ccr.exe` and `recomplauncher.json` are at its root and `tools/` exists.
+   e. New user: `CCR_HEADLESS=1 R/pkg/ccr.exe --prepare "<CUE>"` (note where it wrote); record exit code, the reported modes and any error text.
    Stop after step 1 and report.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 3. Low: drawn fps dip at frames 4600-5000.
