@@ -368,7 +368,7 @@ struct App {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (not installed)"); return b;
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (not installed)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D characters: On (Dreamcast look)") : std::string("3D characters: ") + (st.models3d ? "On" : "Off");
-        case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "Dreamcast");
+        case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "Dreamcast/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
         case PortGbaRoulette: return std::string("GBA roulette: ") + (st.gbaRoulette ? "On" : "Off") + (rouletteLabels.has(RouletteLabels::Gba) ? "" : " (needs GBA ROM)");
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Graphics: ") + (s == RouletteLabels::Gba ? "GBA only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortUnlock: return std::string("Unlock all: ") + (st.unlockAll ? "On" : "Off");
