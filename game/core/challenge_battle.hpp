@@ -15,23 +15,32 @@ public:
     enum Phase { Intro = 1, Countdown = 2, Play = 3, Success = 4, Result = 5, Failure = 6 };
     BattleGame game;
     int stage = 0, type = 0, phase = Intro, phaseFrame = 0, playTick = 0;
+    // GBA Challenge set (settings challenge_boards = gba; GBA ROM loop 0x08007c00-0x08008c00, docs/gba_notes.md): mode byte = stage mod 5 + 2, stage 25 mode 0.
+    // Cat soccer (mode 6): one GBA CPU, player 1 with personality 2 (0x08007f9c); counters 20 each (0x0800879e), a cat in a rocket takes one from owner & 1 (0x0800358c).
+    // Final (mode 0): player 0 against the GBA CPU player 1 with personality 4 (0x08007f80), individual scores, 30 s (0x03002db8), won at a lead of 100 (0x0800817e),
+    // lost at a deficit of 100 (0x080081d2), at time-up won only with the higher score (0x0800809c). Speeds: 0x08001E2C sets mouse 336 / cat 224 (1/256 px a frame) in modes 2-6 and the final, baseScale 0.8203125. Types 0-3 are the Dreamcast rules (0x08003080: 100 mice; spawn LCG <= 0x998).
+    bool gba = false;
     const char* failReason = nullptr;
     static bool supports(int stageIndex) { return stageIndex == 24 || stageIndex % 5 == 3 || stageIndex % 5 == 4; }
     int teamScore(int t) const { return game.score.team[t]; }   // stage 24 words 8 and 9
+    int finalScore(int side) const { return gba ? game.score.player[side] : teamScore(side); }   // the last stage's two numbers: GBA player 0 / CPU player 1, Dreamcast the two teams
+    int limitTicks() const { return limit_; }
     void start(const Stage& st, int stageIndex, uint32_t seed) {
         stage = stageIndex; type = stageIndex == 24 ? 5 : stageIndex % 5; limit_ = type == 5 ? 3600 : kLimitTicks; phase = Intro; phaseFrame = 0; playTick = 0; failReason = nullptr; decided_ = false;
-        game = BattleGame(); game.roundFrames = type == 5 ? 3600 : 1 << 30; game.baseScale = 1.0f; game.rouletteEnabled = type == 5; game.rouletteManager = type == 5; if (type == 5) { game.fixedGameTime = 0; game.freezeOnRoll = true; game.cpuRunsOnFreeze = true; game.ffaShuffle = true; game.catManiaLimit = 600; game.heatArrowLag = true; }   // ChallengeLoop never advances TI_GetGameTime (only EditplayLoop and the battle loops call TI_CountUpGameTimer)
+        if (gba && type == 5) limit_ = kLimitTicks;
+        game = BattleGame(); game.roundFrames = type == 5 ? limit_ : 1 << 30; game.baseScale = gba ? 224.0f * 15.0f / 4096.0f : 1.0f; game.rouletteEnabled = type == 5; game.rouletteManager = type == 5; if (type == 5) { game.fixedGameTime = 0; game.freezeOnRoll = true; game.cpuRunsOnFreeze = true; game.ffaShuffle = true; game.catManiaLimit = 600; game.heatArrowLag = true; }   // ChallengeLoop never advances TI_GetGameTime (only EditplayLoop and the battle loops call TI_CountUpGameTimer)
         if (type == 4) { game.cpuLevel[1] = game.cpuLevel[3] = 0; }
         if (type == 5) { game.cpuLevel[1] = game.cpuLevel[3] = 3; }
+        if (gba && type >= 4) { game.cpuLevel[3] = -1; game.gbaCpu = true; game.gbaType[1] = type == 5 ? 4 : 2; game.gbaMode = type == 5 ? 0 : 6; game.gbaRoulette = type == 5; }
         game.start(st, seed);
         if (type == 3) { game.gen->flags = 6; game.gen->params().pSpawn = 0.075f; }
-        else if (type == 5) { game.teamMode = true; game.cpuEnv.gameType = 2; game.preRollCpu(1); }
+        else if (type == 5) { game.teamMode = !gba; game.cpuEnv.gameType = 2; game.preRollCpu(1); }
         else { game.teamMode = true; game.cpuEnv.gameType = 2; game.gen->flags = 0xF; game.startCatFever(); game.preRollCpu(1); }   // the frame-0 call of the original's loop
     }
     void skipIntro() { if (phase == Intro) { phase = Countdown; phaseFrame = 0; } }
     bool placeArrow(int x, int y, int dir) { return phase == Play && game.placeArrow(0, x, y, dir); }
     int secondsLeft() const { return type == 5 ? (limit_ - game.clock) / 60 : (limit_ - playTick) / 60; }   // the one minute timer stops while the roulette runs
-    int clearSeconds() const { return (type == 5 ? 60 : 30) - secondsLeft(); }   // Data::clearChallenge stores limit minus the whole seconds left
+    int clearSeconds() const { return limit_ / 60 - secondsLeft(); }   // Data::clearChallenge stores limit minus the whole seconds left
     int ownTeam() const { return game.score.catCounter[0]; }
     int enemyTeam() const { return game.score.catCounter[1]; }
     int playerScore() const { return game.score.player[0]; }
@@ -50,6 +59,13 @@ private:
         if (decided_) { phase = decidedPhase_; phaseFrame = 0; decided_ = false; return; }   // the outcome shows one frame after the check that found it
         ++playTick;
         game.tick();
+        if (type == 5 && gba) {
+            const int lead = game.score.player[0] - game.score.player[1];
+            if (lead >= 100) { decided_ = true; decidedPhase_ = Success; return; }
+            if (-lead >= 100) { failReason = "the CPU leads by 100"; decided_ = true; decidedPhase_ = Failure; return; }
+            if (game.over) { if (lead > 0) { decided_ = true; decidedPhase_ = Success; } else { failReason = "time out"; decided_ = true; decidedPhase_ = Failure; } }
+            return;
+        }
         if (type == 5) {
             if (teamScore(1) - teamScore(0) >= 100) { failReason = "the other team leads by 100"; decided_ = true; decidedPhase_ = Failure; return; }
             if (game.over) { if (teamScore(0) > teamScore(1)) { decided_ = true; decidedPhase_ = Success; } else { failReason = "time out"; decided_ = true; decidedPhase_ = Failure; } }

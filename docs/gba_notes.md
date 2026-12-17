@@ -75,3 +75,15 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 
 ### GBA roulette position cases (2026-12-16)
 `tools/oracle/gba_roulette_cases.py` runs the ROM's position roll (routine `0x08007C0C`) under Unicorn for 3520 cases and writes `local/oracle/gba_roulette_cases.txt` (not committed). Answers come from the ROM code only. All 13 positions occur; event per position 0-12 is 1,0,2,3,5,4,9,7,0,10,6,8,11 and special is 1 only at position 8. Two runs gave SHA-256 `b84956ddcceb0c7696f2eac21452c39647b38dd7b29788d729f298099bdb4345`.
+
+## GBA Stage Challenge rules (2026-12-17, ROM loop 0x08007c00-0x08008c00, harness `tools/oracle/gba_challenge_survey.py`)
+- Boards: 25 records of 296 bytes at 0x080A7778 (stage x 296, loader 0x08000E94 with the mode byte); in play only the 216 cell bytes are read (harness read trace), the title is at +256. Select cursor 0x03002F30, stage byte 0x03000210.
+- Mode byte 0x03000211 = stage mod 5 + 2 (0x080084EC); stage 24 sets mode 0 and 0x03002CC0 = 1 when 0x03002F34 is 0. Titles cycle "Get mice !!", "Run away !!", "Lunch time !!", "100 mice !!", "Cat soccer !!"; stage 25 "Final battle !!".
+- Clock 0x03002DB8 (minutes, seconds): 30 s in every mode, the final included (harness: 0:30 at play, first tick at frame 528 after A).
+- Cat in a rocket (jump table 0x08003530 on 0x03002990): mode 3 ("Run away") fails (0x080035EE); modes 2 and 4 do nothing (no such boards have both); mode 5 and 0 take the battle cat hit (0x08003408); mode 6 takes one from the counter of rocket owner & 1 and ends the stage at 0 (0x0800358C).
+- "100 mice" (mode 5): a mouse in the rocket adds one to 0x03002C10, won at 100 (0x08003080); mice spawn on LCG <= 0x998 of 32768 (0x080020BA), the Dreamcast's 0.075.
+- "Cat soccer" (mode 6): counters 20 and 20 (0x0800879E); one GBA CPU, player 1 with personality 2 (0x08007F9C); at time-up won if the player's counter is higher (0x0800809C).
+- Final (mode 0): player 0 against the GBA CPU player 1 with personality 4 (0x08007F80), individual scores at 0x03002C10 +0 / +0x14; won at a lead of 100 (0x0800817E), lost at a deficit of 100 (0x080081D2), at time-up won only with the higher score. The Dreamcast final is 60 s, two CPU teams and never won early.
+- Speeds: the setter 0x08001E2C (jump table on 0x03002990) writes mouse 0x03000134 / cat 0x03000136 in 1/256 px a frame: modes 0-1 the battle speed table 0x08087BFE, Challenge modes 2-6 and the final 336 / 224, Puzzle modes 7-8 410 / 274 (the port's 1.5 / 1.0 world units). So GBA Challenge characters run at 0.8203125 of the puzzle speeds; cats move by the accumulator at +0x20 (0x080031E8).
+- Port vs survey, no input: every puzzle-type time-out ends at GBA frame + 2; the four early failures (stages 2, 16, 17, 22) come 4-17 frames sooner in the port (open: collision/entry residue).
+- Port: settings `challenge_boards = gba` (core/challenge_battle.hpp `gba`); open: the mode-6 cat spawning and the final roulette/timer freeze are the port's battle engine, not yet diffed against the survey.

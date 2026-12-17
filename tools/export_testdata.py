@@ -46,4 +46,16 @@ def export_battle(out):
     with open(out, 'wb') as f: f.write(struct.pack('<I', len(recs)) + b''.join(recs))
     print('GBA battle boards', len(recs), '->', out)
 
+GBA_CHALLENGE_SOURCE = 7   # gba/gba_challenge.bin: the GBA's 25 Stage Challenge boards (ROM 0xa7778, 296-byte records with titles), "Challenge: GBA" setting
+def export_challenge(out):
+    """The 25 GBA Challenge boards in battle_stages.bin's record layout with the ROM titles; the rules come from the stage index (docs/gba_notes.md)."""
+    rom = open(G.ROM, 'rb').read(); recs = []
+    for k in range(G.CHALLENGE_COUNT):
+        o = G.CHALLENGE_START + G.STRIDE * k
+        tiles, walls = G.to_board(G.cells(rom, o))
+        if any(t & 0xf0 == 0xf0 for t in tiles): raise ValueError('GBA challenge board %d has an unmapped tile code' % k)
+        recs.append(struct.pack('<BBH', GBA_CHALLENGE_SOURCE, 0, k) + tiles + walls + G.title(rom, o)[:31].encode('ascii', 'replace').ljust(32, b'\0'))
+    with open(out, 'wb') as f: f.write(struct.pack('<I', len(recs)) + b''.join(recs))
+    print('GBA challenge boards', len(recs), '->', out)
+
 if __name__ == '__main__': main(sys.argv[1] if len(sys.argv) > 1 else r'c:\Dev\ChuChu Rocket\local\testdata\gba_stages.bin')

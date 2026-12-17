@@ -17,6 +17,7 @@ struct Settings {
     int width = 0, height = 0;   // window size, 0 = default
     std::string cpuStyle = "dreamcast";   // computer opponents in Battle: "dreamcast" (the Dreamcast/iOS/Android placement rules) or "gba"
     std::string puzzleBoards = "dreamcast";   // Puzzle main 100: "dreamcast" (Dreamcast/mobile boards) or "gba" (the GBA's own 100; #3 and #12 differ)
+    std::string challengeBoards = "dreamcast";   // Stage Challenge: "dreamcast" (Dreamcast/mobile CHSTAGE25 and rules) or "gba" (the GBA's 25 boards and its rules; own records file)
     std::string battleBoards = "dreamcast";   // Battle boards: "dreamcast" (Dreamcast/mobile, BTSTAGE25) or "gba" (the GBA's 24 boards, 6 of them GBA-only)
     bool gbaRoulette = false;    // Battle: the GBA game's 13 roulette outcomes and weights (needs the GBA ROM at setup)
     std::string rouletteGraphics = "auto";   // labels on the roulette drum: "dreamcast" or "hd" (GBA pictures for the GBA-only names), "gba", or "auto" (HD when installed, else Dreamcast)
@@ -61,6 +62,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "se_test") s.seTest = std::max(0, std::min(127, atoi(v.c_str())));
         else if (k == "cpu_style") { if (v == "dreamcast" || v == "gba") s.cpuStyle = v; }
         else if (k == "puzzle_boards") { if (v == "dreamcast" || v == "gba") s.puzzleBoards = v; }
+        else if (k == "challenge_boards") { if (v == "dreamcast" || v == "gba") s.challengeBoards = v; }
         else if (k == "battle_boards") { if (v == "dreamcast" || v == "gba") s.battleBoards = v; }
         else if (k == "gba_roulette") s.gbaRoulette = parseBool(v, s.gbaRoulette);
         else if (k == "roulette_graphics") { if (v == "auto" || v == "dreamcast" || v == "hd" || v == "gba") s.rouletteGraphics = v; }
@@ -85,6 +87,7 @@ inline std::string settingsText(const Settings& s) {
         "# Battle computer players: dreamcast or gba (the GBA game's placement rules).\ncpu_style = %s\n\n"
         "# Puzzle main 100 boards: dreamcast (the Dreamcast and mobile boards) or gba (the GBA's 100; two boards differ; needs the GBA ROM at setup).\npuzzle_boards = %s\n\n"
         "# Battle boards: dreamcast (the Dreamcast and mobile boards) or gba (the GBA's 24 boards; needs the GBA ROM at setup).\nbattle_boards = %s\n\n"
+        "# Stage Challenge: dreamcast (the Dreamcast and mobile stages) or gba (the GBA's 25 stages and rules, with their own records; needs the GBA ROM at setup).\nchallenge_boards = %s\n\n"
         "# Battle roulette of the GBA game: five more events and its own odds (true or false; needs the GBA ROM at setup).\ngba_roulette = %s\n\n"
         "# Labels on the roulette drum: dreamcast or hd (with GBA pictures for the GBA-only events), gba, or auto (hd when installed, otherwise dreamcast).\nroulette_graphics = %s\n\n"
         "# Look of the screens, menus and HUDs: dreamcast, mobile, or auto (Dreamcast when its art was extracted, otherwise mobile).\npresentation = %s\n\n"
@@ -99,7 +102,7 @@ inline std::string settingsText(const Settings& s) {
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
-        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.characterStyle,
+        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.characterStyle,
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;

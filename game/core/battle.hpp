@@ -96,6 +96,7 @@ public:
     }
     // GBA roulette (option): 13 outcomes, the ROM's weights and its five extra events (roulette_gba.hpp).
     bool gbaRoulette = false;
+    uint8_t gbaMode = 0;                         // 0x03002990 for the GBA CPU: 0 battle and the GBA Challenge final, 6 GBA Challenge "Cat soccer" (the personality step clears flag bit 6 in mode 6)
     int gbaRank(int p) const {                   // 0x03002c12: -1 while every score is 0; Team Battle ranks the two teams
         if (teamMode) return score.team[0] + score.team[1] == 0 ? -1 : score.team[p & 1] < score.team[(p & 1) ^ 1] ? 1 : 0;
         for (int s : score.player) if (s > 0) return rank_[p];
@@ -225,7 +226,7 @@ private:
     }
     void spawnPending(bool fresh) { for (size_t i = spawned_; i < gen->spawns.size(); i++) { const Spawn& s = gen->spawns[i]; sim.spawn(!s.cat, s.mouseType, s.x, s.y, s.dir, fresh); } spawned_ = gen->spawns.size(); }
     void gbaStart(uint32_t seed) {
-        gba::Env& e = gbaEnv; e = gba::Env(); e.lcg = seed * 2654435761u + 1u; e.mode = 0;
+        gba::Env& e = gbaEnv; e = gba::Env(); e.lcg = seed * 2654435761u + 1u; e.mode = gbaMode;
         for (int p = 0; p < 4; p++) { e.ptype[3 * p] = cpuLevel[p] >= 0 ? gbaType[p] : 0; int cx = cpuLevel[p] >= 0 ? sim.rocketPos[p][0] : humanCell[p][0], cy = cpuLevel[p] >= 0 ? sim.rocketPos[p][1] : humanCell[p][1];
             e.spx[p] = (uint8_t)(cx * 16 + 8); e.spy[p] = (uint8_t)(cy * 16 + 8); e.h8[p] = (uint16_t)(2 * cx + 2); e.hc[p] = (uint16_t)(2 * cy + 2); e.curx[p] = (uint8_t)e.h8[p]; e.cury[p] = (uint8_t)e.hc[p]; }
         for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) gba::initCpu(e, p);

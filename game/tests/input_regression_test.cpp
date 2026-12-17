@@ -466,6 +466,27 @@ int main(int argc, char** argv) {
             check(gbaBattle.list.size() == 24 && gbaBattle.list[0].src == kGbaBattleSource && dcBattle.list[0].src == 2 && same == 18 && !sameBoard(dcBattle.list[3].st, gbaBattle.list[3].st),
                   "battle_boards = gba loads the GBA's 24 boards: 18 match the Dreamcast board of the same index, 6 are GBA-only");
         } else printf("skipped: battle_boards (needs the GBA ROM)\n");
+        if (gbaChallengeInstalled(app.root)) {   // challenge_boards: the GBA set has its own boards and rules (final: 30 s, player against CPU player 1)
+            Stages dcCh, gbaCh; gChallengeGba = false; const bool dcOk = loadChallengeBoards(app.root, dcCh); gChallengeGba = true; const bool gbaOk = loadChallengeBoards(app.root, gbaCh); gChallengeGba = false;
+            int same = 0; for (int k = 0; k < 25 && dcOk && gbaOk; ++k) same += sameBoard(dcCh.list[k].st, gbaCh.list[k].st);
+            ChallengeBattleGame dcFinal, gbaFinal; gbaFinal.gba = true;
+            dcFinal.start(dcCh.list[24].st, 24, 1u); gbaFinal.start(gbaCh.list[24].st, 24, 1u);
+            ChallengeBattleGame gbaSoccer; gbaSoccer.gba = true; gbaSoccer.start(gbaCh.list[4].st, 4, 1u);
+            check(dcOk && gbaOk && gbaCh.list.size() == 25 && gbaCh.list[0].src == kGbaChallengeSource && same < 25 && std::string(gbaCh.list[24].title) == "Final battle !!" &&
+                  dcFinal.limitTicks() == 3600 && gbaFinal.limitTicks() == 1800 && dcFinal.game.teamMode && !gbaFinal.game.teamMode && gbaFinal.game.gbaCpu && gbaFinal.game.gbaType[1] == 4 &&
+                  gbaFinal.game.cpuLevel[3] < 0 && gbaSoccer.game.gbaCpu && gbaSoccer.game.gbaType[1] == 2 && gbaSoccer.game.gbaMode == 6 && gbaSoccer.game.cpuLevel[3] < 0,
+                  "challenge_boards = gba loads the GBA's 25 Challenge boards and its rules (final 30 s, one GBA CPU)");
+            // tools/oracle/gba_challenge_survey.py, no input: stages 1, 15, 16, 21 fail at GBA frames 1020, 612, 925, 640, the other puzzle-type stages time out at 2268
+            // (port frame = GBA frame + 2 on every time-out). The four early failures still come 4-17 frames sooner in the port (collision residue, docs/gba_notes.md).
+            bool surveyOk = true;
+            for (int k = 0; k < 24; ++k) if (k % 5 <= 2) {
+                ChallengeGame g; g.gba = true; g.start(gbaCh.list[k].st, k); int f = 0;
+                while (g.phase != ChallengeGame::Failure && g.phase != ChallengeGame::Success && f < 4000) { g.tick(); ++f; }
+                const int gbaFrame = k == 1 ? 1020 : k == 15 ? 612 : k == 16 ? 925 : k == 21 ? 640 : 2268;
+                if (g.phase != ChallengeGame::Failure || (gbaFrame == 2268 ? f != gbaFrame + 2 : (f > gbaFrame + 2 || f < gbaFrame + 2 - 20))) surveyOk = false;
+            }
+            check(surveyOk, "GBA Challenge puzzle-type stages with no input end like the original survey (time-outs to the frame, early failures within 20 frames)");
+        } else printf("skipped: challenge_boards (needs the GBA ROM)\n");
     }
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
     app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
@@ -1096,7 +1117,7 @@ int main(int argc, char** argv) {
         button.cbutton.which = instance;
         button.cbutton.button = SDL_CONTROLLER_BUTTON_A;
         options.event(app, button);   // 0x8c054600: A is only "Previous"; the delete chord needs Start (the footer's triangle)
-        check(options.page == -1 && ChallengeMode::loadSave(app.saveDir).mask == 0x15,
+        check(options.page == -1 && ChallengeMode::loadSave(app.saveDir + "/challenge.bin").mask == 0x15,
               "Records L+R+A returns without deleting (the chord is L+R+Start)");
         options.page = 2;
         options.event(app, trigger);   // the right trigger is still held; press the left again
@@ -1105,7 +1126,7 @@ int main(int argc, char** argv) {
         app.settings.characterStyle = 1;   // Chao needs every Challenge clear, so the original resets it to Normal
         button.cbutton.button = SDL_CONTROLLER_BUTTON_START;
         options.event(app, button);
-        const ChallengeMode::Save cleared = ChallengeMode::loadSave(app.saveDir);
+        const ChallengeMode::Save cleared = ChallengeMode::loadSave(app.saveDir + "/challenge.bin");
         check(cleared.mask == 0 && std::all_of(std::begin(cleared.best), std::end(cleared.best), [](uint32_t t) { return t == 0; }),
               "Dreamcast L+R+Start clears only Stage Challenge records");
         check(app.settings.characterStyle == 0, "Records delete resets the Chao costume to Normal");
@@ -1118,7 +1139,7 @@ int main(int argc, char** argv) {
         { FILE* f = fopen(challengePath.c_str(), "wb"); if (f) { fwrite(&seed, sizeof seed, 1, f); fclose(f); } }
         fs::create_directory(challengeTemp, ec);
         check(!options.deleteChallengeRecords(app), "Challenge record deletion reports atomic temp-file failure");
-        const auto stillSeeded = ChallengeMode::loadSave(app.saveDir);
+        const auto stillSeeded = ChallengeMode::loadSave(app.saveDir + "/challenge.bin");
         check(stillSeeded.mask == seed.mask && stillSeeded.best[0] == seed.best[0] && stillSeeded.best[24] == seed.best[24],
               "failed Challenge record deletion preserves the existing mask and times");
         fs::remove_all(challengeTemp, ec);

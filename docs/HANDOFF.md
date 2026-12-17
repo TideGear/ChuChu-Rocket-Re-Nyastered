@@ -12,9 +12,9 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku job (capture only; no code edits): in tools/oracle run `py -3 -u gba_challenge_survey.py 0 23 > ../../local/gba_challenge_survey.txt` (long; GBA harness, about a minute per stage). PASS if 24 lines print and each `byte` equals its stage. Reply with the file's 24 lines.
+1. Haiku check job (check only): build with `ninja -C build/game-zig` and `ninja -C build/game-zig input_regression_test playthrough_test challenge_controller_test`; `<py> tools/run_tests.py --assets local/cache/assets` (expect 33 pass, no STALE). In build/game, headless: `CCR_PRESENTATION=mobile CCR_CHALLENGE_BOARDS=gba CCR_SHOT=../../local/shots/haiku/ch24.png CCR_TICKS=900 ./ccr.exe ../../local/cache/assets CHALLENGE 24 1`; PASS if the clock reads 0:23 and the HUD shows Player and Computer. Reply PASS/FAIL per item with the commit hash.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA sets (combine.md; user said yes 2026-12-17): Puzzle 100 and Battle Boards settings done; GBA Challenge set open: decode its per-stage rules from the GBA code (0xa7778 records), then offer it.
+2. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
 

@@ -228,7 +228,15 @@ static bool loadBattleBoards(const std::string& root, Stages& out, bool gba) {
     if (gba && loadStages((root + "/gba/gba_battle.bin").c_str(), out, kGbaBattleSource) && out.list.size() >= 24) return true;
     out.list.clear(); return loadStages((root + "/battle_stages.bin").c_str(), out, 2);
 }
-static bool challengeBoardsAvailable(const std::string& root) { Stages s; return loadStages((root + "/battle_stages.bin").c_str(), s, 3) && s.list.size() >= 25; }
+// Stage Challenge boards: the Dreamcast/mobile 25 (battle_stages.bin source 3) or, with challenge_boards = gba, the GBA's 25 (gba/gba_challenge.bin source 7).
+static constexpr int kGbaChallengeSource = 7;
+static bool gChallengeGba = false;   // App::gbaChallenge(), mirrored for the board loaders below App
+static bool gbaChallengeInstalled(const std::string& root) { Stages s; return loadStages((root + "/gba/gba_challenge.bin").c_str(), s, kGbaChallengeSource) && s.list.size() >= 25; }
+static bool loadChallengeBoards(const std::string& root, Stages& out) {
+    if (gChallengeGba && loadStages((root + "/gba/gba_challenge.bin").c_str(), out, kGbaChallengeSource) && out.list.size() >= 25) return true;
+    out.list.clear(); return loadStages((root + "/battle_stages.bin").c_str(), out, 3);
+}
+static bool challengeBoardsAvailable(const std::string& root) { Stages s; return loadChallengeBoards(root, s) && s.list.size() >= 25; }
 static std::vector<int> dcCharacterChoices(bool challengeCleared, bool maniaCleared) {
     std::vector<int> styles{0};
     if (challengeCleared) styles.push_back(1);   // Chao is style 1
@@ -367,7 +375,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -381,6 +389,7 @@ struct App {
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortPuzzleBoards: return std::string("Puzzle 100: ") + (!gbaPuzzlesInstalled() ? "DC/Mobile (No ROM)" : st.puzzleBoards == "gba" ? "GBA" : "DC/Mobile");
         case PortBattleBoards: return std::string("Battle Boards: ") + (!gbaBattleBoardsInstalled(root) ? "DC/Mobile (No ROM)" : st.battleBoards == "gba" ? "GBA" : "DC/Mobile");
+        case PortChallengeBoards: return std::string("Challenge: ") + (!gbaChallengeInstalled(root) ? "DC/Mobile (No ROM)" : st.challengeBoards == "gba" ? "GBA" : "DC/Mobile");
         case PortUnlock: return std::string("Unlock All: ") + (st.unlockAll ? "On" : "Off");
         case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (No Pad)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
@@ -405,6 +414,7 @@ struct App {
             for (int k = 0; k < 3; ++k) { s = (s + (dir < 0 ? 2 : 1)) % 3; if (rouletteLabels.has((RouletteLabels::Source)s)) break; }
             st.rouletteGraphics = names[s]; break; }
         case PortUnlock: st.unlockAll = !st.unlockAll; break;
+        case PortChallengeBoards: if (!gbaChallengeInstalled(root)) return; st.challengeBoards = st.challengeBoards == "gba" ? "dreamcast" : "gba"; syncChallengeSet(); break;
         case PortPuzzleBoards: if (!gbaPuzzlesInstalled()) return; st.puzzleBoards = st.puzzleBoards == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleBoards: if (!gbaBattleBoardsInstalled(root)) return; st.battleBoards = st.battleBoards == "gba" ? "dreamcast" : "gba"; battlePreviewLoaded = false; battlePreviewStages.list.clear(); battlePreviewKey = -1; break;
         case PortVibration: st.vibration = !st.vibration; break;
@@ -438,12 +448,12 @@ struct App {
     }
     bool isCleared(int s) { loadProgress(); return s >= 0 && s < 100 && ((clr[s / 25] >> (s % 25)) & 1); }
     uint32_t challengeClearedMask() {
-        if (!challengeMaskLoaded) { challengeMaskLoaded = true; challengeMask = 0; if (FILE* f = fopen((saveDir + "/challenge.bin").c_str(), "rb")) { (void)fread(&challengeMask, sizeof challengeMask, 1, f); fclose(f); } }
+        if (!challengeMaskLoaded) { challengeMaskLoaded = true; challengeMask = 0; if (FILE* f = fopen(challengeSavePath().c_str(), "rb")) { (void)fread(&challengeMask, sizeof challengeMask, 1, f); fclose(f); } }
         return challengeMask;
     }
     bool dcCostumeUnlocked(int style) {
         if (style == 0 || settings.unlockAll) return true;
-        if (style == 1) return (challengeClearedMask() & 0x1ffffff) == 0x1ffffff;
+        if (style == 1) return (dreamcastChallengeMask() & 0x1ffffff) == 0x1ffffff;
         if (style == 2) { loadProgress(); return (clr[3] & 0x1ffffff) == 0x1ffffff; }
         return false;
     }
@@ -503,6 +513,10 @@ struct App {
     bool gbaPuzzlesInstalled() const { Stages s; return loadStageSet(root, 0, s, true) && s.list.size() >= 100; }
     bool gbaPuzzleMain() const { return settings.puzzleBoards == "gba" && gbaPuzzlesInstalled(); }
     bool gbaBattleBoards() const { return settings.battleBoards == "gba"; }
+    // The GBA Challenge set keeps its own records (challenge_gba.bin); costumes and the Dreamcast Records page read challenge.bin only.
+    void syncChallengeSet() { gChallengeGba = settings.challengeBoards == "gba" && gbaChallengeInstalled(root); challengeMaskLoaded = false; }
+    std::string challengeSavePath() const { return saveDir + (gChallengeGba ? "/challenge_gba.bin" : "/challenge.bin"); }
+    uint32_t dreamcastChallengeMask() { if (!gChallengeGba) return challengeClearedMask(); uint32_t m = 0; if (FILE* f = fopen((saveDir + "/challenge.bin").c_str(), "rb")) { if (fread(&m, 4, 1, f) != 1) m = 0; fclose(f); } return m; }
     bool gbaRouletteInstalled() { rouletteLabels.load(root); return rouletteLabels.has(RouletteLabels::Gba); }
     int fieldPass = 0;              // drawFieldObjects: 0 everything, 1 rockets only, 2 everything but rockets
     bool hideCharacters = false;    // GBA Blindfold the Winner: mice and cats are not drawn, their 50 and ? marks are
@@ -3673,7 +3687,7 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 7, PY0 = 173, PPITCH = 68;   // port settings rows (App::portSettingLabel order) in two columns: seven game choices left; the two board sets, vibration and five display/system right
+    static constexpr int PR = App::PortRowCount, PCOL = 8, PY0 = 173, PPITCH = 68;   // port settings rows (App::portSettingLabel order) in two columns of eight: game choices left; the Battle and Challenge sets, vibration and five display/system right
     static int portX(int i) { return i < PCOL ? 120 : 567; }
     static int portY(int i) { return PY0 + PPITCH * (i < PCOL ? i : i - PCOL); }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
@@ -3989,7 +4003,7 @@ struct DcOptionsMode : Screen {
         const std::vector<uint8_t> empty(sizeof(uint32_t) * 26, 0); // challenge.bin: cleared-stage mask and 25 best times
         if (a.testRun) { a.challengeMask = 0; a.challengeMaskLoaded = true; return true; }
         if (!writeFileAtomic(a.saveDir + "/challenge.bin", empty)) return false;
-        a.challengeMask = 0; a.challengeMaskLoaded = true; return true;
+        a.challengeMaskLoaded = false; return true;   // re-read: with the GBA Challenge set the cached mask is challenge_gba.bin, which this Dreamcast page leaves alone
     }
     // Records page task 0x8c05455c, state 1 (0x8c054600). Delete: while pad A's held word (PDS_PERIPHERAL +8 at 0x8c1aee88) has TR 0x10000, TL 0x20000 and Start 8
     // (or, on the Arcade Stick, Z 0x100, C 1 and Start 8) it clears the Stage Challenge mask and 25 times (0x8c02b620), redraws zeros (0x8c0546f6, 0x8c0547f0), and if
@@ -5187,7 +5201,7 @@ struct ChallengeMode : Screen {
         const int type = hudType();
         if (type == 3) { img(0x7e, 1, 30, 100); digits(battle ? bgame.playerScore() : 0, 94); }
         else if (type == 4 || type == 5) {
-            const int s0 = type == 5 ? bgame.teamScore(0) : bgame.ownTeam(), s1 = type == 5 ? bgame.teamScore(1) : bgame.enemyTeam();
+            const int s0 = type == 5 ? bgame.finalScore(0) : bgame.ownTeam(), s1 = type == 5 ? bgame.finalScore(1) : bgame.enemyTeam();
             img(0x7e, 2, 30, 90); digits(s0, 96); img(0x7e, 0, 30, 146); digits(s1, 154);
         }
         // clock: TI_GetGameBCDTime (rounded up to the second) as minute, tens, ones of image 0x74 at layout (+0xf4, +0xf8) = (21, 32), step +0xfc = 8, colon (frame 10) after the minute, scale 0.8; the phone (device type 0) draws no gauge
@@ -5204,7 +5218,7 @@ struct ChallengeMode : Screen {
         }
     }
     int hudType() const { return battle ? bgame.type : game.type; }   // GetChallengeType: stage % 5, 5 for the last stage
-    int remainingTicks() const { return std::max(0, !battle ? ChallengeGame::kLimitTicks - game.playTick : bgame.type == 5 ? 3600 - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick); }
+    int remainingTicks() const { return std::max(0, !battle ? ChallengeGame::kLimitTicks - game.playTick : bgame.type == 5 ? bgame.limitTicks() - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick); }
     int phaseCounter() const { return battle ? bgame.phaseFrame : game.phaseFrame; }
     // ChallengeLoop phase 6 (0x36252): a solo stage (types 0-2) that fails with time left shows the panel only after 0x77 frames; input is read once the counter passes 0x3c
     bool failurePanelShown() const { return battle || remainingTicks() == 0 || phaseCounter() > 0x77; }
@@ -5295,10 +5309,10 @@ struct ChallengeMode : Screen {
     }
     // progress file: u32 cleared mask (Data +8), then 25 u32 best times in seconds (0 = none), like Data::clearChallenge
     struct Save { uint32_t mask = 0, best[25] = {}; };
-    static Save loadSave(const std::string& root) { Save s; if (FILE* f = fopen((root + "/challenge.bin").c_str(), "rb")) { if (fread(&s, sizeof s, 1, f) != 1) s = Save(); fclose(f); } return s; }
+    static Save loadSave(const std::string& path) { Save s; if (FILE* f = fopen(path.c_str(), "rb")) { if (fread(&s, sizeof s, 1, f) != 1) s = Save(); fclose(f); } return s; }
     void logResult(App& a) { char b[160]; snprintf(b, sizeof b, "challenge stage %d: cleared in %d s", cur + 1, battle ? bgame.clearSeconds() : game.clearSeconds()); a.log.write(1, b); }
     void saveResult(App& a) { logResult(a);   // Data::clearChallenge: mark the stage cleared, keep the smaller non-zero time
-        Save s = loadSave(a.saveDir); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
+        Save s = loadSave(a.challengeSavePath()); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
         const bool wasComplete = (s.mask & 0x1ffffff) == 0x1ffffff;
         s.mask |= 1u << cur; if (newBest) s.best[cur] = (uint32_t)t; bestSeconds = (int)s.best[cur]; resultTotal = 0; for (uint32_t seconds : s.best) resultTotal += seconds;
         finalChallengeComplete = cur == 24 && (s.mask & 0x1ffffff) == 0x1ffffff;
@@ -5306,15 +5320,16 @@ struct ChallengeMode : Screen {
         if (a.testRun) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
         else {
             std::vector<uint8_t> data(sizeof s); memcpy(data.data(), &s, sizeof s);
-            if (writeFileAtomic(a.saveDir + "/challenge.bin", data)) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
+            if (writeFileAtomic(a.challengeSavePath(), data)) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
             else a.log.write(1, "could not save Stage Challenge records");
         }
     }
     static bool available(const std::string& root) { return challengeBoardsAvailable(root); }
-    bool load(const std::string& root, int stage) { if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.empty()) return false;
+    bool load(const std::string& root, int stage) { if (!loadChallengeBoards(root, stages) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
     void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+        bgame.gba = game.gba = gChallengeGba;
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); }   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
         prev.clear(); }
@@ -5564,7 +5579,7 @@ struct ChallengeMode : Screen {
     void drawIpad(App& a) {   // ChallengeDraw (clock, DrawTimeWatch 30 or 60 s), renderChallengeHud, then the phase's panel; pause as ChallengeGameScreen::render
         auto bcd = [](int s) { return (s / 60) << 16 | (s % 60 / 10) << 12 | (s % 10) << 8; };
         const int rem = remainingTicks(), type = hudType();
-        const int s0 = type == 5 ? bgame.teamScore(0) : battle ? bgame.ownTeam() : 0, s1 = type == 5 ? bgame.teamScore(1) : battle ? bgame.enemyTeam() : 0;
+        const int s0 = type == 5 ? bgame.finalScore(0) : battle ? bgame.ownTeam() : 0, s1 = type == 5 ? bgame.finalScore(1) : battle ? bgame.enemyTeam() : 0;
         a.hdChallengeHud(type, battle ? bgame.playerScore() : 0, s0, s1);
         a.hdChallengeClock(bcd((rem + 59) / 60), bcd(rem / 60), type == 5 ? 60 : 30);   // TI_GetGameBCDTime rounds up to the next second, TI_GetBCDTime does not; render nodes in priority order: the HUD (-788) under the clock (-786)
         const int ph = phase();
@@ -5689,8 +5704,8 @@ struct ChallengeMode : Screen {
         const int clearSec = battle ? bgame.clearSeconds() : game.clearSeconds();
         if (dc && supportedNow()) {
             const bool longRound = battle && bgame.type == 5;
-            const int total = longRound ? 3600 : 1800;
-            const int remaining = !battle ? ChallengeGame::kLimitTicks - game.playTick : longRound ? 3600 - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick;
+            const int total = longRound ? bgame.limitTicks() : 1800;
+            const int remaining = !battle ? ChallengeGame::kLimitTicks - game.playTick : longRound ? bgame.limitTicks() - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick;
             a.drawDcTimerColumn(std::max(0, remaining), total);
             if (ph == ChallengeGame::Intro) drawDcIntro(a);
         }
@@ -5712,7 +5727,7 @@ struct ChallengeMode : Screen {
             const std::string time = "   TIME " + std::to_string(std::max(0, battle ? bgame.secondsLeft() + 1 : (ChallengeGame::kLimitTicks - pt) / 60 + 1));
             if (!battle) line = std::string(game.type == 2 ? "EATEN " : "SAVED ") + std::to_string(game.counter()) + " OF " + std::to_string(game.target) + time;
             else if (bgame.type == 3) line = "SCORE " + std::to_string(bgame.playerScore()) + " OF 100" + time;
-            else if (bgame.type == 5) line = "YOUR TEAM " + std::to_string(bgame.teamScore(0)) + "  OTHERS " + std::to_string(bgame.teamScore(1)) + time;
+            else if (bgame.type == 5) line = (bgame.gba ? "PLAYER " : "YOUR TEAM ") + std::to_string(bgame.finalScore(0)) + (bgame.gba ? "  CPU " : "  OTHERS ") + std::to_string(bgame.finalScore(1)) + time;
             else line = "YOUR TEAM " + std::to_string(bgame.ownTeam()) + "  OTHERS " + std::to_string(bgame.enemyTeam()) + time;
         }
         else if (ph == ChallengeGame::Success || ph == ChallengeGame::Result) line = ph == ChallengeGame::Result ? "CLEAR!  " + std::to_string(clearSec) + " SEC  BEST " + std::to_string(bestSeconds) + (newBest ? " NEW" : "") + "  CLICK FOR NEXT" : "CLEAR!";
@@ -5755,9 +5770,9 @@ struct ChallengeSelectMode : Screen {
     }
     bool finalUnlocked() const { return (progress.mask & kRegularClearMask) == kRegularClearMask; }
     bool load(App& a, int stage) {
-        if (!loadStages((a.root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.size() < kStages)
+        if (!loadChallengeBoards(a.root, stages) || stages.list.size() < kStages)
             return false;
-        progress = ChallengeMode::loadSave(a.saveDir);
+        progress = ChallengeMode::loadSave(a.challengeSavePath());
         selected = std::clamp(stage, 0, finalUnlocked() ? kFinal : kFinal - 1);
         return true;
     }
@@ -5914,8 +5929,8 @@ struct HdChallengeSelectMode : Screen {
         return a.imgSheet(31)->box.size() > 4 && a.imgSheet(34)->box.size() > 1 && a.imgSheet(38)->box.size() > 2 && a.imgSheet(29)->box.size() > 1;
     }
     bool load(App& a) {
-        if (!loadStages((a.root + "/battle_stages.bin").c_str(), stages, 3) || (int)stages.list.size() < kStages) return false;
-        progress = ChallengeMode::loadSave(a.saveDir);   // the constructor reads VMU::getChallengeTime for every stage once
+        if (!loadChallengeBoards(a.root, stages) || (int)stages.list.size() < kStages) return false;
+        progress = ChallengeMode::loadSave(a.challengeSavePath());   // the constructor reads VMU::getChallengeTime for every stage once
         return true;
     }
     bool finalAvailable() const { return (progress.mask & 0xffffff) == 0xffffff; }   // VMU::isChallengeFinalAvailable (0x370f0)
@@ -7122,6 +7137,7 @@ int main(int argc, char** argv) {
         if (quiet) if (const char* saves = getenv("CCR_TEST_SAVE_DIR")) app.saveDir = saves; // isolate comparison fixtures from cache-local player progress
         if (const char* v = getenv("CCR_PUZZLE_BOARDS")) app.settings.puzzleBoards = v;   // headless runs: "gba" picks the GBA main 100 (settings puzzle_boards)
         if (const char* v = getenv("CCR_BATTLE_BOARDS")) app.settings.battleBoards = v;   // headless runs: "gba" picks the GBA battle boards (settings battle_boards)
+        if (const char* v = getenv("CCR_CHALLENGE_BOARDS")) app.settings.challengeBoards = v;   // headless runs: "gba" picks the GBA Challenge set (settings challenge_boards)
         if (const char* cs = getenv("CCR_CHARACTER_STYLE")) { app.settings.characterStyle = atoi(cs); app.settings.unlockAll = true; }   // headless comparison: force the Chao (1) or Pian (2) costume
         if (!quiet) {
             const Settings st = loadOrCreateSettings(app.saveDir); app.settings = st;
@@ -7135,7 +7151,7 @@ int main(int argc, char** argv) {
             app.log.write(1, ("session start; data folder " + app.saveDir + "; assets " + root).c_str());
         }
     }
-    if (!app.init()) return 2; gApp = &app;
+    if (!app.init()) return 2; gApp = &app; app.syncChallengeSet();
     OpenControllers openControllers; openControllers.openExisting(); app.pads = &openControllers;
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }

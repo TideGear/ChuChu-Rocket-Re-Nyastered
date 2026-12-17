@@ -15,10 +15,12 @@ public:
     enum Phase { Intro = 1, Countdown = 2, Play = 3, Success = 4, Result = 5, Failure = 6 };
     Sim sim;
     int stage = 0, type = 0, target = 0, phase = Intro, phaseFrame = 0, playTick = 0;
+    bool gba = false;   // GBA Challenge set: the speed setter 0x08001E2C gives Challenge modes 2-6 mouse 336 and cat 224 (1/256 px per frame, 16 px a cell), 0.8203125 of the puzzle speeds
     const char* failReason = nullptr;
     bool supported() const { return type <= 2; }
     void start(const Stage& st, int stageIndex) {
         stage = stageIndex; type = stageIndex % 5; sim = Sim(); sim.load(st);
+        if (gba) { sim.mouseSpeed = 336.0f * 15.0f / 4096.0f; sim.catSpeed = 224.0f * 15.0f / 4096.0f; }
         target = 0; for (const auto& e : sim.ents) if (e.mouse) target++;
         phase = Intro; phaseFrame = 0; playTick = 0; failReason = nullptr; ring_ = 0; for (int& s : slot_) s = -1; pending_.clear(); ready_.clear();
     }
