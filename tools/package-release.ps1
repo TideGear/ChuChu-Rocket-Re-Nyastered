@@ -51,7 +51,16 @@ try {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fonts') -Destination (Join-Path $stage 'tools/fonts') -Recurse
     $pendingZip = Join-Path $temp "$name.zip"
-    Compress-Archive -Path (Join-Path $stage '*') -DestinationPath $pendingZip
+    # Entries use '/' (zip spec); Windows PowerShell 5.1's Compress-Archive writes '\', which other unzip tools warn about or mis-extract.
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $archive = [IO.Compression.ZipFile]::Open($pendingZip, [IO.Compression.ZipArchiveMode]::Create)
+    try {
+        $base = (Resolve-Path -LiteralPath $stage).ProviderPath.TrimEnd('\') + '\'
+        foreach ($file in Get-ChildItem -LiteralPath $stage -Recurse -File) {
+            $entry = $file.FullName.Substring($base.Length).Replace('\', '/')
+            [void][IO.Compression.ZipFileExtensions]::CreateEntryFromFile($archive, $file.FullName, $entry, [IO.Compression.CompressionLevel]::Optimal)
+        }
+    } finally { $archive.Dispose() }
     Move-Item -LiteralPath $pendingZip -Destination $zip -Force
 } finally {
     $resolved = (Resolve-Path -LiteralPath $temp).ProviderPath
