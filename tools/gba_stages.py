@@ -49,7 +49,12 @@ if __name__ == '__main__':
 # Cell content (low 12 bits) -> mobile tile code. Learned from 99 title-matched main puzzles.
 # 0x100..0x103 mice, 0x200..0x203 cats, 0x020 rocket, 0x080 hole; overlay bits 0x4c = reference-solution arrows.
 GBA_TILE = {0x000: 0, 0x020: 1, 0x080: 0x11, 0x101: 9, 0x102: 0xa, 0x103: 0xb, 0x100: 0xc,
-            0x201: 0xd, 0x202: 0xe, 0x203: 0xf, 0x200: 0x10}
+            0x201: 0xd, 0x202: 0xe, 0x203: 0xf, 0x200: 0x10,
+            # battle boards (ROM 0x92f50, 216-byte records): rockets of players 1-3 and the four spawn points, learned from the
+            # 18 boards whose walls equal the Dreamcast BTSTAGE25 board of the same index (every code pair one-to-one, 2026-12-17)
+            0x021: 2, 0x022: 3, 0x023: 4, 0x010: 8, 0x011: 5, 0x012: 6, 0x013: 7}
+BATTLE_START, BATTLE_COUNT, BATTLE_STRIDE = 0x92f50, 24, 216
+CHALLENGE_START, CHALLENGE_COUNT = 0xa7778, 25   # 296-byte records with titles, like the main set
 MAIN_START, MAIN_COUNT = 0xaf3e8, 100          # 296-byte records: 216 cells + 80 extras (title at +256, UTF-16LE, char-0x20)
 USER_START, USER_END, USER_STRIDE = 0xb6c90, 0x152090, 256   # 216 cells + 40 extras, no title
 
