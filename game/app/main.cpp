@@ -632,7 +632,7 @@ struct App {
         freeSheet(dcCursorTrail); loadSheet(dir + "dc_cursor_trail", dcCursorTrail);
         freeSheet(dcBattleHud); loadSheet(dir + "dc_battle_hud", dcBattleHud);
     }
-    bool loadSheet(const std::string& base, Sheet& s) {
+    bool loadSheet(const std::string& base, Sheet& s, bool anchorRect = false) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
         s.w = (int)wh[0]; s.h = (int)wh[1]; std::vector<uint8_t> px((size_t)s.w * s.h * 4);
@@ -642,7 +642,8 @@ struct App {
         uint32_t n; if (fread(&n, 4, 1, f) != 1) { fclose(f); return false; }
         std::vector<float> fl(n * 9); if (fread(fl.data(), 4, fl.size(), f) != fl.size()) { fclose(f); return false; } fclose(f);
         for (uint32_t i = 0; i < n; i++) { const float* e = &fl[i * 9];
-            s.fr.push_back({(int)std::lround(e[0] * s.w), (int)std::lround(e[1] * s.h), (int)std::lround((e[2] - e[0]) * s.w), (int)std::lround((e[3] - e[1]) * s.h)});
+            if (anchorRect) { int16_t r[4]; memcpy(r, &e[7], 8); s.fr.push_back({r[0] + 1, r[2] + 1, std::max(0, r[1] - r[0] - 2), std::max(0, r[3] - r[2] - 2)}); }
+            else s.fr.push_back({(int)std::lround(e[0] * s.w), (int)std::lround(e[1] * s.h), (int)std::lround((e[2] - e[0]) * s.w), (int)std::lround((e[3] - e[1]) * s.h)});
             int16_t v[10]; memcpy(v, &e[4], 20); s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back({v[0], v[1]}); }
         // Atlas bleed: frames sit edge to edge in the sheet, and when the 640x480 screen is scaled to the window the sampler reads the texel row/column just outside a
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
@@ -1185,7 +1186,7 @@ struct App {
     // ---- Render::drawImage(id, frame, x, y, flags, scale, alpha) for any HD image id (tools/export_hd_images.py): the frame is drawn centred on its anchor (+ record offsets) at frame size * scale; flags 2 / 4 mirror
     std::map<int, Sheet> imgCache; std::vector<std::string>* imgLog = nullptr;
     Sheet* imgSheet(int id) { auto it = imgCache.find(id); if (it != imgCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = imgCache[id];
-        if (!loadSheet(retDir + "img/hd_" + std::to_string(id), s)) { freeSheet(s); loadSheet(retDir + "loc_" + langDir(lang) + "/img_" + std::to_string(id), s); } return s.tex ? &s : nullptr; }
+        if (!loadSheet(retDir + "img/hd_" + std::to_string(id), s, true)) { freeSheet(s); loadSheet(retDir + "loc_" + langDir(lang) + "/img_" + std::to_string(id), s, true); } return s.tex ? &s : nullptr; }
     void dropImages() { for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
@@ -1532,9 +1533,9 @@ struct App {
         float ft = (float)t; float y = 350.0f + ft * -0.21f;
         drawImage(109, 1, 570.0f + ft * -3.67f, y, 0, ft * 0.04f, 255);
         drawImage(95, (n / 10) % 10, 630.0f + ft * 0.33f, y, 0, ft * 0.08f, 255); drawImage(95, n % 10, 630.0f + ft * 2.4f, y, 0, ft * 0.08f, 255); }
-    // iPad layout struct of HD 1.0 (device layout selected in Core::settingsInit; local/cache/assets/hd10_layout.bin, 0x700 bytes)
+    // iPad layout struct of HD 1.0 (device layout selected in Core::settingsInit; local/cache/assets/hd10_layout.bin, 0x790 bytes: the tables at 0xe7a68 and 0xe81f8 are adjacent)
     std::vector<uint8_t> lay; bool layLoaded = false;
-    float layF(int off) { if (!layLoaded) { layLoaded = true; if (FILE* f = fopen((root + "/hd10_layout.bin").c_str(), "rb")) { lay.resize(0x700); size_t n = fread(lay.data(), 1, lay.size(), f); lay.resize(n); fclose(f); } } float v = 0; if (off + 4 <= (int)lay.size()) memcpy(&v, &lay[off], 4); return v; }
+    float layF(int off) { if (!layLoaded) { layLoaded = true; if (FILE* f = fopen((root + "/hd10_layout.bin").c_str(), "rb")) { lay.resize(0x790); size_t n = fread(lay.data(), 1, lay.size(), f); lay.resize(n); fclose(f); } } float v = 0; if (off + 4 <= (int)lay.size()) memcpy(&v, &lay[off], 4); return v; }
     // JudgeWinPriority (HD 1.0 0x1c99c): the round / match result screen; scores, dense ranks (0 = best), wins shown (already minus the win of this round while it is being awarded), win point target, reach mask
     // checked against the original with tools/oracle/hd_judge_probe.py (tools/judge_diff.py)
     void judgeWin(const int score[4], const int rank[4], const int wins[4], int roundWinner, int drawFlag, int wp, int reach, bool gameFlag = false) {   // gameFlag = GA_GetGameFlag (set by GA_OnGameFlag for the whole battle)
@@ -1565,6 +1566,130 @@ struct App {
             int shown = wins[t]; if (!gameFlag && drawFlag != 1 && t == roundWinner) shown--; int lit = shown < 0 ? 0 : shown;
             for (int k = 0; k <= wp; k++) drawImage(0x5d, 4 + t, tx + layF(0x30c + wp * 0x14 + t * 0x64 + 4 * k), iy + layF(0x308), 0, 1.0f, k >= lit ? 0x22 : 0xff);
             if ((reach >> t) & 1) drawImage(0x91, 0, tx + (t == 0 ? layF(0x2fc) : layF(0x300)), iy + layF(0x304), 0, 1.0f, 255); } }
+    // ---- iPad Stage Challenge screens (HD 1.0 ChallengeGameScreen::render and the ChallengeLoop render nodes), drawn with the original's layout offsets;
+    // checked call by call against the emulated original with tools/challenge_hud_diff.py. Japanese text offsets (AppData +0x664 == 5) are not used: the port has no Japanese HD text table.
+    void hdPrint(const std::string* s, float x, float y, int r, int g, int b, int al, float scale, int font) {   // Render::printString (0x1a19c) with align 0 and vcenter; font 2 = AppData +0x384 (font 1), any other = font 0
+        if (!s) return;
+        if (imgLog) { char t[320]; snprintf(t, sizeof t, "printString %s %.2f %.2f %d %d %d %d %.3f %d", s->c_str(), x, y, r, g, b, al, scale, font == 2 ? 1 : 0); imgLog->push_back(t); return; }
+        printString(*s, x, y, r, g, b, al, scale, 0, true, font == 2 ? 1 : 0);
+    }
+    void hdShade() {   // BHLib_RenderFilledRect(0, 0, layout +0, +4, black, getAlphaRect() = 0xc0)
+        if (imgLog) { imgLog->push_back("fillRect 192"); return; }
+        fillRect(0, 0, (int)layF(0), (int)layF(4), 0, 0, 0, 0xc0);
+    }
+    void hdFrame(int id, int x, int y, int w, int h, int alpha) {   // Render::drawFrame (0x1a60c): image table 0xe7424; tile = frame 0 box width - 2; ids 0 and 6 nine-slice (6 adds the tail, frame 9), others one strip
+        static const int img[7] = {0x73, 0x74, 0x75, 0x76, 0x77, 0x78, 0x73};
+        if (id < 0 || id > 6) return;
+        Sheet* sh = imgSheet(img[id]); if (!sh || sh->box.empty()) return;
+        const int t = sh->box[0].x - 2; if (t <= 0) return;
+        if (id == 0 || id == 6) {
+            const int cols = w / t, rows = h / t, px0 = x - ((t * cols) / 2 - t / 2); int py = y - ((t * rows) / 2 - t / 2);
+            for (int r = 0; r < rows; r++, py += t) {
+                const int l = r == 0 ? 7 : r == rows - 1 ? 5 : 6, m = r == 0 ? 0 : r == rows - 1 ? 4 : 8, rt = r == 0 ? 1 : r == rows - 1 ? 3 : 2;
+                int px = px0;
+                for (int c = 0; c < cols; c++, px += t) drawImage(img[id], (c == cols - 2 && id == 6 && r == rows - 1) ? 9 : c == 0 ? l : c == cols - 1 ? rt : m, (float)px, (float)py, 0, 1.0f, alpha);
+            }
+        } else {
+            const int n = w / t; int px = x - ((t * n) / 2 - t / 2);
+            for (int c = 0; c < n; c++, px += t) drawImage(img[id], c == 0 ? 0 : c == n - 1 ? 2 : 1, (float)px, (float)y, 0, 1.0f, alpha);
+        }
+    }
+    void hdDrawButton(float x, float y, const std::string* text, bool hi, int sparkle) {   // Render::drawButton (0x1a514): image 0x9e (1 = selected), the sparkle 0x9f (frame = Render::process counter) on the selected one
+        const float s = layF(0x10);
+        drawImage(0x9e, hi ? 1 : 0, x, y, 0, s, 255);
+        if (hi) drawImage(0x9f, sparkle, x + s * layF(0x18), y + s * layF(0x1c), 0, s, 255);
+        hdPrint(text, x, 0.0f + y, 255, 255, 255, 255, layF(0x14), -1);
+    }
+    void hdTimeText(int sec, int x, int y, int step, float scale) {   // CalcDrawTimer (0x35804): "MM:SS" one character at a time, step apart
+        const int m = sec / 60, s = sec % 60; const char c[5] = {(char)(m / 10 <= 9 ? '0' + m / 10 : '0'), (char)('0' + m % 10), ':', (char)(s / 10 <= 9 ? '0' + s / 10 : '0'), (char)('0' + s % 10)};
+        for (int i = 0; i < 5; i++) { const std::string ch(1, c[i]); hdPrint(&ch, (float)(x + i * step), (float)y, 255, 255, 255, 255, scale, -1); }
+    }
+    void hdChallengeBanner(int stage, float y, bool success) {   // drawChallengeBanner (0x35db8): strip, left badge, right badge (0x82 clear / 0x83 failed), stage label (letter frame 10 + stage % 5, number frame 1 + stage / 5; 15 for the last stage)
+        const float W = layF(0), cx = W * 0.5f, s = layF(0x6c4);
+        drawImage(0x80, 0, cx, y, 0, layF(0x6c0), 255);
+        drawImage(0x81, 0, W / 5.0f, y, 0, s, 255);
+        drawImage(success ? 0x82 : 0x83, 0, W / 5.0f * 4.0f, y, 0, s, 255);
+        if (stage == 24) { drawImage(0x84, 15, cx, y, 0, s, 255); return; }
+        Sheet* sh = imgSheet(0x84); const int a = stage % 5 + 10, b = stage / 5 + 1;
+        if (!sh || (int)sh->box.size() <= std::max(a, b)) return;
+        drawImage(0x84, a, (float)sh->box[a].x * s * -0.5f + cx, y, 0, s, 255);
+        drawImage(0x84, b, (float)sh->box[b].x * s * 0.5f + cx, y, 0, s, 255);
+    }
+    void hdStartChallenge(int stage) {   // drawStartChallenge (0x369c4): intro panel; title texts per stage type from table 0xe79c0
+        static const int tt[6][4] = {{0x191, 0x192, 0x193, -1}, {0x194, 0x195, 0x196, -1}, {0x197, 0x198, -1, -1}, {0x199, 0x19a, 0x19b, -1}, {0x19c, 0x19d, 0x19e, -1}, {0x19f, 0x1a0, 0x1a1, 0x1a2}};
+        const float x = layF(0x670); const int xi = (int)x;
+        hdFrame(0, xi, (int)layF(0x67c), (int)layF(0x680), (int)layF(0x684), 255);
+        hdFrame(4, xi, (int)layF(0x674), (int)layF(0x678), 0, 255);
+        const float ts = layF(0x688), ls = layF(0x6a0);
+        hdPrint(hdString(0x18f), x, 0.0f + layF(0x674), 0x37, 0x37, 0xff, 0xff, ts, -1);   // "Stage Challenge"
+        hdPrint(hdString(0x190), x + layF(0x690), 0.0f + layF(0x68c), 0xff, 0x37, 0x37, 0xff, ts, -1);   // "Challenge"
+        if (stage != 24) {
+            const std::string c1(1, (char)('A' + stage % 5)), c2(1, (char)('1' + stage / 5));
+            hdPrint(&c1, x + layF(0x694), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+            hdPrint(&c2, x + layF(0x698), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+        } else hdPrint(hdString(0x17e), x + layF(0x69c), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+        const int t = stage == 24 ? 5 : stage % 5;
+        hdPrint(hdString(tt[t][0]), x, layF(0x6a4), 0, 0, 0, 0xff, layF(0x6a8), 2);
+        float gap = layF(0x6b0); if (tt[t][2] < 0) gap = layF(0x6b4); else if (tt[t][3] < 0) gap = layF(0x6b8);
+        float ly = (gap + layF(0x6bc)) + layF(0x6a4);
+        for (int k = 0; k < 3; k++) { if (tt[t][1 + k] >= 0) hdPrint(hdString(tt[t][1 + k]), x, ly, 0xff, 0x37, 0x37, 0xff, layF(0x6ac), -1); if (k < 2) ly += gap; }
+    }
+    void hdChallengeHud(int type, int mice, int s0, int s1) {   // renderChallengeHud (0x37328), iPad branch: the left column (image 0x68), then the counters of types 3 (mice) and 4 / 5 (two scores)
+        const float X = (float)(int)layF(0x5e4); float Y = (float)(int)layF(0x5e8);
+        drawImage(0x68, 6, X, Y, 0, 1.0f, 255);
+        for (int f = 7; f < 14; f++) { Y = (float)(int)(Y + layF(0x5ec)); drawImage(0x68, f, X, Y, 0, 1.0f, 255); }
+        drawImage(0x68, 0, layF(0x5f8), layF(0x5fc), 0, 1.0f, 255);
+        drawImage(0x68, 5, layF(0x600), layF(0x604), 0, 1.0f, 255);
+        auto digits = [&](int v, float x, float y, float sc, float step) {
+            drawImage(0x5f, (v / 100) % 10, x, y, 0, sc, 255); x = (float)(int)(x + step);
+            drawImage(0x5f, (v / 10) % 10, x, y, 0, sc, 255); x = (float)(int)(x + step);
+            drawImage(0x5f, v % 10, x, y, 0, sc, 255); };
+        if (type == 3) {
+            drawImage(0x72, 1, layF(0x5d0), layF(0x5d4), 0, 1.0f, 255);
+            digits(mice, (float)(int)layF(0x5d8), (float)(int)layF(0x5dc), layF(0x5cc), layF(0x5e0));
+        } else if (type == 4 || type == 5) {
+            for (int i = 0; i < 2; i++) { const float fi = (float)i;
+                drawImage(0x72, 2 - 2 * i, (float)(int)(fi * layF(0x610) + layF(0x608)), (float)(int)(fi * layF(0x614) + layF(0x60c)), 0, 1.0f, 255);
+                digits(i ? s1 : s0, (float)(int)(fi * layF(0x620) + layF(0x618)), (float)(int)(fi * layF(0x624) + layF(0x61c)), 1.0f, layF(0x628)); }
+        }
+    }
+    void hdChallengeClock(int gameBcd, int bcd, int total) {   // clock2D (0x20e54), iPad branch: M:SS from TI_GetGameBCDTime (image 0x69, scale 0.8), then the nine-segment gauge (image 0x68 frames 15, 15, 15, 14...) lit below TI_GetBCDTime seconds x 10 / total
+        const int x = (int)layF(0xf0), step = (int)layF(0xf8); const float y = (float)(int)layF(0xf4);
+        drawImage(0x69, (gameBcd >> 16) & 0xf, (float)x, y, 0, 0.8f, 255);
+        int x2 = step + x; drawImage(0x69, 10, (float)x2, y, 0, 0.8f, 255);
+        x2 += step / 2; drawImage(0x69, (gameBcd >> 12) & 0xf, (float)x2, y, 0, 0.8f, 255);
+        drawImage(0x69, (gameBcd >> 8) & 0xf, (float)(x2 + step), y, 0, 0.8f, 255);
+        const int secs = ((bcd >> 16) & 0xf) * 60 + ((bcd >> 12) & 0xf) * 10 + ((bcd >> 8) & 0xf), lit = total > 0 ? secs * 10 / total : 0;
+        float gy = layF(0xac); const float gx = layF(0xa8);
+        for (int k = 0; k < 9; k++) { drawImage(0x68, k <= 2 ? 15 : 14, gx, gy, 0, 1.0f, k >= lit ? 0x40 : 0xf0); gy -= layF(0xb0); }
+    }
+    void hdChallengeClear(int stage, int clearSec, int prevTotal, int sel, int sparkle) {   // drawChallengeClear (0x363dc): previous total, this stage's time, new total; Next / Stage Select
+        hdShade(); hdChallengeBanner(stage, layF(0x6e0), true);
+        const float ts = layF(0x6e4), x0 = layF(0x6dc);
+        const float ys[3] = {layF(0x6e8), layF(0x6ec), layF(0x6f0)}; const int keys[3] = {0x1a3, 0x1a4, 0x1a5}, vals[3] = {prevTotal, clearSec, prevTotal + clearSec};
+        for (int r = 0; r < 3; r++) {
+            if (r < 2) hdFrame(2, (int)x0, (int)ys[r], (int)layF(0x6fc), 0, 255); else hdFrame(3, (int)(x0 + layF(0x714)), (int)ys[r], (int)layF(0x710), 0, 255);
+            hdFrame(1, (int)(x0 + layF(0x700)), (int)ys[r], (int)layF(0x704), 0, 255);
+            hdPrint(hdString(keys[r]), r < 2 ? x0 + layF(0x6f4) : (x0 + layF(0x6f8)) + 0.0f, 0.0f + ys[r], 255, 255, 255, 255, ts, -1);
+            hdTimeText(vals[r], (int)(x0 + layF(0x708)), (int)(0.0f + ys[r]), (int)layF(0x70c), ts);
+        }
+        hdDrawButton(layF(0x718), layF(0x71c), hdString(0x1a8), sel == 0, sparkle);   // Next
+        hdDrawButton(layF(0x720), layF(0x724), hdString(0x1a7), sel == 1, sparkle);   // Stage Select
+    }
+    void drawIpadPauseBanner(bool conf) {   // Render::drawPauseBanner (0x1b63c) at (512, 400): Puzzle and Challenge (layout +0x65c / +0x660 = 512, 400)
+        const float bx = 512.0f, by = 400.0f, sc = 2.0f;   // layout +0x520 = 400, +0x568 = 2.0
+        blitFlip(hdPause, 0, bx, by, sc, false); blitFlip(hdPause, 1, bx - 10.0f, by - 2.0f, sc, conf);
+        if (conf) { blitFlip(hdPause, 3, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 2, bx + 206.0f, by - 32.0f, sc, true); }
+        else { blitFlip(hdPause, 2, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 3, bx + 206.0f, by - 32.0f, sc, true); }
+        const std::string* t1 = hdString(0x1a9); const std::string* t2 = hdString(0x1aa);   // 'Resume', 'Quit'; y offset +10 because the device class is > 10 (CoreSettingsInit sets the global 0x172c10 = 1)
+        if (t1) printString(*t1, bx - 252.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
+        if (t2) printString(*t2, bx + 238.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
+    }
+    void hdChallengeFailed(int stage, int sel, int sparkle) {   // drawChallengeFailed (0x36f10): Try again / Stage Select
+        hdShade(); hdChallengeBanner(stage, layF(0x6c8), false);
+        hdDrawButton(layF(0x6cc), layF(0x6d0), hdString(0x1a6), sel == 0, sparkle);
+        hdDrawButton(layF(0x6d4), layF(0x6d8), hdString(0x1a7), sel == 1, sparkle);
+    }
     // Render::drawFrame ids 0 and 6 (HD 1.0 0x1a60c): nine-slice of image 0x73 (hd_115, 66 px cells, pitch 66 - 2), centred on (x, y); w and h are cut to whole tiles. Tiles: top row 7 0 1, middle 6 8 2, bottom 5 4 3; id 6 draws tile 9 (the speech tail) in the second-to-last bottom column. The sixth argument is unused by the original.
     void drawFrame6(int x, int y, int w, int h, bool tail = true) {
         const int t = 64; const int cols = w / t, rows = h / t; if (cols < 1 || rows < 1 || hdFrame73.fr.size() < 10) return;
@@ -4911,13 +5036,7 @@ struct PuzzleMode : Screen {
                 drawPhonePause(a);
                 return;
             }
-            const float bx = 512.0f, by = 400.0f, sc = 2.0f;   // layout +0x520 = 400, +0x568 = 2.0
-            a.blitFlip(a.hdPause, 0, bx, by, sc, false); a.blitFlip(a.hdPause, 1, bx - 10.0f, by - 2.0f, sc, pconf);
-            if (pconf) { a.blitFlip(a.hdPause, 3, bx - 226.0f, by - 32.0f, sc, false); a.blitFlip(a.hdPause, 2, bx + 206.0f, by - 32.0f, sc, true); }
-            else { a.blitFlip(a.hdPause, 2, bx - 226.0f, by - 32.0f, sc, false); a.blitFlip(a.hdPause, 3, bx + 206.0f, by - 32.0f, sc, true); }
-            const std::string* t1 = a.hdString(0x1a9); const std::string* t2 = a.hdString(0x1aa);   // 'Resume', 'Quit'; y offset +10 because the device class is > 10 (CoreSettingsInit sets the global 0x172c10 = 1)
-            if (t1) a.printString(*t1, bx - 252.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
-            if (t2) a.printString(*t2, bx + 238.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
+            a.drawIpadPauseBanner(pconf);
             a.drawFrame5(512, 50, 320);
             if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); } }
         SDL_RenderSetViewport(a.ren, nullptr);
@@ -4944,6 +5063,58 @@ struct ChallengeMode : Screen {
     // Dreamcast layout (Flycast Challenge A1): the same measured floor plane as Battle and Puzzle, and the Battle task's left column (strip, clock, nine-rocket time gauge).
     bool paused = false;   // P key (the original's START) or CCR_PAUSE_TICK in headless tests
     bool fromStageSelect = false;
+    // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
+    int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
+    bool ipad(App& a) const { return !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
+    int hudType() const { return battle ? bgame.type : game.type; }   // GetChallengeType: stage % 5, 5 for the last stage
+    int remainingTicks() const { return std::max(0, !battle ? ChallengeGame::kLimitTicks - game.playTick : bgame.type == 5 ? 3600 - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick); }
+    int phaseCounter() const { return battle ? bgame.phaseFrame : game.phaseFrame; }
+    // ChallengeLoop phase 6 (0x36252): a solo stage (types 0-2) that fails with time left shows the panel only after 0x77 frames; input is read once the counter passes 0x3c
+    bool failurePanelShown() const { return battle || remainingTicks() == 0 || phaseCounter() > 0x77; }
+    bool failureInputOpen() const { return failurePanelShown() && phaseCounter() > 0x3c; }
+    int sparkle() const { return (cticks / 10) % 12; }   // Render::process: the 0x9f frame steps every 166,666.67 microseconds (10 frames at 60 Hz) through 12
+    static bool inButton(App& a, float lx, float ly, float cx, float cy) { const float hw = a.layF(8) * a.layF(0x10) * 0.5f, hh = a.layF(0xc) * a.layF(0x10) * 0.5f; return lx >= cx - hw && lx < cx + hw && ly >= cy - hh && ly < cy + hh; }   // Input::addButtonRect: layout +8 x +0xc scaled by +0x10, centred
+    void pickResult(App& a, int idx) {   // handleInput phase 5: a tap selects (sound 0); a tap on the selected button confirms (sound 2): Next (flag 4) or Stage Select (flag 2)
+        if (idx != resultChoice) { resultChoice = idx; a.playSfx(0); return; }
+        a.playSfx(2);
+        if (idx == 0) nextStageRequested = true; else { a.nextStage = cur; fromStageSelect = true; back = true; }
+    }
+    void pickFailure(App& a, int idx) {   // handleInput phase 6: Try again (flag 8) or Stage Select (flag 2)
+        if (idx != failureChoice) { failureChoice = idx; a.playSfx(0); return; }
+        finishFailure(a);
+    }
+    bool ipadEvent(App& a, const SDL_Event& e) {
+        const int ph = phase();
+        float lx = 0, ly = 0; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
+        if (click) { SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); }
+        const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
+        const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
+        if (ph == ChallengeGame::Result) {
+            if (click) { if (inButton(a, lx, ly, a.layF(0x718), a.layF(0x71c))) pickResult(a, 0); else if (inButton(a, lx, ly, a.layF(0x720), a.layF(0x724))) pickResult(a, 1); }
+            else if (move) pickResult(a, resultChoice ^ 1);
+            else if (ok) { resultChoice = std::clamp(resultChoice, 0, 1); pickResult(a, resultChoice); }
+            else if (key && k == SDLK_ESCAPE) { a.playSfx(2); a.nextStage = cur; fromStageSelect = true; back = true; }
+            return click || key;
+        }
+        if (ph == ChallengeGame::Failure) {
+            if (!failureInputOpen()) return click || key;
+            if (click) { if (inButton(a, lx, ly, a.layF(0x6cc), a.layF(0x6d0))) pickFailure(a, 0); else if (inButton(a, lx, ly, a.layF(0x6d4), a.layF(0x6d8))) pickFailure(a, 1); }
+            else if (move) pickFailure(a, failureChoice ^ 1);
+            else if (ok) { failureChoice = std::clamp(failureChoice, 0, 1); finishFailure(a); }
+            else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
+            return click || key;
+        }
+        if (paused && (click || key)) {   // pause rects 1 (124, 314)-(392, 412) and 2 (614, 320)-(878, 414) (layout +0x63c..+0x658), as Puzzle's
+            auto in = [&](int o) { return lx >= a.layF(o) && lx < a.layF(o + 8) && ly >= a.layF(o + 4) && ly < a.layF(o + 12); };
+            const bool first = (click && in(0x63c)) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = (click && in(0x64c)) || (key && k == SDLK_ESCAPE);
+            if (first) { if (!pconf) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
+            else if (second) { if (!pconf) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
+            return true;
+        }
+        if (click && ph == ChallengeGame::Play && lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)) {   // rect 0: the pause button (image 0x68 frame 5); setData(0xb) and sound 4
+            paused = true; pconf = false; a.playSfx(4); return true; }
+        return false;
+    }
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
     uint64_t previousTotal = 0, resultTotal = 0;
     bool dcLayout(App& a) const { return a.useModels3d() && a.useDcBattleHud(); }
@@ -4974,7 +5145,7 @@ struct ChallengeMode : Screen {
     bool load(const std::string& root, int stage) { if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 3) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
-    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); }   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
         prev.clear(); }
@@ -5011,6 +5182,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
+        if (supportedNow() && ipad(a) && ipadEvent(a, e)) return;
         if (phase() == ChallengeGame::Result && a.dcChallengeResult.tex) {
             if (e.type == SDL_KEYDOWN) {
                 if (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_SPACE) {
@@ -5113,7 +5285,7 @@ struct ChallengeMode : Screen {
             int stage = cur + 1;
             // 0x8c02ace0..acf2: stage 25 requires all first 24 clear bits
             // (predicate 0x8c02b508); otherwise Next wraps to stage 1.
-            if (a.dcLook && stage == 24 && (a.challengeClearedMask() & 0xffffff) != 0xffffff) stage = 0;
+            if (stage == 24 && (a.challengeClearedMask() & 0xffffff) != 0xffffff) stage = 0;   // HD 1.0 ChallengeLoop 0x361da: VMU::isChallengeFinalAvailable, the same test
             begin(stage); return;
         }
         if (!supportedNow()) return;
@@ -5215,6 +5387,23 @@ struct ChallengeMode : Screen {
                 {field.x(entity.x / kCell), field.y(entity.z / kCell)}, {GW / 2.0f, GH / 2.0f},
                 field.cell / 15.0f, 0.0f, 0.0f, noLight, -1, 0.0f, 0, 0u, nullptr,
                 1.0f, 8.0f, failureFocusAge < 30 ? 16.0f - 0.5f * failureFocusAge : 1.0f, ringRGB, 0.0f);
+        }
+    }
+    void drawIpad(App& a) {   // ChallengeDraw (clock, DrawTimeWatch 30 or 60 s), renderChallengeHud, then the phase's panel; pause as ChallengeGameScreen::render
+        auto bcd = [](int s) { return (s / 60) << 16 | (s % 60 / 10) << 12 | (s % 10) << 8; };
+        const int rem = remainingTicks(), type = hudType();
+        const int s0 = type == 5 ? bgame.teamScore(0) : battle ? bgame.ownTeam() : 0, s1 = type == 5 ? bgame.teamScore(1) : battle ? bgame.enemyTeam() : 0;
+        a.hdChallengeHud(type, battle ? bgame.playerScore() : 0, s0, s1);
+        a.hdChallengeClock(bcd((rem + 59) / 60), bcd(rem / 60), type == 5 ? 60 : 30);   // TI_GetGameBCDTime rounds up to the next second, TI_GetBCDTime does not; render nodes in priority order: the HUD (-788) under the clock (-786)
+        const int ph = phase();
+        if (ph == ChallengeGame::Intro) a.hdStartChallenge(cur);
+        else if (ph == ChallengeGame::Result) a.hdChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, resultChoice, sparkle());
+        else if (ph == ChallengeGame::Failure && failurePanelShown()) a.hdChallengeFailed(cur, failureChoice, sparkle());
+        if (paused) {   // render 0x38adc: shade, pause banner, name frame drawFrame(5, +0x65c, +0x664, +0x668) and the stage type's title (table 0xe7a50), black, scale +0x66c
+            a.hdShade(); a.drawIpadPauseBanner(pconf);
+            a.hdFrame(5, (int)a.layF(0x65c), (int)a.layF(0x664), (int)a.layF(0x668), 0, 255);
+            static const int title[6] = {0x191, 0x194, 0x197, 0x199, 0x19c, 0x19f};
+            a.hdPrint(a.hdString(title[std::clamp(cur == 24 ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), 0.0f + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
         }
     }
     void finishFailure(App& a) {
@@ -5341,6 +5530,7 @@ struct ChallengeMode : Screen {
             drawDcFailure(a);
             return;
         }
+        if (supportedNow() && ipad(a)) { drawIpad(a); return; }
         if (!supportedNow()) line = "THIS CHALLENGE STAGE IS NOT PORTED YET  ESC BACK";
         else if (ph == ChallengeGame::Intro) line = "STAGE CHALLENGE " + std::to_string(cur + 1) + "  CLICK TO START";
         else if (ph == ChallengeGame::Countdown) line = std::to_string(1 + (ChallengeGame::kCountdownFrames - pf) / 36) + "...";
@@ -6803,6 +6993,22 @@ int main(int argc, char** argv) {
         }
         output.close();
         return output.fail() ? 1 : 0;
+    }
+    if (getenv("CCR_CHALLENGE_HUD_TRACE")) {   // tools/challenge_hud_diff.py: one request per line, the draw calls of the iPad Challenge screens
+        char kind[8];
+        while (scanf("%7s", kind) == 1) {
+            std::vector<std::string> trace; app.imgLog = &trace; int v[5] = {};
+            if (!strcmp(kind, "S") && scanf("%d", &v[0]) == 1) app.hdStartChallenge(v[0]);
+            else if (!strcmp(kind, "H") && scanf("%d %d %d %d", &v[0], &v[1], &v[2], &v[3]) == 4) app.hdChallengeHud(v[0], v[1], v[2], v[3]);
+            else if (!strcmp(kind, "C") && scanf("%d %d %d %d %d", &v[0], &v[1], &v[2], &v[3], &v[4]) == 5) app.hdChallengeClear(v[0], v[1], v[2], v[3], v[4]);
+            else if (!strcmp(kind, "F") && scanf("%d %d %d", &v[0], &v[1], &v[2]) == 3) app.hdChallengeFailed(v[0], v[1], v[2]);
+            else if (!strcmp(kind, "K") && scanf("%d %d %d", &v[0], &v[1], &v[2]) == 3) app.hdChallengeClock(v[0], v[1], v[2]);
+            else return 1;
+            app.imgLog = nullptr;
+            for (const auto& call : trace) puts(call.c_str());
+            puts("end");
+        }
+        return 0;
     }
     if (getenv("CCR_BATTLE_HUD_TRACE")) {
         int team, showScores, tick, paused, ranks[4], wins[4], rockets[4][2];

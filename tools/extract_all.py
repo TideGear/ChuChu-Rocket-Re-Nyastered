@@ -113,8 +113,8 @@ def export_ipad_presentation(thin, extracted, assets):
     out.mkdir(exist_ok=True)
     pack = extracted / 'ccrpad'
     mach = Macho(thin)
-    # CoreSettingsInit selects this 0x700-byte table for the iPad layout.
-    address, size = 0xe81f8, 0x700
+    # CoreSettingsInit selects this table for the iPad layout (pointer table 0xeb588: 0xe81f8 iPad, 0xe7a68 the other device class, so 0x790 bytes each; the Challenge clear panel reads up to +0x70c).
+    address, size = 0xe81f8, 0x790
     for name, vm, _, offset, file_size in mach.segs:
         if name == '__TEXT' and vm <= address and address + size <= vm + file_size:
             start = offset + address - vm
