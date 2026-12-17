@@ -12,17 +12,12 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Effect pictures, second pass (capture only, same rules as `docs/combine.md` "Capture"). First `ninja -C build/game-zig ccr` (the result screen changed). Then, one row each, replacing the old "Command used" (facts checked; widen ticks if cut off, 4 tries; commit every 5 rows; delete scan_* sheets after):
-   - 15_result: `CCR_MINUTES=1 CCR_WINPOINT=0`, ticks `4370:4650:40` both.
-   - 02a_mode_select: `0:28:4` both, `-- menu`.
-   - 02e_stage_select: `CCR_KEYS=R CCR_KEY_TICK=60`, `40:110:10` both, `-- STAGES`.
-   - 02f_challenge_select: `CCR_CLEAR_ALL=1 CCR_CLICKS='100:512,384;150:512,384'`, Dreamcast `0:70:10`, Mobile `100:240:20`, `-- CHALLENGE_SELECT -- menu`.
-   - 02h_options: `CCR_KEYS=E CCR_KEY_TICK=60 CCR_CLICKS=120:550,461`, `40:390:50` both, `-- OPTIONS`.
-   - 16_pause: `CCR_PAUSE_TICK=200` (battle frames, counted after the intro), `400:540:20` both, `-- battle 0 1`.
-   - 17a/b/c credits: redo with `-- DC_STAFFROLL -- CREDITS` so both rows come from one run.
-   - 07_liftoff: `CCR_FORCE_CLEAR_TICK=200` (play ticks; play starts near tick 400), try `560:840:40`, `-- challenge 0 1`.
-   - 08_fail: Puzzle mice start on `CCR_KEYS=' ' CCR_KEY_TICK=60`; stages 0 and 1 never fail (mice circle). Scan `puzzle <n> 1` for n = 2..24 at ticks 300,600,900 (Dreamcast only: `effects_sheet.py scan_<n> 300,600,900 300,600,900 -- puzzle <n> 1`); use the first stage whose pictures show the failure screen.
-   - 06_cat_in: `CCR_GBA_ROULETTE=1 CCR_ROULETTE_FORCE=0` gives cats. Scan `400:1800:200`, then narrow to the 8 ticks around the first score drop.
+1. Release checks (pass/fail only; no code changes; record one dated line per check in `docs/verification.md`, commit as TideGear, push). `R` = `local/release_check` (never committed). First `ninja -C build/game-zig ccr`.
+   a. Dreamcast-only setup: copy the disc zip from `Original Game Files/Dreamcast/` (zip only, not DLC) into `R/dc_files`, then `<py> tools/extract_all.py --game-files R/dc_files --cache R/dc_cache`. Pass: exit 0.
+   b. Mobile-only setup: `<py> tools/extract_all.py --game-files "Original Game Files/Android" --cache R/mob_cache`. Pass: exit 0.
+   c. Leaks: `<py> tools/look_leak.py build/game/ccr.exe R/dc_cache local/cache/assets R/leak_dc --look dreamcast`, and the same with `R/mob_cache`, `R/leak_mob`, `--look mobile`. Pass: 0 differing screens; else list the screen names.
+   d. Tests on each new cache: `<py> tools/run_tests.py --assets R/dc_cache`, then `R/mob_cache`. Record pass/fail counts and failing test names.
+   e. Package: `powershell -NoProfile -File tools/package-release.ps1 -Version 9.9.9 -SkipBuild -OutputDirectory R/dist`. List the zip. Pass: `ccr.exe` and `recomplauncher.json` at the top, and nothing from `local/`, `Original Game Files/` or any cache.
    Stop after step 1 and report.
 2. Vibration leftover: the variable gating `FUN_0003b8f0` (iOS `RO_PuzzleRocketExec`).
 3. Low: drawn fps dip at frames 4600-5000.
