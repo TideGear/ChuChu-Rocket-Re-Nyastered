@@ -61,6 +61,13 @@ def main(root, lib, out, ids):
             base = os.path.join(root, 'libccrjni', pack)
             packs[pack] = {t['rec']: t for t in textures.textures(base)} if os.path.isfile(os.path.join(base, 'index.json')) else {}
         return packs[pack]
+    for name, key in (('font0', 0x121), ('font2', 0x123)):   # advance widths of the two fonts AppData::loadStrings creates (BHLib_CreateFont: slot 0 + key 0x121, slot 2 + key 0x123)
+        rec = u(phone + 4 * key)
+        src = os.path.join(root, 'libccrjni', 'main', '%04d.bin' % rec)
+        if rec < BASE_RECORDS and os.path.isfile(src) and os.path.getsize(src) == 256:
+            os.makedirs(os.path.join(out, 'phone_img'), exist_ok=True)
+            open(os.path.join(out, 'phone_img', name + '_widths.bin'), 'wb').write(open(src, 'rb').read())
+            print('%s widths: main record %d' % (name, rec))
     for slot in ids:
         image, frames = u(phone + 4 * u(a + 4 * slot)), u(phone + 4 * u(b + 4 * slot))
         if image < BASE_RECORDS:

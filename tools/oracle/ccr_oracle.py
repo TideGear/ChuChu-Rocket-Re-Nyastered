@@ -88,7 +88,8 @@ class Oracle:
         if name is None: return
         r0, r1 = uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1)
         a, b = u2f(r0), u2f(r1); res = None
-        if name == '__aeabi_fmul': res = f2u(a * b)
+        if name in getattr(self, 'handlers', {}): res = self.handlers[name](uc)   # caller-supplied import handlers (e.g. sprintf)
+        elif name == '__aeabi_fmul': res = f2u(a * b)
         elif name == '__aeabi_fadd': res = f2u(a + b)
         elif name == '__aeabi_fsub': res = f2u(a - b)
         elif name == '__aeabi_fdiv': res = f2u(a / b if b else math.copysign(float('inf'), a))
@@ -137,6 +138,7 @@ class Oracle:
         regs = [UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R2, UC_ARM_REG_R3]
         for r, v in zip(regs, args): uc.reg_write(r, v & 0xffffffff)
         uc.reg_write(UC_ARM_REG_SP, STACK + 0xf0000)
+        if len(args) > 4: uc.mem_write(STACK + 0xf0000, struct.pack('<%dI' % (len(args) - 4), *[v & 0xffffffff for v in args[4:]]))   # AAPCS stack arguments
         ret = STUB + 0x8000            # return trampoline (bx lr loop avoided: stop at this address)
         uc.reg_write(UC_ARM_REG_LR, ret | 1)
         uc.emu_start((BASE + fn_offset) | 1, ret, count=maxinsn)

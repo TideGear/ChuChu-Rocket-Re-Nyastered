@@ -1094,9 +1094,12 @@ struct App {
     // align 0 centred, 1 left, 2 right (BHLib_PrintString param_10); vcenter = param_11 (y -= 0.5 * line height * scale); line height = short at frame 91 + 22 of the frame table (CreateFont: texture + 0x28 -> +0xce6) = 32 for font 0
     void printString(const std::string& s, float x, float y, int r, int g, int b, int al, float scale, int align, bool vcenter, int fontNo = 0) {
         if (uiLog) { char t[300]; std::string q = s; for (auto& ch : q) if (ch == 10) ch = 124; snprintf(t, sizeof t, "PS %s %.1f %.1f %.3f %d", q.c_str(), x, y, scale, align); uiLog->push_back(t); return; }
-        Sheet& hdFont = fontNo == 1 ? hdFont1 : this->hdFont; const std::vector<uint8_t>& fw = fontNo == 1 ? hdFontW1 : hdFontW; if (!hdFont.tex || fw.empty() || hdFont.box.size() < 92) return; const float lineH = (float)hdFont.box[91].y;
+        printWith(fontNo == 1 ? hdFont1 : hdFont, fontNo == 1 ? hdFontW1 : hdFontW, s, x, y, r, g, b, al, scale, align, vcenter);
+    }
+    void printWith(Sheet& hdFont, const std::vector<uint8_t>& fw, const std::string& s, float x, float y, int r, int g, int b, int al, float scale, int align, bool vcenter) {   // BHLib_PrintString on a given font (texture + advance widths)
+        if (!hdFont.tex || fw.size() < 256 || hdFont.box.size() < 92) return; const float lineH = (float)hdFont.box[91].y;
         int cy = (int)y; if (vcenter) cy = (int)((float)cy + lineH * scale * -0.5f);
-        auto startX = [&](size_t from) { int w = hdTextWidth(s, from, scale, fontNo); return align == 1 ? (int)x : (int)(x - (float)(align == 0 ? w / 2 : w)); };
+        auto startX = [&](size_t from) { int w = 0; for (size_t i = from; i < s.size() && s[i] != 10; i++) w += fw[(uint8_t)s[i]]; w = (int)((float)w * scale); return align == 1 ? (int)x : (int)(x - (float)(align == 0 ? w / 2 : w)); };
         int cx = startX(0); SDL_SetTextureColorMod(hdFont.tex, (Uint8)r, (Uint8)g, (Uint8)b); SDL_SetTextureAlphaMod(hdFont.tex, (Uint8)al);
         for (size_t i = 0; i < s.size(); i++) { uint8_t c = (uint8_t)s[i];
             if (c == 10) { cy = (int)((float)cy + lineH * scale); if (i + 1 < s.size() && align != 1) cx = startX(i + 1); else cx = (int)x; continue; }
@@ -1680,6 +1683,92 @@ struct App {
         }
         hdDrawButton(layF(0x718), layF(0x71c), hdString(0x1a8), sel == 0, sparkle);   // Next
         hdDrawButton(layF(0x720), layF(0x724), hdString(0x1a7), sel == 1, sparkle);   // Stage Select
+    }
+    // ---- Android phone layout (480 x 320 at 2x, centred; values traced from Android 1.15 with tools/oracle/android_challenge_panel_calls.py)
+    static constexpr int kPhX = (GW - 960) / 2, kPhY = (GH - 640) / 2;
+    void phImg(int id, int frame, float x, float y, float scale = 1.0f, int alpha = 255) {
+        Sheet* sh = phoneImg(id); if (!sh || !sh->tex) return;
+        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); blit(*sh, frame, kPhX + 2.0f * x, kPhY + 2.0f * y, 2.0f * scale); SDL_SetTextureAlphaMod(sh->tex, 255);
+    }
+    std::vector<uint8_t> phFontW[2]; bool phFontLoaded = false;
+    void phText(const std::string& t, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) {   // Render::printString, align 0 (centred), vcenter 1: font -1 = AppData +0x6c6c (slot 0, widths key 0x121), font 2 = +0x548 (slot 2, key 0x123)
+        if (!phFontLoaded) { phFontLoaded = true; for (int k = 0; k < 2; k++) if (FILE* f = fopen((retDir + "phone_img/font" + (k ? "2" : "0") + "_widths.bin").c_str(), "rb")) { phFontW[k].resize(256); phFontW[k].resize(fread(phFontW[k].data(), 1, 256, f)); fclose(f); } }
+        const int k = fontNo == 2 ? 1 : 0; Sheet* sh = phoneImg(k ? 2 : 0); if (!sh) return;
+        printWith(*sh, phFontW[k], t, kPhX + 2.0f * x, kPhY + 2.0f * y, r, g, b, al, 2.0f * scale, 0, true);
+    }
+    void phRec(int rec, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) { phText(str(rec - 576), x, y, r, g, b, al, scale, fontNo); }   // a resolved text record of the language pack
+    void phFrame(int id, int x, int y, int w, int h, int alpha) {   // Render::drawFrame (Android 0x29520): the iPad routine with the image table at 0x63704 = 0x7f..0x84, 0x7f
+        static const int img[7] = {0x7f, 0x80, 0x81, 0x82, 0x83, 0x84, 0x7f};
+        if (id < 0 || id > 6) return;
+        Sheet* sh = phoneImg(img[id]); if (!sh || sh->box.empty()) return;
+        const int t = sh->box[0].x - 2; if (t <= 0) return;
+        if (id == 0 || id == 6) {
+            const int cols = w / t, rows = h / t, px0 = x - ((t * cols) / 2 - t / 2); int py = y - ((t * rows) / 2 - t / 2);
+            for (int r = 0; r < rows; r++, py += t) {
+                const int l = r == 0 ? 7 : r == rows - 1 ? 5 : 6, m = r == 0 ? 0 : r == rows - 1 ? 4 : 8, rt = r == 0 ? 1 : r == rows - 1 ? 3 : 2;
+                int px = px0;
+                for (int c = 0; c < cols; c++, px += t) phImg(img[id], (c == cols - 2 && id == 6 && r == rows - 1) ? 9 : c == 0 ? l : c == cols - 1 ? rt : m, (float)px, (float)py, 1.0f, alpha);
+            }
+        } else {
+            const int n = w / t; int px = x - ((t * n) / 2 - t / 2);
+            for (int c = 0; c < n; c++, px += t) phImg(img[id], c == 0 ? 0 : c == n - 1 ? 2 : 1, (float)px, (float)y, 1.0f, alpha);
+        }
+    }
+    void phButton(float x, float y, int rec, bool hi, int sparkle) {   // Render::drawButton (0x2a678): image 0xab (1 = selected), sparkle 0xac 140 px left when selected, label white at 0.8
+        phImg(0xab, hi ? 1 : 0, x, y);
+        if (hi) phImg(0xac, sparkle, x - 140.0f, y);
+        phRec(rec, x, y, 255, 255, 255, 255, 0.8f);
+    }
+    void phPauseBanner(bool conf) {   // Render::drawPauseBanner at (240, 200) on the phone (shared by Puzzle and Challenge)
+        auto art = [&](Sheet& sheet, int frame, int x, int y, bool mirror = false) { blitFlip(sheet, frame, kPhX + 2 * x, kPhY + 2 * y, 2.0f, mirror); };
+        art(phonePauseTitle, 0, 240, 200);
+        art(phonePausePanel, 0, 235, 199, conf);
+        art(phonePausePanel, conf ? 2 : 1, 129, 183);
+        art(phonePausePanel, conf ? 1 : 2, 341, 183, true);
+        const int height = 28;
+        for (int i = 0; i < 2; ++i) {
+            const std::string& t = str(217 + i);
+            const int x = kPhX + 2 * (i == 0 ? 114 : 359);
+            text(t, x - textWidth(t, height) / 2, kPhY + 2 * 183 - height / 2, height);
+        }
+    }
+    void phShade() { fillRect(0, 0, GW, GH, 0, 0, 0, 0xc0); }   // BHLib_RenderFilledRect(0, 0, 480, 320, black, getAlphaRect() = 0xc0)
+    void phBanner(int stage, float y, bool success) {   // banner helper 0x1fb88: strip 0x8d, badges 0x8e (left) and 0x8f clear / 0x90 failed (right), stage label 0x91 (letter 10 + stage % 5, number 1 + stage / 5; 15 alone for the last stage)
+        phImg(0x8d, 0, 240, y); phImg(0x8e, 0, 96, y); phImg(success ? 0x8f : 0x90, 0, 384, y);
+        if (stage == 24) phImg(0x91, 15, 240, y); else { phImg(0x91, 10 + stage % 5, 221, y); phImg(0x91, 1 + stage / 5, 259, y); }
+    }
+    void phStartChallenge(int stage) {   // intro node 0x1f49c (stage from the mode block +0x24)
+        phFrame(0, 270, 140, 360, 240, 255); phFrame(4, 270, 60, 300, 0, 255);
+        phRec(767, 270, 60, 55, 55, 255, 255, 0.7f); phRec(768, 230, 90, 255, 55, 55, 255, 0.7f);
+        if (stage != 24) { phText(std::string(1, (char)('A' + stage % 5)), 300, 90, 55, 55, 255, 255, 1.0f); phText(std::string(1, (char)('1' + stage / 5)), 330, 90, 55, 55, 255, 255, 1.0f); }
+        else phRec(749, 315, 90, 55, 55, 255, 255, 1.0f);   // "End" (key 0x1bf)
+        const int t = stage == 24 ? 5 : stage % 5;
+        static const int first[6] = {769, 772, 775, 777, 780, 783}, lines[6] = {2, 2, 1, 2, 2, 3};
+        phRec(first[t], 270, 135, 0, 0, 0, 255, 0.75f, 2);   // font 2
+        static const float y1[1] = {195.8f}, y2[2] = {188, 227}, y3[3] = {175, 201, 227};
+        const float* ys = lines[t] == 1 ? y1 : lines[t] == 2 ? y2 : y3;
+        for (int k = 0; k < lines[t]; k++) phRec(first[t] + 1 + k, 270, ys[k], 255, 55, 55, 255, 1.1f);
+    }
+    void phTimeText(int sec, float x, float y) {   // MM:SS one character at a time, 14 apart, white at 0.8
+        const int m = sec / 60, s = sec % 60; const char c[5] = {(char)('0' + std::min(9, m / 10)), (char)('0' + m % 10), ':', (char)('0' + s / 10), (char)('0' + s % 10)};
+        for (int i = 0; i < 5; i++) phText(std::string(1, c[i]), x + 14.0f * i, y, 255, 255, 255, 255, 0.8f);
+    }
+    void phChallengeClear(int stage, int clearSec, int prevTotal, int sel, int sparkle) {   // clear panel (0x1fd44)
+        phShade(); phBanner(stage, 50, true);
+        const float ys[3] = {110, 148, 186}; const int vals[3] = {prevTotal, clearSec, prevTotal + clearSec};
+        for (int r = 0; r < 3; r++) {
+            if (r < 2) phFrame(2, 240, (int)ys[r], 360, 0, 255); else phFrame(3, 304, (int)ys[r], 250, 0, 255);
+            phFrame(1, 360, (int)ys[r], 80, 0, 255);
+            phRec(787 + r, r < 2 ? 200.0f : 270.0f, ys[r], 255, 255, 255, 255, 0.8f);
+            phTimeText(vals[r], 332, ys[r]);
+        }
+        phButton(240, 246, 792, sel == 0, sparkle);   // Next
+        phButton(240, 291, 791, sel == 1, sparkle);   // Stage Select
+    }
+    void phChallengeFailed(int stage, int sel, int sparkle) {   // failure node 0x20294
+        phShade(); phBanner(stage, 100, false);
+        phButton(240, 200, 790, sel == 0, sparkle);   // Try again
+        phButton(240, 245, 791, sel == 1, sparkle);   // Stage Select
     }
     void drawIpadPauseBanner(bool conf) {   // Render::drawPauseBanner (0x1b63c) at (512, 400): Puzzle and Challenge (layout +0x65c / +0x660 = 512, 400)
         const float bx = 512.0f, by = 400.0f, sc = 2.0f;   // layout +0x520 = 400, +0x568 = 2.0
@@ -4658,21 +4747,7 @@ struct PuzzleMode : Screen {
     bool dreamcastPuzzleControls(const App& a) const {
         return a.dcLook && a.dcPuzzleStart.tex && a.dcPuzzleCancel.tex;
     }
-    void drawPhonePause(App& a) const {
-        auto art = [&](Sheet& sheet, int frame, int x, int y, bool mirror = false) {
-            a.blitFlip(sheet, frame, phoneX + 2 * x, phoneY + 2 * y, 2.0f, mirror);
-        };
-        art(a.phonePauseTitle, 0, 240, 200);
-        art(a.phonePausePanel, 0, 235, 199, pconf);
-        art(a.phonePausePanel, pconf ? 2 : 1, 129, 183);
-        art(a.phonePausePanel, pconf ? 1 : 2, 341, 183, true);
-        const int height = 28;
-        for (int i = 0; i < 2; ++i) {
-            const std::string& text = a.str(217 + i);
-            const int x = phoneX + 2 * (i == 0 ? 114 : 359);
-            a.text(text, x - a.textWidth(text, height) / 2, phoneY + 2 * 183 - height / 2, height);
-        }
-    }
+    void drawPhonePause(App& a) const { a.phPauseBanner(pconf); }
     bool hudButton(App& a, const SDL_Event& e) {
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         auto in = [&](float x0, float y0, float x1, float y1) { return lx >= x0 && lx < x1 && ly >= y0 && ly < y1; };
@@ -5101,6 +5176,15 @@ struct ChallengeMode : Screen {
         // clock: TI_GetGameBCDTime (rounded up to the second) as minute, tens, ones of image 0x74 at layout (+0xf4, +0xf8) = (21, 32), step +0xfc = 8, colon (frame 10) after the minute, scale 0.8; the phone (device type 0) draws no gauge
         const int sec = (remainingTicks() + 59) / 60;
         img(0x74, std::min(9, sec / 60), 21, 32, 0.8f); img(0x74, 10, 29, 32, 0.8f); img(0x74, sec % 60 / 10, 33, 32, 0.8f); img(0x74, sec % 10, 41, 32, 0.8f);
+        const int ph = phase();   // ChallengeLoop's panel nodes 0x1f49c (intro) and 0x20294 (failure), and the clear panel 0x1fd44
+        if (ph == ChallengeGame::Intro) a.phStartChallenge(cur);
+        else if (ph == ChallengeGame::Result) a.phChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, resultChoice, sparkle());
+        else if (ph == ChallengeGame::Failure && failurePanelShown()) a.phChallengeFailed(cur, failureChoice, sparkle());
+        if (paused) {   // ChallengeGameScreen::render (0x2f95c), paused: shade, pause banner, name plate drawFrame(5, 240, 50, 320) and the stage type's title, black at 0.8
+            static const int title[6] = {769, 772, 775, 777, 780, 783};
+            a.phShade(); a.phPauseBanner(pconf); a.phFrame(5, 240, 50, 320, 0, 255);
+            a.phRec(title[cur == 24 ? 5 : cur % 5], 240, 50, 0, 0, 0, 255, 0.8f);
+        }
     }
     int hudType() const { return battle ? bgame.type : game.type; }   // GetChallengeType: stage % 5, 5 for the last stage
     int remainingTicks() const { return std::max(0, !battle ? ChallengeGame::kLimitTicks - game.playTick : bgame.type == 5 ? 3600 - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick); }
@@ -5570,7 +5654,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (supportedNow() && ipad(a)) { drawIpad(a); return; }
-        if (supportedNow() && phone(a)) { drawPhone(a); if (ph == ChallengeGame::Play || ph == ChallengeGame::Countdown) return; }   // the intro, clear and failure panels (ChallengeLoop nodes 0x1f49c, 0x20294) are not ported yet: their text lines below stay
+        if (supportedNow() && phone(a)) { drawPhone(a); return; }
         if (!supportedNow()) line = "THIS CHALLENGE STAGE IS NOT PORTED YET  ESC BACK";
         else if (ph == ChallengeGame::Intro) line = "STAGE CHALLENGE " + std::to_string(cur + 1) + "  CLICK TO START";
         else if (ph == ChallengeGame::Countdown) line = std::to_string(1 + (ChallengeGame::kCountdownFrames - pf) / 36) + "...";
