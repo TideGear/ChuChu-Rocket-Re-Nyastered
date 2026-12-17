@@ -141,6 +141,9 @@ def do_apk(apk, work, assets, entry):
         entry['extracted_assets'] = Path(main).relative_to(assets).as_posix()
         entry['textures'] = export_pngs(main, os.path.join(out, 'main_png'))
         entry['phone_art'] = run_tool('export_android_ui.py', out, os.path.join(assets, 'ret_all')).strip().splitlines()
+        lib = os.path.join(root, 'lib', 'armeabi', 'libccrjni.so')
+        if os.path.isfile(lib):   # image slots by the game's own id -> record mapping (tools/android_image_ids.txt)
+            entry['phone_art'] += run_tool('export_android_images.py', out, lib, os.path.join(assets, 'ret_all')).strip().splitlines()
         run_tool('export_strings.py', os.path.dirname(main), os.path.join(out, 'strings.json'),
                  os.path.join(assets, 'strings'))
     for clip in sorted(Path(root, 'res', 'raw').glob('*.ogg')):

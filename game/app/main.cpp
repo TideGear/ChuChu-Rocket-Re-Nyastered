@@ -1188,7 +1188,11 @@ struct App {
     std::map<int, Sheet> imgCache; std::vector<std::string>* imgLog = nullptr;
     Sheet* imgSheet(int id) { auto it = imgCache.find(id); if (it != imgCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = imgCache[id];
         if (!loadSheet(retDir + "img/hd_" + std::to_string(id), s, true)) { freeSheet(s); loadSheet(retDir + "loc_" + langDir(lang) + "/img_" + std::to_string(id), s, true); } return s.tex ? &s : nullptr; }
-    void dropImages() { for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); }
+    std::map<int, Sheet> phoneCache;   // Android phone-layout image slots (tools/export_android_images.py: the game's slot -> record mapping)
+    Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
+        for (const std::string& base : {retDir + "phone_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, true)) break; freeSheet(s); s = Sheet{}; }
+        return s.tex ? &s : nullptr; }
+    void dropImages() { for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
@@ -5079,6 +5083,25 @@ struct ChallengeMode : Screen {
     // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
     int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
     bool ipad(App& a) const { return !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
+    // Android phone layout (480 x 320 drawn at 2x, centred like the Puzzle phone HUD): render node 0x2fe58 and DrawTimeWatch's node 0x1c934, traced with tools/oracle/android_challenge_hud_calls.py
+    static constexpr int kPhoneX = (GW - 960) / 2, kPhoneY = (GH - 640) / 2;
+    bool phone(App& a) const { return !a.dcLook && !dcLayout(a) && a.phoneImg(0x73) && a.phoneImg(0x7e) && a.phoneImg(0x6a) && a.phoneImg(0x74); }
+    void drawPhone(App& a) {
+        auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blit(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
+        img(0x73, 1, 30, 8);
+        for (int k = 0; k < 9; ++k) img(0x73, 2, 30, 24.0f + 32.0f * k);
+        img(0x73, 3, 30, 304); img(0x73, 0, 25, 34); img(0x73, 5, 29, 296);
+        auto digits = [&](int v, float y) { v = std::clamp(v, 0, 999); img(0x6a, v / 100, 13, y); img(0x6a, v / 10 % 10, 30, y); img(0x6a, v % 10, 47, y); };
+        const int type = hudType();
+        if (type == 3) { img(0x7e, 1, 30, 100); digits(battle ? bgame.playerScore() : 0, 94); }
+        else if (type == 4 || type == 5) {
+            const int s0 = type == 5 ? bgame.teamScore(0) : bgame.ownTeam(), s1 = type == 5 ? bgame.teamScore(1) : bgame.enemyTeam();
+            img(0x7e, 2, 30, 90); digits(s0, 96); img(0x7e, 0, 30, 146); digits(s1, 154);
+        }
+        // clock: TI_GetGameBCDTime (rounded up to the second) as minute, tens, ones of image 0x74 at layout (+0xf4, +0xf8) = (21, 32), step +0xfc = 8, colon (frame 10) after the minute, scale 0.8; the phone (device type 0) draws no gauge
+        const int sec = (remainingTicks() + 59) / 60;
+        img(0x74, std::min(9, sec / 60), 21, 32, 0.8f); img(0x74, 10, 29, 32, 0.8f); img(0x74, sec % 60 / 10, 33, 32, 0.8f); img(0x74, sec % 10, 41, 32, 0.8f);
+    }
     int hudType() const { return battle ? bgame.type : game.type; }   // GetChallengeType: stage % 5, 5 for the last stage
     int remainingTicks() const { return std::max(0, !battle ? ChallengeGame::kLimitTicks - game.playTick : bgame.type == 5 ? 3600 - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick); }
     int phaseCounter() const { return battle ? bgame.phaseFrame : game.phaseFrame; }
@@ -5547,6 +5570,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (supportedNow() && ipad(a)) { drawIpad(a); return; }
+        if (supportedNow() && phone(a)) { drawPhone(a); if (ph == ChallengeGame::Play || ph == ChallengeGame::Countdown) return; }   // the intro, clear and failure panels (ChallengeLoop nodes 0x1f49c, 0x20294) are not ported yet: their text lines below stay
         if (!supportedNow()) line = "THIS CHALLENGE STAGE IS NOT PORTED YET  ESC BACK";
         else if (ph == ChallengeGame::Intro) line = "STAGE CHALLENGE " + std::to_string(cur + 1) + "  CLICK TO START";
         else if (ph == ChallengeGame::Countdown) line = std::to_string(1 + (ChallengeGame::kCountdownFrames - pf) / 36) + "...";

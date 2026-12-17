@@ -12,7 +12,8 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Android-only Mobile Challenge (top visible gap; audit.md, ui_art.md "Android 1.15 Challenge HUD"): find the Android image id -> resource record mapping (`AppData::getActualResourceID` / the texture-slot table), export images 106 and 126 for the phone layout, then port the traced HUD (`tools/oracle/android_challenge_hud_calls.py`), the clock (`DrawTimeWatch` 0x2c8fc) and the panels. Investigation: not a Haiku job.
+1. Check run (2026-12-17, Android HUD). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `git pull`; `ninja -C build/game-zig` exit 0; `<py> tools/run_tests.py --assets local/cache/assets` (counts); every `tools/*_diff.py` with `py -3` (pass `C:/Dev/ChuChu Rocket/build/game/ccr.exe` to `challenge_select_diff.py`; skip `battle_preview_diff.py`; a failure is rerun once), logs in `local/release_check/diffs3/`. Then rebuild the Android-only cache: `<py> tools/extract_all.py --game-files "Original Game Files/Android" --cache local/release_check/mob_cache2` (exit 0; record whether `ret_all/phone_img/and_106.tex.bin` and `ret_all/phone_en/img_115.tex.bin` exist) and `CCR_PRESENTATION=mobile CCR_SHOT=local/release_check/ph_ch.png CCR_TICKS=400 CCR_CLICKS=60:512,384 build/game/ccr.exe local/release_check/mob_cache2/assets CHALLENGE` (exit code).
+1a. (Not Haiku) Android Challenge panels: trace nodes 0x1f49c, 0x20294 and port them (audit.md).
 2. GBA battle and Challenge board extraction for docs/combine.md (rows "Battle stages", "Challenge"); check that the port offers the GBA main 100 with its two different boards (#3 Bus, #12 Dream catch!).
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
