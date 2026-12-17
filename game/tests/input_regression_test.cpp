@@ -452,6 +452,21 @@ int main(int argc, char** argv) {
             }
         }
     }
+    {   // settings puzzle_boards / battle_boards (docs/combine.md rows "Puzzle main 100", "Battle stages"): each value loads a different board set
+        auto sameBoard = [](const Stage& x, const Stage& y) { return !memcmp(x.tiles, y.tiles, sizeof x.tiles) && !memcmp(x.hw, y.hw, sizeof x.hw) && !memcmp(x.vw, y.vw, sizeof x.vw); };
+        Stages dcMain, gbaMain;
+        if (loadStageSet(app.root, 0, dcMain) && loadStageSet(app.root, 0, gbaMain, true) && dcMain.list.size() >= 100 && gbaMain.list.size() >= 100 && gbaMain.list[0].src == 0 && dcMain.list[0].src != 0) {
+            int differ = 0; for (int k = 0; k < 100; ++k) differ += !sameBoard(dcMain.list[k].st, gbaMain.list[k].st);
+            check(differ == 2 && !sameBoard(dcMain.list[3].st, gbaMain.list[3].st) && !sameBoard(dcMain.list[12].st, gbaMain.list[12].st),
+                  "puzzle_boards = gba loads the GBA main 100: stages 4 (Bus) and 13 (Dream catch!) differ, the other 98 match");
+        } else printf("skipped: puzzle_boards (needs the GBA ROM and the Dreamcast or mobile puzzles)\n");
+        Stages dcBattle, gbaBattle;
+        if (gbaBattleBoardsInstalled(app.root) && loadBattleBoards(app.root, dcBattle, false) && loadBattleBoards(app.root, gbaBattle, true)) {
+            int same = 0; for (int k = 0; k < 24; ++k) same += sameBoard(dcBattle.list[k].st, gbaBattle.list[k].st);
+            check(gbaBattle.list.size() == 24 && gbaBattle.list[0].src == kGbaBattleSource && dcBattle.list[0].src == 2 && same == 18 && !sameBoard(dcBattle.list[3].st, gbaBattle.list[3].st),
+                  "battle_boards = gba loads the GBA's 24 boards: 18 match the Dreamcast board of the same index, 6 are GBA-only");
+        } else printf("skipped: battle_boards (needs the GBA ROM)\n");
+    }
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
     app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
     check(app.ren != nullptr, "software renderer creation");

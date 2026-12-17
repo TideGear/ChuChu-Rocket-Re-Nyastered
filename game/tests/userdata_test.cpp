@@ -18,6 +18,8 @@ int main() {
     CHECK(e.fullscreen && !e.vsync && e.filter == "nearest" && e.width == 1280 && e.height == 720 && e.logLevel == 2 && e.logKeepFiles == 1);
     CHECK(parseSettings("filter = blurry\n").filter == "linear");
     CHECK(parseSettings("cpu_style = gba").cpuStyle == "gba" && parseSettings("cpu_style = x").cpuStyle == "dreamcast" && r.cpuStyle == "dreamcast");
+    CHECK(r.puzzleBoards == "dreamcast" && r.battleBoards == "dreamcast" && parseSettings("puzzle_boards = gba").puzzleBoards == "gba" && parseSettings("battle_boards = x").battleBoards == "dreamcast");
+    { Settings s; s.puzzleBoards = "gba"; s.battleBoards = "gba"; const Settings t = parseSettings(settingsText(s)); CHECK(t.puzzleBoards == "gba" && t.battleBoards == "gba"); }
     CHECK(!r.unlockAll && parseSettings("unlock_all = yes").unlockAll && parseSettings(settingsText(parseSettings("unlock_all = true"))).unlockAll);
     CHECK(parseSettings("character_style=2\n").characterStyle == 2 &&
           parseSettings("character_style=9\n").characterStyle == 2 &&

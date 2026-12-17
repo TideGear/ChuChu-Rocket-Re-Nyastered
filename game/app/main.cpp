@@ -208,11 +208,11 @@ static bool loadImportedPacks(Stages& out) {
     }
     return !out.list.empty();
 }
-static bool loadStageSet(const std::string& root, int set, Stages& out) {
+static bool loadStageSet(const std::string& root, int set, Stages& out, bool gbaMain = false) {   // gbaMain: settings puzzle_boards = gba (set 0 from the GBA ROM's own 100)
     if (set == 3) return loadImportedPacks(out);
     if (set == 2) return loadStages((root + "/gba/dlc_stages.bin").c_str(), out, 3);
     if (set == 4) return loadStages((root + "/gba/dlc_stages.bin").c_str(), out, 2);
-    if (set == 0) {
+    if (set == 0 && !gbaMain) {
         // Prefer the Dreamcast's own 100 stages when available. Two GBA main-set records differ from Dreamcast (stage_registry.py); mobile is the fallback when no disc stage export exists.
         if (loadStages((root + "/dreamcast_puzzles.bin").c_str(), out, 4)) return true;
         if (loadStages((root + "/mobile_puzzles.bin").c_str(), out, kMobilePuzzleSource)) return true;
@@ -220,6 +220,14 @@ static bool loadStageSet(const std::string& root, int set, Stages& out) {
     return loadStages((root + "/gba/gba_stages.bin").c_str(), out, set);
 }
 
+// Battle boards: the Dreamcast/mobile set (battle_stages.bin source 2, BTSTAGE25) or, with battle_boards = gba, the GBA's 24 (gba/gba_battle.bin source 6, tools/export_testdata.py).
+// Every battle menu offers boards 0..23 plus Random (DC setup chosenStage, HD SettingsLevelList), so both sets fill it.
+static constexpr int kGbaBattleSource = 6;
+static bool gbaBattleBoardsInstalled(const std::string& root) { Stages s; return loadStages((root + "/gba/gba_battle.bin").c_str(), s, kGbaBattleSource) && s.list.size() >= 24; }
+static bool loadBattleBoards(const std::string& root, Stages& out, bool gba) {
+    if (gba && loadStages((root + "/gba/gba_battle.bin").c_str(), out, kGbaBattleSource) && out.list.size() >= 24) return true;
+    out.list.clear(); return loadStages((root + "/battle_stages.bin").c_str(), out, 2);
+}
 static bool challengeBoardsAvailable(const std::string& root) { Stages s; return loadStages((root + "/battle_stages.bin").c_str(), s, 3) && s.list.size() >= 25; }
 static std::vector<int> dcCharacterChoices(bool challengeCleared, bool maniaCleared) {
     std::vector<int> styles{0};
@@ -359,7 +367,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortRouletteArt, PortUnlock, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -371,6 +379,8 @@ struct App {
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
         case PortGbaRoulette: return std::string("GBA Roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "No ROM" : st.gbaRoulette ? "On" : "Off");
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
+        case PortPuzzleBoards: return std::string("Puzzle 100: ") + (!gbaPuzzlesInstalled() ? "DC/Mobile (No ROM)" : st.puzzleBoards == "gba" ? "GBA" : "DC/Mobile");
+        case PortBattleBoards: return std::string("Battle Boards: ") + (!gbaBattleBoardsInstalled(root) ? "DC/Mobile (No ROM)" : st.battleBoards == "gba" ? "GBA" : "DC/Mobile");
         case PortUnlock: return std::string("Unlock All: ") + (st.unlockAll ? "On" : "Off");
         case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (No Pad)");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
@@ -395,6 +405,8 @@ struct App {
             for (int k = 0; k < 3; ++k) { s = (s + (dir < 0 ? 2 : 1)) % 3; if (rouletteLabels.has((RouletteLabels::Source)s)) break; }
             st.rouletteGraphics = names[s]; break; }
         case PortUnlock: st.unlockAll = !st.unlockAll; break;
+        case PortPuzzleBoards: if (!gbaPuzzlesInstalled()) return; st.puzzleBoards = st.puzzleBoards == "gba" ? "dreamcast" : "gba"; break;
+        case PortBattleBoards: if (!gbaBattleBoardsInstalled(root)) return; st.battleBoards = st.battleBoards == "gba" ? "dreamcast" : "gba"; battlePreviewLoaded = false; battlePreviewStages.list.clear(); battlePreviewKey = -1; break;
         case PortVibration: st.vibration = !st.vibration; break;
         case PortFullscreen: st.fullscreen = !st.fullscreen; if (win) SDL_SetWindowFullscreen(win, st.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); break;
         case PortVsync: st.vsync = !st.vsync; vsync = st.vsync; if (ren) SDL_RenderSetVSync(ren, vsync); break;
@@ -488,6 +500,9 @@ struct App {
         for (int i = 0; i < 8; ++i) if (art[i]) { const auto& r = RouletteLabels::kDcFace[i]; RouletteLabels::paint(big.rgba, big.w, big.h, RouletteLabels::turn(*art[i]), {r.x * k, r.y * k, r.w * k, r.h * k}, k); }
         models3d.setCpuTexture(texture, big.w, big.h, std::move(big.rgba)); drumWidth = big.w;
     }
+    bool gbaPuzzlesInstalled() const { Stages s; return loadStageSet(root, 0, s, true) && s.list.size() >= 100; }
+    bool gbaPuzzleMain() const { return settings.puzzleBoards == "gba" && gbaPuzzlesInstalled(); }
+    bool gbaBattleBoards() const { return settings.battleBoards == "gba"; }
     bool gbaRouletteInstalled() { rouletteLabels.load(root); return rouletteLabels.has(RouletteLabels::Gba); }
     int fieldPass = 0;              // drawFieldObjects: 0 everything, 1 rockets only, 2 everything but rockets
     bool hideCharacters = false;    // GBA Blindfold the Winner: mice and cats are not drawn, their 50 and ? marks are
@@ -499,7 +514,7 @@ struct App {
     std::vector<uint16_t> battlePreviewPixels(int stage, bool team) {
         if (!battlePreviewLoaded) {
             battlePreviewLoaded = true;
-            loadStages((root + "/battle_stages.bin").c_str(), battlePreviewStages, 2);
+            loadBattleBoards(root, battlePreviewStages, gbaBattleBoards());
             std::error_code error;
             for (const auto& entry : std::filesystem::directory_iterator(root + "/ios", error))
                 if (battlePreviewAtlas.load(entry.path() / "ccrpad")) break;
@@ -3658,16 +3673,16 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 7, PY0 = 173, PPITCH = 75;   // port settings rows (App::portSettingLabel order) in two columns: seven game choices left, vibration and five display/system right
+    static constexpr int PR = App::PortRowCount, PCOL = 7, PY0 = 173, PPITCH = 68;   // port settings rows (App::portSettingLabel order) in two columns: seven game choices left; the two board sets, vibration and five display/system right
     static int portX(int i) { return i < PCOL ? 120 : 567; }
-    static int portY(int i) { return PY0 + PPITCH * (i % PCOL); }
+    static int portY(int i) { return PY0 + PPITCH * (i < PCOL ? i : i - PCOL); }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
     std::string portLabel(App& a, int i) {
         if (i == App::PortRemap && capture >= 0) { char b[96]; snprintf(b, sizeof b, "Press pad button for arrow %s", dirName(capture)); return b; }
         return a.portSettingLabel(i); }
     int portHit(float lx, float ly, App& a) { for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
     // Two-column grid: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column; Enter/A changes the value.
-    void portMove(App& a, int dCol, int dRow) { int col = sel / PCOL, row = sel % PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
+    void portMove(App& a, int dCol, int dRow) { int col = sel < PCOL ? 0 : 1, row = sel < PCOL ? sel : sel - PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
     void portAct(App& a, int i, int dir = 1) { if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
     int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234, DW = 232;   // SW: the hit and drag width (+0xa3c = the slider frame's box, 234); DW: the drawn width (its anchored size, 232)
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
@@ -3918,7 +3933,8 @@ struct DcOptionsMode : Screen {
     static constexpr int kRows[7] = {172, 204, 236, 268, 300, 332, 364};   // the original leaves y 332 empty; the port row uses it so nothing overlaps the controls strip at y 407
     static constexpr int kMenuRows = 7, kPortMenuRow = 5, kPortPage = 5;
     int portRow = 0, portCapture = -1; std::array<int, 4> portPending{};
-    static constexpr int kPortTop = 152, kPortPitch = 19;   // below the 64 px title plate at y 88, above the controls strip at y 407
+    static constexpr int kPortTop = 152, kPortPitch = 19, kPortVisible = 13;   // below the 64 px title plate at y 88, above the controls strip at y 407; 13 rows fit, the rest scroll with the cursor
+    int portFirst() const { return std::max(0, std::min(portRow - kPortVisible + 1, App::PortRowCount - kPortVisible)); }
     void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
         if (portCapture >= 0) return;
@@ -4125,12 +4141,13 @@ struct DcOptionsMode : Screen {
             return;
         }
         if (page == kPortPage) {   // this port's settings (not a Dreamcast page): the same rows as the mobile Options page, in the Options page's text and cursor style
-            for (int i = 0; i < App::PortRowCount; ++i) {
+            const int first = portFirst();
+            for (int i = first; i < App::PortRowCount && i < first + kPortVisible; ++i) {
                 std::string label = a.portSettingLabel(i);
                 if (i == App::PortRemap && portCapture >= 0) { static const char* const dirs[4] = {"down", "left", "up", "right"}; label = std::string("Press pad button for arrow ") + dirs[portCapture]; }
-                drawText(a, label, 80, kPortTop + kPortPitch * i);
+                drawText(a, label, 80, kPortTop + kPortPitch * (i - first));
             }
-            const int cy = kPortTop + kPortPitch * portRow + 12;
+            const int cy = kPortTop + kPortPitch * (portRow - first) + 12;
             SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
             for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
             return;
@@ -4594,7 +4611,7 @@ struct PuzzleMode : Screen {
     }
     bool lTrigDown = false, rTrigDown = false;
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
-    bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
+    bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
     bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
     ccr::PuzzlePauseState pauseState;
@@ -6000,7 +6017,7 @@ struct DcBattleSetupMode : Screen {
     int phase = 0, col = 0, row = 0, stage = 0, points = 3, ticks = 0; bool team = false; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0};
     Stages stages; const char* destination = nullptr; bool leave = false;
     static bool available(App& a) { return a.dcLook && a.dcBattleSetup.tex && a.dcBattleSetup.fr.size() == 30 && a.useModels3d(); }
-    bool load(App& a) { return loadStages((a.root + "/battle_stages.bin").c_str(), stages, 2) && stages.list.size() >= 25; }
+    bool load(App& a) { return loadBattleBoards(a.root, stages, a.gbaBattleBoards()) && stages.list.size() >= 24; }   // boards 0..23 and Random (chosenStage)
     int level(int p) const { return human[p] ? -1 : (type[p] == 5 ? -2 : type[p]); }   // -1 human, -2 none
     bool canStart() const { for (int p = 0; p < 4; ++p) if (human[p]) return true; return false; }
     void act(App& a, int what) {   // 0 activate, 1 start game, 2 back, 3 points -1, 4 points +1
@@ -6209,7 +6226,7 @@ struct StageSelectMode : Screen {
         SDL_RenderSetClipRect(a.ren, nullptr);
     }
     int music() override { return dc() ? 5 : orig() ? (phase == 0x20 ? -1 : 5) : 0; }
-    std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages)) return false; cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
+    std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
     // ---- the original iPad layout (HD 1.0 StageSelectScreen 0x10b54 grid branch, device class > 10), used for the 100 original puzzles; other stage sets keep the plain list below
     int phase = 0x20, selPage = 0, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
     bool orig() { return gApp && gApp->stageSet == 0 && gApp->ssBg.tex && gApp->ssCells.tex && gApp->hdFont1.tex && gApp->ssArrows.tex && gApp->ssPanel.tex && gApp->ssTab.tex && gApp->ssHdr.tex && gApp->ssBubble.tex && stages.list.size() >= 100; }
@@ -6260,7 +6277,7 @@ struct StageSelectMode : Screen {
             for (int offset = 1; offset < kStageSets; ++offset) {
                 const int set = (gApp->stageSet + offset) % kStageSets;
                 Stages candidate;
-                if (!loadStageSet(rootDir, set, candidate)) continue;
+                if (!loadStageSet(rootDir, set, candidate, gApp && gApp->gbaPuzzleMain())) continue;
                 gApp->stageSet = set;
                 stages = std::move(candidate);
                 page = cur = sel = selPage = lastItem = 0;
@@ -6392,7 +6409,7 @@ struct BattleMode : Screen {
     }
     bool load(const std::string& root, int stage, uint32_t sd,
               const SettingsPaneItems::PadRules* rules = nullptr, int localTeam = -1) {
-        if (!loadStages((root + "/battle_stages.bin").c_str(), stages, 2)) return false; cur = stage % (int)stages.list.size(); seed = sd;
+        if (!loadBattleBoards(root, stages, gApp && gApp->gbaBattleBoards())) return false; cur = stage % (int)stages.list.size(); seed = sd;
         game.teamMode = localTeam < 0 ? getenv("CCR_TEAM") != nullptr : localTeam != 0;
         dcProjection = gApp && gApp->dcLook && gApp->useModels3d();
         field = dcProjection ? dcBattleField : FieldLayout{};
@@ -7103,6 +7120,8 @@ int main(int argc, char** argv) {
         const bool quiet = (getenv("CCR_SHOT") || getenv("CCR_HEADLESS") || getenv("CCR_BENCH")) && !getenv("CCR_USERDATA_TEST");   // test runs never create settings or logs (CCR_USERDATA_TEST=1 exercises them headlessly)
         app.saveDir = quiet ? root : resolveDataDir(programDir, root, portableFlag); app.testRun = quiet;
         if (quiet) if (const char* saves = getenv("CCR_TEST_SAVE_DIR")) app.saveDir = saves; // isolate comparison fixtures from cache-local player progress
+        if (const char* v = getenv("CCR_PUZZLE_BOARDS")) app.settings.puzzleBoards = v;   // headless runs: "gba" picks the GBA main 100 (settings puzzle_boards)
+        if (const char* v = getenv("CCR_BATTLE_BOARDS")) app.settings.battleBoards = v;   // headless runs: "gba" picks the GBA battle boards (settings battle_boards)
         if (const char* cs = getenv("CCR_CHARACTER_STYLE")) { app.settings.characterStyle = atoi(cs); app.settings.unlockAll = true; }   // headless comparison: force the Chao (1) or Pian (2) costume
         if (!quiet) {
             const Settings st = loadOrCreateSettings(app.saveDir); app.settings = st;

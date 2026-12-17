@@ -34,4 +34,16 @@ def main(out):
             for x, y, d in sol: f.write(bytes((x, y, d)))
             f.write(title.ljust(32, b'\0'))
     print('stages', len(stages), 'bytes', os.path.getsize(out), 'unknown tiles:', sum(1 for s in stages for t in s[2] if t == 0xff))
+
+GBA_BATTLE_SOURCE = 6   # gba/gba_battle.bin: the GBA's 24 Battle boards (ROM 0x92f50), read by the port's "Battle Boards: GBA" setting
+def export_battle(out):
+    """The 24 GBA Battle boards in battle_stages.bin's record layout (no arrows, title "GBA Battle n"); tile codes from gba_stages.GBA_TILE."""
+    rom = open(G.ROM, 'rb').read(); recs = []
+    for k in range(G.BATTLE_COUNT):
+        tiles, walls = G.to_board(G.cells(rom, G.BATTLE_START + G.BATTLE_STRIDE * k))
+        if any(t & 0xf0 == 0xf0 for t in tiles): raise ValueError('GBA battle board %d has an unmapped tile code' % k)
+        recs.append(struct.pack('<BBH', GBA_BATTLE_SOURCE, 0, k) + tiles + walls + (b'GBA Battle %d' % k).ljust(32, b'\0'))
+    with open(out, 'wb') as f: f.write(struct.pack('<I', len(recs)) + b''.join(recs))
+    print('GBA battle boards', len(recs), '->', out)
+
 if __name__ == '__main__': main(sys.argv[1] if len(sys.argv) > 1 else r'c:\Dev\ChuChu Rocket\local\testdata\gba_stages.bin')
