@@ -3,7 +3,8 @@
 
 usage: run_tests.py [--assets local/cache/assets] [--only substring]
 The tests open their default inputs at ../local/... and so run from game/; the few that need arguments get them from ARGS below.
-A test passes on exit code 0. Build first (build.cmd builds every test)."""
+A test passes on exit code 0. Build first (build.cmd builds every test). A binary older than the game sources it is built from fails as STALE:
+some tests (input_regression_test, playthrough_test, challenge_controller_test) are EXCLUDE_FROM_ALL, so a plain `ninja` leaves them old."""
 import glob, os, subprocess, sys, time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -30,9 +31,19 @@ def main():
     if not exes:
         print('No test executables matched' + (f' --only {only}' if only else ''))
         return 2
+    build_dir = os.path.join(ROOT, 'build', 'game-zig')
     for exe in exes:
         name = os.path.splitext(os.path.basename(exe))[0]
         t0 = time.time()
+        try:   # ninja's own dependency check: a dry run with work to do means the binary is older than its sources
+            dry = subprocess.run(['ninja', '-n', '-C', build_dir, name], capture_output=True, text=True, timeout=60)
+            stale = dry.returncode == 0 and 'no work to do' not in dry.stdout
+        except (OSError, subprocess.TimeoutExpired):
+            stale = False
+        if stale:
+            failed += 1
+            print(f'FAIL {name} STALE: older than its sources; run ninja -C build/game-zig {name}')
+            continue
         try:
             r = subprocess.run([exe] + ARGS.get(name, []), cwd=os.path.join(ROOT, 'game'), capture_output=True, text=True, timeout=900)
             rc, tail = r.returncode, (r.stdout + r.stderr).strip().splitlines()[-1:] or ['']
