@@ -12,8 +12,8 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Check run (2026-12-17, Android taps). Pass/fail only; no code changes; one dated line in `docs/verification.md`; commit as TideGear; push. `git pull`; `ninja -C build/game-zig` exit 0; `<py> tools/run_tests.py --assets local/cache/assets` (counts); every `tools/*_diff.py` with `py -3` (pass `C:/Dev/ChuChu Rocket/build/game/ccr.exe` to `challenge_select_diff.py`; skip `battle_preview_diff.py`; a failure is rerun once), logs in `local/release_check/diffs5/`. Then `CCR_PRESENTATION=mobile CCR_SHOT=local/release_check/ph_tap.png CCR_TICKS=300 CCR_CLICKS="60:512,384;250:92,664" build/game/ccr.exe local/release_check/mob_cache3/assets CHALLENGE` (exit code).
-2. GBA boards (combine.md, 2026-12-17): Battle at ROM 0x92f50 (map tile codes 0x10/0x12/0x21-0x23), Challenge at 0xa7778 (a different set: decode its rules); user decision pending on offering the two GBA Puzzle 100 boards.
+1. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
+2. GBA sets (combine.md): Battle 0x92f50 decoded (18 = Dreamcast, 6 GBA-only), Challenge 0xa7778 a different set (rules to decode); user decisions pending: offer the GBA Battle/Challenge sets and the two GBA Puzzle 100 boards.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp drawn fps dip at frames 4600-5000 (battle start).
 
