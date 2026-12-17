@@ -1605,7 +1605,7 @@ int main(int argc, char** argv) {
         }
         {   // Dreamcast task angle is smoothed toward the current heading; check its source-derived per-pass update, not an unsupported absolute offset from a heading that may have just changed.
             ChallengeMode play; check(play.load(app.root, 0), "Challenge turn-step test load");
-            int worstStep = 0; long checked = 0; bool stepsMatch = true;
+            int worstStep = -1; long checked = 0; bool stepsMatch = true;
             long overQuarter = 0, unsettled = 0, quarterTurns = 0, aboutFaces = 0;   // what a player sees: a quarter turn never draws more than 90 degrees off, and every turn finishes
             for (int stage = 0; stage < 25; ++stage) {
                 play.begin(stage); play.skipIntro(app);
@@ -1627,7 +1627,7 @@ int main(int argc, char** argv) {
                         if (!e.mouse || !e.alive || e.rocketIn || e.fallingInHole() || e.done) continue;
                         const int expected = stepAngle(previousAngles[i], e.heading, sm.mouseSpeed);
                         const int step = diffAngle(previousAngles[i], app.angs[i]);
-                        worstStep = std::max(worstStep, step); ++checked;
+                        worstStep = std::max(worstStep, step - (int)(sm.mouseSpeed * 32768.0f / 12.0f)); ++checked;   // never more than one pass's step at the current speed (a speed-up event in the final battle doubles it)
                         if (app.angs[i] != expected) stepsMatch = false;
                         if (e.heading != lastHeading[i]) { turnKind[i] = (e.heading - lastHeading[i]) & 3; (turnKind[i] == 2 ? aboutFaces : quarterTurns)++; lastHeading[i] = e.heading; turnLeft[i] = 0x8000; }
                         turnLeft[i] -= (int)(sm.mouseSpeed * 32768.0f / 12.0f);
@@ -1637,7 +1637,7 @@ int main(int argc, char** argv) {
                     }
                 }
             }
-            check(checked > 1000 && stepsMatch && worstStep <= 4096, "Challenge mouse turn updates match the Dreamcast task step on all 25 stages");
+            check(checked > 1000 && stepsMatch && worstStep <= 0, "Challenge mouse turn updates match the Dreamcast task step on all 25 stages");
             check(quarterTurns > 1000 && aboutFaces > 100 && overQuarter == 0 && unsettled == 0, "Challenge mice finish every turn and are drawn facing their heading");
             printf("Challenge turn step: %ld mouse-ticks checked, largest angular change %d of 65536\n", checked, worstStep);
         }
