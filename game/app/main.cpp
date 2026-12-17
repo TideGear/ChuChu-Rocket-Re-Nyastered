@@ -5075,6 +5075,7 @@ struct ChallengeMode : Screen {
     // Dreamcast layout (Flycast Challenge A1): the same measured floor plane as Battle and Puzzle, and the Battle task's left column (strip, clock, nine-rocket time gauge).
     bool paused = false;   // P key (the original's START) or CCR_PAUSE_TICK in headless tests
     bool fromStageSelect = false;
+    int ipadHold = 0;   // ChallengeGameScreen state 0x39 (process 0x38364): after the texture load (0x38; skipped here as SDL has the sheets, as on the Players screen) the screen draws nothing while +0xa1c falls from 500000 by the frame time; the game is set up on entering 0x3a (CoreInit, ChallengeInit, LevelSelect)
     // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
     int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
     bool ipad(App& a) const { return !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
@@ -5194,6 +5195,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
+        if (ipadHold > 0) return;   // handleInput acts only in state 0x3a
         if (supportedNow() && ipad(a) && ipadEvent(a, e)) return;
         if (phase() == ChallengeGame::Result && a.dcChallengeResult.tex) {
             if (e.type == SDL_KEYDOWN) {
@@ -5292,6 +5294,7 @@ struct ChallengeMode : Screen {
         }
     }
     void tick(App& a) override {
+        if (ipadHold > 0) { --ipadHold; return; }
         if (nextStageRequested) {
             nextStageRequested = false;
             int stage = cur + 1;
@@ -5500,6 +5503,7 @@ struct ChallengeMode : Screen {
     }
     void draw(App& a, float alpha) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr);
+        if (ipadHold > 0) { SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); return; }
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
@@ -7005,6 +7009,7 @@ int main(int argc, char** argv) {
             auto m = std::make_unique<ChallengeMode>();
             if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { puts("cannot load challenge stages"); return false; }
             m->fromStageSelect = name == "CHALLENGE_FROM_SELECT";
+            if (m->fromStageSelect && m->ipad(app)) m->ipadHold = (500000 + 16383) / 16384;   // state 0x39: 31 ticks at the port's 16384 us fade step
             app.nextStage = -1;
             mode = std::move(m);
         }
