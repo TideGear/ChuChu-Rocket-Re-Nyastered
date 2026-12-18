@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, at HEAD): builds; tests 33/33; in build/game run `CCR_HEADLESS=1 CCR_SIZE=1024x768 CCR_TICKS=90 CCR_PRESENTATION=mobile CCR_OPTIONS_SUB=3,7 CCR_SHOT=<abs png> ./ccr.exe <abs assets> OPTIONS`, again with `3,17`, and once with `CCR_SIZE=640x480 CCR_PRESENTATION=dreamcast CCR_OPTIONS_SUB=3,5`. Expected: page "1 / 2" with 13 bars and "Next Board: Next" highlighted, a right arrow bottom right; page "2 / 2" with 6 bars, "Log Detail" highlighted; the Dreamcast page with 7 rows and the Battle Cats explanation below. Report exit codes, PNG paths and PASS/FAIL per item.
+1. Haiku final release check (check only, at HEAD; R = local/release_check, <py> below; logs to R/f_*.log): `ninja -C build/game-zig` (all). For c in full, dcg, mobg: delete R/<c>_cache, then `<py> tools/extract_all.py --game-files R/<c>_files --cache R/<c>_cache` (expect ret_all/dc_assets_version.txt = 20 for full and dcg). `<py> tools/look_leak.py build/game/ccr.exe R/dcg_cache/assets R/full_cache/assets R/leak_f_dc --look dreamcast` and the same with R/mobg_cache, R/leak_f_mob, --look mobile (expect 0 differ). `tools/run_tests.py --assets` on R/full_cache/assets, R/dcg_cache/assets, R/mobg_cache/assets and local/cache/assets (expect 33/33 each). Never run ccr --prepare. PASS/FAIL per step.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower. Taunt phrases ported (audit.md L/R triggers; asset version 19). Costumes traced; mobile Puzzle Edit unreachable (combine.md). Next: GBA Challenge cat stages, DC Puzzle Edit UI.
 3. Release: notes in docs/releases/v2026.12.17.md; final check passed (verification.md). Publishing is the user's call.
@@ -41,7 +41,7 @@
 
 - Puzzle checklist loop frozen (19/59): only playability blockers.
 - Blocked on the user: license choice before reusing Flycast (GPL-2) code.
-- Decisions for the user: none open (2026-12-17: Battle Field kept; per-CPU GBA Skill added; Next Board setting added).
+- Decisions for the user: none open.
 - Backlog (audit.md): Android Mobile Challenge placeholder; challenge_select_diff fails once after a build (exe locked) and with a relative exe path (pass the absolute path); Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
