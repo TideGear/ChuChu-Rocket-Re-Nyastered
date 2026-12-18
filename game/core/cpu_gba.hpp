@@ -7,7 +7,7 @@ namespace gba {
 struct Env {
     uint8_t field[567 + 2];            // wall/occupancy lattice, 27 bytes per row (one border cell); index = (2x+2) + 27*(2y+2) for the cell (x, y)
     int16_t heat[108];                 // 9 rows x 12 cells
-    uint8_t curx[4], cury[4];          // cursor pixel positions ((v - 2) >> 1 = cell)
+    uint8_t curx[4], cury[4];          // 0x03002C68 + 2p: each player's rocket cell as lattice coordinates ((v - 2) >> 1 = cell); the rules call it the home cell
     uint8_t flags[4];                  // personality bit mask per player
     uint8_t phase = 0;                 // global phase counter
     uint8_t qn = 0; uint8_t q[3][4];   // candidate queue
@@ -23,7 +23,7 @@ struct Env {
     uint8_t spx[4] = {0}, spy[4] = {0}; uint16_t h8[4] = {0}, hc[4] = {0}, ha[4] = {0}, he[4] = {0}; uint8_t face[4] = {0}, c2cc4 = 0;   // CPU cursor sprite: pixel position (+0x1E/+0x1F), cell positions (+8/+0xC), screen position (+0xA/+0xE), facing (+0x18)
     uint8_t state[4] = {0}; uint16_t counter[4] = {0}; int16_t prevScore[4] = {0};       // task state (+0), thinking counter (+4), last score (+6)
     int nPlaced = 0; struct Placed { int p, x, y, dir; } placed[8];                       // arrows the CPUs placed this call
-    struct Obj { uint16_t px, py; uint8_t type; }; Obj cats[32], mice[32]; int nCats = 0, nMice = 0;   // objects seen by the heat seeding (pixel positions +0xA/+0xE, type +0x1B)
+    struct Obj { uint16_t px, py; uint8_t type; }; Obj cats[128], mice[128]; int nCats = 0, nMice = 0;   // objects seen by the heat seeding (pixel positions +0xA/+0xE, type +0x1B)
     uint8_t mode = 0;                  // 0x03002990 game mode
     uint32_t lcg = 0;                  // the ROM's random generator state (0x030001F8)
     int rnd() { lcg = lcg * 1103515245u + 12345u; return (int)((lcg << 1) >> 17); }   // 0x080054F4: 15-bit result
@@ -320,7 +320,10 @@ inline void cpuTask(Env& e, int p) {
         else if (e.counter[p] > 10) { e.rec[p][0] = (uint8_t)((e.curx[p] - 2) >> 1); e.rec[p][1] = (uint8_t)((e.cury[p] - 2) >> 1); moveTo(e, p); }
     } else if (e.state[p] == 1) {
         if (moveTo(e, p)) {
-            if (e.empty(e.rec[p][0], e.rec[p][1]) && e.nPlaced < 8) e.placed[e.nPlaced++] = {p, e.rec[p][0], e.rec[p][1], e.rec[p][2]};   // 0x08009844 -> arrow primitive 0x08004EF0
+            if (e.empty(e.rec[p][0], e.rec[p][1]) && e.nPlaced < 8) {   // 0x08009844 -> arrow primitive 0x08004EF0, which writes 0x60 | player | direction into the lattice at once (0x08004FEE): a later CPU this frame sees the cell taken
+                e.placed[e.nPlaced++] = {p, e.rec[p][0], e.rec[p][1], e.rec[p][2]};
+                e.field[(2 * e.rec[p][0] + 2) + 27 * (2 * e.rec[p][1] + 2) + 1] = (uint8_t)(0x60 | p | (e.rec[p][2] & 0xc));
+            }
             e.state[p] = 0;
         }
     }

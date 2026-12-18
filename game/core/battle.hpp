@@ -57,6 +57,8 @@ public:
     int frame = 0, clock = 0, roundFrames = 60 * 180;   // clock = frames the round countdown has run: it stops while the roulette wheel task is alive (FourBattleLoop phase 2 counts the timers only when RL_GetRoulette4Status() == 0)
           // round length: setting-dependent in the original (not extracted yet)
     float baseScale = 1.0f;                      // GA_OnGameFlag speed-option multiplier (0.25 with the option unset)
+    bool gbaField = false; int gbaSpeed = 2;     // GBA battle field (settings battle_field): speeds from the table 0x08087BFE by the speed option (0x030042A0, default 2), cell-by-cell movement (Sim::gbaCells) and at most 64 normal mice (0x080026FC)
+    float mouseFactor = 1.5f;                    // mouse speed over cat speed (GA_GetMouseSpeed: 1.5; GBA: the table's own pair)
     GenParams generatorParams;
     bool dreamcastRng = false;   // Dreamcast Battle: spawn, cat and roulette draws come from the executable's rand() LCG (rng.hpp), not the mobile Mersenne Twister
     float charaSpeed = 1.0f;                     // GA_SetCharaSpeed (events scale cat and mouse together); base speeds 1.0 / 1.5
@@ -75,7 +77,7 @@ public:
     bool rouletteEnabled = true;                 // test harness: the emulated original rolls only under conditions not yet understood (see docs)
     bool genFirst = true;                        // generator task runs before the entity tasks (measured: 26/26 battles identical)
     // CPU players (Android CT_*): level 0..3 or 4 = chosen from time and player; -1 = human
-    bool gbaCpu = false; gba::Env gbaEnv; uint8_t gbaType[4] = {5, 5, 5, 5}; int humanCell[4][2] = {{2, 2}, {9, 2}, {2, 6}, {9, 6}};   // GBA CPU players (transcribed ROM routines, game/core/cpu_gba.hpp): personality type per player (5 = random), human cursor cells
+    bool gbaCpu = false; gba::Env gbaEnv; uint8_t gbaType[4] = {1, 1, 1, 1}; int humanCell[4][2] = {{2, 2}, {9, 2}, {2, 6}, {9, 6}};   // GBA CPU players (transcribed ROM routines, game/core/cpu_gba.hpp): personality type per player (1 "Weak", the ROM's default in both start methods, 0x08005604; 2 HatesCats, 3 LovesMice, 4 Tough, 5 Random), human cursor cells
     CpuEnv cpuEnv; CpuLcg cpuLcg; CpuPlayer cpu[4]; int cpuLevel[4] = {-1, -1, -1, -1}; bool cpuFirst = true, cpuReverse = false;
     struct Put { int frame, player, x, y, dir; }; std::vector<Put> cpuPuts;
     void setCpu(int p, int level) { cpuLevel[p] = level; }
@@ -126,7 +128,13 @@ public:
         sim.battle = true; sim.dreamcastMouseHop = dreamcastRng; sim.trace = debug; sim.load(st);
         std::vector<GenCell> cells; for (auto& g : sim.gens) cells.push_back({g.x, g.y, g.dir});
         for (auto& r : slot_) for (int& v : r) v = -1; for (int& v : ring_) v = 0;
+        if (gbaField) {   // 0x08001E2C: mouse 0x03000134 / cat 0x03000136 in 1/256 px a frame, 16 px a cell; type 3 mice take the cat speed (0x08002CA8)
+            static const int kSpeed[5][2] = {{205, 137}, {250, 167}, {303, 202}, {434, 290}, {1025, 685}};
+            const int* sp = kSpeed[gbaSpeed < 0 ? 0 : gbaSpeed > 4 ? 4 : gbaSpeed];
+            baseScale = sp[1] * 15.0f / 4096.0f; mouseFactor = (float)sp[0] / (float)sp[1]; sim.gbaCells = true; generatorParams.capMice = 64;
+        }
         gen = std::make_unique<Generator>(cells, seed, generatorParams);
+        if (gbaField) gen->spawnLag = 0;   // the GBA counts a mouse at its spawn (0x08002878), not a frame later
         if (dreamcastRng) gen->rng().seedDreamcast(seed);
         sim.rnd = [this]() { return gen->rng().next(); };
         // RL_StartRoulette4Manager consumes the first 128 draws, before gameplay.
@@ -203,7 +211,7 @@ public:
 private:
     size_t spawned_ = 0; int slot_[4][3] = {{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1}}; int ring_[4] = {0,0,0,0};
     
-    float mouseSpeed(float scale) const { return (1.5f * scale) * baseScale; }  // GA_GetMouseSpeed
+    float mouseSpeed(float scale) const { return (mouseFactor * scale) * baseScale; }  // GA_GetMouseSpeed
     float gbaMouse_ = 1.0f, gbaCat_ = 1.0f;      // speed factors of the golden Mouse Mania
     void applySpeed() { sim.catSpeed = baseScale * charaSpeed * gbaCat_; sim.mouseSpeed = mouseSpeed(charaSpeed) * gbaMouse_; }
     void countGba() {
@@ -236,21 +244,30 @@ private:
         for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) gba::initCpu(e, p);
     }
     void gbaSync() {   // fill the ROM's lattice, score/arrow tables and object lists from the simulation
+        // the lattice as the ROM builds it at the battle start (0x08000EC0-0x080012A0; diffed against the harness, board 11): walls N/S 0x10 and W/E 0x11,
+        // cells = the board's low byte (rocket 0x20 | owner, generator 0x10 | ROM direction, hole 0x80), posts = which of the four wall slots around them
+        // are set (1 east, 2 south, 4 west, 8 north), border column 0 = 0xFD, column 26 = 0xFF, row 0 = 0xFC, row 20 = 0xFE; arrows are 0x60 | direction | player (0x08004FE4)
         gba::Env& e = gbaEnv; memset(e.field, 0, sizeof e.field); static const int dirCode[4] = {4, 8, 12, 0};
         auto put = [&](int xp, int yp, int v) { e.field[xp + 27 * yp + 1] = (uint8_t)v; };
+        auto at = [&](int xp, int yp) { return e.field[xp + 27 * yp + 1]; };
         for (int y = 0; y < kRows; y++) for (int x = 0; x < kCols; x++) { uint32_t f = sim.coll[y][x];
-            if (f & kWallN) put(2 * x + 2, 2 * y + 1, 0x10); if (f & kWallS) put(2 * x + 2, 2 * y + 3, 0x10); if (f & kWallW) put(2 * x + 1, 2 * y + 2, 0x10); if (f & kWallE) put(2 * x + 3, 2 * y + 2, 0x10);
+            if (f & kWallN) put(2 * x + 2, 2 * y + 1, 0x10); if (f & kWallS) put(2 * x + 2, 2 * y + 3, 0x10); if (f & kWallW) put(2 * x + 1, 2 * y + 2, 0x11); if (f & kWallE) put(2 * x + 3, 2 * y + 2, 0x11);
             if (f & kRocket) put(2 * x + 2, 2 * y + 2, 0x20 | sim.rocketOwner[y][x]); else if (f & kHole) put(2 * x + 2, 2 * y + 2, 0x80); }
+        for (const auto& gc : sim.gens) put(2 * gc.x + 2, 2 * gc.y + 2, 0x10 | ((gc.dir + 1) & 3));   // board tiles 5-8 = ROM 0x11, 0x12, 0x13, 0x10 (tools/gba_stages.py GBA_TILE)
+        for (int yp = 1; yp <= 19; yp += 2) for (int xp = 1; xp <= 25; xp += 2)
+            put(xp, yp, (at(xp + 1, yp) ? 1 : 0) | (at(xp, yp + 1) ? 2 : 0) | (at(xp - 1, yp) ? 4 : 0) | (at(xp, yp - 1) ? 8 : 0));
+        for (int yp = 0; yp <= 20; yp++) { put(0, yp, 0xfd); put(26, yp, 0xff); }
+        for (int xp = 1; xp <= 25; xp++) { put(xp, 0, 0xfc); put(xp, 20, 0xfe); }
         memset(e.arr, 0, sizeof e.arr);
-        for (int p = 0; p < 4; p++) { int sc = score.player[p]; e.arr[20 * p] = (uint8_t)(sc & 0xff); e.arr[20 * p + 1] = (uint8_t)(sc >> 8); }
+        for (int p = 0; p < 4; p++) { int sc = gbaScore(p); e.arr[20 * p] = (uint8_t)(sc & 0xff); e.arr[20 * p + 1] = (uint8_t)(sc >> 8); }   // Team Battle: each player's halfword holds the team score (harness)
         int cnt[4] = {0, 0, 0, 0};
         for (const Arrow& a : sim.arrows) if (a.live && a.owner >= 0 && a.owner < 4) { int p = a.owner, k = cnt[p]++; if (k < 3) { e.arr[20 * p + 7 + 4 * k] = (uint8_t)dirCode[a.dir & 3]; e.arr[20 * p + 8 + 4 * k] = (uint8_t)(2 * a.x + 2); e.arr[20 * p + 9 + 4 * k] = (uint8_t)(2 * a.y + 2); } put(2 * a.x + 2, 2 * a.y + 2, 0x60 | dirCode[a.dir & 3] | p); }
         for (int p = 0; p < 4; p++) e.arr[20 * p + 6] = (uint8_t)std::min(cnt[p], 3);
         e.nCats = e.nMice = 0;
-        for (const Entity& en : sim.ents) { if (!en.alive || en.done || en.rocketIn) continue; uint16_t px = (uint16_t)(0x28 + (int)(en.x * 16.0f / 15.0f)), py = (uint16_t)(2 + (int)(en.z * 16.0f / 15.0f));
+        for (const Entity& en : sim.ents) { if (!en.alive || en.done || en.rocketIn) continue; uint16_t px = (uint16_t)(0x28 + (int)(en.x * 16.0f / 15.0f)), py = (uint16_t)(8 + (int)(en.z * 16.0f / 15.0f));   // +0xA = lattice x * 8 + 0x20, +0xE = lattice y * 8 (0x08004130): 16c + 48, 16r + 16 at the cell centre
             if (en.mouse && en.type == MouseKitten) continue;
-            if (en.mouse) { if (e.nMice < 32) e.mice[e.nMice++] = {px, py, (uint8_t)en.type}; } else if (e.nCats < 32) e.cats[e.nCats++] = {px, py, 0}; }
-        for (int p = 0; p < 4; p++) { if (cpuLevel[p] >= 0) { e.curx[p] = (uint8_t)e.h8[p]; e.cury[p] = (uint8_t)e.hc[p]; } else { e.curx[p] = (uint8_t)(2 * humanCell[p][0] + 2); e.cury[p] = (uint8_t)(2 * humanCell[p][1] + 2); } }
+            if (en.mouse) { if (e.nMice < 128) e.mice[e.nMice++] = {px, py, (uint8_t)en.type}; } else if (e.nCats < 128) e.cats[e.nCats++] = {px, py, 0}; }
+        for (int p = 0; p < 4; p++) { e.curx[p] = (uint8_t)(2 * sim.rocketPos[p][0] + 2); e.cury[p] = (uint8_t)(2 * sim.rocketPos[p][1] + 2); }   // 0x03002C68 holds each player's rocket cell (the lattice builder 0x0800110C; constant over a whole harness battle), not a cursor
     }
     void gbaRun() {
         gba::Env& e = gbaEnv; gbaSync(); gba::frameStep(e); e.nPlaced = 0;

@@ -78,6 +78,8 @@ class GBA:
             self.vcount = (self.vcount + 1) % 228; uc.mem_write(IO + 6, struct.pack('<H', self.vcount))
         elif addr == IO + 4:                             # DISPSTAT: toggle vblank flag with vcount
             uc.mem_write(IO + 4, struct.pack('<H', (self.r16(IO + 4) & ~7) | (1 if 160 <= self.vcount < 227 else 0)))
+        elif addr in (IO + 0x128, IO + 0x129):           # SIOCNT with no cable: SI and SD read high, nothing busy (GBATEK; libmultiboot 0x08022f90 then answers 4 and the 4P/Team start goes solo)
+            uc.mem_write(IO + 0x128, struct.pack('<H', (self.r16(IO + 0x128) & ~0xFC) | 0x0C))
     def _io_prot_write(self, uc, addr, size, value):
         """all IO writes land here (IO is mapped read-only): store, with write-1-to-clear for IF and DMA start handling"""
         if addr == IO + 0x202:

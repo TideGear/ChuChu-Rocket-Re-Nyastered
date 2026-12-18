@@ -251,3 +251,9 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Check run, Challenge survey rerun after the VRAM mirror fix (Haiku): PASS, all 24 lines identical.
 
 2026-12-17 Check run, GBA cell movement (0cf373d, Haiku): PASS. Builds and 33/33; GBA Challenge 1 at tick 1000 with mice on cell centres; the "two-cell cat" Haiku noted is two cats overlapping on the right column (viewed).
+
+2026-12-17 Check run, every `tools/*_diff.py` (d6d7330, Haiku, logs local/release_check/diffs6/): 35 of 36 PASS on the first run (battle_preview_diff skipped as asked); challenge_select_diff failed twice with a relative exe path (FileNotFoundError) and passed with the absolute path, 0 of 8 screens differ.
+
+2026-12-17 GBA whole battles: the harness starts 4P/Team solo (SIOCNT read as no cable). Lockstep of the port's GBA CPU against whole ROM battles (`gba_cpu_lockstep`): 4P 8,189 frames, 129 arrows, 0 differences; Team 8,129 frames, 160 arrows, 0 differences. Port lattice byte-identical to the ROM's on board 11. Whole battles (`gba_whole_battle.py` 20 seeds vs `gba_whole_battle`): arrows per CPU ROM 57, port 162 before, 50 now (GBA field); scores still lower in the port (gba_notes.md). 33/33; mobile Settings capture viewed: 18 rows, "Battle Field: DC/Mobile" in the left column, no overlap.
+
+2026-12-17 GBA Character Edit (Haiku, harness): opens with Mode Select R, D, A; 20 key steps without a crash (local/shots/gbachedit/, route_03_A.png viewed).

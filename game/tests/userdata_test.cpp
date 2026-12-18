@@ -20,6 +20,7 @@ int main() {
     CHECK(parseSettings("cpu_style = gba").cpuStyle == "gba" && parseSettings("cpu_style = x").cpuStyle == "dreamcast" && r.cpuStyle == "dreamcast");
     CHECK(r.puzzleBoards == "dreamcast" && r.battleBoards == "dreamcast" && parseSettings("puzzle_boards = gba").puzzleBoards == "gba" && parseSettings("battle_boards = x").battleBoards == "dreamcast");
     { Settings s; s.puzzleBoards = "gba"; s.battleBoards = "gba"; const Settings t = parseSettings(settingsText(s)); CHECK(t.puzzleBoards == "gba" && t.battleBoards == "gba"); }
+    { Settings s; s.battleField = "gba"; CHECK(r.battleField == "dreamcast" && parseSettings(settingsText(s)).battleField == "gba" && parseSettings("battle_field = x").battleField == "dreamcast"); }
     { Settings s; s.battleCats = "gba"; s.handicap[0] = 2; s.handicap[3] = 5; const Settings t = parseSettings(settingsText(s)); CHECK(r.battleCats == "dreamcast" && t.battleCats == "gba" && t.handicap[0] == 2 && t.handicap[1] == 0 && t.handicap[3] == 5);
       CHECK(parseSettings("battle_handicap = 9 -1 3 1").handicap[0] == 5 && parseSettings("battle_handicap = 9 -1 3 1").handicap[1] == 0 && parseSettings("battle_handicap = 1 2").handicap[0] == 0 && parseSettings("battle_cats = x").battleCats == "dreamcast"); }
     CHECK(!r.unlockAll && parseSettings("unlock_all = yes").unlockAll && parseSettings(settingsText(parseSettings("unlock_all = true"))).unlockAll);

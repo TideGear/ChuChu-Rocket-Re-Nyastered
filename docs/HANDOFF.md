@@ -11,10 +11,9 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, at HEAD; Flycast and recomp tools allowed, headless): `git pull`; both ninja builds; run every `tools/*_diff.py` with `py -3` as in verification.md's 2026-12-17 Android-taps run (skip `battle_preview_diff.py`; logs to `local/release_check/diffs6/`). Reply PASS/FAIL per script, with the last lines of any FAIL verbatim; rerun a FAIL once and say if it passed the second time.
+1. Haiku check job (check only, at HEAD): `git pull`; builds plus `ninja -C build/game-zig gba_cpu_lockstep`; tests 33/33; `build/game/gba_cpu_lockstep.exe local/testdata/gba_lockstep_4p.bin` and `_team.bin` must end "0 differ". In `build/game`, CCR_TEST_SAVE_DIR=../../local/tmpsave: `CCR_SHOT=<png> CCR_TICKS=320 CCR_PRESENTATION=mobile CCR_CLICKS="60:385,433;140:385,433;220:284,563" ./ccr.exe ../../local/cache/assets OPTIONS`; view it: left column row 7 reads "Battle Field: GBA"; settings.ini holds `battle_field = gba`. PASS/FAIL per item, last lines verbatim.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Challenge cat-stage residue fixed (Sim::gbaCells). Next: goal step 4: taunt phrase task (roadmap.md "Battle L/R triggers", partly read), Character Edit, costume unlocks, mobile Puzzle Edit reach.
-2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
+2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: port battles score lower (mice per field 30 vs 15). Next: taunt task (roadmap.md), costume unlocks, mobile Puzzle Edit reach; then DC Puzzle Edit UI.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
 
@@ -42,7 +41,8 @@
 
 - Puzzle checklist loop frozen (19/59): only playability blockers.
 - Blocked on the user: license choice before reusing Flycast (GPL-2) code.
-- Backlog (audit.md): Android Mobile Challenge placeholder; challenge_select_diff fails once after a build (exe locked); Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
+- Decisions for the user: (a) "Battle Field" row (GBA speeds, cell moves, 64 mice): keep or fold in; (b) per-CPU GBA Skill in set-up (text only; now Weak); (c) GBA random board per round, or keep the chosen board?
+- Backlog (audit.md): Android Mobile Challenge placeholder; challenge_select_diff fails once after a build (exe locked) and with a relative exe path (pass the absolute path); Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 

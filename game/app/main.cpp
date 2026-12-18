@@ -375,7 +375,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -385,7 +385,8 @@ struct App {
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
-        case PortBattleCats: return std::string("Battle Cats: ") + (st.battleCats == "gba" ? "GBA" : "DC/Mobile");   // GBA: cats grow after 50 mice (docs/gba_notes.md)
+        case PortBattleCats: return std::string("Battle Cats: ") + (st.battleCats == "gba" ? "GBA" : "DC/Mobile");
+        case PortBattleField: return std::string("Battle Field: ") + (st.battleField == "gba" ? "GBA" : "DC/Mobile");   // GBA: its speed table, whole-cell moves, 64 mice (docs/gba_notes.md)   // GBA: cats grow after 50 mice (docs/gba_notes.md)
         case PortGbaRoulette: return std::string("GBA Roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "No ROM" : st.gbaRoulette ? "On" : "Off");
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortPuzzleBoards: return std::string("Puzzle 100: ") + (!gbaPuzzlesInstalled() ? "DC/Mobile (No ROM)" : st.puzzleBoards == "gba" ? "GBA" : "DC/Mobile");
@@ -409,6 +410,7 @@ struct App {
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleCats: st.battleCats = st.battleCats == "gba" ? "dreamcast" : "gba"; break;
+        case PortBattleField: st.battleField = st.battleField == "gba" ? "dreamcast" : "gba"; break;
         case PortGbaRoulette: if (!gbaRouletteInstalled()) return; st.gbaRoulette = !st.gbaRoulette; break;
         case PortRouletteArt: {   // only the label sets that are installed
             static const char* const names[] = {"dreamcast", "hd", "gba"};
@@ -3701,7 +3703,7 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 9, PY0 = 173, PPITCH = 60;   // port settings rows (App::portSettingLabel order) in two columns (nine, eight): game choices left; the Battle and Challenge sets, vibration and five display/system right
+    static constexpr int PR = App::PortRowCount, PCOL = 9, PY0 = 173, PPITCH = 60;   // port settings rows (App::portSettingLabel order) in two columns (nine, nine): game choices left; the Battle and Challenge sets, vibration and five display/system right
     static int portX(int i) { return i < PCOL ? 120 : 567; }
     static int portY(int i) { return PY0 + PPITCH * (i < PCOL ? i : i - PCOL); }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
@@ -6456,6 +6458,7 @@ struct BattleMode : Screen {
         game.rouletteManager = true;
         game.gbaRoulette = getenv("CCR_GBA_ROULETTE") ? atoi(getenv("CCR_GBA_ROULETTE")) != 0 : gApp && gApp->settings.gbaRoulette && gApp->gbaRouletteInstalled();
         game.gbaCatGrowth = game.gbaCatHit = getenv("CCR_BATTLE_CATS") ? std::string(getenv("CCR_BATTLE_CATS")) == "gba" : gApp && gApp->settings.battleCats == "gba";   // GBA cats (settings battle_cats)
+        game.gbaField = getenv("CCR_BATTLE_FIELD") ? std::string(getenv("CCR_BATTLE_FIELD")) == "gba" : gApp && gApp->settings.battleField == "gba";   // GBA field (settings battle_field)
         for (int p = 0; p < 4; p++) game.handicap[p] = gApp ? gApp->settings.handicap[p] : 0;
         if (const char* h = getenv("CCR_HANDICAP")) sscanf(h, "%d %d %d %d", game.handicap, game.handicap + 1, game.handicap + 2, game.handicap + 3);   // headless checks
         game.rotateOwn = !game.dreamcastRng;
@@ -6465,7 +6468,7 @@ struct BattleMode : Screen {
         if (rules) {
             // HD 1.0 GA_OnGameFlag and GE_StartGenerator4Manager.
             constexpr float speeds[] = {0.25f, 0.75f, 1.0f, 1.25f, 2.0f};
-            game.baseScale = speeds[rules->speedIndex];
+            game.baseScale = speeds[rules->speedIndex]; game.gbaSpeed = rules->speedIndex;   // GBA field: the same five steps index its speed table
             game.roundFrames = (rules->timeIndex + 1) * 60 * 60;
             game.generatorParams.pSpecial2 *= rules->highMice ? 5.0f : 1.0f;
             winPoint = rules->pointIndex;
@@ -6476,7 +6479,7 @@ struct BattleMode : Screen {
             winPoint = getenv("CCR_WINPOINT") ? atoi(getenv("CCR_WINPOINT")) : 2;
             if (gApp) {
                 constexpr float speeds[] = {0.25f, 0.75f, 1.0f, 1.25f, 2.0f};
-                game.baseScale = speeds[std::clamp(gApp->settings.battleSpeed - 1, 0, 4)];
+                game.baseScale = speeds[std::clamp(gApp->settings.battleSpeed - 1, 0, 4)]; game.gbaSpeed = std::clamp(gApp->settings.battleSpeed - 1, 0, 4);   // GBA field: its five speeds (0x08087BFE), normal = 2
                 game.generatorParams.pSpecial2 *= gApp->settings.battleMice ? 5.0f : 1.0f;
                 game.rotateOwn = gApp->settings.battleArrow != 0;
             }
