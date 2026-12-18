@@ -11,9 +11,9 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, at HEAD): `git pull`; both ninja builds; `<py> tools/run_tests.py --assets local/cache/assets` (33, no STALE). In build/game: `CCR_PRESENTATION=mobile CCR_CHALLENGE_BOARDS=gba CCR_SHOT=../../local/shots/haiku/c1.png CCR_TICKS=1000 ./ccr.exe ../../local/cache/assets CHALLENGE 1 1` (CCR_SHOT is required). PASS if the picture shows the stage in play with mice and a cat drawn on board cells (not between rows, nothing missing). Reply PASS/FAIL per item with the hash.
+1. Haiku check job (check only, at HEAD; Flycast and recomp tools allowed, headless): `git pull`; both ninja builds; run every `tools/*_diff.py` with `py -3` as in verification.md's 2026-12-17 Android-taps run (skip `battle_preview_diff.py`; logs to `local/release_check/diffs6/`). Reply PASS/FAIL per script, with the last lines of any FAIL verbatim; rerun a FAIL once and say if it passed the second time.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Challenge cat-stage residue fixed (Sim::gbaCells). Next: goal step 4 (taunt task, Character Edit, costume unlocks, mobile Puzzle Edit reach).
+2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Challenge cat-stage residue fixed (Sim::gbaCells). Next: goal step 4: taunt phrase task (roadmap.md "Battle L/R triggers", partly read), Character Edit, costume unlocks, mobile Puzzle Edit reach.
 2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
