@@ -3568,6 +3568,7 @@ struct BattleSetupMode : Screen {
     int stateTicks = 0;
     const char* destination = nullptr;
 
+    static constexpr int kHcapY = 400;   // port row in the empty lower part of each player pane
     BattleSetupMode() { frame.state = 0x24; }  // SDL loads the required sheets before the fade.
 
     static bool available(App& app) {
@@ -3584,6 +3585,10 @@ struct BattleSetupMode : Screen {
         ccrWindowToLogical(app.ren, event.button.x, event.button.y, &x, &y);
         if (x < 0 || x > GW || y < 0 || y > GH) return;
         if (frame.pane == 0) {
+            if (players.controls.d58 == -1) for (int p = 0; p < 4; ++p) {   // port row: the GBA handicap (0x08003466), humans only; tap cycles 0-5
+                const int hx = 244 + 151 * p;
+                if (x >= hx && x < hx + 104 && y >= kHcapY && y < kHcapY + 29) { int& h = app.settings.handicap[p]; h = (h + 1) % 6; app.saveSettings(); app.playSfx(1); return; }
+            }
             players.touch(static_cast<int>(x), static_cast<int>(y), 0);
             const auto& input = players.controls;
             for (int sound : input.sfx) app.playSfx(sound);
@@ -3635,6 +3640,12 @@ struct BattleSetupMode : Screen {
                 const auto& p = players.controls;
                 const int human[] = {1, !p.d3c, !p.d40, !p.d44};
                 PlayersPane::drawPad(app, human, players.levels.data(), p.d58, -1, nullptr);
+                for (int q = 0; q < 4; ++q) {   // handicap plates (the level plate, image 36 frame 1), hidden under an open level list
+                    if (p.d58 == q && q != 0) continue;
+                    Sheet* lab = app.imgSheet(36); if (!lab || lab->sz.size() < 2) break;
+                    const int hx = 244 + 151 * q; app.imgQuad(*lab, 1, hx, kHcapY, lab->sz[1].x, lab->sz[1].y);
+                    app.printString("Handicap " + std::to_string(app.settings.handicap[q]), hx + 52.0f, kHcapY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
+                }
             } else {
                 SettingsPaneItems::drawPadStageGrid(app, settings.stage, nullptr);
                 SettingsPaneItems::drawPadRules(app, settings.rules, [&](const SDL_Rect& rect) {

@@ -13,7 +13,7 @@
 
 1. Haiku harness job (no build; do not touch build/ or game/): `git pull`; run `py -3 tools/oracle/gba_cat_growth_probe.py analysis/gba/ccr.gba N` for N = 100000 and 150000, one after another, output to `local/shots/haiku/growth2_N.txt`. Reply with each output line verbatim and the run time.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats and handicap offered (user 2026-12-17; combine.md). Open: a handicap control in the mobile-look setup (BattleSetupMode); then the GBA CPU whole-battle diff, then goal step 3.
+2. GBA cats and handicap offered (user 2026-12-17; combine.md). Next: the GBA CPU whole-battle diff, then the Challenge cat-stage residue, then goal step 4.
 2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
