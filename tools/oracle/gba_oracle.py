@@ -111,6 +111,12 @@ class GBA:
         for ch in list(self._dmact):
             if ((self._dmact[ch]['ctl'] >> 12) & 3) == 1: self._dma_run(ch)
     # ---- BIOS HLE ----
+    @staticmethod
+    def _vfold(a):                                       # VRAM repeats every 128 KB and 0x18000-0x1FFFF mirrors 0x10000-0x17FFF (the game reads 0x06038000)
+        if 0x06000000 <= a < 0x07000000:
+            off = (a - 0x06000000) & 0x1FFFF
+            return 0x06000000 + (off - 0x8000 if off >= 0x18000 else off)
+        return a
     def _intr(self, uc, intno, user):
         pc = uc.reg_read(UC_ARM_REG_PC); cpsr = uc.reg_read(UC_ARM_REG_CPSR); thumb = bool(cpsr & 0x20)
         num = (self.r8(pc - 2) if thumb else self.r8(pc - 4 + 2))          # comment field: low byte (thumb) / bits 16-23 (arm)
@@ -130,11 +136,11 @@ class GBA:
         elif num == 9:
             import math; t = self._s32(r[0]) / 16384.0; uc.reg_write(UC_ARM_REG_R0, int(math.atan(t) / (2 * math.pi) * 0x10000) & 0xffff)
         elif num == 0x0B:                                # CpuSet
-            src, dst, ctl = r[0], r[1], r[2]; n = ctl & 0x1fffff; w = 4 if ctl & (1 << 26) else 2; fill = bool(ctl & (1 << 24))
+            src, dst, ctl = self._vfold(r[0]), self._vfold(r[1]), r[2]; n = ctl & 0x1fffff; w = 4 if ctl & (1 << 26) else 2; fill = bool(ctl & (1 << 24))
             if fill: v = bytes(uc.mem_read(src, w)); uc.mem_write(dst, v * n)
             else: uc.mem_write(dst, bytes(uc.mem_read(src, n * w)))
         elif num == 0x0C:                                # CpuFastSet
-            src, dst, ctl = r[0], r[1], r[2]; n = (ctl & 0x1fffff + 7) & ~7 if False else ((ctl & 0x1fffff) + 7) & ~7
+            src, dst, ctl = self._vfold(r[0]), self._vfold(r[1]), r[2]; n = (ctl & 0x1fffff + 7) & ~7 if False else ((ctl & 0x1fffff) + 7) & ~7
             if ctl & (1 << 24): uc.mem_write(dst, bytes(uc.mem_read(src, 4)) * n)
             else: uc.mem_write(dst, bytes(uc.mem_read(src, n * 4)))
         elif num in (0x11, 0x12):                        # LZ77UnComp
