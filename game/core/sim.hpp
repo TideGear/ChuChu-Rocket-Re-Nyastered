@@ -89,6 +89,7 @@ public:
     int order = 0;                                // experiment: 0 spawn order, 1 cats first, 2 mice first
     int catRot = 0;                               // experiment: rotate cat start headings
     float eatRadius = 7.5f;                       // cat-mouse contact distance (original compares against 5.0 in SmpColAnalyze)     // GA_GetMouseSpeed / GA_GetCatSpeed defaults
+    bool gbaCells = false;                        // GBA movement: progress counts 0..0x1000 per cell and is reset to 0 on arrival (the overshoot is dropped), so a cell takes ceil(0x1000 / speed) frames (cat task 0x080031e0, traced in gba_notes.md)
     bool battle = false;                          // battle stage coding: tiles 1..4 rockets (owner = code-1), 5..8 generators
     bool dreamcastMouseHop = false;                // mouse constructor initializes this in Battle/Team Battle mode (0/1)
     int lastKilledMouse = -1, lastCatInRocket = -1;
@@ -352,6 +353,7 @@ private:
         const float speed = e.mouse && e.type != 3 ? mouseSpeed : catSpeed;   // type 3 (GBA roulette only) walks at cat speed (0x08002ca8)
         float thr = speed * (e.mouse ? 0.52f : 0.51f);
         if (thr < 0.01f) thr = 0.01f;
+        if (gbaCells) thr = 0.001f;                               // GBA: decisions only on the cell itself (arrival puts the entity exactly there)
         static const float sinv[4] = {0, 1, 0, -1}, cosv[4] = {1, 0, -1, 0};   // sin/cos of heading*90 degrees
         const float cx = (e.gx + 0.5f) * kCell, cz = (e.gy + 0.5f) * kCell;
         const float ddx = e.x - cx, ddz = e.z - cz;
@@ -383,6 +385,18 @@ private:
             const int before = e.heading;
             if (correct(f, e.heading)) { e.walkFrameHeld = e.mouse; return; }   // dead-end branch bypasses the mouse pose write at 0x8c019b0c
             if (e.heading != before) { e.x = cx; e.z = cz; }     // turning snaps to the cell centre
+        }
+        if (gbaCells) {                                          // stop exactly on the next cell centre when it is within this step
+            const float along = (e.x - cx) * -sinv[e.heading] + (e.z - cz) * cosv[e.heading];
+            const float toNext = along < 0.0f ? -along : kCell - along;
+            if (toNext <= speed) {
+                e.x += -toNext * sinv[e.heading]; e.z += toNext * cosv[e.heading];
+                warp(e); gridOf(e.x, e.z, e.gx, e.gy); e.x = (e.gx + 0.5f) * kCell; e.z = (e.gy + 0.5f) * kCell;
+                if (e.catWalkScale >= 0.0f) e.catWalkScale = std::min(1.0f, e.catWalkScale + 0.1f);
+                e.reg = true;
+                if (e.mouse && battle && monopoly >= 0) { e.jime = true; e.angle = e.heading << 14; }
+                return;
+            }
         }
         e.x += -speed * sinv[e.heading];                         // original: x += -speed*sin(h), z += speed*cos(h)
         e.z +=  speed * cosv[e.heading];

@@ -477,15 +477,15 @@ int main(int argc, char** argv) {
                   gbaFinal.game.cpuLevel[3] < 0 && gbaSoccer.game.gbaCpu && gbaSoccer.game.gbaType[1] == 2 && gbaSoccer.game.gbaMode == 6 && gbaSoccer.game.cpuLevel[3] < 0,
                   "challenge_boards = gba loads the GBA's 25 Challenge boards and its rules (final 30 s, one GBA CPU)");
             // tools/oracle/gba_challenge_survey.py, no input: stages 1, 15, 16, 21 fail at GBA frames 1020, 612, 925, 640, the other puzzle-type stages time out at 2268
-            // (port frame = GBA frame + 2 on every time-out). The four early failures still come 4-17 frames sooner in the port (collision residue, docs/gba_notes.md).
+            // (port frame = GBA frame + 2 for every stage, failures included, since the GBA drops each cell's overshoot: Sim::gbaCells, docs/gba_notes.md).
             bool surveyOk = true;
             for (int k = 0; k < 24; ++k) if (k % 5 <= 2) {
                 ChallengeGame g; g.gba = true; g.start(gbaCh.list[k].st, k); int f = 0;
                 while (g.phase != ChallengeGame::Failure && g.phase != ChallengeGame::Success && f < 4000) { g.tick(); ++f; }
                 const int gbaFrame = k == 1 ? 1020 : k == 15 ? 612 : k == 16 ? 925 : k == 21 ? 640 : 2268;
-                if (g.phase != ChallengeGame::Failure || (gbaFrame == 2268 ? f != gbaFrame + 2 : (f > gbaFrame + 2 || f < gbaFrame + 2 - 20))) surveyOk = false;
+                if (g.phase != ChallengeGame::Failure || f != gbaFrame + 2) surveyOk = false;
             }
-            check(surveyOk, "GBA Challenge puzzle-type stages with no input end like the original survey (time-outs to the frame, early failures within 20 frames)");
+            check(surveyOk, "GBA Challenge puzzle-type stages with no input end like the original survey, to the frame");
         } else printf("skipped: challenge_boards (needs the GBA ROM)\n");
     }
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);

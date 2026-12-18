@@ -20,7 +20,7 @@ public:
     bool supported() const { return type <= 2; }
     void start(const Stage& st, int stageIndex) {
         stage = stageIndex; type = stageIndex % 5; sim = Sim(); sim.load(st);
-        if (gba) { sim.mouseSpeed = 336.0f * 15.0f / 4096.0f; sim.catSpeed = 224.0f * 15.0f / 4096.0f; }
+        if (gba) { sim.mouseSpeed = 336.0f * 15.0f / 4096.0f; sim.catSpeed = 224.0f * 15.0f / 4096.0f; sim.gbaCells = true; }
         target = 0; for (const auto& e : sim.ents) if (e.mouse) target++;
         phase = Intro; phaseFrame = 0; playTick = 0; failReason = nullptr; ring_ = 0; for (int& s : slot_) s = -1; pending_.clear(); ready_.clear();
     }

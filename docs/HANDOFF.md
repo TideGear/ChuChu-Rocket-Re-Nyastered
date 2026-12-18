@@ -13,7 +13,7 @@
 
 1. Haiku harness job (no build; do not touch build/ or game/): `git pull`; from tools/oracle run `py -3 gba_challenge_survey.py 0 23 2400 > ../../local/shots/haiku/survey2.txt` and compare it line by line with `local/gba_challenge_survey.txt`. PASS if every line is identical (the harness gained a VRAM mirror fix). Reply PASS/FAIL with any differing lines verbatim.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Next: Challenge cat-stage residue, then goal step 4.
+2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Challenge cat-stage residue fixed (Sim::gbaCells). Next: goal step 4 (taunt task, Character Edit, costume unlocks, mobile Puzzle Edit reach).
 2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
