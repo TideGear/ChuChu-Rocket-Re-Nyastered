@@ -243,3 +243,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Check run, Battle Cats and handicap (c1c0b05/226e254, Haiku): PASS. Builds and 33/33, no STALE; big cat about 80 px against a 64 px cell; Dreamcast setup shows "Handicap 2" for Player 1 and saves `battle_handicap = 2 0 0 0`.
 
 2026-12-17 Mobile-look handicap plates: 33/33; headless capture viewed: "Handicap N" plates under each player's level plate; three taps on player 2 give "Handicap 3" and save `battle_handicap = 0 3 0 0` (scratch save folder).
+
+2026-12-17 Check run, mobile handicap plates (7fafef9, Haiku): PASS. Builds and 33/33, no STALE; Player 2 "Handicap 3", others 0; `battle_handicap = 0 3 0 0`.

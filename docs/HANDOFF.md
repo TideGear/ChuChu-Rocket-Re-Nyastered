@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku check job (check only, at HEAD): `git pull`; both ninja builds; `<py> tools/run_tests.py --assets local/cache/assets` (33, no STALE). Delete `local/tmpsave/settings.ini`, then in build/game: `CCR_TEST_SAVE_DIR=../../local/tmpsave CCR_PRESENTATION=mobile CCR_CLICKS="80:440,412;110:440,412;140:440,412" CCR_SHOT=../../local/shots/haiku/mh.png CCR_TICKS=200 ./ccr.exe ../../local/cache/assets BATTLE` (CCR_SHOT is required; never run without it). PASS if Player 2 shows "Handicap 3", the other players "Handicap 0", and `local/tmpsave/settings.ini` has `battle_handicap = 0 3 0 0`. Reply PASS/FAIL per item with the hash.
+1. Haiku harness job (no build; do not touch build/ or game/): `git pull`; from tools/oracle run `py -3 gba_challenge_survey.py 0 23 2400 > ../../local/shots/haiku/survey2.txt` and compare it line by line with `local/gba_challenge_survey.txt`. PASS if every line is identical (the harness gained a VRAM mirror fix). Reply PASS/FAIL with any differing lines verbatim.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats and handicap offered (user 2026-12-17; combine.md). GBA CPU whole-battle diff blocked (harness has no link emulation; gba_notes.md). Next: Challenge cat-stage residue, then goal step 4.
 2b. GBA sets: Puzzle 100, Battle Boards and Challenge settings done (gba_notes.md); open: diff the port's GBA Challenge against `gba_challenge_survey.py` output.
