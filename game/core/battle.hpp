@@ -208,6 +208,7 @@ public:
         if (!genFirst && !m2) { gen->frame(frame); spawnPending(false); }                                                 // entities spawned this frame first move next frame (measured against the original)
         if (clock >= roundFrames) { over = true; gen->flags = 0xF; }
     }
+    void gbaSyncForTest() { gbaSync(); }   // tests: fill gbaEnv from the simulation without stepping
 private:
     size_t spawned_ = 0; int slot_[4][3] = {{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1}}; int ring_[4] = {0,0,0,0};
     
@@ -266,7 +267,7 @@ private:
         e.nCats = e.nMice = 0;
         for (const Entity& en : sim.ents) { if (!en.alive || en.done || en.rocketIn) continue; uint16_t px = (uint16_t)(0x28 + (int)(en.x * 16.0f / 15.0f)), py = (uint16_t)(8 + (int)(en.z * 16.0f / 15.0f));   // +0xA = lattice x * 8 + 0x20, +0xE = lattice y * 8 (0x08004130): 16c + 48, 16r + 16 at the cell centre
             if (en.mouse && en.type == MouseKitten) continue;
-            if (en.mouse) { if (e.nMice < 128) e.mice[e.nMice++] = {px, py, (uint8_t)en.type}; } else if (e.nCats < 128) e.cats[e.nCats++] = {px, py, 0}; }
+            if (en.mouse) { if (e.nMice < 128) e.mice[e.nMice++] = {px, py, (uint8_t)(en.type == 1 ? 2 : en.type == 2 ? 1 : en.type)}; } else if (e.nCats < 128) e.cats[e.nCats++] = {px, py, 0}; }   // ROM types: 1 "?" mouse (generator band 3603 / 0x4147, Options "% of ? mice"), 2 golden (golden event 0x08002354), 3 the event's fourth golden mouse
         for (int p = 0; p < 4; p++) { e.curx[p] = (uint8_t)(2 * sim.rocketPos[p][0] + 2); e.cury[p] = (uint8_t)(2 * sim.rocketPos[p][1] + 2); }   // 0x03002C68 holds each player's rocket cell (the lattice builder 0x0800110C; constant over a whole harness battle), not a cursor
     }
     void gbaRun() {

@@ -41,7 +41,7 @@ struct Entity {
     float height = 0.0f, previousHeight = 0.0f, verticalVelocity = 0.0f; // Dreamcast Battle mouse task position +0x18 and velocity +0x30
     bool rocketIn = false; float rocketCounter = 1.0f;   // cat exit animation scale; Battle respawns when it reaches zero
     int catHoleFallTick = -1;
-    uint8_t gbaAte = 0; int gbaEaten = 0;   // GBA cat record: byte +3 bits 0x80 (ate this frame) and 0x40 (one was a roulette mouse), count +0x19 (0x080031a0)
+    uint8_t gbaAte = 0; int gbaEaten = 0;   // GBA cat record: byte +3 bits 0x80 (ate this frame) and 0x40 (one was golden: ROM type 2), count +0x19 (0x080031a0)
     bool puzzleRocketEntryPending = false;  // source update installs 0x8c0195d4, which deletes the mouse on the next task pass
     bool catRespawned = false;  // the generator snap happened on this tick
     float catWalkScale = -1.0f;  // negative until the original scaled walking task is selected
@@ -435,7 +435,7 @@ public:
         for (auto& c : ents) if (!c.mouse && c.alive && !c.done && !c.rocketIn && !c.fresh && !(catRespawnNoContact && c.catRespawned))   // a cat respawned this tick runs the rocket-in state function, which does not register contact
             for (auto& m : ents) if (m.mouse && m.alive && !m.done && !m.fresh && !m.jime && m.type != 4) {
                 float ax = c.x - m.x, az = c.z - m.z;
-                if (std::sqrt(ax * ax + az * az) < 5.0f) { m.hit = true; c.gbaAte |= m.type == 2 ? 0xC0 : 0x80; }   // GBA collision (IWRAM 0x03003868): every cat in range is flagged, 0x40 for a roulette mouse (type 2)
+                if (std::sqrt(ax * ax + az * az) < 5.0f) { m.hit = true; c.gbaAte |= m.type == 1 ? 0xC0 : 0x80; }   // GBA collision (IWRAM 0x03003868): every cat in range is flagged, 0x40 for the ROM's type 2 = golden (the port's type 1; ROM type 1 is the "?" mouse)
             }
     }
 };

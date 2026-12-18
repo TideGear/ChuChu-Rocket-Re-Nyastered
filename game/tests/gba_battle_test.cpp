@@ -21,7 +21,14 @@ int main(int argc, char** argv) {
         for (int r = 0; r < 10; r++) for (int c = 0; c < 12; c++) st.hw[r * 12 + c] = walls[25 * r + c];
         for (int r = 0; r < 9; r++) for (int c = 0; c < 13; c++) st.vw[r * 13 + c] = walls[25 * r + 12 + c];
         if (h[0] != 2) continue; total++;
-        if (total == 1) {   // the eat counter (0x0800317e): +1 a frame, +50 with a roulette mouse; crossing 50 grows, over 99 the cat leaves; off without the rule
+        if (total == 1) {   // gbaSync hands the ROM CPU its own mouse types: port 1 golden -> ROM 2, port 2 "?" -> ROM 1 (heat weights 25 / 50, 0x08008FDC)
+            BattleGame g; g.roundFrames = 600; g.gbaCpu = true; g.start(st, 5);
+            for (int t = 0; t < 600; t++) { int alive = 0; for (auto& e : g.sim.ents) if (e.mouse && e.alive && !e.done && !e.rocketIn) alive++; if (alive >= 3) break; g.tick(); }
+            int k = 0; for (auto& e : g.sim.ents) if (e.mouse && e.alive && !e.done && !e.rocketIn && k < 3) e.type = (uint8_t)(k++);
+            g.gbaSyncForTest();
+            if (k < 3 || g.gbaEnv.nMice < 3 || g.gbaEnv.mice[0].type != 0 || g.gbaEnv.mice[1].type != 2 || g.gbaEnv.mice[2].type != 1) { printf("FAIL gbaSync mouse types (k %d, n %d)\n", k, g.gbaEnv.nMice); bad++; }
+        }
+        if (total == 1) {   // the eat counter (0x0800317e): +1 a frame, +50 with a golden mouse (ROM type 2 = the port's type 1); crossing 50 grows, over 99 the cat leaves; off without the rule
             struct Step { bool rule; int before; uint8_t ate; int after; bool leaves; } steps[] = {{true, 49, 0x80, 50, false}, {true, 60, 0xC0, 110, true}, {true, 99, 0x80, 100, true}, {true, 10, 0xC0, 60, false}, {false, 49, 0xC0, 49, false}};
             for (const Step& s : steps) {
                 BattleGame g; g.roundFrames = 600; g.gbaCatGrowth = s.rule; g.start(st, 5); Entity* cat = nullptr;
