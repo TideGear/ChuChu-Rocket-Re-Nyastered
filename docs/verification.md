@@ -235,3 +235,7 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Check run, turn-step fix (3fbdd12/8924c6f, Haiku): PASS. Build and test targets exit 0; 33/33, no STALE; `--only input_regression` 20/20.
 
 2026-12-17 GBA cat rules (engine flags, not offered): `gba_battle_test` passes the GBA loss table, the eat-counter steps and 25 whole battles with the rule (163 cats grew, 74 left the field, none past 99); without the flags the whole-battle totals equal HEAD's (205.9 / 364.8); 33/33.
+
+2026-12-17 Check run, GBA cat rules build (159eb1f, Haiku): build, test targets and 33/33 PASS; Challenge 4 captured in play (PASS); Challenge 9 and 24 not confirmed by Haiku, viewed by me: both in play with a 0:13 clock and Player/Computer scores (PASS).
+
+2026-12-17 Battle Cats setting and handicap: 33/33 (handicap levels in `gba_battle_test`, `battle_cats`/`battle_handicap` round trip in `userdata_test`); headless captures viewed: mobile Settings with the "Battle Cats" row (17 rows, no overlap), big cats (`CCR_CAT_EATEN=60`) about 1.5 cells in both looks, Dreamcast-look setup with a Handicap row (DDDEE sets player 1 to 2 and saves `battle_handicap = 2 0 0 0` in a scratch save folder).

@@ -97,6 +97,7 @@ public:
     // GBA roulette (option): 13 outcomes, the ROM's weights and its five extra events (roulette_gba.hpp).
     bool gbaRoulette = false;
     bool gbaCatHit = false;                      // GBA cat-in-rocket loss (Scoreboard::gbaCatHit) instead of the Dreamcast third
+    int handicap[4] = {0, 0, 0, 0};              // per player 0-5, humans only (setCpu players ignore it); GBA 0x08003466
     bool gbaCatGrowth = false;                   // GBA 4P/Team Battle: cats count the mice they eat (0x08003190); 50 makes a big cat, over 99 it leaves the field
     uint8_t gbaMode = 0;                         // 0x03002990 for the GBA CPU: 0 battle and the GBA Challenge final, 6 GBA Challenge "Cat soccer" (the personality step clears flag bit 6 in mode 6)
     int gbaRank(int p) const {                   // 0x03002c12: -1 while every score is 0; Team Battle ranks the two teams
@@ -294,7 +295,7 @@ private:
         case Event::MouseEaten: case Event::MouseHole:
             if (e.kind == Event::MouseHole && holeLag > 0) holeQueue_.push_back({frame + holeLag, e.type}); else if (!decFromFree) decMice(e.type, e.kind == Event::MouseEaten ? 2 : 3); if (e.kind == Event::MouseEaten) { eatenTick_++; if (e.type == 0) eatenNormal_++; } break;
         case Event::CatRocket:
-            if (e.player >= 0) { if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50); else score.catHasCome(e.player); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
+            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0; if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
             // (hole: no score change; the cat respawns at a generator too, so it stays 'out')
             break;                                   // GE_CatIsLost
         }

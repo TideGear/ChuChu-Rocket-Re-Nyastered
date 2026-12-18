@@ -10,6 +10,9 @@ int main(int argc, char** argv) {
         struct Case { int score; bool big; int after; } cases[] = {{4, false, 3}, {4, true, 2}, {1, false, 0}, {0, false, 0}, {2, false, 1}, {9, false, 6}, {9, true, 5}, {100, true, 50}};
         for (const Case& c : cases) { Scoreboard s; s.add(0, c.score); s.gbaCatHit(0, c.big); if (s.player[0] != c.after || s.team[0] != c.after) { printf("FAIL gbaCatHit %d big %d -> %d (want %d)\n", c.score, (int)c.big, s.player[0], c.after); bad++; } }
         Scoreboard d; d.add(0, 4); d.catHasCome(0); if (d.player[0] != 2) { printf("FAIL Dreamcast third of 4 -> %d\n", d.player[0]); bad++; }
+        struct Hc { int loss, h, want; } hc[] = {{30, 0, 30}, {30, 1, 24}, {30, 4, 6}, {30, 5, 0}, {4, 3, 4}, {5, 4, 1}, {1, 2, 1}, {0, 1, 0}};   // 0x08003466: loss - level x (loss/5), at least 1; level 5 = 0
+        for (const Hc& c : hc) if (Scoreboard::handicapped(c.loss, c.h) != c.want) { printf("FAIL handicap loss %d level %d -> %d (want %d)\n", c.loss, c.h, Scoreboard::handicapped(c.loss, c.h), c.want); bad++; }
+        { Scoreboard s; s.add(0, 90); s.gbaCatHit(0, false, 1); if (s.player[0] != 66) { printf("FAIL gbaCatHit 90 handicap 1 -> %d (want 66)\n", s.player[0]); bad++; } }
     }
     long grown = 0, left = 0;
     for (uint32_t i = 0; i < n; i++) {
