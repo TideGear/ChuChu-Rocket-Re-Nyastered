@@ -62,5 +62,21 @@ int main(int argc, char** argv) {
     auto damaged = vms::writePack({p, p, p}); damaged[vms::kHeader + vms::kSlot + 26] = 0xff;
     CHECK(vms::readPack(damaged, out) == -1 && out.empty());
     CHECK(vms::readPack(std::vector<uint8_t>(40000, 0), out) == -1);
+    {   // Puzzle Edit slot files (CHU_CHU__Enn): synthetic round trip, then the file the original wrote in Flycast when present (local only)
+        VmsPuzzle p; p.tiles[0] = 9; p.tiles[5] = 1; p.walls[3] = 1; p.arrows.push_back({2, 3, 1}); p.title = "AB";
+        const auto f = vms::writeEditFile(p, 7); CHECK(f.size() == vms::kEditFileSize); CHECK(!memcmp(f.data(), "CHU_CHU__E07    CHUCHU!/PZ EDIT ", 32));
+        CHECK(f[0x48] == 0x7c && f[0x49] == 3); CHECK(!memcmp(f.data() + vms::kHeader + 491, "AB                  ", 20) && f[vms::kHeader + 511] == 0);
+        VmsPuzzle q; CHECK(vms::readEditFile(f, q) == 7); CHECK(q.tiles[0] == 9 && q.tiles[5] == 1 && q.walls[3] == 1 && q.arrows.size() == 1 && q.arrows[0].dir == 1 && q.title.substr(0, 2) == "AB");
+        CHECK(vms::writeEditFile(p, 0).empty() && vms::writeEditFile(p, 26).empty());
+        std::vector<uint8_t> bad = f; bad[vms::kHeader + 100] ^= 1; CHECK(vms::readEditFile(bad, q) == 0);
+        std::vector<uint8_t> d; const char* real = argc > 2 ? argv[2] : "../local/kbcap/E01.bin";
+        if (load(real, d)) {
+            VmsPuzzle r; CHECK(vms::readEditFile(d, r) == 1);
+            const auto w = vms::writeEditFile(r, 1, d.data() + 0x60, d.data() + 0x80);
+            CHECK(!memcmp(w.data(), d.data(), 0x46) && !memcmp(w.data() + 0x48, d.data() + 0x48, vms::kHeader - 0x48));   // header except the CRC (the original's CRC covers RAM left after byte 512)
+            CHECK(!memcmp(w.data() + vms::kHeader, d.data() + vms::kHeader, 512));
+            printf("%s: original E01 read, header and board identical\n", real);
+        } else printf("%s: not found, skipped\n", real);
+    }
     printf("vms test: %s\n", fails ? "FAILED" : "ok"); return fails;
 }

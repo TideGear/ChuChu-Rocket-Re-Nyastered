@@ -467,7 +467,14 @@ def export_dc_editor_files(prs_png, out):
     badge = Image.new('RGBA', (76, 32))
     badge.alpha_composite(badge_src.crop((0, 0, 64, 32)), (0, 0))
     badge.alpha_composite(badge_src.crop((0, 32, 20, 64)), (56, 0))
-    export_atlas(out, 'dc_editor_files', [background, badge])
+    tiles = [background, badge]
+    # Frames 2-10 (asset version 21): the slot list's Select / Enter / Cancel legend (EDITOR1_pzinfo01, transposed upright) and the 8 x 8 cyan window
+    # pieces drawn by 0x8c04e594 in texanim order 9-16: top, bottom, left, right, corners c01-c04 (texlist 0x8c0bfb4c).
+    extra = ['EDITOR1_pzinfo01.png'] + [f'EDITOR2_{n}.png' for n in ('top', 'bottom', 'left', 'right', 'c01', 'c02', 'c03', 'c04')]
+    if all(os.path.isfile(os.path.join(prs_png, n)) for n in extra):
+        tiles.append(Image.open(os.path.join(prs_png, extra[0])).convert('RGBA').transpose(Image.Transpose.TRANSPOSE))
+        tiles += [Image.open(os.path.join(prs_png, n)).convert('RGBA').transpose(Image.Transpose.TRANSPOSE) for n in extra[1:]]   # stored transposed like the other EDITOR textures
+    export_atlas(out, 'dc_editor_files', tiles)
 
 def export_dc_editor_keyboard(prs_png, out):
     """The Dreamcast comment keyboard (Puzzle Edit Save, Flycast local/kbcap): frame 0 the 16 x 6 key bed (EDITOR2_keyboard1), 1 the row-0 label strip

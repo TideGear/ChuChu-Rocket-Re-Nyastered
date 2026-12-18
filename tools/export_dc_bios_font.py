@@ -73,6 +73,18 @@ def main(bios, out, assets=None):
         f.write(struct.pack('<I', 95))
         for i in range(95): f.write(struct.pack('<9f', 12 * i / 1140, 0, 12 * (i + 1) / 1140, 1, 0, 0, 0, 0, 0))
     print('dc_bios_ansi 1140x24')
+    # The same glyphs without the thickening: Puzzle Edit's save slot list (0x8c04d354) prints its CHU_CHU__Enn names thin (Flycast local/kbcap/out save2_01380).
+    thin = Image.new('RGBA', (12 * 95, 24))
+    for k in range(95):
+        off = ANSI_BASE + k * ANSI_STEP; bits = ''.join(f'{b:08b}' for b in rom[off:off + ANSI_STEP])
+        cell = Image.new('RGBA', (12, 24)); cell.putdata([(255, 255, 255, 255) if bits[r * 12 + c] == '1' else (0, 0, 0, 0) for r in range(24) for c in range(12)])
+        thin.paste(cell, (12 * k, 0))
+    with open(os.path.join(out, 'dc_bios_ansi_thin.tex.bin'), 'wb') as f:
+        f.write(struct.pack('<2I', thin.width, thin.height)); f.write(thin.tobytes())
+    with open(os.path.join(out, 'dc_bios_ansi_thin.frames.bin'), 'wb') as f:
+        f.write(struct.pack('<I', 95))
+        for i in range(95): f.write(struct.pack('<9f', 12 * i / 1140, 0, 12 * (i + 1) / 1140, 1, 0, 0, 0, 0, 0))
+    print('dc_bios_ansi_thin 1140x24')
     # Full-width Shift-JIS glyphs used by the Options strings at 0x8c083060 (e.g. "Monaural ^  Stereo", "< OO >"): JIS row/column from the
     # Shift-JIS code, ROM offset 10400 + ((row - 0x21) * 94 + (col - 0x21)) * 72 (gives the verified zero 25016 and colon 10832). Order: WIDE below.
     wide = Image.new('RGBA', (24 * len(WIDE), 24))

@@ -848,7 +848,7 @@ int main(int argc, char** argv) {
         editor.openFiles(1);
         auto importedIt = std::find_if(editor.puzzlePaths.begin(), editor.puzzlePaths.end(), [&](const std::string& path) { return fs::path(path).filename() == importedPack.filename(); });
         const bool importedLoadListed = editor.fileScreen == 1 && importedIt != editor.puzzlePaths.end();
-        if (importedLoadListed) { editor.fileIndex = (int)(importedIt - editor.puzzlePaths.begin()); editor.loadSelected(); }
+        if (importedLoadListed) { const int k = (int)(importedIt - editor.puzzlePaths.begin()); editor.listCursor = (int)(std::find(editor.listRows.begin(), editor.listRows.end(), 100 + k) - editor.listRows.begin()); editor.loadSelected(); }
         check(importedLoadListed && editor.st.tiles[7] == T_MouseS + 2 && editor.st.tiles[19] == T_Rocket &&
               editor.arrows == std::vector<std::array<int, 3>>{{4, 2, 3}},
               "Puzzle Edit Load imports a Dreamcast VMS puzzle with its board and solution arrows");
@@ -857,49 +857,54 @@ int main(int argc, char** argv) {
               std::filesystem::exists(importedPack),
               "Puzzle Edit Delete lists local saves only and leaves imported VMS packs untouched");
         editor.refreshPuzzleFiles();
-        editor.fileIndex = 2; editor.deleteSelected();
+        editor.listCursor = 2; editor.deleteSelected();
         check(!fs::exists(secondPack) && !fs::exists(dir / "puzzle_edit" / "b.VMI") && editor.savedPuzzles.size() == 2,
               "Dreamcast Puzzle Edit deletes a puzzle in a later VMS pack");
-        editor.fileIndex = 1; editor.deleteSelected();
+        editor.listCursor = 1; editor.deleteSelected();
         std::vector<uint8_t> bytes; { FILE* f = fopen(firstPack.string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n); fclose(f); } }
         std::vector<VmsPuzzle> remaining;
         check(vms::readPack(bytes, remaining) == 1 && remaining[0].title == "FIRST",
               "Dreamcast Puzzle Edit deletes the selected slot within a multi-puzzle pack");
-        std::array<uint8_t, vms::kHeader> existingHeader{}; for (size_t i = 0; i < existingHeader.size(); ++i) existingHeader[i] = (uint8_t)(i * 19 + 7);
-        memcpy(existingHeader.data(), "CHU_CHU__D01    ", 16);
-        const fs::path userPack = dir / "puzzle_edit" / "user-puzzles.VMS";
-        const auto seedPack = vms::writePack({first}, existingHeader.data());
-        { FILE* f = fopen(userPack.string().c_str(), "wb"); if (f) { fwrite(seedPack.data(), 1, seedPack.size(), f); fclose(f); } }
-        DcEditMode saver; saver.st.tiles[0] = T_MouseS + 3; saver.st.tiles[1] = T_Rocket;
-        saver.savePuzzle(); saver.savePuzzle();
-        std::vector<uint8_t> userBytes;
-        { FILE* f = fopen(userPack.string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) userBytes.insert(userBytes.end(), buf, buf + n); fclose(f); } }
-        std::vector<VmsPuzzle> userPuzzles;
-        check(vms::readPack(userBytes, userPuzzles) == 3 && userPuzzles[0].title == "FIRST" &&
-              userPuzzles[1].title == "Puzzle 02" && userPuzzles[2].title == "Puzzle 03" &&
-              !memcmp(userBytes.data(), existingHeader.data(), 0x46) &&
-              !memcmp(userBytes.data() + 0x4c, existingHeader.data() + 0x4c, vms::kHeader - 0x4c) &&
-              (uint16_t)(userBytes[0x46] | (uint16_t)userBytes[0x47] << 8) == vms::fileCrc(userBytes),
-              "Dreamcast Puzzle Edit appends slots, preserves VMS metadata, and refreshes its CRC");
-        fs::remove(dir / "puzzle_edit" / "user-puzzles.VMI", ec);
-        fs::create_directory(dir / "puzzle_edit" / "user-puzzles.VMI", ec);
-        saver.savePuzzle();
-        std::vector<uint8_t> afterFailedSave; { FILE* f = fopen(userPack.string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) afterFailedSave.insert(afterFailedSave.end(), buf, buf + n); fclose(f); } }
-        check(afterFailedSave == userBytes, "failed VMI update preserves the previous user VMS pack");
-        fs::remove_all(dir / "puzzle_edit" / "user-puzzles.VMI", ec);
-        DcEditMode namedSaver; namedSaver.st.tiles[0] = T_MouseS + 3; namedSaver.st.tiles[1] = T_Rocket; namedSaver.beginTitleEntry();
-        SDL_Event nameText{}; nameText.type = SDL_TEXTINPUT; SDL_strlcpy(nameText.text.text, "Named Puzzle", sizeof nameText.text.text); namedSaver.event(app, nameText);
-        SDL_Event nameDone{}; nameDone.type = SDL_KEYDOWN; nameDone.key.keysym.sym = SDLK_RETURN; namedSaver.event(app, nameDone);
-        std::vector<uint8_t> namedBytes; { FILE* f = fopen(userPack.string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) namedBytes.insert(namedBytes.end(), buf, buf + n); fclose(f); } }
-        std::vector<VmsPuzzle> namedPuzzles;
-        check(!namedSaver.titleEntry && vms::readPack(namedBytes, namedPuzzles) == 4 && namedPuzzles.back().title == "Named Puzzle",
-              "Dreamcast Puzzle Edit title entry saves the entered name into a VMS slot");
-        auto corruptPack = vms::writePack({first, second, third}); corruptPack[vms::kHeader + vms::kSlot + 26] = 0xff;
-        { FILE* f = fopen(userPack.string().c_str(), "wb"); if (f) { fwrite(corruptPack.data(), 1, corruptPack.size(), f); fclose(f); } }
-        saver.savePuzzle(); std::vector<uint8_t> afterCorruptSave;
-        { FILE* f = fopen(userPack.string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) afterCorruptSave.insert(afterCorruptSave.end(), buf, buf + n); fclose(f); } }
-        check(saver.fileScreen == 5 && afterCorruptSave == corruptPack,
-              "Dreamcast Puzzle Edit refuses to overwrite a damaged multi-slot VMS pack");
+        {   // Puzzle Edit slot files (0x8c02fa60 save list, 0x8c030c00 load, 0x8c02ffc0 delete): one CHU_CHU__Enn file per slot
+            const bool oldRun = app.testRun; app.testRun = false;
+            DcEditMode ed; ed.st.tiles[0] = T_MouseS + 3; ed.st.tiles[1] = T_Rocket; ed.sim.load(ed.st);   // a mouse facing right into a rocket: saveable
+            ed.beginTitleEntry(); check(ed.fileScreen == 7 && ed.slotCursor == 0 && !ed.titleEntry, "Puzzle Edit Save opens the 25-slot save list first");
+            ed.fileKey(app, false, false, false, true); check(ed.titleEntry && ed.saveSlot == 0 && ed.fileScreen == 0, "A on a free slot opens the comment keyboard");
+            ed.titleInput = "HI"; ed.confirmTitle();
+            std::vector<uint8_t> e01; { FILE* f = fopen((dir / "puzzle_edit" / "CCRE01.VMS").string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) e01.insert(e01.end(), buf, buf + n); fclose(f); } }
+            VmsPuzzle back; check(vms::readEditFile(e01, back) == 1 && back.title == "HI                  " && back.tiles[1] == T_Rocket && ed.currentSlot == 0 && fs::exists(dir / "puzzle_edit" / "CCRE01.VMI"),
+                  "Done writes CHU_CHU__E01 (comment padded to 20) and makes it the current file");
+            ed.beginTitleEntry(); ed.fileKey(app, false, true, false, false); ed.fileKey(app, true, false, false, false); ed.fileKey(app, true, false, false, false);
+            check(ed.slotCursor == 0, "the save list moves one row per press and does not wrap at the top");
+            ed.fileKey(app, false, false, false, true); check(ed.titleEntry && !ed.fileConfirm && ed.titleInput == "HI", "the current file's slot saves without asking; the keyboard starts from its comment");
+            ed.titleEntry = false; ed.currentSlot = -1; ed.beginTitleEntry(); ed.fileKey(app, false, false, false, true);
+            check(ed.fileConfirm && !ed.titleEntry, "another file's slot asks 'Puzzle data exists ... Are you sure?'");
+            ed.fileKey(app, false, false, true, false); check(!ed.fileConfirm && ed.fileScreen == 7, "No returns to the save list");
+            for (int k = 0; k < 30; ++k) ed.fileKey(app, false, true, false, false);
+            check(ed.slotCursor == 24 && ed.slotTop == 13, "the save list stops at E25 with E14-E25 shown");
+            ed.fileKey(app, false, false, true, false); check(ed.fileScreen == 0, "B leaves the save list");
+            ed.st = Stage{}; ed.openFiles(1); ed.listCursor = 0;
+            check(ed.fileScreen == 1 && !ed.listRows.empty() && ed.listRows[0] == 0, "Load lists the saved slot file first");
+            ed.fileKey(app, false, false, false, true); check(ed.fileConfirm, "Load asks 'The current puzzle will be lost. Are you sure?'");
+            ed.fileKey(app, false, false, false, true); check(ed.fileScreen == 0 && ed.st.tiles[1] == T_Rocket && ed.currentSlot == 0, "Yes loads the slot and makes it the current file");
+            ed.openFiles(2); ed.listCursor = 0; ed.fileKey(app, false, false, false, true); check(ed.fileConfirm, "Delete asks 'The selected puzzle will be deleted. Are you sure?'");
+            ed.fileKey(app, false, false, false, true); check(!fs::exists(dir / "puzzle_edit" / "CCRE01.VMS") && ed.currentSlot == -1, "Yes deletes the slot file");
+            app.testRun = oldRun;
+        }
+        {   // the keyboard through real events: Save, A on E02, type, Enter
+            const bool oldRun = app.testRun; app.testRun = false;
+            DcEditMode namedSaver; namedSaver.st.tiles[0] = T_MouseS + 3; namedSaver.st.tiles[1] = T_Rocket; namedSaver.beginTitleEntry();
+            namedSaver.fileKey(app, false, true, false, false); namedSaver.fileKey(app, false, false, false, true);
+            SDL_Event nameText{}; nameText.type = SDL_TEXTINPUT; SDL_strlcpy(nameText.text.text, "Named Puzzle", sizeof nameText.text.text); namedSaver.event(app, nameText);
+            SDL_Event nameDone{}; nameDone.type = SDL_KEYDOWN; nameDone.key.keysym.sym = SDLK_RETURN; namedSaver.event(app, nameDone);
+            std::vector<uint8_t> namedBytes; { FILE* f = fopen((dir / "puzzle_edit" / "CCRE02.VMS").string().c_str(), "rb"); if (f) { uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) namedBytes.insert(namedBytes.end(), buf, buf + n); fclose(f); } }
+            VmsPuzzle named; check(!namedSaver.titleEntry && vms::readEditFile(namedBytes, named) == 2 && named.title == "Named Puzzle        ",
+                  "Dreamcast Puzzle Edit title entry saves the entered name into its slot file");
+            fs::create_directories(dir / "puzzle_edit" / "CCRE03.VMS", ec);   // a directory where the file goes: the write fails
+            DcEditMode failing; failing.st.tiles[0] = T_MouseS + 3; failing.st.tiles[1] = T_Rocket; failing.saveSlot = 2; failing.savePuzzle();
+            check(failing.fileScreen == 5 && failing.currentSlot == -1, "a failed slot write reports the error and keeps no current file");
+            app.testRun = oldRun;
+        }
         app.saveDir = oldSaveDir; fs::remove_all(dir, ec);
     }
     check(dcMouseModelName(0, 3) == "mouse3" &&

@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <ctime>
 #include <string>
@@ -96,6 +97,38 @@ inline std::vector<uint8_t> writePack(const std::vector<VmsPuzzle>& puzzles, con
     v[0x48] = (uint8_t)payloadSize; v[0x49] = (uint8_t)(payloadSize >> 8); v[0x4a] = (uint8_t)(payloadSize >> 16); v[0x4b] = (uint8_t)(payloadSize >> 24);
     const uint16_t crc = fileCrc(v); v[0x46] = (uint8_t)crc; v[0x47] = (uint8_t)(crc >> 8);
     return v;
+}
+// Puzzle Edit's own save files: one VMU file per slot, CHU_CHU__E01..E25 (name pattern 0x8c04d354), 3 blocks. Layout read from a file the original wrote
+// (Flycast, local/kbcap/E01.bin): the 640-byte VMS header ("CHU_CHU__Enn", "CHUCHU!/PZ EDIT", no application name, 1 icon at speed 1, palette 0x60 and
+// icon 0x80 from 1ST_READ 0x8c0b4dda / 0x8c0b501a), then one slot; the declared payload is 892 bytes, as in the packs. The comment is padded with spaces
+// to 20 characters (buffer 0x8c0c8338 starts as 20 spaces). Bytes past the declared payload are unused (the original leaves RAM there; the port writes zeros).
+constexpr int kEditSlots = 25;
+constexpr size_t kEditFileSize = kHeader + kFinalSlot;
+inline std::string editFileName(int slot /* 1..25 */) { char n[16]; snprintf(n, sizeof n, "CHU_CHU__E%02d", slot); return n; }
+inline std::vector<uint8_t> writeEditFile(const VmsPuzzle& p, int slot, const uint8_t* palette32 = nullptr, const uint8_t* icon512 = nullptr) {
+    if (slot < 1 || slot > kEditSlots || p.title.size() > 20) return {};
+    std::vector<uint8_t> v(kEditFileSize, 0);
+    const std::string name = editFileName(slot);
+    std::memset(v.data(), ' ', 48); std::memcpy(v.data(), name.data(), name.size()); std::memcpy(v.data() + 16, "CHUCHU!/PZ EDIT", 15);
+    v[0x40] = 1; v[0x42] = 1;   // icon count 1, animation speed 1, no eyecatch
+    if (palette32) std::memcpy(v.data() + 0x60, palette32, 32);
+    if (icon512) std::memcpy(v.data() + 0x80, icon512, 512);
+    VmsPuzzle padded = p; padded.title.resize(20, ' ');
+    std::array<uint8_t, kSlot> s{}; if (!encodeSlot(padded, s.data())) return {};
+    std::memcpy(v.data() + kHeader, s.data(), kFinalSlot);
+    const uint32_t payloadSize = (uint32_t)(kFinalSlot - 4);
+    v[0x48] = (uint8_t)payloadSize; v[0x49] = (uint8_t)(payloadSize >> 8);
+    const uint16_t crc = fileCrc(v); v[0x46] = (uint8_t)crc; v[0x47] = (uint8_t)(crc >> 8);
+    return v;
+}
+// Returns the slot number (1..25) of a valid Puzzle Edit file, or 0.
+inline int readEditFile(const std::vector<uint8_t>& data, VmsPuzzle& out) {
+    if (data.size() < kHeader + 512 || std::memcmp(data.data(), "CHU_CHU__E", 10) != 0) return 0;
+    const int slot = (data[10] - '0') * 10 + (data[11] - '0');
+    if (data[10] < '0' || data[10] > '9' || data[11] < '0' || data[11] > '9' || slot < 1 || slot > kEditSlots) return 0;
+    const size_t payloadSize = (size_t)data[0x48] | (size_t)data[0x49] << 8 | (size_t)data[0x4a] << 16 | (size_t)data[0x4b] << 24;
+    if (payloadSize < 512 || payloadSize > data.size() - kHeader || (data[0x46] | (uint16_t)data[0x47] << 8) != fileCrc(data)) return 0;
+    return decodeSlot(data.data() + kHeader, data.size() - kHeader, out) ? slot : 0;
 }
 inline std::vector<uint8_t> writeVmi(size_t vmsSize, const std::string& resource = "CCRPUZ", const std::string& vmsName = "CHU_CHU__D00") {
     std::vector<uint8_t> v(kVmiSize, 0);

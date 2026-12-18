@@ -589,7 +589,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
+    Sheet dcEditor, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -619,7 +619,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 20;   // tools/extract_all.py writes dc_assets_version.txt; 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 21;   // tools/extract_all.py writes dc_assets_version.txt; 21 adds the Puzzle Edit slot list legend and window pieces (dc_editor_files frames 2-10); 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -656,7 +656,7 @@ struct App {
         freeSheet(dcHelpPages); loadSheet(dir + "dc_help_pages", dcHelpPages);
         freeSheet(dcStaffRoll); loadSheet(dir + "dc_staffroll", dcStaffRoll);
         freeSheet(dcEditor); loadSheet(dir + "dc_editor", dcEditor);
-        freeSheet(dcEditorFiles); loadSheet(dir + "dc_editor_files", dcEditorFiles);
+        freeSheet(dcEditorFiles); loadSheet(dir + "dc_editor_files", dcEditorFiles); freeSheet(dcBiosAnsiThin); loadSheet(dir + "dc_bios_ansi_thin", dcBiosAnsiThin);   // BIOS only; absent without one
         freeSheet(dcEditorKeyboard); loadSheet(dir + "dc_editor_keyboard", dcEditorKeyboard);
         freeSheet(dcOptions); loadSheet(dir + "dc_options", dcOptions);
         freeSheet(dcSelectClock); loadSheet(dcRoot + "dc_select_clock", dcSelectClock);
@@ -2488,6 +2488,11 @@ struct TitleMode : Screen {
 // 372.5..631.9, y 401.5..466.5. Cursor, tools, Play and local file dialogs are implemented; VMU/title parity remains partial. Wall plane scale: 218/215.
 struct DcEditMode : Screen {
     Stage st{}; Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
+    // Puzzle Edit's own files (one VMU file per slot, CHU_CHU__E01..E25; the port keeps each as <save>/puzzle_edit/CCREnn.VMS + .VMI). The save list's cursor
+    // 0x8c240d79 and top 0x8c23f912 reset only on editor entry and Create (0x8c03291c, 0x8c0330de); 0x8c22f0c2 is the current file's slot (0xff none) and
+    // 0x8c22f0c3 its 20-character comment, which the keyboard starts from (copy at 0x8c02fc9c).
+    std::array<VmsPuzzle, vms::kEditSlots> slotPuzzle{}; std::array<bool, vms::kEditSlots> slotUsed{}; int slotCursor = 0, slotTop = 0, currentSlot = -1, saveSlot = -1; std::string currentComment;
+    std::vector<int> listRows; int listCursor = 0, listTop = 0; bool filesHooked = false;   // Load / Delete: the slots that hold a file (0..24; Load also lists port extras as 100 + savedPuzzles index)
     int cx = 0, cy = 0, titleKey = 16, titleCursor = 0, titlePage = 0; std::string titleInput; bool titleEntry = false, titleConfirmed = false;   // the comment keyboard: key = row * 16 + column (opens on '`', row 1), the field's cursor, the L/R page; comments are capped at 20 bytes
     int tool = getenv("CCR_EDIT_TOOL") ? atoi(getenv("CCR_EDIT_TOOL")) & 7 : 0;   // 0 File, 1 Play, 2 Walls, 3 Mice, 4 Cats, 5 Solution, 6 Rockets, 7 Holes (the order of the list; R steps it, Flycast local/modecap/pr)
     PuzzleAudioRequests puzzleAudioRequests; std::function<void(int)> sfx;
@@ -2548,7 +2553,7 @@ struct DcEditMode : Screen {
             else if (key) {
                 const SDL_Keycode k = e.key.keysym.sym;
                 if (k == SDLK_RETURN) confirmTitle();
-                else if (k == SDLK_ESCAPE) { titleEntry = false; SDL_StopTextInput(); }
+                else if (k == SDLK_ESCAPE) { titleEntry = false; SDL_StopTextInput(); fileScreen = 7; }   // B 'Previous': back to the slot list
                 else if (k == SDLK_BACKSPACE) kbBackspace();
                 else if (k == SDLK_DELETE) kbDelete();
                 else if (k == SDLK_LEFT) { if (titleCursor > 0) --titleCursor; }
@@ -2562,7 +2567,7 @@ struct DcEditMode : Screen {
                 case SDL_CONTROLLER_BUTTON_DPAD_DOWN: kbMove(0, 1); break;
                 case SDL_CONTROLLER_BUTTON_A: acceptTitleKey(); break;
                 case SDL_CONTROLLER_BUTTON_X: case SDL_CONTROLLER_BUTTON_Y: kbBackspace(); break;   // X "Delete" (Y too, Flycast); only seen at the end of the text
-                case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); break;   // "Previous" (the original returns to its slot list; the port has none)
+                case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); fileScreen = 7; break;   // "Previous": back to the slot list
                 case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
                 case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage ^= 1; break;
                 default: break;
@@ -2590,9 +2595,7 @@ struct DcEditMode : Screen {
             const bool down = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_DOWN) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN);
             const bool cancel = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_BACKSPACE || e.key.keysym.sym == SDLK_x)) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_B);
             const bool ok = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_z)) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_A);
-            if (up || down) { if (fileScreen == 1 || fileScreen == 2) { fileConfirm = false; const int n = (int)savedPuzzles.size(); if (n) fileIndex = (fileIndex + (up ? n - 1 : 1)) % n; } }
-            else if (cancel) { if (fileConfirm) fileConfirm = false; else fileScreen = 0; a.playSfx(3); }
-            else if (ok) { if (fileScreen == 1) loadSelected(); else if (fileScreen == 2 && !fileConfirm) fileConfirm = true; else if (fileScreen == 2) deleteSelected(); else { if (fileScreen == 4) a.playSfx(3); fileScreen = 0; } }
+            fileKey(a, up, down, cancel, ok);
             return; }
         if (start) { paused = true; a.playSfx(4); return; }
         if (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) leave = true;
@@ -2639,6 +2642,26 @@ struct DcEditMode : Screen {
     // Buttons 0..3 = Dreamcast A, B, X, Y. Rockets (tool 6) and Holes (7): A sets the tile on the cursor cell, B deletes it (Flycast local/modecap/ed3). Walls (2): the four
     // Facing buttons toggle the south, east, west and north wall edge of the cursor cell (local/modecap/wl: RAM lattice words flip 0 <-> 1, a repeat A clears the south wall).
     // Mice (3) and Cats (4): Facing places a start tile in that direction; Solution (5) places an arrow. Repeating the same facing removes it. Original object caps are enforced (FUN_8c031f0a; error strings 0x8c0bff52..ffc9).
+    // The three lists (save 0x8c02fa60, load 0x8c030c00, delete 0x8c02ffc0): Up / Down move one row without wrapping (cue 0), scrolling a 12-row window;
+    // B leaves (cue 3); A on Load / Delete asks 'Are you sure?' and on Save picks the slot, asking first when it would overwrite another file (cue 4).
+    // In a question A is Yes (cue 2) and B is No (cue 3), back to the list.
+    void fileKey(App& a, bool up, bool down, bool cancel, bool ok) {
+        const bool save = fileScreen == 7, lists = save || fileScreen == 1 || fileScreen == 2;
+        if (!lists) { if (ok || cancel) { if (fileScreen == 4) a.playSfx(3); fileScreen = 0; } return; }
+        if (fileConfirm) {
+            if (cancel) { fileConfirm = false; a.playSfx(3); }
+            else if (ok) { if (save) { a.playSfx(2); openKeyboard(); } else if (fileScreen == 1) loadSelected(); else deleteSelected(); }
+            return; }
+        if (up || down) {
+            int& cur = save ? slotCursor : listCursor; int& top = save ? slotTop : listTop; const int n = save ? vms::kEditSlots : (int)listRows.size();
+            const int next = cur + (down ? 1 : -1); if (next < 0 || next >= n) return;
+            cur = next; if (cur < top) top = cur; if (cur >= top + 12) top = cur - 11; a.playSfx(0); return; }
+        if (cancel) { fileScreen = 0; a.playSfx(3); return; }
+        if (!ok) return;
+        if (!save) { fileConfirm = true; a.playSfx(4); return; }
+        if (slotUsed[slotCursor] && slotCursor != currentSlot) { fileConfirm = true; a.playSfx(4); return; }   // 'Puzzle data exists. ... Are you sure?'
+        a.playSfx(2); openKeyboard();
+    }
     void startPlay() { if (!editorHasMouse(st.tiles)) { fileScreen = 6; if (gApp) gApp->playSfx(4); if (gApp && gApp->headless && getenv("CCR_EDIT_TRACE")) puts("edit play rejected: no mouse"); return; } sim.load(st); if (gApp) gApp->resetEntityAnim(); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); playing = true; playTicks = 0; }   // tool 1, Dreamcast A: original Puzzle Edit rejects Play with no mouse (text 0x8c0bff0c; edit handler FUN_8c031f0a)
     void stopPlay() { playing = false; endAge = failureAge = -1; lids = {}; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); }   // Dreamcast B; clear and failure phases also restore the editor
     void refreshPuzzleFiles(bool includeImports = false) {
@@ -2650,8 +2673,19 @@ struct DcEditMode : Screen {
         std::sort(paths.begin(), paths.end()); paths.erase(std::unique(paths.begin(), paths.end()), paths.end());
         for (const auto& path : paths) { FILE* f = fopen(path.c_str(), "rb"); if (!f) continue; std::vector<uint8_t> bytes; uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n); fclose(f); std::vector<VmsPuzzle> pack; if (vms::readPack(bytes, pack) > 0) for (size_t slot = 0; slot < pack.size(); ++slot) { puzzlePaths.push_back(path); puzzleSlots.push_back((int)slot); savedPuzzles.push_back(pack[slot]); } }
         fileIndex = savedPuzzles.empty() ? 0 : std::min(fileIndex, (int)savedPuzzles.size() - 1);
+        slotUsed.fill(false);
+        for (int s = 0; s < vms::kEditSlots; ++s) { std::vector<uint8_t> bytes; if (readWholeFile(slotPath(s), bytes)) { VmsPuzzle q; if (vms::readEditFile(bytes, q) == s + 1) { slotPuzzle[s] = q; slotUsed[s] = true; } } }
+        listRows.clear(); for (int s = 0; s < vms::kEditSlots; ++s) if (slotUsed[s]) listRows.push_back(s);
+        for (int k = 0; k < (int)savedPuzzles.size(); ++k) if (includeImports || puzzlePaths[k].find("imports") == std::string::npos) listRows.push_back(100 + k);   // port extras: the old single pack, and imported packs for Load
+        listCursor = listRows.empty() ? 0 : std::min(listCursor, (int)listRows.size() - 1); listTop = std::max(0, std::min(listTop, listCursor));
+        if (listCursor >= listTop + 12) listTop = listCursor - 11;
     }
-    void openFiles(int action) { refreshPuzzleFiles(action == 1); fileConfirm = false; emptyFileAction = action; fileScreen = savedPuzzles.empty() ? 4 : action; if (gApp && savedPuzzles.empty()) gApp->playSfx(0); }   // imported VMS packs are load sources, never Delete targets
+    std::string slotPath(int s) const { char n[32]; snprintf(n, sizeof n, "/puzzle_edit/CCRE%02d", s + 1); return gApp ? gApp->saveDir + n + ".VMS" : std::string(); }
+    static bool readWholeFile(const std::string& path, std::vector<uint8_t>& bytes) { bytes.clear(); if (path.empty()) return false; FILE* f = fopen(path.c_str(), "rb"); if (!f) return false; uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n); fclose(f); return true; }
+    const VmsPuzzle* rowPuzzle(int row) const { if (row < 0 || row >= (int)listRows.size()) return nullptr; const int r = listRows[row]; return r < 100 ? &slotPuzzle[r] : r - 100 < (int)savedPuzzles.size() ? &savedPuzzles[r - 100] : nullptr; }
+    std::string rowName(int row) const { const int r = listRows[row]; if (r < 100) return vms::editFileName(r + 1);
+        const std::string& path = puzzlePaths[r - 100]; std::string stem = std::filesystem::path(path).stem().string(); char n[24]; snprintf(n, sizeof n, "%.8s#%02d", stem.c_str(), puzzleSlots[r - 100] + 1); return n; }   // port-only label for pack entries
+    void openFiles(int action) { refreshPuzzleFiles(action == 1); fileConfirm = false; emptyFileAction = action; fileScreen = listRows.empty() ? 4 : action; if (gApp && listRows.empty()) gApp->playSfx(0); }   // Load 0x8c030c00 / Delete 0x8c02ffc0 list only the files that exist (0x8c04d4e0)   // imported VMS packs are load sources, never Delete targets
     const char* noDataPrompt() const { return emptyFileAction == 2 ? "Select a file to delete." : "Select a file to load."; }
     void applyPuzzle(const VmsPuzzle& p) {
         memset(&st, 0, sizeof st); memcpy(st.tiles, p.tiles, sizeof st.tiles); arrows.clear();
@@ -2660,14 +2694,21 @@ struct DcEditMode : Screen {
         for (const auto& ar : p.arrows) if (ar.x < kCols && ar.y < kRows) arrows.push_back({ar.x, ar.y, ar.dir});
         saved = false; playing = false; endAge = -1; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); fileScreen = 0; if (gApp) gApp->playSfx(3);
     }
-    void loadSelected() { if (fileIndex >= 0 && fileIndex < (int)savedPuzzles.size()) applyPuzzle(savedPuzzles[fileIndex]); }
+    void loadSelected() { const VmsPuzzle* p = rowPuzzle(listCursor); if (!p) return; const int r = listRows[listCursor]; const VmsPuzzle q = *p; applyPuzzle(q);
+        if (r < 100) { currentSlot = r; currentComment = q.title; } fileConfirm = false; if (gApp) gApp->playSfx(2); }
     void deleteSelected() {
+        if (listCursor < 0 || listCursor >= (int)listRows.size()) return;
+        if (listRows[listCursor] < 100) {   // a slot file: remove it (and its VMI); the list stays, or 'No puzzle data!' when it was the last (Flycast delyes)
+            const int s = listRows[listCursor]; std::error_code ec; const std::string path = slotPath(s); std::filesystem::remove(path, ec); std::filesystem::remove(path.substr(0, path.size() - 4) + ".VMI", ec);
+            if (s == currentSlot) currentSlot = -1;
+            fileConfirm = false; refreshPuzzleFiles(); fileScreen = listRows.empty() ? 4 : 2; if (gApp) gApp->playSfx(2); return; }
+        fileIndex = listRows[listCursor] - 100;
         if (fileIndex < 0 || fileIndex >= (int)puzzlePaths.size()) return;
         const std::string path = puzzlePaths[fileIndex]; const int slot = puzzleSlots[fileIndex]; std::vector<uint8_t> bytes; FILE* f = fopen(path.c_str(), "rb"); if (!f) { fileScreen = 5; return; } uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) bytes.insert(bytes.end(), buf, buf + n); fclose(f);
         std::vector<VmsPuzzle> pack; if (vms::readPack(bytes, pack) <= 0 || slot >= (int)pack.size()) { fileScreen = 5; return; } pack.erase(pack.begin() + slot);
         std::error_code ec; if (pack.empty()) { std::filesystem::remove(path, ec); const std::string vmi = path.substr(0, path.size() - 4) + ".VMI"; std::filesystem::remove(vmi, ec); }
         else { const std::vector<uint8_t> replacement = vms::writePack(pack, bytes.data()); if (!writeFileAtomic(path, replacement)) { fileScreen = 5; return; } }
-        fileScreen = 0; fileConfirm = false; refreshPuzzleFiles(); if (gApp) gApp->playSfx(3);
+        fileConfirm = false; refreshPuzzleFiles(); fileScreen = listRows.empty() ? 4 : 2; if (gApp) gApp->playSfx(2);
     }
     void drawPuzzleTitle(App& a, const std::string& source, int index, int y, int shade) const {
         const bool hasAnsi = a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95;
@@ -2714,7 +2755,12 @@ struct DcEditMode : Screen {
         refreshPuzzleFiles();
         if (!puzzleCanSave()) { fileScreen = 3; if (gApp) gApp->playSfx(4); return; }
         if (!gApp || gApp->testRun) { fileScreen = 5; return; }
-        titleInput.clear(); titleKey = 16; titleCursor = 0; titlePage = 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
+        fileConfirm = false; fileScreen = 7;   // 'Select a location to save data.' (0x8c02fa60)
+    }
+    void openKeyboard() {   // A on a free slot, the current file's slot, or Yes to overwrite: the keyboard starts from the current puzzle's comment (0x8c02fc9c)
+        saveSlot = slotCursor; fileScreen = 0; fileConfirm = false;
+        titleInput = currentComment; while (!titleInput.empty() && titleInput.back() == ' ') titleInput.pop_back();
+        titleKey = 16; titleCursor = 0; titlePage = 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
     }
     VmsPuzzle currentPuzzle(int titleNumber) const {
         VmsPuzzle p; memcpy(p.tiles, st.tiles, sizeof p.tiles);
@@ -2723,28 +2769,18 @@ struct DcEditMode : Screen {
         for (const auto& ar : arrows) if (ar[0] >= 0 && ar[0] < kCols && ar[1] >= 0 && ar[1] < kRows && ar[2] >= 0 && ar[2] < 4) p.arrows.push_back({(uint8_t)ar[0], (uint8_t)ar[1], (uint8_t)ar[2]});
         if (titleConfirmed) p.title = titleInput; else { char title[21]; snprintf(title, sizeof title, "Puzzle %02d", titleNumber); p.title = title; } return p;
     }
-    void savePuzzle() {
-        refreshPuzzleFiles();
+    void savePuzzle() {   // the keyboard's Done: write CHU_CHU__Enn ('Now saving puzzle data!!'), then back to the editor with Save OK
         if (!puzzleCanSave()) { fileScreen = 3; if (gApp) gApp->playSfx(4); return; }
-        if (!gApp || gApp->testRun) { fileScreen = 5; return; }
-        const std::string path = gApp->saveDir + "/puzzle_edit/user-puzzles.VMS";
-        std::vector<VmsPuzzle> packPuzzles; std::vector<uint8_t> existing; const bool hadPack = std::filesystem::exists(path);
-        if (hadPack) {
-            FILE* in = fopen(path.c_str(), "rb");
-            if (!in) { fileScreen = 5; return; }
-            uint8_t buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, in)) > 0) existing.insert(existing.end(), buf, buf + n); fclose(in);
-            if (vms::readPack(existing, packPuzzles) < 0) { fileScreen = 5; return; }
-        }
-        if (packPuzzles.size() >= 25) { fileScreen = 5; return; }
-        packPuzzles.push_back(currentPuzzle((int)packPuzzles.size() + 1));
-        std::vector<uint8_t> pack = vms::writePack(packPuzzles, hadPack ? existing.data() : nullptr); if (pack.empty()) { fileScreen = 5; return; }
-        if (!writeFileAtomic(path, pack)) { fileScreen = 5; return; }
-        std::vector<uint8_t> info = vms::writeVmi(pack.size(), "CCRPUZ", "CHU_CHU__D00"); const std::string infoPath = path.substr(0, path.size() - 4) + ".VMI";
-        if (!writeFileAtomic(infoPath, info)) {
-            if (hadPack) writeFileAtomic(path, existing);
-            else { std::error_code ec; std::filesystem::remove(path, ec); }
-            fileScreen = 5; return;
-        }
+        if (!gApp || gApp->testRun || saveSlot < 0 || saveSlot >= vms::kEditSlots) { fileScreen = 5; return; }
+        std::error_code ec; std::filesystem::create_directories(gApp->saveDir + "/puzzle_edit", ec);
+        std::vector<uint8_t> boot; readWholeFile(gApp->root + "/dreamcast/files/1ST_READ.BIN", boot);   // the VMU icon and palette come from the user's own disc (0x8c0b4dda / 0x8c0b501a)
+        const bool icon = boot.size() > 0xa501a + 512;
+        const std::vector<uint8_t> file = vms::writeEditFile(currentPuzzle(saveSlot + 1), saveSlot + 1, icon ? boot.data() + 0xa4dda : nullptr, icon ? boot.data() + 0xa501a : nullptr);
+        const std::string path = slotPath(saveSlot);
+        if (file.empty() || !writeFileAtomic(path, file)) { fileScreen = 5; return; }
+        char res[8]; snprintf(res, sizeof res, "CCRE%02d", saveSlot + 1);
+        writeFileAtomic(path.substr(0, path.size() - 4) + ".VMI", vms::writeVmi(file.size(), res, vms::editFileName(saveSlot + 1)));   // for VMU transfer tools; the VMS alone is the save
+        currentSlot = saveSlot; currentComment = currentPuzzle(saveSlot + 1).title; currentComment.resize(20, ' ');
         saved = true; refreshPuzzleFiles(); fileScreen = 0; if (gApp) gApp->playSfx(2);
     }
     static int editCue(int selectedTool, bool limitError) {
@@ -2754,7 +2790,7 @@ struct DcEditMode : Screen {
     }
     void edit(int button) {
         if (dialog) {   // File > Create: 'The current puzzle will be lost. Are you sure?' A = Yes clears the board, B = No
-            if (button == 0) { st = Stage{}; arrows.clear(); saved = false; sim.load(st); prev.clear(); dialog = false; if (gApp && !scripting) gApp->playSfx(2); } else if (button == 1) { dialog = false; if (gApp && !scripting) gApp->playSfx(3); }   // Yes 2, No 3 (Flycast local/modecap/snd2)
+            if (button == 0) { st = Stage{}; arrows.clear(); saved = false; sim.load(st); prev.clear(); dialog = false; slotCursor = slotTop = 0; if (gApp && !scripting) gApp->playSfx(2); } else if (button == 1) { dialog = false; if (gApp && !scripting) gApp->playSfx(3); }   // Yes 2, No 3 (Flycast local/modecap/snd2)
             return; }
         if (tool == 0) {
             if (button == 0) { dialog = true; if (gApp && !scripting) gApp->playSfx(4); }
@@ -2832,18 +2868,87 @@ struct DcEditMode : Screen {
         centered("No puzzle data!", 202, 24, 255);
         centered("ENTER / A: OK", 350, 18, 190);
     }
+    // The original window: 8 x 8 cyan pieces around (x, y, w, h), 0x8c04e594 (texanim 9-16 = files frames 3-10): corners at x-6 / x+w-2 and y-6 / y+h-2,
+    // edges stretched w / 8 and h / 8.
+    void drawWindowFrame(App& a, float x, float y, float w, float h) const {
+        const Sheet& f = a.dcEditorFiles; if (!f.tex || f.fr.size() < 11) return;
+        auto piece = [&](int k, float px, float py, float sx, float sy) { const SDL_FRect d{px, py, 8 * sx, 8 * sy}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[k], &d); };
+        piece(7, x - 6, y - 6, 1, 1); piece(3, x, y - 6, w / 8, 1); piece(8, x + w - 2, y - 6, 1, 1); piece(6, x + w - 2, y, 1, h / 8);
+        piece(9, x + w - 2, y + h - 2, 1, 1); piece(4, x, y + h - 2, w / 8, 1); piece(10, x - 6, y + h - 2, 1, 1); piece(5, x - 6, y, 1, h / 8);
+    }
+    void biosText(App& a, const std::string& s, int x, int y, Uint8 r, Uint8 g, Uint8 b, bool thin = false, float dy = 0.0f) const {   // the BIOS 12 x 24 ANSI font (generated look-alike without a BIOS)
+        const Sheet& f = thin && a.dcBiosAnsiThin.tex && a.dcBiosAnsiThin.fr.size() == 95 ? a.dcBiosAnsiThin : a.dcBiosAnsi;
+        if (!f.tex || f.fr.size() != 95) { SDL_SetRenderDrawColor(a.ren, r, g, b, 255); drawBitmapFallbackText(a.ren, s.c_str(), x, y); return; }
+        SDL_SetTextureColorMod(f.tex, r, g, b); if (dy != 0.0f) SDL_SetTextureScaleMode(f.tex, SDL_ScaleModeLinear);
+        for (unsigned char c : s) { if (c > 0x20 && c <= 0x7e) { const SDL_FRect d{(float)x, y + dy, 12, 24}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[c - 0x20], &d); } x += 12; }
+        SDL_SetTextureColorMod(f.tex, 255, 255, 255); if (dy != 0.0f) SDL_SetTextureScaleMode(f.tex, SDL_ScaleModeNearest);
+    }
+    // Save / Load / Delete lists (Flycast local/kbcap/out save2, loadf, delf, scroll): the netbackgray screen, prompt at packed (y << 9 | x) 0x6492 / 0x64bc / 0x64b0,
+    // the list window (32, 88, 168, 368) filled (8, 8, 128), the green (8, 128, 8) row y = (row - top) * 26 + 113, 28 high, names at (44, 115 + 26 i) in (230, 230, 230)
+    // (0x8c04d354 / 0x8c04d4e0), the save list's red arrows (0x8c0c0754: up while top > 0, down while top < 13), then for a file its comment window
+    // (224, 88, 241, 25) and its board, or 'No puzzle data!' at 0x1912c.
+    void drawSlotScreen(App& a) {
+        const Sheet& files = a.dcEditorFiles; const bool save = fileScreen == 7;
+        SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
+        biosText(a, save ? "Select a location to save data." : fileScreen == 1 ? "Select a file to load." : "Select a file to delete.", save ? 146 : fileScreen == 1 ? 188 : 176, 50, 0, 0, 0);
+        drawWindowFrame(a, 32, 88, 168, 368);
+        SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); const SDL_FRect panel{32, 88, 168, 368}; SDL_RenderFillRectF(a.ren, &panel);
+        const int cur = save ? slotCursor : listCursor, top = save ? slotTop : listTop, rows = save ? vms::kEditSlots : (int)listRows.size();
+        SDL_SetRenderDrawColor(a.ren, 8, 128, 8, 255); const SDL_FRect hl{32, (float)((cur - top) * 26 + 113), 168, 28}; SDL_RenderFillRectF(a.ren, &hl);
+        for (int i = 0; i < 12 && top + i < rows; ++i) { const std::string name = save ? vms::editFileName(top + i + 1) : rowName(top + i);
+            biosText(a, name, 44, (save ? 116 : 115) + 26 * i, 230, 230, 230, save); }   // the save list's text plane (0x8c0c1208) lands 1 px lower than the load list's (Flycast rows 117 vs 116; scan +1 best: list 17.1 -> 10.2)
+        if (save) {
+            const SDL_Color red{255, 0, 0, 255};
+            auto tri = [&](float y0, float y1) { const SDL_Vertex v[3] = {{{92, y0}, red, {0, 0}}, {{116, y1}, red, {0, 0}}, {{140, y0}, red, {0, 0}}}; SDL_RenderGeometry(a.ren, nullptr, v, 3, nullptr, 0); };
+            if (top > 0) tri(112, 88);
+            if (top < vms::kEditSlots - 12) tri(432, 456);
+        }
+        const VmsPuzzle* p = save ? (slotUsed[slotCursor] ? &slotPuzzle[slotCursor] : nullptr) : rowPuzzle(listCursor);
+        if (p) {
+            drawPreviewBoard(a, *p);
+            drawWindowFrame(a, 224, 88, 241, 25);
+            SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); const SDL_FRect box{224, 88, 241, 25}; SDL_RenderFillRectF(a.ren, &box);
+            biosText(a, p->title.substr(0, 20), 224, 88, 230, 230, 230);
+        } else biosText(a, "No puzzle data!", 300, 200, 0, 0, 0);
+        if (files.fr.size() > 2) { SDL_SetTextureColorMod(files.tex, 203, 203, 203); const SDL_Rect src{files.fr[2].x, files.fr[2].y, 128, 91}; SDL_RenderCopyF(a.ren, files.tex, &src, &kLegendQuad); SDL_SetTextureColorMod(files.tex, 255, 255, 255); }
+        if (fileConfirm) drawQuestion(a, save ? std::vector<std::string>{" Puzzle data exists. If you", " continue, the data will be", "overwritten and the old data", " will be lost. Are you sure?"}
+                                               : fileScreen == 1 ? std::vector<std::string>{"The current puzzle", "will be lost.", "Are you sure?"} : std::vector<std::string>{"The selected puzzle", "will be deleted.", "Are you sure?"}, save);
+    }
+    // Measured against the Flycast frames (local/kbcap/out save2_01380, save3/loadf/delf_01460): the legend is pzinfo01 rows 0-90 over 112 x 89 at (512, 365)
+    // (crop mean 5.7), the Yes / No box pzinfo02 (112 x 63 texels) over 111 x 61 at (381, 266) on Save and (388, 266) on Load / Delete (5.2-5.4); both shaded 0.8.
+    static constexpr SDL_FRect kLegendQuad{512, 365, 112, 89};
+
+    void drawQuestion(App& a, const std::vector<std::string>& lines, bool save) const {   // white box (154, 160, 344, 96) = 0x1409a / 0x158; text (8, 8, 132)
+        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); const SDL_Rect box{154, 160, 344, 96}; SDL_RenderFillRect(a.ren, &box);
+        static constexpr SDL_Point load[3] = {{218, 170}, {248, 194}, {248, 221}}, del[3] = {{212, 170}, {230, 194}, {248, 221}};   // 0x154da 0x184f8 0x1baf8 / 0x154d4 0x184e6 0x1baf8
+        for (size_t i = 0; i < lines.size(); ++i) {
+            const SDL_Point o = save ? SDL_Point{154, 160 + 24 * (int)i} : fileScreen == 1 ? load[i % 3] : del[i % 3];   // Save prints one string from 0x1409a, 24 px a line
+            biosText(a, lines[i], o.x, o.y, 8, 8, 132); }
+        const Sheet& sh = a.dcEditor;
+        if (sh.tex && sh.fr.size() > 5) { SDL_SetTextureColorMod(sh.tex, 203, 203, 203); const SDL_Rect src{sh.fr[5].x, sh.fr[5].y, 112, 63}; const SDL_FRect d{save ? 381.0f : 388.0f, 266, 111, 61}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); SDL_SetTextureColorMod(sh.tex, 255, 255, 255); }
+    }
+    // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
+    void drawPreviewBoard(App& a, const VmsPuzzle& p) {
+        static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f};
+        Stage s{}; memcpy(s.tiles, p.tiles, sizeof s.tiles);
+        for (int r = 0; r < 10; ++r) for (int c = 0; c < kCols; ++c) s.hw[r * kCols + c] = p.walls[25 * r + c];
+        for (int r = 0; r < kRows; ++r) for (int c = 0; c < 13; ++c) s.vw[r * 13 + c] = p.walls[25 * r + 12 + c];
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); a.board(s, 2, 2, preview); SDL_RenderSetLogicalSize(a.ren, 640, 480);
+    }
     void drawFileOverlay(App& a) {
         if (fileScreen == 4) { drawNoPuzzleData(a); return; }
+        if ((fileScreen == 1 || fileScreen == 2 || fileScreen == 7) && a.dcEditorFiles.tex && a.dcEditorFiles.fr.size() >= 11) { drawSlotScreen(a); return; }
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 210); SDL_Rect shade{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &shade);
         SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{90, 52, 460, 376}; SDL_RenderFillRect(a.ren, &panel);
         SDL_SetRenderDrawColor(a.ren, 238, 202, 72, 255); SDL_Rect edge{90, 52, 460, 4}; SDL_RenderFillRect(a.ren, &edge); SDL_SetRenderDrawColor(a.ren, 225, 225, 230, 255); SDL_Rect outline{90, 52, 460, 376}; SDL_RenderDrawRect(a.ren, &outline);
         auto centered = [&](const std::string& s, int y, int h, int gray) { a.text(s, (640 - a.textWidth(s, h)) / 2, y, h, gray); };
-        if (fileScreen == 1 || fileScreen == 2) {
-            centered(fileScreen == 1 ? "LOAD PUZZLE - PORT STORAGE" : "DELETE PUZZLE - PORT STORAGE", 76, 24, 255);
-            const int first = std::max(0, std::min(fileIndex - 7, (int)savedPuzzles.size() - 8));
-            for (int rowIndex = 0; rowIndex < 8 && first + rowIndex < (int)savedPuzzles.size(); ++rowIndex) { const int i = first + rowIndex, y = 130 + rowIndex * 30; if (i == fileIndex) { SDL_SetRenderDrawColor(a.ren, 70, 86, 120, 255); SDL_Rect row{124, y - 3, 392, 27}; SDL_RenderFillRect(a.ren, &row); } drawPuzzleTitle(a, savedPuzzles[i].title, i, y, i == fileIndex ? 255 : 205); }
-            if (fileConfirm) { SDL_SetRenderDrawColor(a.ren, 18, 20, 29, 245); SDL_Rect confirm{150, 190, 340, 92}; SDL_RenderFillRect(a.ren, &confirm); centered("DELETE THIS PUZZLE?", 204, 22, 255); centered("A / ENTER YES     B / ESC NO", 242, 16, 210); }
-            else centered("UP/DOWN SELECT     ENTER CONFIRM", 370, 16, 190);
+        if (fileScreen == 1 || fileScreen == 2 || fileScreen == 7) {   // without the disc art: a plain list with the same rows and keys
+            const bool save = fileScreen == 7; const int cur = save ? slotCursor : listCursor, top = save ? slotTop : listTop, rows = save ? vms::kEditSlots : (int)listRows.size();
+            centered(save ? "Select a location to save data." : fileScreen == 1 ? "Select a file to load." : "Select a file to delete.", 76, 24, 255);
+            for (int i = 0; i < 12 && top + i < rows; ++i) { const int y = 110 + i * 24; if (top + i == cur) { SDL_SetRenderDrawColor(a.ren, 70, 86, 120, 255); SDL_Rect row{124, y - 2, 392, 24}; SDL_RenderFillRect(a.ren, &row); }
+                const std::string name = save ? vms::editFileName(top + i + 1) + (slotUsed[top + i] ? "  " + slotPuzzle[top + i].title : std::string()) : rowName(top + i) + "  " + (rowPuzzle(top + i) ? rowPuzzle(top + i)->title : std::string());
+                a.text(name, 140, y, 18, top + i == cur ? 255 : 205); }
+            centered(fileConfirm ? "A YES     B NO" : "UP/DOWN SELECT     A ENTER     B CANCEL", 404, 16, 190);
         } else if (fileScreen == 3) {
             centered("PUZZLE CANNOT BE SAVED", 126, 26, 255);
             centered("Before you save, play the puzzle", 200, 18, 230); centered("and make sure all mice can get to a goal.", 228, 18, 230);
@@ -2920,6 +3025,9 @@ struct DcEditMode : Screen {
         if (const char* c = getenv("CCR_EDIT_CELL")) { int x = 0, y = 0; if (sscanf(c, "%d,%d", &x, &y) == 2) { cx = (x % 12 + 12) % 12; cy = (y % 9 + 9) % 9; } }
         runScript();
         if (getenv("CCR_EDIT_DIALOG")) dialog = true;   // headless: show the Create dialog
+        if (const char* fs = getenv("CCR_EDIT_FILES")) if (!filesHooked) { filesHooked = true; int scr = 7, cur = 0, ask = 0; sscanf(fs, "%d,%d,%d", &scr, &cur, &ask);   // headless: "screen,cursor,question" (7 save, 1 load, 2 delete)
+            refreshPuzzleFiles(scr == 1); fileScreen = scr == 7 || !listRows.empty() ? scr : 4; emptyFileAction = scr;
+            int& c = scr == 7 ? slotCursor : listCursor; int& tp = scr == 7 ? slotTop : listTop; c = std::max(0, std::min(cur, scr == 7 ? vms::kEditSlots - 1 : std::max(0, (int)listRows.size() - 1))); tp = std::max(0, c - 11); fileConfirm = ask != 0; }
         if (const char* k = getenv("CCR_EDIT_KEYBOARD")) if (!titleEntry && !titleConfirmed && titleInput.empty()) {   // headless: open the comment keyboard as "key,page,text" (cursor after the text)
             int key = 16, page = 0, used = 0; sscanf(k, "%d,%d,%n", &key, &page, &used);
             titleEntry = true; titleKey = key & 127; titlePage = page & 1; titleInput = std::string(k + used).substr(0, 20); titleCursor = (int)titleInput.size(); }
