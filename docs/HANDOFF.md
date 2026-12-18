@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (write only local/): original DC comment keyboard via `py -3 local/kbcap/kb.py <name> "<keys>" <shots>` (one run per line; keys after frame 720, 20 frames apart, 3 frames held; B = DC A, A = DC B, X = DC Y, Y = DC X). Runs: pages: R2 x1, x2, x3; L2 x1. Phrases n = 0..11: UP, RIGHT x n, B (shot 20 frames after). Edit: B (types the cursor key), then each of: A; Y; UP,RIGHT x12,B (left arrow); UP,RIGHT x14,B (Back Space); X. Report per run (view each PNG in local/kbcap/out/) the comment field text verbatim, the highlighted key, the page's first row.
+1. Haiku harness job (write only local/): run each line of local/kbcap/runs.txt in order (one at a time, from the repo root). Report each line's exit and the PNG names in local/kbcap/out/ it made. No viewing needed; nothing else.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower. Taunt phrases ported (audit.md L/R triggers; asset version 19). Costumes traced; mobile Puzzle Edit unreachable (combine.md). Next: GBA Challenge cat stages, DC Puzzle Edit UI.
 3. Release: notes in docs/releases/v2026.12.17.md; final check passed (verification.md). Publishing is the user's call.
