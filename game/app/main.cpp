@@ -2487,7 +2487,7 @@ struct TitleMode : Screen {
 // (EDITOR1_pzedit02, windows u 0.0664..0.4414 above y 247.2 and 0.5664..0.9414 below, v 0..1 over 226 px); bottom strips (EDITOR1_pzedit01a) x 113.2..372.5 and
 // 372.5..631.9, y 401.5..466.5. Cursor, tools, Play and local file dialogs are implemented; VMU/title parity remains partial. Wall plane scale: 218/215.
 struct DcEditMode : Screen {
-    Stage st{}; Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
+    Stage st{}; Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, savingAge = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
     // Puzzle Edit's own files (one VMU file per slot, CHU_CHU__E01..E25; the port keeps each as <save>/puzzle_edit/CCREnn.VMS + .VMI). The save list's cursor
     // 0x8c240d79 and top 0x8c23f912 reset only on editor entry and Create (0x8c03291c, 0x8c0330de); 0x8c22f0c2 is the current file's slot (0xff none) and
     // 0x8c22f0c3 its 20-character comment, which the keyboard starts from (copy at 0x8c02fc9c).
@@ -2616,6 +2616,7 @@ struct DcEditMode : Screen {
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) tool = (tool + 1) & 7, stepCue();
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) tool = (tool + 7) & 7, stepCue(); }
     void tick(App& a) override { runScript(); ++ticks; if (getenv("CCR_EDIT_PAUSE")) { paused = true; pauseQuit = atoi(getenv("CCR_EDIT_PAUSE")) == 2; } if (paused) return; if (const char* f = getenv("CCR_EDIT_FF")) ff = ticks >= atoi(f);   // headless: F.F. held from this tick
+        if (fileScreen == 8 && savingAge > 0 && --savingAge == 0) fileScreen = 0;   // a headless CCR_EDIT_FILES screen 8 (age 0) stays up
         puzzleAudioRequests.beginFrame();   // share the original five mouse-entry requests across both F.F. simulation passes
         for (int pass = 0; pass < (ff && playing ? 2 : 1); ++pass) tickPass(a); }
     void tickPass(App& a) { if (playing && endAge < 0 && failureAge < 0) { ++playTicks; sim.events.clear(); sim.tick(); a.stepAngles(sim);
@@ -2647,6 +2648,7 @@ struct DcEditMode : Screen {
     // In a question A is Yes (cue 2) and B is No (cue 3), back to the list.
     void fileKey(App& a, bool up, bool down, bool cancel, bool ok) {
         const bool save = fileScreen == 7, lists = save || fileScreen == 1 || fileScreen == 2;
+        if (fileScreen == 8) return;   // the saving message takes no input
         if (!lists) { if (ok || cancel) { if (fileScreen == 4) a.playSfx(3); fileScreen = 0; } return; }
         if (fileConfirm) {
             if (cancel) { fileConfirm = false; a.playSfx(3); }
@@ -2781,7 +2783,7 @@ struct DcEditMode : Screen {
         char res[8]; snprintf(res, sizeof res, "CCRE%02d", saveSlot + 1);
         writeFileAtomic(path.substr(0, path.size() - 4) + ".VMI", vms::writeVmi(file.size(), res, vms::editFileName(saveSlot + 1)));   // for VMU transfer tools; the VMS alone is the save
         currentSlot = saveSlot; currentComment = currentPuzzle(saveSlot + 1).title; currentComment.resize(20, ' ');
-        saved = true; refreshPuzzleFiles(); fileScreen = 0; if (gApp) gApp->playSfx(2);
+        saved = true; refreshPuzzleFiles(); fileScreen = 8; savingAge = 30; if (gApp) gApp->playSfx(2);   // FUN_8c041240: 'Now saving puzzle data!!' for 30 frames (0x8c240848 = 0x1e; Flycast local/kbcap/out/sv_t 832..860, editor by 870)
     }
     static int editCue(int selectedTool, bool limitError) {
         if (limitError && (selectedTool == 3 || selectedTool == 4 || selectedTool == 5 || selectedTool == 6)) return 4;   // original object/arrow limit branches report cue 4.
@@ -2937,6 +2939,10 @@ struct DcEditMode : Screen {
     }
     void drawFileOverlay(App& a) {
         if (fileScreen == 4) { drawNoPuzzleData(a); return; }
+        if (fileScreen == 8) {   // packed position 0x168b0 = (176, 180), BIOS font, colour 0x18 (black); the string's blank middle line puts 'Do not remove' 48 px lower
+            if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty()) SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
+            else { SDL_SetRenderDrawColor(a.ren, 214, 214, 214, 255); SDL_RenderFillRect(a.ren, nullptr); }
+            biosText(a, "Now saving puzzle data!!", 176, 180, 0, 0, 0); biosText(a, " Do not remove the VMU.", 176, 228, 0, 0, 0); return; }
         if ((fileScreen == 1 || fileScreen == 2 || fileScreen == 7) && a.dcEditorFiles.tex && a.dcEditorFiles.fr.size() >= 11) { drawSlotScreen(a); return; }
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 210); SDL_Rect shade{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &shade);
         SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{90, 52, 460, 376}; SDL_RenderFillRect(a.ren, &panel);

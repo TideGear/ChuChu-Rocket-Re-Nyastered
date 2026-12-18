@@ -6,11 +6,13 @@
 
 - Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`).
+- Haiku done signal: Haiku writes local/haiku_done.txt at the end of each job; `sh local/haiku_watch.sh` (background) exits on that file or a changed reply (it also fires on interim replies: re-check `status`).
 - Jump Pack and mobile vibration done (recomp.md, audit.md).
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (no build/, no game/): `py -3 local/kbcap/kb.py sv_t "DOWN@740;B@760;RIGHT@780;B@800;START@830" 832,836,840,846,852,860,870,880,890,900,915,930`. View every PNG; report the first and last frame showing "Now saving puzzle data!!" and what follows it. Reply with a frame list.
+1. In progress (2026-12-18 02:30): Haiku is listing the Puzzle Edit keyboard and slot-list sound calls into local/edcap/se_list.txt (read only); it was still reading call sites. Read its reply (`deepai_cli.py last`), view se_list.txt, then port the key sounds.
+1a. Puzzle Edit file background: the 128x128 right piece of row 2 (`EDITOR2_netbackgray3`) is stored transposed, so x 512-640, y 256-384 is wrong on the saving, list and No-data screens (port_saving.png vs Flycast sv_t_00860). Fix in export_dc_ui.py `export_dc_editor_files`: transpose a square right piece; re-export, re-run export_dc_bios_font.py, view, diff. Then: X/Y mid-text, preview Left/Right view (0x8c22f082/084), preview with objects.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower.
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
@@ -23,6 +25,7 @@
 - Translator/runtime claims are checked against `sh4.py` or Flycast frames, never the port.
 - Generated C, binaries, RAM dumps, Flycast output stay in `local/`. Never commit BIOS, disc, manual or game files.
 - Headless only: never `--window`, never open audio or a visible window unless the user asks.
+- **Done signal:** your last action in every job is to write `local/haiku_done.txt` with one line: `<step> PASS|FAIL <short summary>` (overwrite it).
 - Commit as TideGear, no AI attribution (check `git log -1 --format=%an`). goal.md under 9,000 chars; never raise a cap.
 - Long runs: run in background, redirect to a file under `local/`, use `python -u`; stop what you start.
 
