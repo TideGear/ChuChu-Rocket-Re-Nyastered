@@ -11,10 +11,10 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (tools/oracle and local/ only; do not touch build/ or game/): copy local/gba_options.py to local/gba_opts_battle.py. Watch 0x030042A0, 0x0300400C and 0x03004000-0x0300403F. After entering Options, press D once (row "Set 4 Player Battle / Team Battle"), then A. Inside, for each of 8 rows: D, R, R, L (PNG after every key, print changed bytes). Output local/shots/gbaoptsb/. Report per row: the label text you read in the PNG, the values shown, and which byte changed and how. Say which PNGs you could not read.
+1. Haiku harness job (write only in local/; not build/ or game/): copy tools/oracle/gba_whole_battle.py to local/gba_mouse_types.py. After boot, poke 0x0300400C = 1. Run a 4P battle (seed 5) for 3000 frames. Every 10 frames read u8 0x03002C61 (type 1 alive) and 0x03002C62 (type 2 alive); save a 2x PNG to local/shots/gbatypes/ the first 6 times only type 1 is alive and the first 6 times only type 2 is alive (name t1_<frame>.png / t2_<frame>.png). View them. Report per type: what the special mouse looks like (colour, any "?" or "50" mark) and whether that matches across its 6 PNGs; list PNGs you could not read.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: port battles score lower (mice per field 30 vs 15). Taunt phrases ported (audit.md L/R triggers; asset version 19). Next: costume unlocks, mobile Puzzle Edit reach; then DC Puzzle Edit UI.
-3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
+3. Release: notes in docs/releases/v2026.12.17.md; final check passed (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
