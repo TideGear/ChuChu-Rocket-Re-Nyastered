@@ -2317,6 +2317,17 @@ int main(int argc, char** argv) {
               "Dreamcast Start exits the staff roll to the title as part of input mask 0x60e");
     }
     {
+        BattleMode gbaSkill; gbaSkill.lv[0] = -1; gbaSkill.lv[1] = 0; gbaSkill.lv[2] = 2; gbaSkill.lv[3] = 4;
+        ccrSetEnv("CCR_CPU", "gba", 1); ccrSetEnv("CCR_NEXT_BOARD", "random", 1);
+        check(gbaSkill.load(app.root, 3, 7), "GBA skill Battle load");
+        check(gbaSkill.game.gbaCpu && gbaSkill.game.gbaType[1] == 1 && gbaSkill.game.gbaType[2] == 3 && gbaSkill.game.gbaType[3] == 5, "GBA CPU skill per player follows the set-up choice (Weak 1, Loves Mice 3, Random 5)");
+        const int n = (int)gbaSkill.stages.list.size(); bool other = false, inRange = true, repeat = false;
+        for (int i = 0; i < 200; ++i) { const int last = gbaSkill.cur; gbaSkill.cur = gbaSkill.nextBoard(); inRange = inRange && gbaSkill.cur >= 0 && gbaSkill.cur < n; other = other || gbaSkill.cur != (last + 1) % n; repeat = repeat || gbaSkill.cur == last; }
+        check(gbaSkill.randomNextBoard && inRange && other && !repeat, "Next Board: Random draws boards in range, not in order, never the last one");
+        ccrSetEnv("CCR_NEXT_BOARD", "next", 1); BattleMode nextOrder; check(nextOrder.load(app.root, 3, 7) && !nextOrder.randomNextBoard && nextOrder.nextBoard() == 4, "Next Board: Next keeps GA_SetStageNumber(stage + 1)");
+        ccrSetEnv("CCR_CPU", "", 1); ccrSetEnv("CCR_NEXT_BOARD", "", 1);
+    }
+    {
         BattleMode cpuBattle;
         cpuBattle.lv[0] = -1;
         cpuBattle.lv[1] = cpuBattle.lv[2] = cpuBattle.lv[3] = 0;

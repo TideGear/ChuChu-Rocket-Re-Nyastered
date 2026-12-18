@@ -375,7 +375,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -387,6 +387,7 @@ struct App {
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
         case PortBattleCats: return std::string("Battle Cats: ") + (st.battleCats == "gba" ? "GBA" : "DC/Mobile");
         case PortBattleField: return std::string("Battle Field: ") + (st.battleField == "gba" ? "GBA" : "DC/Mobile");   // GBA: its speed table, whole-cell moves, 64 mice (docs/gba_notes.md)   // GBA: cats grow after 50 mice (docs/gba_notes.md)
+        case PortNextBoard: return std::string("Next Board: ") + (st.battleNextBoard == "random" ? "Random (GBA)" : "Next");   // the board of the next battle round
         case PortGbaRoulette: return std::string("GBA Roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "No ROM" : st.gbaRoulette ? "On" : "Off");
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortPuzzleBoards: return std::string("Puzzle 100: ") + (!gbaPuzzlesInstalled() ? "DC/Mobile (No ROM)" : st.puzzleBoards == "gba" ? "GBA" : "DC/Mobile");
@@ -401,6 +402,30 @@ struct App {
         default: return "Remap Arrow Buttons";
         }
     }
+    // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
+    static const char* portSettingHelp(int i) {
+        switch (i) {
+        case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
+        case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
+        case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
+        case PortCpu: return "Battle computer players: the Dreamcast/mobile AI, or the GBA's AI and its skill types.";
+        case PortGbaRoulette: return "Battle roulette: add the GBA's five extra events and its odds (needs the GBA ROM).";
+        case PortBattleCats: return "DC/Mobile: a cat in a rocket takes a third of the mice. GBA: cats grow after 50 mice and take half.";
+        case PortBattleField: return "GBA: the GBA's slower speeds, moves one whole tile at a time, at most 64 mice on the board.";
+        case PortNextBoard: return "Next: each round uses the following board. Random (GBA): a random board each round.";
+        case PortRouletteArt: return "Which pictures label the events on the battle roulette wheel.";
+        case PortUnlock: return "Open every puzzle group and costume without earning them first.";
+        case PortPuzzleBoards: return "Puzzle mode's main 100 boards: the DC/Mobile set or the GBA's (needs the GBA ROM).";
+        case PortBattleBoards: return "Battle boards: the DC/Mobile set or the GBA's 24, six of them GBA-only (needs the GBA ROM).";
+        case PortChallengeBoards: return "Stage Challenge: DC/Mobile stages, or the GBA's 25 stages with their own rules and records.";
+        case PortVibration: return "Rumble the controller on mouse-rocket arrivals, departures and wins.";
+        case PortFullscreen: return "Fill the whole screen instead of a window.";
+        case PortVsync: return "Wait for the display refresh, which stops tearing.";
+        case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
+        case PortLog: return "How much goes into logs/ccr.log: 0 nothing, 1 sessions and results, 2 also every screen.";
+        default: return "Choose which controller buttons place the down, left, up and right arrows.";
+        }
+    }
     // Changes one row (dir -1 or +1; the On/Off rows toggle) and saves settings.ini. PortRemap is handled by the page, which captures controller buttons.
     void portSettingChange(int i, int dir) {
         Settings& st = settings;
@@ -411,6 +436,7 @@ struct App {
         case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleCats: st.battleCats = st.battleCats == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleField: st.battleField = st.battleField == "gba" ? "dreamcast" : "gba"; break;
+        case PortNextBoard: st.battleNextBoard = st.battleNextBoard == "random" ? "next" : "random"; break;
         case PortGbaRoulette: if (!gbaRouletteInstalled()) return; st.gbaRoulette = !st.gbaRoulette; break;
         case PortRouletteArt: {   // only the label sets that are installed
             static const char* const names[] = {"dreamcast", "hd", "gba"};
@@ -3796,16 +3822,27 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back() const { return sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    static constexpr int PR = App::PortRowCount, PCOL = 9, PY0 = 173, PPITCH = 60;   // port settings rows (App::portSettingLabel order) in two columns (nine, nine): game choices left; the Battle and Challenge sets, vibration and five display/system right
-    static int portX(int i) { return i < PCOL ? 120 : 567; }
-    static int portY(int i) { return PY0 + PPITCH * (i < PCOL ? i : i - PCOL); }
+    static constexpr int PR = App::PortRowCount, PSPLIT = App::PortVibration, PY0 = 173, PPITCH = 66;   // port settings rows (App::portSettingLabel order) on two pages, each in two columns: page 0 the game choices (rows 0-12), page 1 vibration, display and system (13-18)
+    int page = 0;
+    static int pageOf(int i) { return i < PSPLIT ? 0 : 1; }
+    static int pageFirst(int pg) { return pg == 0 ? 0 : PSPLIT; }
+    static int pageEnd(int pg) { return pg == 0 ? PSPLIT : PR; }
+    static int pageCol(int pg) { return (pageEnd(pg) - pageFirst(pg) + 1) / 2; }   // rows in the left column
+    static int portX(int i) { const int pg = pageOf(i); return i - pageFirst(pg) < pageCol(pg) ? 120 : 567; }
+    static int portY(int i) { const int pg = pageOf(i), k = i - pageFirst(pg), c = pageCol(pg); return PY0 + PPITCH * (k < c ? k : k - c); }
+    void setPage(App& a, int pg) { if (pg == page || pg < 0 || pg > 1) return; const int k = sel - pageFirst(page), c = pageCol(page), row = k < c ? k : k - c; page = pg; sel = pageFirst(pg) + std::min(row, pageCol(pg) - 1); a.playSfx(0); }
+    void portBack(App& a) { a.playSfx(2); if (page == 1) { page = 0; sel = 0; } else { sub = 0; sel = 3; } }
     static const char* dirName(int d) { static const char* n[4] = {"down", "left", "up", "right"}; return n[d]; }
     std::string portLabel(App& a, int i) {
         if (i == App::PortRemap && capture >= 0) { char b[96]; snprintf(b, sizeof b, "Press pad button for arrow %s", dirName(capture)); return b; }
         return a.portSettingLabel(i); }
-    int portHit(float lx, float ly, App& a) { for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
-    // Two-column grid: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column; Enter/A changes the value.
-    void portMove(App& a, int dCol, int dRow) { int col = sel < PCOL ? 0 : 1, row = sel < PCOL ? sel : sel - PCOL; if (dCol) col ^= 1; const int rows = col == 0 ? PCOL : PR - PCOL; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = col * PCOL + row; a.playSfx(0); }
+    int portHit(float lx, float ly, App& a) { { const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2; if (page == 0 && GW - bw <= lx && lx <= GW && 768 - bh <= ly && ly <= 768) return 98; } for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
+    // Two-column grid per page: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column, and past the edge to the other page; Enter/A changes the value.
+    void portMove(App& a, int dCol, int dRow) {
+        const int f = pageFirst(page), c = pageCol(page), n = pageEnd(page) - f; int col = sel - f < c ? 0 : 1, row = sel - f < c ? sel - f : sel - f - c;
+        if (dCol > 0 && col == 1 && page == 0) { setPage(a, 1); return; }
+        if (dCol < 0 && col == 0 && page == 1) { setPage(a, 0); sel = pageFirst(0) + pageCol(0) + std::min(row, pageEnd(0) - pageFirst(0) - pageCol(0) - 1); return; }
+        if (dCol) col ^= 1; const int rows = col == 0 ? c : n - c; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = f + col * c + row; a.playSfx(0); }
     void portAct(App& a, int i, int dir = 1) { if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
     int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234, DW = 232;   // SW: the hit and drag width (+0xa3c = the slider frame's box, 234); DW: the drawn width (its anchored size, 232)
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
@@ -3831,9 +3868,9 @@ struct OptionsMode : Screen {
                 return;
             }
             if (capture >= 0 && e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) { capture = -1; return; }
-            if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; if (k == SDLK_ESCAPE) { a.playSfx(2); sub = 0; sel = 3; } else if (capture < 0 && (k == SDLK_DOWN || k == SDLK_UP)) portMove(a, 0, k == SDLK_DOWN ? 1 : -1); else if (capture < 0 && (k == SDLK_LEFT || k == SDLK_RIGHT)) portMove(a, 1, 0); else if ((k == SDLK_RETURN || k == SDLK_SPACE) && capture < 0) { a.playSfx(2); portAct(a, sel); } return; }
-            if (e.type == SDL_CONTROLLERBUTTONDOWN && capture < 0) { int b = e.cbutton.button; if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN || b == SDL_CONTROLLER_BUTTON_DPAD_UP) portMove(a, 0, b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : -1); else if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) portMove(a, 1, 0); else if (b == SDL_CONTROLLER_BUTTON_A) { a.playSfx(2); portAct(a, sel); } else if (b == SDL_CONTROLLER_BUTTON_B) { a.playSfx(2); sub = 0; sel = 3; } return; }
-            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && capture < 0) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int h = portHit(lx, ly, a); if (h == 99) { a.playSfx(2); sub = 0; sel = 3; } else if (h >= 0) { if (sel != h) { sel = h; a.playSfx(0); } else { a.playSfx(2); portAct(a, h); } } }
+            if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; if (k == SDLK_ESCAPE) portBack(a); else if (capture < 0 && (k == SDLK_PAGEDOWN || k == SDLK_PAGEUP)) setPage(a, k == SDLK_PAGEDOWN ? 1 : 0); else if (capture < 0 && (k == SDLK_DOWN || k == SDLK_UP)) portMove(a, 0, k == SDLK_DOWN ? 1 : -1); else if (capture < 0 && (k == SDLK_LEFT || k == SDLK_RIGHT)) portMove(a, k == SDLK_RIGHT ? 1 : -1, 0); else if ((k == SDLK_RETURN || k == SDLK_SPACE) && capture < 0) { a.playSfx(2); portAct(a, sel); } return; }
+            if (e.type == SDL_CONTROLLERBUTTONDOWN && capture < 0) { int b = e.cbutton.button; if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN || b == SDL_CONTROLLER_BUTTON_DPAD_UP) portMove(a, 0, b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : -1); else if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) portMove(a, b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 1 : -1, 0); else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER || b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) setPage(a, b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER ? 1 : 0); else if (b == SDL_CONTROLLER_BUTTON_A) { a.playSfx(2); portAct(a, sel); } else if (b == SDL_CONTROLLER_BUTTON_B) portBack(a); return; }
+            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && capture < 0) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int h = portHit(lx, ly, a); if (h == 99) portBack(a); else if (h == 98) setPage(a, 1); else if (h >= 0) { if (sel != h) { sel = h; a.playSfx(0); } else { a.playSfx(2); portAct(a, h); } } }
             return; }
         if (phase == 0x12 && sub == 1 && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONUP) && drag >= 0) {   // handleInput param_3 == 1 (move) and 2 (release)
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &lx, &ly);
@@ -3870,6 +3907,7 @@ struct OptionsMode : Screen {
                 else { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 192); SDL_Rect r{(int)rx, (int)(y - 16), tw + 2, 16}; SDL_RenderFillRect(a.ren, &r); a.printString(tx, kx + 1, y - 16, 255, 255, 255, 255, 0.5f, 0, false); } } }
         rt(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2), -1); }
     void tick(App& a) override {
+        if (const char* os = getenv("CCR_OPTIONS_SUB")) if (sub == 0 && chosen < 0 && phase == 0x12) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); sub = pg; sel = row; page = pg == 3 ? pageOf(row) : 0; }   // headless captures: open a sub page (3 = this port's settings) with a row selected
         if (phase == 0x11) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0x12; } }
         else if (phase == 0x12) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } }
         else if (phase == 0x13) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
@@ -3882,11 +3920,23 @@ struct OptionsMode : Screen {
         if (sub == 3) {
             float sc = 0.6667f;   // one size for every label: the largest at which all of them fit inside their bars
             for (int i = 0; i < PR; i++) { const float room = (float)a.mnBars.box[0].x - 50.0f, wide = (float)a.hdTextWidth(portLabel(a, i), 0, 0.6667f, 1); if (wide > room) sc = std::min(sc, 0.6667f * room / wide); }
-            for (int i = 0; i < PR; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
+            for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
                 const std::string label = portLabel(a, i);
                 const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
                 if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
-            a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2)); return; }
+            const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2;
+            a.rtex(a.ssArrows, 0, 0, (float)(768 - bh), bw, bh);
+            if (page == 0) a.rtex(a.ssArrows, 1, (float)(GW - bw), (float)(768 - bh), bw, bh);   // to the second page (the sheet's right arrow)
+            {   // what the selected row changes, in up to two centred lines between the arrows
+                const float hs = 0.5f, room = (float)(GW - 2 * bw - 40), lh = (float)a.hdFont1.box[91].y * hs;
+                std::vector<std::string> lines; std::string line, word; const std::string help = sel == App::PortRemap && capture >= 0 ? "Press the controller button for each arrow in turn." : App::portSettingHelp(sel);
+                auto flush = [&]() { if (!word.empty()) { const std::string t = line.empty() ? word : line + " " + word; if (!line.empty() && a.hdTextWidth(t, 0, hs, 1) > room) { lines.push_back(line); line = word; } else line = t; word.clear(); } };
+                for (char ch : help) { if (ch == ' ') flush(); else word += ch; } flush(); if (!line.empty()) lines.push_back(line);
+                const float y0 = page == 0 ? 648.0f : 430.0f;
+                for (size_t k = 0; k < lines.size(); ++k) a.printString(lines[k], (float)(GW / 2), y0 + (lh + 6.0f) * (float)k, 40, 24, 110, 255, hs, 0, false, 1);
+                char pg[16]; snprintf(pg, sizeof pg, "%d / 2", page + 1); a.printString(pg, (float)(GW / 2), 130.0f, 40, 24, 110, 255, hs, 0, false, 1);
+            }
+            return; }
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
         for (int i = 0; i < N; i++) { if (!shown(i)) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
             if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(px[i] + w / 2 + o.x), (float)(py[i] + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
@@ -4056,7 +4106,7 @@ struct DcOptionsMode : Screen {
     static constexpr int kRows[7] = {172, 204, 236, 268, 300, 332, 364};   // the original leaves y 332 empty; the port row uses it so nothing overlaps the controls strip at y 407
     static constexpr int kMenuRows = 7, kPortMenuRow = 5, kPortPage = 5;
     int portRow = 0, portCapture = -1; std::array<int, 4> portPending{};
-    static constexpr int kPortTop = 152, kPortPitch = 19, kPortVisible = 13;   // below the 64 px title plate at y 88, above the controls strip at y 407; 13 rows fit, the rest scroll with the cursor
+    static constexpr int kPortTop = 150, kPortPitch = 24, kPortVisible = 7, kPortHelpY = 326;   // below the 64 px title plate at y 88; 7 rows of the 24 px BIOS font, the rest scroll with the cursor; three help lines (y 326-398) above the controls strip at y 407
     int portFirst() const { return std::max(0, std::min(portRow - kPortVisible + 1, App::PortRowCount - kPortVisible)); }
     void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
@@ -4166,6 +4216,7 @@ struct DcOptionsMode : Screen {
     }
     const char* next() override { return std::exchange(leave, false) ? "MENU" : nullptr; }
     void draw(App& a, float) override {
+        if (const char* os = getenv("CCR_OPTIONS_SUB")) if (page == -1) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); if (pg == 3) { page = kPortPage; portRow = row; } }   // headless captures: 3 = this port's settings page, row selected (as on the mobile page)
         SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         const Sheet& sh = a.dcOptions;
@@ -4273,6 +4324,12 @@ struct DcOptionsMode : Screen {
             const int cy = kPortTop + kPortPitch * (portRow - first) + 12;
             SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
             for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
+            {   // what the selected row changes: up to three lines of 48 BIOS characters
+                const std::string help = App::portSettingHelp(portRow); std::string line, word; int n = 0;
+                auto put = [&](const std::string& t) { if (n < 3) drawText(a, t, 32, kPortHelpY + 24 * n); ++n; };
+                for (size_t k = 0; k <= help.size(); ++k) { if (k == help.size() || help[k] == ' ') { const std::string t = line.empty() ? word : line + " " + word; if (t.size() > 48 && !line.empty()) { put(line); line = word; } else line = t; word.clear(); } else word += help[k]; }
+                if (!line.empty()) put(line);
+            }
             return;
         }
         static const char* const labels[kMenuRows] = {"General Settings", "Settings for 4P Battle and Team Battle", "Records", "Language", "Keyboard F-key Settings", "Re-Nyastered Settings", "Return to Initial Settings"};
@@ -6464,7 +6521,7 @@ struct BattleMode : Screen {
     int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0;   // winPoint: GetWinPoint (initial data value 2)
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
-    int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
+    bool randomNextBoard = false; uint32_t boardLcg = 1; int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
     DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
     bool tauntTriggerHeld[4][2]{};   // [p][0] L, [p][1] R (SDL has no C/Z, which the original reads with them)
     // Dreamcast phrase task: round init 0x8c027b14 creates one (0x8c056a64) per human player (0x8c025592 == -1); update 0x8c0565e0. Counters +48 (R) and +50 (L)
@@ -6615,6 +6672,8 @@ struct BattleMode : Screen {
         }
         if (localTeam < 0) if (const char* h = getenv("CCR_HUMANS")) { int n = std::max(1, std::min(4, atoi(h))); for (int p = 0; p < 4; p++) lv[p] = p < n ? -1 : (lv[p] < 0 ? 3 : lv[p]); }   // CCR_HUMANS=1..4 human players, the rest CPU
         for (int p = 0; p < 4; p++) game.setCpu(p, lv[p]);
+        for (int p = 0; p < 4; p++) if (lv[p] >= 0) game.gbaType[p] = (uint8_t)(std::min(lv[p], 4) + 1);   // GBA CPU skill per player from the set-up choice: Weak 1, Hates Cats 2, Loves Mice 3, Tough 4, Random 5 (the ROM's Skill grid, gba_notes.md; Start Immediately gives every CPU 1)
+        randomNextBoard = getenv("CCR_NEXT_BOARD") ? std::string(getenv("CCR_NEXT_BOARD")) == "random" : gApp && gApp->settings.battleNextBoard == "random"; boardLcg = sd | 1;
         game.sfx = [this](int id) {
             if (!gApp) return;
             if (gApp->headless && (id == 10 || id == 11 || id == 13 || (id >= 117 && id <= 124)) &&
@@ -6835,7 +6894,10 @@ struct BattleMode : Screen {
         int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int cnt = 0, w = 0; for (int p = 0; p < 4; p++) { int r = 0; for (int q = 0; q < 4; q++) if (sc[q] > sc[p]) { bool dup = false; for (int k = 0; k < q; k++) if (sc[k] == sc[q]) dup = true; if (!dup) r++; } rank[p] = r; if (r == 0) { cnt++; w = p; } }
         modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
-    void nextRound() { roundNo++; cur = (cur + 1) % (int)stages.list.size(); restart(); mode = 2; }   // GA_SetStageNumber(stage + 1, wrapping to 0)
+    void nextRound() { roundNo++; cur = nextBoard(); restart(); mode = 2; }
+    int nextBoard() {   // settings battle_next_board: "next" = GA_SetStageNumber(stage + 1, wrapping to 0); "random" = the GBA rule (0x080213B4): a draw mod the board count, redrawn up to 5 times while it equals the last board (the port's own generator, not the ROM's LCG)
+        const int n = (int)stages.list.size(); if (!randomNextBoard || n < 2) return (cur + 1) % n;
+        int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames

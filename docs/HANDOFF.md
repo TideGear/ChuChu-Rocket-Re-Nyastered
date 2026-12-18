@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (local/ only; never touch build/, game/, local/dcsys): copy local/kbcap/kb.py to local/kbcap/slots.py, changed so `keys` is only 'B@30-33;X@260-263' plus the extra keys (no B@400). Run `py -3 local/kbcap/slots.py slot "DOWN@420-422;DOWN@440-442;DOWN@460-462;UP@480-482" 400,430,450,470,490` and `py -3 local/kbcap/slots.py slotb "A@420-422" 400,440,470`. Report each saved PNG path, the exit codes, and one line per PNG on what text you can read. Commit nothing.
+1. Haiku check job (check only, at HEAD): builds; tests 33/33; in build/game run `CCR_HEADLESS=1 CCR_SIZE=1024x768 CCR_TICKS=90 CCR_PRESENTATION=mobile CCR_OPTIONS_SUB=3,7 CCR_SHOT=<abs png> ./ccr.exe <abs assets> OPTIONS`, again with `3,17`, and once with `CCR_SIZE=640x480 CCR_PRESENTATION=dreamcast CCR_OPTIONS_SUB=3,5`. Expected: page "1 / 2" with 13 bars and "Next Board: Next" highlighted, a right arrow bottom right; page "2 / 2" with 6 bars, "Log Detail" highlighted; the Dreamcast page with 7 rows and the Battle Cats explanation below. Report exit codes, PNG paths and PASS/FAIL per item.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower. Taunt phrases ported (audit.md L/R triggers; asset version 19). Costumes traced; mobile Puzzle Edit unreachable (combine.md). Next: GBA Challenge cat stages, DC Puzzle Edit UI.
 3. Release: notes in docs/releases/v2026.12.17.md; final check passed (verification.md). Publishing is the user's call.
@@ -41,7 +41,7 @@
 
 - Puzzle checklist loop frozen (19/59): only playability blockers.
 - Blocked on the user: license choice before reusing Flycast (GPL-2) code.
-- Decisions for the user: (a) "Battle Field" row (GBA speeds, cell moves, 64 mice): keep or fold in; (b) per-CPU GBA Skill in set-up (text only; now Weak); (c) GBA random board per round, or keep the chosen board?
+- Decisions for the user: none open (2026-12-17: Battle Field kept; per-CPU GBA Skill added; Next Board setting added).
 - Backlog (audit.md): Android Mobile Challenge placeholder; challenge_select_diff fails once after a build (exe locked) and with a relative exe path (pass the absolute path); Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
