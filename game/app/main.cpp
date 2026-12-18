@@ -563,7 +563,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis;
+    Sheet dcEditor, dcEditorFiles, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -593,7 +593,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 18;   // tools/extract_all.py writes dc_assets_version.txt; 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 19;   // tools/extract_all.py writes dc_assets_version.txt; 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -656,6 +656,7 @@ struct App {
         freeSheet(dcPause); loadSheet(dir + "dc_pause", dcPause);
         freeSheet(dcBattleCount); loadSheet(dir + "dc_battle_count", dcBattleCount);
         freeSheet(dcBattleRound); loadSheet(dir + "dc_battle_round", dcBattleRound);
+        freeSheet(dcGamevoice); loadSheet(dir + "dc_gamevoice", dcGamevoice);
         freeSheet(dcPauseBoxes); loadSheet(dir + "dc_pause_boxes", dcPauseBoxes);
         freeSheet(dcBattleResult); loadSheet(dir + "dc_battle_result", dcBattleResult);
         freeSheet(dcPauseTeam); loadSheet(dir + "dc_pause_team", dcPauseTeam);
@@ -1554,6 +1555,18 @@ struct App {
         const float cx = m <= 2 ? 31.0f : 63.0f, cy = m <= 2 ? 31.0f : m == 6 ? 15.0f : 31.0f;
         const SDL_FRect dst{(360.0f - cx * s) * 1.6f, (208.0f - cy * s) * 1.6f, src.w * s * 1.6f, src.h * s * 1.6f};
         SDL_RenderCopyF(ren, dcBattleCount.tex, &src, &dst);
+        return true;
+    }
+    // Dreamcast Battle phrase balloon: njDrawSprite2D (0x8c0e4268) of an NJS_SPRITE with texlist 0x8c085f3c (GAMEVOICE vw01..vw22) and texanim 0x8c0d0214:
+    // every entry 64 x 32, pivot (0, 0), so (x, y) is the top-left corner on the 640 x 480 screen; phrase index i draws texture kTex[i]. alpha < 1 is the constant colour (flag 34).
+    bool drawDcPhrase(int index, float x, float y, float scale, float alpha) {
+        static const int kTex[22] = {16, 1, 2, 17, 3, 6, 19, 0, 4, 18, 15, 13, 8, 14, 21, 20, 9, 5, 7, 12, 11, 10};
+        if (!dcGamevoice.tex || index < 0 || index >= 22 || kTex[index] >= (int)dcGamevoice.fr.size()) return false;
+        const SDL_Rect& src = dcGamevoice.fr[kTex[index]];
+        const SDL_FRect dst{x * 1.6f, y * 1.6f, 64.0f * scale * 1.6f, 32.0f * scale * 1.6f};
+        SDL_SetTextureAlphaMod(dcGamevoice.tex, (Uint8)std::clamp((int)(alpha * 255.0f + 0.5f), 0, 255));
+        SDL_RenderCopyF(ren, dcGamevoice.tex, &src, &dst);
+        SDL_SetTextureAlphaMod(dcGamevoice.tex, 255);
         return true;
     }
     // Dreamcast Round panel task (update 0x8c028fc0: 75 ticks; draw 0x8c028fd8): "Round" sprite 0x8c0bc620 at (375 - 1.67t, 224), 256 x 64 pivot (127, 31);
@@ -6373,7 +6386,47 @@ struct BattleMode : Screen {
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
     int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
     DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
-    bool tauntTriggerHeld[4][2]{};
+    bool tauntTriggerHeld[4][2]{};   // [p][0] L, [p][1] R (SDL has no C/Z, which the original reads with them)
+    // Dreamcast phrase task: round init 0x8c027b14 creates one (0x8c056a64) per human player (0x8c025592 == -1); update 0x8c0565e0. Counters +48 (R) and +50 (L)
+    // count held frames and wrap at 330; phrase = counter / 30 (11 per trigger, L adds 11). Float +12 counts passes from 0. While held, 0x8c056800 draws
+    // the phrase at scale 1.3 and stores its corner; on release (PDS +20) with +12 > 40 it resets +12, requests cue 29 + phrase + 22 x player and spawns
+    // balloon task 0x8c056ba4 (0x8c056b6a). 0x8c05a360 only records the phrase for online play (read by the mode-16 tasks).
+    struct Phrase { int countR = 0, countL = 0, held = -1; float age = 0.0f, x = 0.0f, y = 0.0f; bool prev[2]{}; };
+    Phrase phrases[4];
+    // Balloon task 0x8c056ba4 (created with the new-task bit, so its first pass is the next frame): t += 1, then draws at (x - 2t, y + 1.4t), scale 1.3 + (t - 1) / 30,
+    // constant alpha (255 - 6t) / 255; deleted after the pass where t > 40.
+    struct PhraseBalloon { float x, y; int index, t; };
+    std::vector<PhraseBalloon> phraseBalloons;
+    int tauntHookTick = 0;
+    void phraseTick(App& a) {
+        phraseBalloons.erase(std::remove_if(phraseBalloons.begin(), phraseBalloons.end(), [](const PhraseBalloon& b) { return b.t > 40; }), phraseBalloons.end());
+        for (auto& b : phraseBalloons) b.t++;
+        const bool running = !game.over;   // 0x8c1ae8c0: set by the round init (0x8c016ad4), cleared when the clock reaches 0 (0x8c027ea8)
+        for (int p = 0; p < 4; ++p) {
+            Phrase& ph = phrases[p]; ph.held = -1;
+            const bool l = tauntTriggerHeld[p][0], r = tauntTriggerHeld[p][1], lUp = ph.prev[0] && !l, rUp = ph.prev[1] && !r;
+            ph.prev[0] = l; ph.prev[1] = r;
+            if (lv[p] >= 0) continue;
+            const int indexR = ph.countR / 30, indexL = ph.countL / 30 + 11;   // 0x8c0606b4, read before this pass's increment
+            if (r || l) {   // R (0x10000 / Z 0x100) is tested first
+                if (r) ++ph.countR; else ++ph.countL;
+                ph.held = r ? indexR : indexL;
+                static const float kRow[4][2] = {{60, 300}, {220, 300}, {360, 300}, {520, 300}}, kTeam[4][2] = {{60, 300}, {520, 300}, {60, 400}, {520, 400}};   // 0x8c083444 / 0x8c083474
+                if (running) { ph.x = game.teamMode ? 139.0f + 360.0f * (p & 1) : 142.0f + 120.0f * p; ph.y = game.teamMode ? 354.0f + 40.0f * (p / 2) : 354.0f; }   // byte +0 = game type (0x8c016aa8)
+                else { ph.x = (game.teamMode ? kTeam : kRow)[p][0]; ph.y = (game.teamMode ? kTeam : kRow)[p][1]; }
+            }
+            if (ph.countR >= 0x14a) ph.countR = 0;
+            if (ph.countL >= 0x14a) ph.countL = 0;
+            ph.age += 1.0f;
+            const int fired = rUp ? indexR : lUp ? indexL : -1;
+            if (fired >= 0 && ph.age > 40.0f) {
+                ph.age = 0.0f;
+                const int cue = 29 + fired + 22 * p;
+                if (game.dreamcastRng && game.sfx) game.sfx(cue); else a.playSfx(cue);
+                phraseBalloons.push_back({ph.x, ph.y, fired, 0});
+            }
+        }
+    }
     std::vector<SDL_GameController*> unassignedPads;
     ~BattleMode() override {
         if (gApp) gApp->stopSong();
@@ -6441,11 +6494,7 @@ struct BattleMode : Screen {
         if (p < 0 || p > 3 || side < 0 || side > 1) return;
         const bool down = value > SDL_JOYSTICK_AXIS_MAX / 2;
         const bool pressed = down && !tauntTriggerHeld[p][side];
-        tauntTriggerHeld[p][side] = down;
-        if (pressed && lv[p] < 0 && !paused && (mode == 2 || mode == 3) && gApp) {
-            banners.push_back({0, side == 0 ? 5 : 4, 0, 120});   // 0x8c027d68 -> 0x8c028ea0: L shows ATO2, R ATO1; 120-tick lifetime
-            gApp->playSfx(side == 0 ? 125 : 126);   // original voice cues via FUN_8c01203a; rising L/R press codes 0x20000/0x10000
-        }
+        tauntTriggerHeld[p][side] = down; (void)pressed;   // read once per pass by phraseTick (0x8c027d68's 0x20000 / 0x10000 are the clock's 2:00 / 1:00, not L / R)
     }
     bool load(const std::string& root, int stage, uint32_t sd,
               const SettingsPaneItems::PadRules* rules = nullptr, int localTeam = -1) {
@@ -6501,6 +6550,7 @@ struct BattleMode : Screen {
         paused = false; pauseQuit = false; quitToStages = false;
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
         mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; cursorTaskPasses = 0; banners.clear();
+        for (auto& ph : phrases) { const bool l = ph.prev[0], r = ph.prev[1]; ph = Phrase{}; ph.prev[0] = l; ph.prev[1] = r; } phraseBalloons.clear();   // new tasks each round
         cursorTrails = {};
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
@@ -6624,6 +6674,13 @@ struct BattleMode : Screen {
     }
     void tickBattle(App& a) { static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
         if (paused) return;
+        if (const char* tt = a.headless ? getenv("CCR_TAUNT") : nullptr) {   // headless checks: "p,side,from,to;..." holds player p's L (0) or R (1) trigger over battle ticks [from, to)
+            ++tauntHookTick;
+            for (const char* s = tt; *s;) { int p, side, from, to, n = 0; if (sscanf(s, "%d,%d,%d,%d%n", &p, &side, &from, &to, &n) != 4) break;
+                if (p >= 0 && p < 4 && (side == 0 || side == 1)) tauntTriggerHeld[p][side] = tauntHookTick >= from && tauntHookTick < to;
+                s += n; if (*s == ';') ++s; }
+        }
+        if (a.dcLook && (mode == 2 || mode == 3)) phraseTick(a);
         if (dcProjection) ++skyPasses;   // background task 0x8c01f272 runs through the 120-tick intro and freezes with the paused task server
         if (mode >= 4 && loggedMode_ != mode) { loggedMode_ = mode; logRound(a); } else if (mode < 4) loggedMode_ = 0;
         const int padIntroTick = std::min(intro + (intro < 120 ? 1 : 0), 120);
@@ -6805,7 +6862,9 @@ struct BattleMode : Screen {
               for (int i = 0; i < 4; ++i) a.blit(a.timefont, frames[i], 65.0f + i * 19.0f, y, scale);
           } }
         SDL_RenderSetViewport(a.ren, nullptr); if (!a.dcLook) for (auto& bn : banners) { if (bn.kind == 1) a.roundPanel(bn.mode, bn.tick); else a.battleCount(bn.mode, bn.tick); }
-        else for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
+        else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
+            for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
+            for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
         int rollTick, roller, outcome;
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];

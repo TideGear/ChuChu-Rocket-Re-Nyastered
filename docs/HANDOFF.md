@@ -13,7 +13,7 @@
 
 1. Haiku harness job (tools/oracle and local/ only; do not touch build/ or game/): copy local/gba_options.py to local/gba_opts_battle.py. Watch 0x030042A0, 0x0300400C and 0x03004000-0x0300403F. After entering Options, press D once (row "Set 4 Player Battle / Team Battle"), then A. Inside, for each of 8 rows: D, R, R, L (PNG after every key, print changed bytes). Output local/shots/gbaoptsb/. Report per row: the label text you read in the PNG, the values shown, and which byte changed and how. Say which PNGs you could not read.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: port battles score lower (mice per field 30 vs 15). Next: taunt task (roadmap.md), costume unlocks, mobile Puzzle Edit reach; then DC Puzzle Edit UI.
+2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: port battles score lower (mice per field 30 vs 15). Taunt phrases ported (audit.md L/R triggers; asset version 19). Next: costume unlocks, mobile Puzzle Edit reach; then DC Puzzle Edit UI.
 3. Release: notes drafted in docs/releases/v2026.12.17.md; final check passed 2026-12-17 (verification.md). Publishing is the user's call.
 4. Low: recomp fps dip at frames 4600-5000.
 

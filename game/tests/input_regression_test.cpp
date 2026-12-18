@@ -2549,33 +2549,38 @@ int main(int argc, char** argv) {
         check(!battle.paused, "Dreamcast Battle Start accepts Resume");
         battle.dcProjection = false;
         battle.intro = 120;
-        {
-            SDL_AudioSpec want{}; want.freq = 44100; want.format = AUDIO_S16SYS; want.channels = 2; want.samples = 256;
-            app.adev = SDL_OpenAudioDevice(nullptr, 0, &want, nullptr, 0);
-            check(app.adev != 0, "dummy audio device for Battle trigger taunts");
-            SDL_PauseAudioDevice(app.adev, 1);
-            const size_t oldSfxSize = app.sfx.size();
-            app.sfx.resize(128);
-            const auto old125 = app.sfx[125], old126 = app.sfx[126];
-            app.sfx[125] = {100, 100}; app.sfx[126] = {200, 200}; app.voices.clear(); battle.banners.clear();
+        {   // Dreamcast phrase task 0x8c0565e0 (L/R taunts): held frames pick the phrase, release requests cue 29 + phrase + 22 x player and spawns balloon 0x8c056ba4
+            std::vector<int> cues; auto oldSfx = battle.game.sfx; const bool oldRng = battle.game.dreamcastRng, oldLook = app.dcLook, oldOver = battle.game.over, oldTeam = battle.game.teamMode;
+            battle.game.sfx = [&](int id) { cues.push_back(id); }; battle.game.dreamcastRng = true; app.dcLook = true; battle.game.over = false; battle.game.teamMode = false;
+            battle.restart(); battle.intro = 120; battle.banners.clear(); const int oldLv0 = battle.lv[0]; battle.lv[0] = -1; cues.clear();   // restart requests the round-start cue 5 (0x8c027ada)
             SDL_Event trigger{}; trigger.type = SDL_CONTROLLERAXISMOTION; trigger.caxis.which = instance;
-            trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERLEFT; trigger.caxis.value = 20000; battle.event(app, trigger);
-            check(app.voices.size() == 1 && app.voices.back().d == &app.sfx[125] &&
-                  battle.banners.size() == 1 && battle.banners.back().mode == 5 && battle.banners.back().life == 120,
-                  "Dreamcast Battle L trigger shows the 2-minute banner and requests cue 125");
-            battle.event(app, trigger);
-            check(app.voices.size() == 1 && battle.banners.size() == 1,
-                  "held Battle L trigger does not retrigger its banner or cue");
-            trigger.caxis.value = 0; battle.event(app, trigger);
-            trigger.caxis.value = 20000; battle.event(app, trigger);
-            check(app.voices.size() == 2 && app.voices.back().d == &app.sfx[125] && battle.banners.size() == 2,
-                  "Battle L trigger can show its banner and request cue 125 again after release");
-            trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT; battle.event(app, trigger);
-            check(app.voices.size() == 3 && app.voices.back().d == &app.sfx[126] &&
-                  battle.banners.size() == 3 && battle.banners.back().mode == 4 && battle.banners.back().life == 120,
-                  "Dreamcast Battle R trigger shows the 1-minute banner and requests cue 126");
-            app.voices.clear(); SDL_CloseAudioDevice(app.adev); app.adev = 0;
-            app.sfx[125] = old125; app.sfx[126] = old126; app.sfx.resize(oldSfxSize);
+            trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT; trigger.caxis.value = 20000; battle.event(app, trigger);
+            for (int i = 0; i < 45; ++i) battle.phraseTick(app);
+            check(battle.phrases[0].countR == 45 && battle.phrases[0].held == 1 && battle.phrases[0].x == 142.0f && battle.phrases[0].y == 354.0f && cues.empty() && battle.banners.empty(),
+                  "held Battle R shows phrase counter / 30 at (142 + 120p, 354) with no cue and no time banner");
+            trigger.caxis.value = 0; battle.event(app, trigger); battle.phraseTick(app);
+            check(cues.size() == 1 && cues.back() == 30 && battle.phraseBalloons.size() == 1 && battle.phraseBalloons[0].index == 1 && battle.phraseBalloons[0].t == 0 &&
+                  battle.phrases[0].age == 0.0f && battle.phrases[0].held == -1,
+                  "releasing R after 40 passes requests cue 29 + 1 and spawns the balloon (first drawn next pass)");
+            trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERLEFT; trigger.caxis.value = 20000; battle.event(app, trigger); battle.phraseTick(app);
+            trigger.caxis.value = 0; battle.event(app, trigger); battle.phraseTick(app);
+            check(cues.size() == 1 && battle.phrases[0].countL == 1, "a release within 40 passes of the last phrase is silent");
+            for (int i = 0; i < 39; ++i) battle.phraseTick(app);   // t = 2 after the L press and release passes
+            check(battle.phraseBalloons.size() == 1 && battle.phraseBalloons[0].t == 41, "the balloon lives 41 passes");
+            battle.phraseTick(app);
+            check(battle.phraseBalloons.empty(), "the balloon is deleted after the pass where t > 40");
+            battle.phrases[0].countL = 30; trigger.caxis.value = 20000; battle.event(app, trigger); battle.phraseTick(app);
+            trigger.caxis.value = 0; battle.event(app, trigger); battle.phraseTick(app);
+            check(cues.size() == 2 && cues.back() == 29 + 12, "L phrases are 11 + counter / 30");
+            battle.phrases[0].countR = 329; trigger.caxis.axis = SDL_CONTROLLER_AXIS_TRIGGERRIGHT; trigger.caxis.value = 20000; battle.event(app, trigger); battle.phraseTick(app);
+            check(battle.phrases[0].countR == 0 && battle.phrases[0].held == 10, "the R counter wraps at 330");
+            battle.game.teamMode = true; battle.phraseTick(app); battle.lv[1] = -1;
+            check(battle.phrases[0].x == 139.0f && battle.phrases[0].y == 354.0f, "Team Battle places player 1's phrase at (139, 354)");
+            battle.game.over = true; battle.phraseTick(app);
+            check(battle.phrases[0].x == 60.0f && battle.phrases[0].y == 300.0f, "after time-out the phrase uses table 0x8c083474");
+            trigger.caxis.value = 0; battle.event(app, trigger); battle.phraseTick(app);
+            battle.lv[0] = oldLv0; battle.game.sfx = oldSfx; battle.game.dreamcastRng = oldRng; app.dcLook = oldLook; battle.game.over = oldOver; battle.game.teamMode = oldTeam;
+            battle.restart(); battle.intro = 120;
         }
         bool freeCellFound = false;
         for (int y = 0; y < kRows && !freeCellFound; ++y) for (int x = 0; x < kCols; ++x) {

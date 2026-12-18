@@ -520,6 +520,10 @@ def main(prs_png, out, png=None):
         if all(os.path.exists(q) for q in paths):
             tiles = [Image.open(q).convert('RGBA') for q in paths]
             export_atlas(out, 'dc_battle_count', [t.transpose(Image.Transpose.TRANSPOSE) if i < 3 else t for i, t in enumerate(tiles)])
+        # Battle phrase balloons (texlist 0x8c085f3c: GAMEVOICE vw01..vw22, 64 x 32; drawn by the phrase tasks 0x8c0565e0 / 0x8c056ba4 through texanim 0x8c0d0214)
+        vpaths = [os.path.join(prs_png, f'GAMEVOICE_vw{i:02d}.png') for i in range(1, 23)]
+        if all(os.path.exists(q) for q in vpaths):
+            export_atlas(out, 'dc_gamevoice', [Image.open(q).convert('RGBA') for q in vpaths])
         # Round panel (loader 0x8c0291c0: round.pvr, winno0-9.pvr; task draw 0x8c028fd8): frame 0 "Round" 256 x 64, frames 1-10 the digits 0-9 (32 x 32 PLAYERCLEAR winno textures, stored transposed).
         rpaths = [os.path.join(png, L('ROUND.png'))] + [os.path.join(prs_png, f'PLAYERCLEAR_winno{i}.png') for i in range(10)]   # Flycast tag frame 3050 (VRAM 100c7b00, ARGB4444): the digits are PLAYERCLEAR's winno textures (same name as the loose WINNO PVRs, which differ), exact alpha match
         if all(os.path.exists(q) for q in rpaths):
