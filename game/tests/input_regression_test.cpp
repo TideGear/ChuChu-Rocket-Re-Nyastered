@@ -510,14 +510,14 @@ int main(int argc, char** argv) {
     }
     const std::string keyboardSheet = app.root + "/ret_all/dc_editor_keyboard";
     if (std::filesystem::exists(keyboardSheet + ".tex.bin")) {
-        check(app.loadSheet(keyboardSheet, app.dcEditorKeyboard) && app.dcEditorKeyboard.w == 512 &&
-              app.dcEditorKeyboard.h == 256 && app.dcEditorKeyboard.fr.size() == 1,
-              "Dreamcast Puzzle Edit keyboard sheet exports and loads its 512x256 key bed");
+        check(app.loadSheet(keyboardSheet, app.dcEditorKeyboard) &&
+              app.dcEditorKeyboard.fr.size() == 8 && app.dcEditorKeyboard.fr[0].w == 512 && app.dcEditorKeyboard.fr[0].h == 256 &&
+              app.dcEditorKeyboard.fr[1].w == 512 && app.dcEditorKeyboard.fr[4].w == 128,
+              "Dreamcast Puzzle Edit keyboard sheet loads the key bed, moji labels, legend and phrase balloon parts");
     }
-    std::array<bool, 95> titleAscii{};
-    for (int key = 0; key < 95; ++key) { const char c = DcEditMode::titleGridChar(key); if (c >= 0x20 && c <= 0x7e) titleAscii[(unsigned char)c - 0x20] = true; }
-    check(std::all_of(titleAscii.begin(), titleAscii.end(), [](bool present) { return present; }),
-          "Puzzle Edit controller keyboard contains every printable ASCII character exactly once");
+    { std::string typed; for (const auto& page : DcEditMode::kKbTyped) for (const char* row : page) typed += row;
+      check(typed.size() == 148 && typed.find('`') != std::string::npos && typed.find('~') != std::string::npos,
+            "Puzzle Edit comment keyboard pages follow the original English table 0x8c0cc0a4 (2 pages x 74 keys)"); }
     check(app.dcTitleForUi("Normal 01", "NORMAL 01") == "Normal 01",
           "Dreamcast hint keeps ASCII text with the generated no-BIOS font");
     if (!app.dcBiosSjis.tex)
@@ -563,40 +563,41 @@ int main(int argc, char** argv) {
         SDL_Event titleDone{}; titleDone.type = SDL_KEYDOWN; titleDone.key.keysym.sym = SDLK_RETURN; titleEditor.event(app, titleDone);
         check(titleEditor.titleConfirmed && !titleEditor.titleEntry, "Puzzle Edit title entry confirms on Enter");
         check(titleEditor.currentPuzzle(1).title == titleEditor.titleInput, "Puzzle Edit exports the entered title bytes unchanged");
-        DcEditMode padTitle; padTitle.titleEntry = true;
-        SDL_Event padButton{}; padButton.type = SDL_CONTROLLERBUTTONDOWN; padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; padTitle.event(app, padButton);
-        check(padTitle.titleInput == "B", "Puzzle Edit controller keyboard selects a complete ASCII key sequence");
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_B; padTitle.event(app, padButton);
-        check(padTitle.titleInput.empty(), "Puzzle Edit B deletes the previous title character");
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; padTitle.event(app, padButton);
-        check(padTitle.titleInput == "BR", "Puzzle Edit controller keyboard moves down by one 16-key row");
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_B; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_B; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; padTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; padTitle.event(app, padButton);
-        check(padTitle.titleInput == "0", "Puzzle Edit controller keyboard reaches digits on the fourth row");
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_B; padTitle.event(app, padButton);
-        padTitle.titleKey = 95;
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; padTitle.event(app, padButton);
-        check(padTitle.titleInput.empty(), "Puzzle Edit final controller key deletes from the title");
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_START; padTitle.event(app, padButton);
-        check(padTitle.titleConfirmed && !padTitle.titleEntry && padTitle.currentPuzzle(1).title.empty(),
-              "Puzzle Edit controller keyboard Start confirms an empty title");
-        DcEditMode gridTitle; gridTitle.titleEntry = true;
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; gridTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_DOWN; gridTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; gridTitle.event(app, padButton);
-        padButton.cbutton.button = SDL_CONTROLLER_BUTTON_A; gridTitle.event(app, padButton);
-        check(gridTitle.titleInput == "h", "Puzzle Edit controller keyboard moves vertically by one 16-key row");
+        DcEditMode padTitle; padTitle.titleEntry = true;   // the original comment keyboard (Flycast local/kbcap): opens on '`', overwrites at the cursor, wide keys, wrap
+        auto press = [&](DcEditMode& m, SDL_GameControllerButton b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; m.event(app, ev); };
+        press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "`", "Puzzle Edit comment keyboard opens on the '`' key");
+        press(padTitle, SDL_CONTROLLER_BUTTON_X);
+        check(padTitle.titleInput.empty(), "Puzzle Edit comment keyboard X deletes the previous character");
+        press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_RIGHT); press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_DOWN); press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "B", "Puzzle Edit comment keyboard moves by one key and one row");
+        press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_UP); press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_UP); press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "BHello!" && padTitle.titleCursor == 7, "Puzzle Edit comment keyboard phrase key types its phrase (0x8c0cc134)");
+        padTitle.titleKey = 12; press(padTitle, SDL_CONTROLLER_BUTTON_A); press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        padTitle.titleKey = 28; press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "BHell=!" && padTitle.titleCursor == 6, "Puzzle Edit comment keyboard left arrow moves the cursor and keys overwrite");
+        padTitle.titleKey = 30; press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "BHell=", "Puzzle Edit comment keyboard Delete removes the character under the cursor");
+        padTitle.titleKey = 14; press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "BHell" && padTitle.titleCursor == 5, "Puzzle Edit comment keyboard Back Space removes the previous character");
+        padTitle.titleKey = 78; press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        press(padTitle, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); padTitle.titleKey = 17; press(padTitle, SDL_CONTROLLER_BUTTON_A);
+        check(padTitle.titleInput == "BHell !" && padTitle.titlePage == 1, "Puzzle Edit comment keyboard Space key and the L/R symbol page");
+        padTitle.titleKey = 16; press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
+        check(padTitle.titleKey == 30, "Puzzle Edit comment keyboard wraps left onto the wide Delete key");
+        padTitle.titleKey = 1; press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_UP);
+        check(padTitle.titleKey == 81, "Puzzle Edit comment keyboard wraps up from the phrase row to the bottom row");
+        padTitle.titleKey = 14; press(padTitle, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+        check(padTitle.titleKey == 0, "Puzzle Edit comment keyboard treats Back Space as one key and wraps right");
+        DcEditMode longTitle; longTitle.titleEntry = true; longTitle.titleKey = 7; press(longTitle, SDL_CONTROLLER_BUTTON_A);
+        check(longTitle.titleInput == "Congrats! You're goo", "Puzzle Edit comment keyboard caps a phrase at 20 characters");
+        press(padTitle, SDL_CONTROLLER_BUTTON_START);
+        check(padTitle.titleConfirmed && !padTitle.titleEntry && padTitle.currentPuzzle(1).title == "BHell !",
+              "Puzzle Edit comment keyboard Start (Done) confirms the comment");
+        DcEditMode backTitle; backTitle.titleEntry = true; press(backTitle, SDL_CONTROLLER_BUTTON_B);
+        check(!backTitle.titleEntry && !backTitle.titleConfirmed, "Puzzle Edit comment keyboard B (Previous) leaves without saving");
         DcEditMode mouseTitle; mouseTitle.titleEntry = true;
-        SDL_Event mouseKey{}; mouseKey.type = SDL_MOUSEBUTTONDOWN; mouseKey.button.button = SDL_BUTTON_LEFT; mouseKey.button.x = 68 + 5 * 28 + 14; mouseKey.button.y = 194 + 3 * 28 + 14; mouseTitle.event(app, mouseKey);
+        SDL_Event mouseKey{}; mouseKey.type = SDL_MOUSEBUTTONDOWN; mouseKey.button.button = SDL_BUTTON_LEFT; mouseKey.button.x = 32 + 28 + 14; mouseKey.button.y = 286 + 28 + 14; mouseTitle.event(app, mouseKey);
         check(mouseTitle.titleInput == "1", "Puzzle Edit title keyboard supports clicking its displayed key");
         DcEditMode editor;
         check(editor.music() == 11,

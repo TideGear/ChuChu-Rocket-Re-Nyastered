@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness job (write only local/): run each line of local/kbcap/runs.txt in order (one at a time, from the repo root). Report each line's exit and the PNG names in local/kbcap/out/ it made. No viewing needed; nothing else.
+1. Haiku check job (check only, at HEAD; not sent: bridge said "Composer already holds a draft"): builds; tests 33/33; in build/game `CCR_HEADLESS=1 CCR_SIZE=640x480 CCR_TICKS=30 CCR_EDIT_KEYBOARD=1,0, CCR_SHOT=<abs png> ./ccr.exe <abs assets> DC_EDIT`. View: grey background, "Enter a comment / before saving.", navy field, orange key bed with full-width keys, legend at right, a "Hello!" balloon over the green Hel key. Flycast reference local/kbcap/out/edit_01100.png. PASS/FAIL per item.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower. Taunt phrases ported (audit.md L/R triggers; asset version 19). Costumes traced; mobile Puzzle Edit unreachable (combine.md). Next: GBA Challenge cat stages, DC Puzzle Edit UI.
 3. Release: notes in docs/releases/v2026.12.17.md; final check passed (verification.md). Publishing is the user's call.

@@ -593,7 +593,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 19;   // tools/extract_all.py writes dc_assets_version.txt; 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 20;   // tools/extract_all.py writes dc_assets_version.txt; 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -2462,43 +2462,90 @@ struct TitleMode : Screen {
 // 372.5..631.9, y 401.5..466.5. Cursor, tools, Play and local file dialogs are implemented; VMU/title parity remains partial. Wall plane scale: 218/215.
 struct DcEditMode : Screen {
     Stage st{}; Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
-    int cx = 0, cy = 0, titleKey = 0; std::string titleInput; bool titleEntry = false, titleConfirmed = false;   // ASCII controller grid follows the original 16 x 6 key bed; VMS titles are capped at 20 bytes
+    int cx = 0, cy = 0, titleKey = 16, titleCursor = 0, titlePage = 0; std::string titleInput; bool titleEntry = false, titleConfirmed = false;   // the comment keyboard: key = row * 16 + column (opens on '`', row 1), the field's cursor, the L/R page; comments are capped at 20 bytes
     int tool = getenv("CCR_EDIT_TOOL") ? atoi(getenv("CCR_EDIT_TOOL")) & 7 : 0;   // 0 File, 1 Play, 2 Walls, 3 Mice, 4 Cats, 5 Solution, 6 Rockets, 7 Holes (the order of the list; R steps it, Flycast local/modecap/pr)
     PuzzleAudioRequests puzzleAudioRequests; std::function<void(int)> sfx;
     static constexpr FieldLayout field{120.5f * 1.6f, 25.2f * 1.6f, (498.8f / 12) * 1.6f, 218.0f / 215.0f};
-    static char titleGridChar(int key) {
-        static constexpr char keys[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~";
-        return key >= 0 && key < (int)sizeof(keys) - 1 ? keys[key] : 0;   // 95 printable ASCII keys + one Delete key in the 16 x 6 layout
+    // The original English comment keyboard (Save > slot, Flycast local/kbcap, 2026-12-17): 1ST_READ 0x8c0cc0a4 holds 6 pages of 6 rows (row 0 blank: the
+    // phrase/arrow/Back Space strip is the moji0 label art); pages 0-1 are the Shift-JIS glyphs shown, pages 3-4 the bytes typed; L/R toggle pages 0 and 1.
+    // Keys 14-15 of rows 0, 1, 4, 5 are one wide key (Back Space, Delete, Space, Enter). The phrase keys type the strings at 0x8c0cc134.
+    static constexpr uint16_t kKbShown[2][5][16] = {
+        {{0x814d, 0x8250, 0x8251, 0x8252, 0x8253, 0x8254, 0x8255, 0x8256, 0x8257, 0x8258, 0x824f, 0x817c, 0x8181, 0x815f, 0x8140, 0x8140},
+         {0x8260, 0x8261, 0x8262, 0x8263, 0x8264, 0x8265, 0x8266, 0x8267, 0x8268, 0x8269, 0x826a, 0x826b, 0x826c, 0x826d, 0x816d, 0x816e},
+         {0x826e, 0x826f, 0x8270, 0x8271, 0x8272, 0x8273, 0x8274, 0x8275, 0x8276, 0x8277, 0x8278, 0x8279, 0x8147, 0x8166, 0x815e, 0x8148},
+         {0x8281, 0x8282, 0x8283, 0x8284, 0x8285, 0x8286, 0x8287, 0x8288, 0x8289, 0x828a, 0x828b, 0x828c, 0x828d, 0x828e, 0x8140, 0x8140},
+         {0x828f, 0x8290, 0x8291, 0x8292, 0x8293, 0x8294, 0x8295, 0x8296, 0x8297, 0x8298, 0x8299, 0x829a, 0x8143, 0x8144, 0x8140, 0x8140}},
+        {{0x8160, 0x8149, 0x8197, 0x8194, 0x8190, 0x8193, 0x814f, 0x8195, 0x8196, 0x8169, 0x816a, 0x8151, 0x817b, 0x8162, 0x8140, 0x8140},
+         {0x8260, 0x8261, 0x8262, 0x8263, 0x8264, 0x8265, 0x8266, 0x8267, 0x8268, 0x8269, 0x826a, 0x826b, 0x826c, 0x826d, 0x816f, 0x8170},
+         {0x826e, 0x826f, 0x8270, 0x8271, 0x8272, 0x8273, 0x8274, 0x8275, 0x8276, 0x8277, 0x8278, 0x8279, 0x8146, 0x8168, 0x815e, 0x8148},
+         {0x8281, 0x8282, 0x8283, 0x8284, 0x8285, 0x8286, 0x8287, 0x8288, 0x8289, 0x828a, 0x828b, 0x828c, 0x828d, 0x828e, 0x8140, 0x8140},
+         {0x828f, 0x8290, 0x8291, 0x8292, 0x8293, 0x8294, 0x8295, 0x8296, 0x8297, 0x8298, 0x8299, 0x829a, 0x8183, 0x8184, 0x8140, 0x8140}}};
+    static constexpr const char* kKbTyped[2][5] = {{"`1234567890-=\\", "ABCDEFGHIJKLMN[]", "OPQRSTUVWXYZ;'/?", "abcdefghijklmn", "opqrstuvwxyz,."},
+                                                   {"~!@#$%^&*()_+|", "ABCDEFGHIJKLMN{}", "OPQRSTUVWXYZ:\"/?", "abcdefghijklmn", "opqrstuvwxyz<>"}};
+    static constexpr const char* kKbPhrases[12] = {"OK!", "Hello!", "Nice to meet you!", "Let's play a game!", "I'll create a team.", "May I join?", "Let's start!",
+                                                   "Congrats! You're good!", "Play again?", "I need to go.", "How about one more game?", "See you later!"};
+    static bool kbWideRow(int row) { return row == 0 || row == 1 || row == 4 || row == 5; }
+    void kbMove(int dx, int dy) {   // the highlight wraps both ways; a wide key is one stop (Flycast: Left from '`' lands on Delete, Up from row 0 on row 5)
+        int row = titleKey / 16, col = titleKey % 16;
+        if (dx) { const int span = kbWideRow(row) ? 15 : 16; col = (std::min(col, span - 1) + dx + span) % span; }
+        if (dy) { row = (row + dy + 6) % 6; if (kbWideRow(row)) col = std::min(col, 14); }
+        titleKey = row * 16 + col;
     }
-    void acceptTitleKey() {
-        if (titleKey == 95) { if (!titleInput.empty()) titleInput.pop_back(); return; }
-        const char c = titleGridChar(titleKey);
-        if (c && titleInput.size() < 20) titleInput.push_back(c);
+    void kbPut(char c) {   // the field overwrites at its cursor (Flycast: "``", Left x2, '=', then OK! leaves "=OK!")
+        if (titleCursor >= 20) return;
+        if (titleCursor < (int)titleInput.size()) titleInput[titleCursor] = c; else titleInput.push_back(c);
+        ++titleCursor;
+    }
+    void kbBackspace() { if (titleCursor > 0) { titleInput.erase((size_t)titleCursor - 1, 1); --titleCursor; } }
+    void kbDelete() { if (titleCursor < (int)titleInput.size()) titleInput.erase((size_t)titleCursor, 1); }
+    void confirmTitle() { titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); savePuzzle(); }
+    void acceptTitleKey() {   // A on the highlighted key
+        const int row = titleKey / 16, col = titleKey % 16;
+        if (row == 0) {
+            if (col < 12) { for (const char* p = kKbPhrases[col]; *p; ++p) kbPut(*p); }
+            else if (col == 12) { if (titleCursor > 0) --titleCursor; }
+            else if (col == 13) { if (titleCursor < (int)titleInput.size()) ++titleCursor; }
+            else kbBackspace();
+            return;
+        }
+        if (col >= 14 && row == 1) { kbDelete(); return; }
+        if (col >= 14 && row == 4) { kbPut(' '); return; }
+        if (col >= 14 && row == 5) { confirmTitle(); return; }
+        const char* typed = kKbTyped[titlePage][row - 1];
+        if (col < (int)strlen(typed)) kbPut(typed[col]);
     }
     int music() override { return 11; }   // Puzzle Edit init 0x8c02dcc6 queues CD track 15 (song index = track - 4)
     void event(App& a, const SDL_Event& e) override {
-        if (titleEntry) {
-            auto append = [&](const char* text) { for (const unsigned char* p = (const unsigned char*)text; *p && titleInput.size() < 20; ++p) if (*p >= 0x20 && *p <= 0x7e) titleInput.push_back((char)*p); };
-            auto activate = [&]() { acceptTitleKey(); };
-            if (e.type == SDL_TEXTINPUT) append(e.text.text);
-            else if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-                if (e.key.keysym.sym == SDLK_RETURN) { titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); savePuzzle(); }
-                else if (e.key.keysym.sym == SDLK_ESCAPE) { titleEntry = false; SDL_StopTextInput(); }
-                else if (e.key.keysym.sym == SDLK_BACKSPACE && !titleInput.empty()) titleInput.pop_back();
-            } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
-                if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT) titleKey = titleKey / 16 * 16 + (titleKey % 16 + 15) % 16;
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) titleKey = titleKey / 16 * 16 + (titleKey % 16 + 1) % 16;
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP) titleKey = (titleKey + 80) % 96;
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN) titleKey = (titleKey + 16) % 96;
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A) activate();
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_B) { if (!titleInput.empty()) titleInput.pop_back(); }
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_START) { titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); savePuzzle(); }
-                else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_X) { titleEntry = false; SDL_StopTextInput(); }
-            } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
-                const int dx = e.button.x - 68, dy = e.button.y - 194;
+        if (titleEntry) {   // Dreamcast pad: D-pad moves, A types, X / Y delete, B backs out, Start (the triangle, "Done") or the Enter key saves, L / R switch pages
+            const bool key = e.type == SDL_KEYDOWN && !e.key.repeat, pad = e.type == SDL_CONTROLLERBUTTONDOWN;
+            if (e.type == SDL_TEXTINPUT) { for (const unsigned char* p = (const unsigned char*)e.text.text; *p; ++p) if (*p >= 0x20 && *p <= 0x7e) kbPut((char)*p); }   // port: a PC keyboard types directly
+            else if (key) {
+                const SDL_Keycode k = e.key.keysym.sym;
+                if (k == SDLK_RETURN) confirmTitle();
+                else if (k == SDLK_ESCAPE) { titleEntry = false; SDL_StopTextInput(); }
+                else if (k == SDLK_BACKSPACE) kbBackspace();
+                else if (k == SDLK_DELETE) kbDelete();
+                else if (k == SDLK_LEFT) { if (titleCursor > 0) --titleCursor; }
+                else if (k == SDLK_RIGHT) { if (titleCursor < (int)titleInput.size()) ++titleCursor; }
+                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage ^= 1;
+            } else if (pad) {
+                switch (e.cbutton.button) {
+                case SDL_CONTROLLER_BUTTON_DPAD_LEFT: kbMove(-1, 0); break;
+                case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: kbMove(1, 0); break;
+                case SDL_CONTROLLER_BUTTON_DPAD_UP: kbMove(0, -1); break;
+                case SDL_CONTROLLER_BUTTON_DPAD_DOWN: kbMove(0, 1); break;
+                case SDL_CONTROLLER_BUTTON_A: acceptTitleKey(); break;
+                case SDL_CONTROLLER_BUTTON_X: case SDL_CONTROLLER_BUTTON_Y: kbBackspace(); break;   // X "Delete" (Y too, Flycast); only seen at the end of the text
+                case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); break;   // "Previous" (the original returns to its slot list; the port has none)
+                case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage ^= 1; break;
+                default: break;
+                }
+            } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {   // port: click a key (key r, c at (32 + 28c, 286 + 28r))
+                const int dx = e.button.x - 32, dy = e.button.y - 286;
                 if (dx >= 0 && dy >= 0 && dx < 448 && dy < 168) {
-                    const int col = std::clamp(dx / 28, 0, 15), row = std::clamp(dy / 28, 0, 5);
-                    titleKey = row * 16 + col; activate();
+                    const int row = dy / 28, col = std::min(dx / 28, kbWideRow(dy / 28) ? 14 : 15);
+                    titleKey = row * 16 + col; acceptTitleKey();
                 }
             }
             return;
@@ -2641,7 +2688,7 @@ struct DcEditMode : Screen {
         refreshPuzzleFiles();
         if (!puzzleCanSave()) { fileScreen = 3; if (gApp) gApp->playSfx(4); return; }
         if (!gApp || gApp->testRun) { fileScreen = 5; return; }
-        titleInput.clear(); titleKey = 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
+        titleInput.clear(); titleKey = 16; titleCursor = 0; titlePage = 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
     }
     VmsPuzzle currentPuzzle(int titleNumber) const {
         VmsPuzzle p; memcpy(p.tiles, st.tiles, sizeof p.tiles);
@@ -2785,27 +2832,57 @@ struct DcEditMode : Screen {
         if (fileScreen >= 1 && fileScreen <= 5) centered("PORT STORAGE", 404, 12, 145);
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
     }
-    void drawTitleEntry(App& a) const {
+    void drawTitleEntry(App& a) const {   // the original comment screen (Flycast local/kbcap/w_00710): file background, prompt, field, key bed, legend, phrase balloon
         if (!titleEntry) return;
-        SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 220); SDL_Rect shade{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &shade);
-        SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{64, 92, 512, 364}; SDL_RenderFillRect(a.ren, &panel);
-        SDL_SetRenderDrawColor(a.ren, 238, 202, 72, 255); SDL_Rect edge{64, 92, 512, 4}; SDL_RenderFillRect(a.ren, &edge); SDL_SetRenderDrawColor(a.ren, 225, 225, 230, 255); SDL_RenderDrawRect(a.ren, &panel);
-        auto centered = [&](const std::string& s, int y, int h, int gray) { a.text(s, (640 - a.textWidth(s, h)) / 2, y, h, gray); };
-        centered("NAME PUZZLE", 105, 22, 255);
-        SDL_SetRenderDrawColor(a.ren, 12, 14, 22, 255); SDL_Rect input{94, 140, 452, 38}; SDL_RenderFillRect(a.ren, &input);
-        a.text(titleInput + (ticks % 60 < 30 ? "_" : ""), 104, 149, 20, 255);
-        if (a.dcEditorKeyboard.tex && !a.dcEditorKeyboard.fr.empty()) {
-            const SDL_Rect src = a.dcEditorKeyboard.fr[0]; const SDL_Rect dst{64, 190, 512, 256};
-            SDL_RenderCopy(a.ren, a.dcEditorKeyboard.tex, &src, &dst);
+        const Sheet& kb = a.dcEditorKeyboard; const Sheet& files = a.dcEditorFiles;
+        const bool art = kb.tex && kb.fr.size() >= 8 && files.tex && !files.fr.empty() && a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95;
+        if (!art) {   // without the disc art: a plain fallback with the same keys
+            SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &panel);
+            a.text("Enter a comment before saving.", 120, 100, 20, 255); a.text(titleInput, 200, 190, 20, 255);
+            for (int r = 0; r < 5; ++r) a.text(kKbTyped[titlePage][r], 32, 316 + 28 * r, 20, (titleKey / 16 == r + 1) ? 255 : 160);
+            return;
         }
-        for (int i = 0; i < 96; ++i) {
-            const int x = 68 + (i % 16) * 28, y = 194 + (i / 16) * 28;
-            if (i == titleKey) { SDL_SetRenderDrawColor(a.ren, 30, 90, 190, 190); SDL_Rect sel{x, y, 27, 27}; SDL_RenderFillRect(a.ren, &sel); }
-            const char c = titleGridChar(i);
-            const std::string key = i == 95 ? "DEL" : c == ' ' ? "SP" : c ? std::string(1, c) : std::string();
-            if (!key.empty()) a.text(key, x + (key.size() == 1 ? 8 : 3), y + 7, key.size() == 3 ? 10 : 13, 30);
+        SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
+        auto ansi = [&](unsigned char c, float x, float y, float scale) {
+            if (c > 0x20 && c <= 0x7e) { const SDL_FRect d{x, y, 12 * scale, 24 * scale}; SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); } };
+        auto sjis = [&](uint16_t code, int x, int y) {
+            const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
+            if (!a.dcBiosSjis.tex || it == a.dcSjisCodes.end() || *it != code || (size_t)(it - a.dcSjisCodes.begin()) >= a.dcBiosSjis.fr.size()) return false;
+            SDL_SetTextureScaleMode(a.dcBiosSjis.tex, SDL_ScaleModeLinear);
+            // the key text layer is shown 458 / 456 of its size from the bed's corner and filtered, like the bed (offset -0.3, +1.5 measured: key-area MAE 16.5 -> 7.0)
+            constexpr float k = 458.0f / 456.0f; const SDL_FRect d{28 + (x - 28) * k - 0.3f, 282 + (y - 282) * k + 1.5f, 24 * k, 24 * k}; SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d);
+            SDL_SetTextureScaleMode(a.dcBiosSjis.tex, SDL_ScaleModeNearest); return true; };
+        auto line = [&](const char* text, int x, int y) { for (int i = 0; text[i]; ++i) ansi((unsigned char)text[i], (float)x + 12.0f * i, (float)y, 1.0f); };
+        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
+        line("Enter a comment", 228, 101); line("before saving.", 240, 131);   // message table 0x8c0c0140 / 0x8c0c013c, placed as in the Flycast frame
+        const float pulse = 0.625f + 0.375f * (1.0f - std::fabs((float)((ticks + 32) % 64) - 32.0f) / 32.0f);   // the green blocks' alpha: 0.625..1 and back over 64 frames (Flycast)
+        SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); SDL_Rect field{200, 190, 241, 25}; SDL_RenderFillRect(a.ren, &field);
+        if (titleCursor < 20) { SDL_SetRenderDrawColor(a.ren, 32, 128, 32, (Uint8)(255 * pulse)); SDL_Rect cur{200 + 12 * titleCursor, 190, 12, 24}; SDL_RenderFillRect(a.ren, &cur); }
+        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 230, 230, 230);
+        for (size_t i = 0; i < titleInput.size(); ++i) ansi((unsigned char)titleInput[i], 200.0f + 12.0f * (float)i, 190.0f, 1.0f);
+        const SDL_FRect bed{28, 282, 512 * 458.0f / 456.0f, 256 * 458.0f / 456.0f}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[0], &bed);   // the bed is drawn 458 / 456 of its size both ways (separators measured)
+        { const int row = titleKey / 16, col = titleKey % 16; const bool wide = kbWideRow(row) && col >= 14;
+          SDL_SetRenderDrawColor(a.ren, 32, 128, 32, 255); SDL_Rect hl{32 + 28 * col, 286 + 28 * row, wide ? 56 : 28, 28}; SDL_RenderFillRect(a.ren, &hl); }
+        { const SDL_FRect d{28, 282, 458, 32}; SDL_Rect src = kb.fr[1]; src.w = std::min(src.w, 456); SDL_RenderCopyF(a.ren, kb.tex, &src, &d); }   // row 0 labels (moji0)
+        { const SDL_Rect d{431, 316, kb.fr[2].w, kb.fr[2].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[2], &d); }   // Delete (matched in the frame)
+        { SDL_Rect top = kb.fr[3]; top.h = 32; SDL_Rect bottom = top; bottom.y += 32;   // Space and Enter (moji2 transposed)
+          const SDL_Rect d1{430, 406, top.w, 32}, d2{430, 438, top.w, 32}; SDL_RenderCopy(a.ren, kb.tex, &top, &d1); SDL_RenderCopy(a.ren, kb.tex, &bottom, &d2); }
+        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 8, 8, 128);
+        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 8, 8, 128);
+        for (int r = 0; r < 5; ++r) for (int c = 0; c < 16; ++c) if (kKbShown[titlePage][r][c] != 0x8140 && !sjis(kKbShown[titlePage][r][c], 32 + 28 * c, 316 + 28 * r))   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key; glyph cells measured 1 left, 2 down
+            ansi((unsigned char)kKbTyped[titlePage][r][c], 37.0f + 28 * c, 318.0f + 28 * r, 1.0f);   // no BIOS glyph: the typed character, half width
+        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
+        SDL_SetTextureColorMod(kb.tex, 216, 216, 216); { const SDL_FRect d{494, 324, 122, 131}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[4], &d); } SDL_SetTextureColorMod(kb.tex, 255, 255, 255);   // legend (pzinfo03, shaded, measured box)
+        if (titleKey < 12) {   // a highlighted phrase key shows its phrase in a balloon above it (Flycast edit_01080..01300: left 27 + 28k, width 9n + 13)
+            const char* phrase = kKbPhrases[titleKey]; const int n = (int)strlen(phrase); const float left = 27.0f + 28 * titleKey, width = 9.0f * n + 13;
+            const SDL_Rect cap = kb.fr[5], body = kb.fr[6], tail = kb.fr[7];
+            const SDL_FRect l{left, 256, 8, 32}, r{left + width - 8, 256, 8, 32}, m{left + 8, 256, width - 16, 32}, t{left + 14, 256, 8, 32};   // top border at 256 (Flycast)
+            SDL_RenderCopyF(a.ren, kb.tex, &body, &m); SDL_RenderCopyF(a.ren, kb.tex, &cap, &l); SDL_RenderCopyExF(a.ren, kb.tex, &cap, &r, 0, nullptr, SDL_FLIP_HORIZONTAL); SDL_RenderCopyF(a.ren, kb.tex, &tail, &t);
+            SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
+            for (int i = 0; i < n; ++i) ansi((unsigned char)phrase[i], left + 5 + 9.0f * i, 260, 0.75f);
         }
-        centered("DPAD + A: TYPE     B: DELETE     START: SAVE     X: CANCEL", 432, 12, 220);
+        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
     }
     void stepCue() { if (gApp) gApp->playSfx(0); }   // a tool step files cue 0 (Flycast SE ring)
@@ -2817,6 +2894,9 @@ struct DcEditMode : Screen {
         if (const char* c = getenv("CCR_EDIT_CELL")) { int x = 0, y = 0; if (sscanf(c, "%d,%d", &x, &y) == 2) { cx = (x % 12 + 12) % 12; cy = (y % 9 + 9) % 9; } }
         runScript();
         if (getenv("CCR_EDIT_DIALOG")) dialog = true;   // headless: show the Create dialog
+        if (const char* k = getenv("CCR_EDIT_KEYBOARD")) if (!titleEntry && !titleConfirmed && titleInput.empty()) {   // headless: open the comment keyboard as "key,page,text" (cursor after the text)
+            int key = 16, page = 0, used = 0; sscanf(k, "%d,%d,%n", &key, &page, &used);
+            titleEntry = true; titleKey = key & 127; titlePage = page & 1; titleInput = std::string(k + used).substr(0, 20); titleCursor = (int)titleInput.size(); }
         a.board(st, 2, 2, field);
         { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); a.cphasePrev = a.cphase; } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); a.cphasePrev = a.cphase; } }   // the editor's cats stand still
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)

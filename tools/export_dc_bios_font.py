@@ -102,6 +102,10 @@ def main(bios, out, assets=None):
                         if i + 1 < len(t): codes.add(t[i] << 8 | t[i + 1])
                         i += 2
                     else: i += 1
+    # The Puzzle Edit comment keyboard's key glyphs (1ST_READ 0x8c0cc0a4 pages 0-1: full-width digits, letters and symbols; DcEditMode::kKbShown).
+    codes |= set(range(0x824f, 0x8259)) | set(range(0x8260, 0x827a)) | set(range(0x8281, 0x829b))
+    codes |= {0x814d, 0x817c, 0x8181, 0x815f, 0x816d, 0x816e, 0x8147, 0x8166, 0x815e, 0x8148, 0x8143, 0x8144, 0x8160, 0x8149, 0x8197, 0x8194, 0x8190, 0x8193,
+              0x814f, 0x8195, 0x8196, 0x8169, 0x816a, 0x8151, 0x817b, 0x8162, 0x816f, 0x8170, 0x8146, 0x8168, 0x8183, 0x8184}
     codes = sorted(codes)
     if codes:
         sj = Image.new('RGBA', (24 * 64, 24 * ((len(codes) + 63) // 64)))

@@ -470,12 +470,21 @@ def export_dc_editor_files(prs_png, out):
     export_atlas(out, 'dc_editor_files', [background, badge])
 
 def export_dc_editor_keyboard(prs_png, out):
-    """The Dreamcast editor's 16 x 6 key bed (the English labels are drawn by the app)."""
+    """The Dreamcast comment keyboard (Puzzle Edit Save, Flycast local/kbcap): frame 0 the 16 x 6 key bed (EDITOR2_keyboard1), 1 the row-0 label strip
+    (moji0: OK! .. See, arrows, Back Space at 28 px per key), 2 the Delete label (moji1), 3 the Space / Enter labels (moji2, transposed upright: Space above Enter),
+    4 the button legend (EDITOR1_pzinfo03, transposed), 5-7 the phrase balloon's left cap, body and tail (BALOON_b_kado, b_hara, b_fukida). The key characters are BIOS font glyphs."""
     path = os.path.join(prs_png, 'EDITOR2_keyboard1.png')
     if not os.path.isfile(path): return
     keyboard = Image.open(path).convert('RGBA')
     if keyboard.size != (512, 256): return
-    export_atlas(out, 'dc_editor_keyboard', [keyboard])
+    tiles = [keyboard]
+    parts = [('EDITOR2_moji0.png', False), ('EDITOR2_moji1.png', False), ('EDITOR2_moji2.png', True), ('EDITOR1_pzinfo03.png', True),
+             ('BALOON_b_kado.png', False), ('BALOON_b_hara.png', False), ('BALOON_b_fukida.png', False)]
+    if all(os.path.isfile(os.path.join(prs_png, n)) for n, _ in parts):
+        for n, transpose in parts:
+            t = Image.open(os.path.join(prs_png, n)).convert('RGBA')
+            tiles.append(t.transpose(Image.Transpose.TRANSPOSE) if transpose else t)
+    export_atlas(out, 'dc_editor_keyboard', tiles)
 
 
 def export_dc_editor(prs_png, out):
