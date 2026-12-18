@@ -265,3 +265,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 GBA Options battle submenu (Haiku walk, 38 PNGs in local/shots/gbaoptsb/, montage viewed; my commit run local/gba_opts_commit.py): five rows, Play Time / Match Point / Game Speed / % of ? mice / Change all; A commits Game Speed to 0x030042A0 and "? mice high" to 0x0300400C (gba_notes.md).
 
 2026-12-17 Costume unlocks and the 24-stage check read from the Dreamcast code (combine.md): Chao = all 25 Challenge, Pians = all 25 Mania; `0x8C02B508` gates Challenge stage 25 (select count 24, Next wraps). The port already follows all three (`dcCharacterChoices`, main.cpp Next wrap, `finalAvailable`); no code change.
+
+2026-12-17 Mobile Puzzle Edit reach (Android 1.15 libccrjni, Ghidra base 0x10000, jump tables resolved with capstone): the editor screen (23) is set only by Stage Select's edit category, whose toggle needs `Core::is_editor_available`, a BSS byte no code writes; so the shipped Android menus cannot reach Puzzle Edit. iOS 1.1.2 not settled (combine.md).
