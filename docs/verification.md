@@ -247,3 +247,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Check run, mobile handicap plates (7fafef9, Haiku): PASS. Builds and 33/33, no STALE; Player 2 "Handicap 3", others 0; `battle_handicap = 0 3 0 0`.
 
 2026-12-17 GBA Challenge cell movement (`Sim::gbaCells`): `input_regression_test` survey check tightened to the exact frame: all 15 puzzle-type stages end at GBA frame + 2 (stages 2/16/17/22 at 1022/614/927/642); 33/33.
+
+2026-12-17 Check run, Challenge survey rerun after the VRAM mirror fix (Haiku): PASS, all 24 lines identical.
