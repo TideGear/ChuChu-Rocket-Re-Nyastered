@@ -269,3 +269,7 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-17 Mobile Puzzle Edit reach (Android 1.15 libccrjni, Ghidra base 0x10000, jump tables resolved with capstone): the editor screen (23) is set only by Stage Select's edit category, whose toggle needs `Core::is_editor_available`, a BSS byte no code writes; so the shipped Android menus cannot reach Puzzle Edit. iOS 1.1.2 not settled (combine.md).
 
 2026-12-17 GBA mouse types (Haiku harness, local/shots/gbatypes viewed: ROM type 1 shows a "?" bubble; ROM code: golden event spawns type 2): the ROM numbers "?" 1 / golden 2, the port 1 golden / 2 "?". Fixed in `gbaSync` (types converted for the GBA CPU) and the GBA collision (+50 eat count for golden); `gba_battle_test` checks the conversion; tests 33/33. Port vs ROM on the ROM's boards (GBA field): arrows per CPU 54 (ROM 56.5), Team 161 (179), 4P CPUs 58/63/79 (108/92/85), mice on the field 30 (15).
+
+2026-12-17 iOS 1.1.2 Puzzle Edit reach (decompile plus a BL scan of the thin binary for `setEndingMode` 0x9f2c: two calls, PuzzleGameScreen r2=10 and ChallengeGameScreen r2=12): no write of AppData+0x6d48 can store 0x16 (EditorGameScreen), so the shipped iOS menus cannot reach Puzzle Edit either.
+
+2026-12-17 Haiku check at 7685307: PASS. Builds clean, tests 33/33, `gba_battle_test` exit 0 with 0 invariant failures (25 stages, 9679 arrows, mean score 428.2); Dreamcast taunt captures at ticks 195 and 215 show "Get out of here!" over player 1, then the balloon lower-left and faded.
