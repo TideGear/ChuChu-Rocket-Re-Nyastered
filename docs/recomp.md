@@ -209,3 +209,5 @@ One line per finding, newest first: date, step, address or number, result.
 2026-12-17 Recomp fps per mode (quiet.ps1 CLEAN for all 10 runs; pass = drawn min >= 60, nodraw min >= 200): stage drawn 92.3-102.1 fps (20 windows), nodraw 1000.5-1214.0 (20 windows); puzzle drawn 91.7-95.1 (4 windows), nodraw 1145.4-1174.1 (4 windows); team drawn 93.1-130.5 (15 windows), nodraw 1221.8-1815.2 (15 windows); edit drawn 308.6-362.1 (14 windows), nodraw 2308.2-3171.0 (14 windows); options drawn 148.6-257.7 (10 windows), nodraw 315.0-3246.3 (10 windows). All PASS. Logs `local/recomp/fps_modes/`, run summaries `local/recomp/fps_*_run.txt`.
 
 - 2026-12-19 GBA field comparison: the single ROM field-count sample and port aggregate use different seeds and random streams; their difference does not isolate a simulation rule. See gba_notes.md for the fixture and next aligned comparison.
+
+- 2026-12-19 Vibration audit correction: mobile option and requests are implemented, with special-mouse arrivals tested; departures and physical controller output remain unverified. Dreamcast pack commands and host mapping exist, but matched level-2 event and duration checks remain open.
