@@ -11,8 +11,10 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: capture a populated Puzzle Edit file preview with mice, cats, rockets and arrows using the original editor and a private VMU. Read editor source first; see local/modecap/ed3/keys.txt and local/kbcap/files.py. Record keys, addresses, screenshots and board contents in local/edcap; view captures. No build/ or game/ edits; end with done signal.
-1a. Key sounds and X/Y mid-text blocked after two attempts each: see `local/edcap/se_triggers.txt` and `kbd_xy.txt`. X/Y captures have a disputed pre-press reading; do not claim input parity. Legend projection blocked after two incomplete traces: local/edcap/legend_trace.txt and fl_motion.txt; endpoint packets exist but intermediate TA unavailable. Next: populated board preview.
+1. Haiku harness: investigate GBA battle field population comparison. Read ROM generator/spawn source first (0x0800265c, 0x080054f4), then existing local/gba_field_counts.py and game/tests/gba_whole_battle.cpp. Identify whether fixtures, frames and seeds can be aligned; build a harness-only measurement if evidence supports it. Record addresses, inputs and limits in local/gba_field_alignment.txt. No build/ or game/ edits; signal done.
+
+1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
+
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower.
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.

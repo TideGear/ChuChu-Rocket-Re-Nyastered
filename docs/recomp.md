@@ -211,3 +211,5 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-19 GBA field comparison: the single ROM field-count sample and port aggregate use different seeds and random streams; their difference does not isolate a simulation rule. See gba_notes.md for the fixture and next aligned comparison.
 
 - 2026-12-19 Vibration audit correction: mobile option and requests are implemented, with special-mouse arrivals tested; departures and physical controller output remain unverified. Dreamcast pack commands and host mapping exist, but matched level-2 event and duration checks remain open.
+
+- 2026-12-19 Mobile language inventory: Android 1.14/1.15 extracted resource folders match byte-for-byte for de/en/es/fr/it/ja; exporter emits 287 Latin text entries each and no Japanese TSV. Runtime coverage remains open (verification.md).
