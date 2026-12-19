@@ -217,3 +217,5 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-19 GBA field alignment: existing ROM sample board and round boundaries unknown; proposed round filter stayed constant. The population gap remains unexplained (gba_notes.md).
 
 - 2026-12-19 Android phone field: source table gives texture pitch 35 and origin (20,20); projection remains open (ui_art.md).
+
+- 2026-12-19 Android Japanese font assets: slot 1 and its matching width table now export for both APKs; text rendering remains open (ui_art.md).

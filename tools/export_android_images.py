@@ -61,13 +61,23 @@ def main(root, lib, out, ids):
             base = os.path.join(root, 'libccrjni', pack)
             packs[pack] = {t['rec']: t for t in textures.textures(base)} if os.path.isfile(os.path.join(base, 'index.json')) else {}
         return packs[pack]
-    for name, key in (('font0', 0x121), ('font2', 0x123)):   # advance widths of the two fonts AppData::loadStrings creates (BHLib_CreateFont: slot 0 + key 0x121, slot 2 + key 0x123)
+    for name, key, slot in (('font0', 0x121, 0), ('font1', 0x122, 1), ('font2', 0x123, 2)):  # Japanese uses slot 1
         rec = u(phone + 4 * key)
+        frames_rec = u(phone + 4 * u(b + 4 * slot))
         src = os.path.join(root, 'libccrjni', 'main', '%04d.bin' % rec)
-        if rec < BASE_RECORDS and os.path.isfile(src) and os.path.getsize(src) == 256:
-            os.makedirs(os.path.join(out, 'phone_img'), exist_ok=True)
-            open(os.path.join(out, 'phone_img', name + '_widths.bin'), 'wb').write(open(src, 'rb').read())
-            print('%s widths: main record %d' % (name, rec))
+        frames_path = os.path.join(root, 'libccrjni', 'main', '%04d.bin' % frames_rec)
+        if rec >= BASE_RECORDS or frames_rec >= BASE_RECORDS or not (os.path.isfile(src) and os.path.isfile(frames_path)):
+            continue
+        frames_data = open(frames_path, 'rb').read()
+        if len(frames_data) < 4:
+            continue
+        count, = struct.unpack_from('<I', frames_data)
+        if not count or len(frames_data) != 4 + 36 * count or os.path.getsize(src) != count:
+            print('%s widths: frame count mismatch' % name)
+            continue
+        os.makedirs(os.path.join(out, 'phone_img'), exist_ok=True)
+        open(os.path.join(out, 'phone_img', name + '_widths.bin'), 'wb').write(open(src, 'rb').read())
+        print('%s widths: main record %d' % (name, rec))
     for slot in ids:
         image, frames = u(phone + 4 * u(a + 4 * slot)), u(phone + 4 * u(b + 4 * slot))
         if image < BASE_RECORDS:

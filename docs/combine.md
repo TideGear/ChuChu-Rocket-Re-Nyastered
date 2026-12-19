@@ -84,7 +84,7 @@ V = verified against that version's own code or run (the source is named), S = r
 | Controls | pad/arcade stick/keyboard (manual) | touch swipe/tap | 3 control sets C | union (all schemes; PC adds the port's mouse) | GBA input code |
 | Multiplayer | 4 pads; modem network | split-screen and net classes in every build S; Android ships no transport S; Game Center (iOS) | link cable C | union (local + the port's netplay) | reachability per build |
 | Options | Character, Sound output, Jump Pack, Music/SE test, battle settings, Records, Language (5), F-keys, V (recomp today) | music/SFX volume sliders, vibration, costumes, V (HD 1.0 Unicorn probe) | ? | union | GBA options screen |
-| Languages | ja, en, de, fr, es, V | Android 1.14/1.15: de, en, es, fr, it, ja resource folders, S; their 413 extracted records per language are byte-identical across these two builds | ja, en, fr, de, es (title) C | union | partial: exporter emits 287 text entries per Latin-language TSV but no Japanese TSV text; verify original use and Japanese glyph rendering, and inventory iOS/GBA |
+| Languages | ja, en, de, fr, es, V | Android 1.14/1.15: de, en, es, fr, it, ja resource folders, S; their 413 extracted records per language are byte-identical across these two builds | ja, en, fr, de, es (title) C | union | partial: exporter emits 287 text entries per Latin-language TSV but no Japanese TSV text; Japanese font sheet and widths exported; verify original use and Japanese glyph rendering, and inventory iOS/GBA |
 
 ### GBA roulette, decisions (user, 2026-12-16)
 

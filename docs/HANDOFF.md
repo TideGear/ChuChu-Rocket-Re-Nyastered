@@ -11,13 +11,13 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: trace Android phone field projection from render code and dataPhone. Record draw node, camera, transforms, viewport and source addresses in local/phone_field_trace.txt. No build/ or game/ edits; signal done.
+1. Haiku harness: trace Android Japanese BHLib_PrintString 0x244e0 and UTF-16 loading; record sample IDs, indices, scale, advances and alignment in local/phone_ja_trace.txt. No build/ or game/ edits; signal done.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 
-1b. GBA Options blocked twice: local/gba_options_draft.patch and gba_opts_commit_20261219.log. Check 0x08002784 band and 0x030033CC write.
+1b. GBA Options blocked: local/gba_options_draft.patch; check 0x08002784 and 0x030033CC.
 1c. Rank blocked twice: local/rank_trace.txt; missing calls and differing outcomes.
-1d. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
+1d. Phone projection blocked twice: local/phone_field_trace.txt. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: field and scores; alignment unresolved (local/gba_field_alignment.txt).
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
 

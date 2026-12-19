@@ -175,3 +175,7 @@ Mouse cursor anchoring (2026-11-18): r0732 player frames have (-33,-33) centered
 ## Android phone field texture (2026-12-19)
 
 Android 1.15 `Render::buildPlayfield` (Ghidra 0x37c50; file virtual address = Ghidra address minus 0x10000) reads tile pitch from device layout +0x20 and field-texture dimensions from +0x43c/+0x440. The phone `dataPhone` table gives pitch 35 and texture 480 x 380; tile copy positions use origin +0x44c/+0x450 = (20, 20). These are texture-space values, not screen coordinates. The field camera/projection and final phone board placement remain open.
+
+## Android Japanese font extraction (2026-12-19)
+
+`AppData::loadStrings` (Ghidra 0x6ae2c) selects slot 1 and width key 0x122 for Japanese. `export_android_images.py` now exports that slot and its width table, checking width count against the source frame count. Android 1.14 and 1.15 each yield main texture record 4 (1024 x 536), 401 frames and 401 widths (record 534). The sheet was viewed. Japanese strings and glyph rendering are still open.

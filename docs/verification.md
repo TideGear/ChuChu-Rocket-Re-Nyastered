@@ -292,3 +292,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 2026-12-19 GBA field alignment investigation (Haiku): the existing ROM run sampled every 10 frames over 7,200 frames averages 15.1 mice; board and active-round boundaries are unestablished. A proposed filter byte stayed zero throughout and does not identify rounds. Port and ROM streams and fixtures differ; no causal comparison claimed (gba_notes.md).
 
 2026-12-19 Android 1.15 phone field texture source: `Render::buildPlayfield` at 0x37c50 and `dataPhone` table give pitch 35, dimensions 480 x 380 and tile-copy origin (20,20). Ghidra addresses are translated by -0x10000 for the oracle. Projection and screen placement unverified.
+
+2026-12-19 Android Japanese font extraction: `export_android_images.py` on 1.14 and 1.15 exports slot 1, 401 frames and 401 widths (main record 534), alongside the two 256-frame Latin fonts. Width length is checked against the mapped frame table; source sheet viewed. This does not verify Japanese text rendering.
