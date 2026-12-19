@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: trace file-list legend projection from original SH-4 and `local/kbcap/out/tlr*.state`/RAM. Left/Right set 0x8c22f082 and ease float 0x8c22f084 (26/140; 0x8c0304f8). Find original geometry and exact projected screen coordinates or the missing PowerVR list; record source addresses, evidence and uncertainty under local/edcap. View relevant captures. Do not touch build/ or game/. Finish with the done signal.
+1. Haiku harness retry: capture file-list legend motion with FLY_DUMP=1 using local/kbcap/files.py, keys X@1300;LEFT@1400-1403, shots every frame 1398-1412. Decode state packets with tools/oracle/dc_layers.py --list 2d (offset alignment +3); report selector/float and legend quad coordinates per frame, view captures, write local/edcap findings. No build/ or game/ edits; end with done signal.
 1a. Key sounds and X/Y mid-text blocked after two attempts each: see `local/edcap/se_triggers.txt` and `kbd_xy.txt`. X/Y captures have a disputed pre-press reading; do not claim input parity. Next: preview legend Left/Right (0x8c22f082/084) and populated board.
 1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower.
