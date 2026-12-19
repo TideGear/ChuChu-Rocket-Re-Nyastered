@@ -116,3 +116,7 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 ## Extra puzzle extraction count (2026-12-19)
 
 `gba_stages.user_records` scans 2,484 candidate 256-byte records at ROM offsets 0xb6c90..0x15208f; 2,466 pass its consistency and edge-bit filters and 18 fail the latter. `docs/stage_registry.json` lists those 2,466 records as 2,462 distinct board fingerprints; the local extraction manifest also reports 2,466. This establishes the extractor/registry count only: original indexing, the 18 filtered records and the claim of 2,500 stages remain unverified.
+
+## Field-count alignment attempt (2026-12-19)
+
+`local/gba_field_counts.py` samples a ROM run with no explicit seed and no recorded board; 720 samples over 7,200 frames give 15.1 mice on average. A proposed round filter at 0x03002994 stayed zero for every sample, so it did not establish which samples were in active play. The port aggregate uses different fixtures and an MT stream; the ROM uses the LCG at 0x080054F4. The 15 vs 29–31 gap therefore has no isolated cause yet. See `local/gba_field_alignment.txt` and `local/gba_field_inround.txt`; next record the ROM board, active round boundaries, seed and random draws before comparing matching windows.

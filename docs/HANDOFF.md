@@ -11,12 +11,13 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: investigate GBA battle field population comparison. Read ROM generator/spawn source first (0x0800265c, 0x080054f4), then existing local/gba_field_counts.py and game/tests/gba_whole_battle.cpp. Identify whether fixtures, frames and seeds can be aligned; build a harness-only measurement if evidence supports it. Record addresses, inputs and limits in local/gba_field_alignment.txt. No build/ or game/ edits; signal done.
+1. Haiku rank retry: use mapped image and helpers in tools/oracle/roulette_diff.py and battle_probe.py. Hook 0x3c2bc in make_battle_natural_golden.py for rank, bucket, threshold and outcome. Record local/rank_trace.txt; no build/ or game/ edits; signal done.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 
-1b. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
-2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: mice per field 30 vs ROM 15; 4P CPU scores lower.
+1b. GBA Options blocked twice: local/gba_options_draft.patch and gba_opts_commit_20261219.log. Check 0x08002784 band and 0x030033CC write.
+1d. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
+2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: field and scores; alignment unresolved (local/gba_field_alignment.txt).
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
 
 **No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
