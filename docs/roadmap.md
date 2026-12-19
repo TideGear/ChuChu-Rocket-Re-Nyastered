@@ -10,6 +10,8 @@ The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, ad
 
 ## 2026-12-19
 
+- GBA extras: extractor and registry both contain 2,466 records (2,462 distinct fingerprints); 18 of 2,484 candidate records fail the edge-bit filter. Original indexing and the 2,500-stage claim remain open.
+
 - Puzzle Edit file background: transpose the square netbackgray3 tile (loader 0x8c039428); saving-frame tile MAE 7.94 -> 0.44 vs Flycast, full 2.05 -> 1.65. Asset version 22; other screen residue remains open.
 
 ## 2026-12-07

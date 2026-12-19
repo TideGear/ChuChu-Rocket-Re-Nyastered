@@ -284,3 +284,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 - 2026-12-18 Puzzle Edit saving message: headless CCR_EDIT_FILES=8 capture vs Flycast local/kbcap/out/sv_t_00860, both lines at the same place (viewed); 33/33 tests pass.
 
 2026-12-19 Puzzle Edit file background: `EDITOR2_netbackgray3` (loader 0x8c039428) is exported transposed; saving-screen crop x512..639/y256..383 compared to Flycast `sv_t_00860` improves mean RGB error 7.94 to 0.44, full frame 2.05 to 1.65. Both port and reference captures were viewed; this is not a whole-screen parity claim. Asset version 22 requires setup refresh. Rebuilt the app and stale input/controller/playthrough tests; the complete local-cache suite passes 33/33 and `tools/test_extract_all.py` passes 5/5.
+
+2026-12-19 GBA extras count: ROM extraction scans 2,484 candidate records at offsets 0xb6c90..0x15208f and retains 2,466; registry contains the same record count and 2,462 distinct board fingerprints. The 18 edge-filter rejections and original indexing are unverified, so this does not confirm the claimed 2,500 stages.
