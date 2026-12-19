@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: trace Android Japanese BHLib_PrintString 0x244e0 and UTF-16 loading; record sample IDs, indices, scale, advances and alignment in local/phone_ja_trace.txt. No build/ or game/ edits; signal done.
+1. Haiku harness: trace Android slot 1 glyph dimensions and offsets via texture loader and BHLib_SetTextureAnchor; update local/phone_ja_trace.txt. No build/ or game/ edits; signal done.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 
