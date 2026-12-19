@@ -290,3 +290,5 @@ Dreamcast-only versus combined look comparison: 0 of 23 cases differ, including 
 - 2026-12-19 Android language inventory: compared filenames and SHA-256 for all .bin records under each extracted libccrjni/{de,en,es,fr,it,ja} in the local 1.14 and 1.15 caches: 413 per folder, all corresponding bytes identical. `tools/export_strings.py` emitted 287 text lines per Latin-language TSV and 0 Japanese lines. This is a resource/extractor inventory, not a runtime language or translation-completeness check.
 
 2026-12-19 GBA field alignment investigation (Haiku): the existing ROM run sampled every 10 frames over 7,200 frames averages 15.1 mice; board and active-round boundaries are unestablished. A proposed filter byte stayed zero throughout and does not identify rounds. Port and ROM streams and fixtures differ; no causal comparison claimed (gba_notes.md).
+
+2026-12-19 Android 1.15 phone field texture source: `Render::buildPlayfield` at 0x37c50 and `dataPhone` table give pitch 35, dimensions 480 x 380 and tile-copy origin (20,20). Ghidra addresses are translated by -0x10000 for the oracle. Projection and screen placement unverified.

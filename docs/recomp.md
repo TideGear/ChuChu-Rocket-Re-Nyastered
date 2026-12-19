@@ -215,3 +215,5 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-19 Mobile language inventory: Android 1.14/1.15 extracted resource folders match byte-for-byte for de/en/es/fr/it/ja; exporter emits 287 Latin text entries each and no Japanese TSV. Runtime coverage remains open (verification.md).
 
 - 2026-12-19 GBA field alignment: existing ROM sample board and round boundaries unknown; proposed round filter stayed constant. The population gap remains unexplained (gba_notes.md).
+
+- 2026-12-19 Android phone field: source table gives texture pitch 35 and origin (20,20); projection remains open (ui_art.md).
