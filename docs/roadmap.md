@@ -8,6 +8,10 @@ The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, ad
 
 - Direction change (user): Dreamcast logic stops being re-implemented by hand. Track 1 extends `tools/oracle/sh4.py` into a lockstep oracle; Track 2 is a static-recomp spike of `1ST_READ.BIN` time-boxed to 2026-12-15 (plan, exit criteria and findings in [recomp.md](recomp.md)). Puzzle checklist frozen except VISIBLE rows (`audit_totals.py --next --visible`). Same day: S1 and S2 done (all 4,361 functions translate and match `sh4.py`, 0 DIFF in the fuzz sweep); S3 next; fallback fonts kept, BIOS not mandatory for now.
 
+## 2026-12-19
+
+- Puzzle Edit file background: transpose the square netbackgray3 tile (loader 0x8c039428); saving-frame tile MAE 7.94 -> 0.44 vs Flycast, full 2.05 -> 1.65. Asset version 22; other screen residue remains open.
+
 ## 2026-12-07
 
 - Loop review: the first unattended run (b1bc16b..b054fef plus 11 uncommitted rows) inflated tries 0->2 to block rows with "reset the cap?" questions, compared BIOS references with the no-BIOS cache, and accepted P03 on that basis. Added `audit_totals.py --check` and `tools/hooks` (pre-commit: one row per commit, tries +1 max, no blocks below the cap except NEEDS:, no VISIBLE blocks, no cap-reset questions, doc caps; commit-msg: no AI attribution), installed NumPy 2.5.5 into the bundled Python so `tools/parity.py` runs, and rebuilt `local/cache-bios` at v18 with the BIOS font (P03 hint bubble 8.58 -> 0.697).

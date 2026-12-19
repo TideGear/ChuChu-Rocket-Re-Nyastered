@@ -454,6 +454,9 @@ def export_dc_editor_files(prs_png, out):
     for row in range(4):
         left = Image.open(paths[row * 2]).convert('RGBA')
         right = Image.open(paths[row * 2 + 1]).convert('RGBA')
+        # netbackgray3 is the square, twiddled right tile (loader 0x8c039428).
+        if row == 1:
+            right = right.transpose(Image.Transpose.TRANSPOSE)
         if left.height != right.height or left.width + right.width != 640 or y + left.height > 480:
             return
         background.alpha_composite(left, (0, y))
