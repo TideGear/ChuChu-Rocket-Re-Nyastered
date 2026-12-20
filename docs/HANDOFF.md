@@ -1,59 +1,37 @@
-# Handoff — Dreamcast recomp (milestone "Recomp sound")
+# Handoff — Version differences · 2026-12-19
 
-**Keep under 6,000 characters (`wc -m`).** Evidence: `docs/recomp.md` (one dated line per result), `docs/audit.md`, `docs/combine.md` section 6, `docs/roadmap.md`.
+Keep under 6,000 characters. Start with docs/goal.md, docs/audit.md A–F, docs/combine.md §6 and local/next_goal.txt. See docs/recomp.md for addresses and docs/verification.md for test scope.
 
-## State (2026-12-19)
+## Stopping point
 
-- Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
-- Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`).
-- Haiku done signal: Haiku writes local/haiku_done.txt at the end of each job; `sh local/haiku_watch.sh` (background) exits on that file or a changed reply (also on interim replies).
-- Vibration partial (audit.md).
+Main through badac5d pushed. All 33 tests passed after rebuilding the editor. No pending implementation edits. Session keepawake stopped. Leave the user's DeepAI Prompt Repeater, .vscode/, local-empty-structure-before-junction/ and nul alone.
 
-## Next, in order (per step: recomp.md line, commit, push)
+Dreamcast uses static recompilation of 1ST_READ.BIN since Dec 9. The former Puzzle reimplementation checklist (19/59) is frozen and cannot measure overall progress. Recomp sound reached Dec 17. The C ARM7/AICA path matches the Python bus CSV and WAV. Music lifecycle and remaining per-mode checks still belong to the audit.
 
-1. Japanese phone Challenge intro rendered and inspected for A1–E1 and End. Next revisit Puzzle Edit evidence.
+- 7e928b2 and ba7bfef export and render Japanese phone text. Challenge A1–E1 and End inspected. See local/phone_ja_trace.txt. The label has a deliberate space before the stage ID to avoid overlap.
+- 62c6299 aligns phone Puzzle and Challenge boards and aiming. tools/oracle/android_phone_field.py checked 108 centres using GOT vaddr 0x69498. Full-frame comparison remains open.
+- 41057f8 resets replay history. Independent 4P and Team runs passed 26/26 each plus 336 boundary queries. Same gameplay across those fixtures is expected. Preserve local/rank_hook.py seed 2024 and no unconditional arrows.
+- d81a753 verifies mid-text Y preserves 12|3 and X produces 1|3. See local/night19/midtext and seq1–3 for keyboard and Save sounds. Successful Save row moves queue cue 0 twice. Check Load/Delete separately.
+- badac5d moves only the file legend. Save trace local/night19/legend frames 421–428 and 471–478 matches 0x8c0304f8 and 0x8c22f084. Position halves the remaining distance between 140 and 26, then snaps within one unit.
 
-1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Keyboard X/Y and Save cues verified in local/night19/midtext and seq1–3. Legend motion verified in local/night19/legend.
+## Resume here
 
-1b. GBA Options blocked: local/gba_options_draft.patch; check 0x08002784 and 0x030033CC.
-1c. Rank checks pass for both modes and all 336 boundary queries (verification.md).
-1d. Android board placement implemented. `tools/oracle/android_phone_field.py` checks all 108 centres. Full-frame comparisons remain open.
-2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: field and scores; alignment unresolved (local/gba_field_alignment.txt).
-3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
+1. Puzzle Edit populated preview. Read local/edcap/populated_board.txt and pe_place.py. Earlier captures entered Save and the keyboard before placing pieces. local/modecap/pe/m_02290.state starts at Mode Select. Copy local/kbcap/sys_clean to a fresh private system folder and use a separate save folder. Try B@30-33 then R2 at 260/310/360, check tool and cursor visually, then B at 410. Watch 22f070:48:220. Verify placements before setting FLY_POKE_ONCE=<frame>:22f07c=10000 after the last edit. X opens Save, B selects a slot, START saves from the keyboard. Reopen and inspect a used slot before changing drawPreviewBoard in game/app/main.cpp. This sequence is a proposed probe.
+2. GBA Options and controls. Review local/gba_options_draft.patch and local/gba_opts_commit_20261219.log against 0x08002784 and 0x030033CC. Neither this nor the preview needs external input.
+3. Check combine.md speed, puzzle count, tutorial gate, multiplayer reach and Jump Pack commands. For GBA field mice and 4P scores align boards, active frames and RNG first (local/gba_field_alignment.txt). CPU lockstep alone does not settle scores.
+4. Remaining phone languages, de/fr/es keyboards and kana, Challenge clears and End, Team results, CPU pop-up, HUD prompts, unlocks, costumes, music and GBA Character Edit. Continue local/next_goal.txt items 13–21, then reconcile audit and combine against tests and milestone criteria.
 
-**No loops:** never repeat an attempt that already failed with the same inputs; a step that fails twice the same way is recorded blocked and you go to the next step. Put key lists in the finding line.
+## Working rules
 
-## Rules
-
-- Read the decompile before any capture; record addresses. No guessed constants.
-- Translator/runtime claims are checked against `sh4.py` or Flycast frames, never the port.
-- Generated C, binaries, RAM dumps, Flycast output stay in `local/`. Never commit BIOS, disc, manual or game files.
-- Headless only: never `--window`, never open audio or a visible window unless the user asks.
-- **Done signal:** your last action in every job is to write `local/haiku_done.txt` with one line: `<step> PASS|FAIL <short summary>` (overwrite it).
-- Commit as TideGear, no AI attribution (check `git log -1 --format=%an`). goal.md under 9,000 chars; never raise a cap.
-- Long runs: run in background, redirect to a file under `local/`, use `python -u`; stop what you start.
-
-## Pitfalls
-
-- Never run tests and `ccr.exe` captures at the same time.
-- `ccr --prepare` writes the user's real data folder: never run it in checks; use `setup.cmd -GameFiles <x> -Cache <empty folder>`.
-
-- Flycast core loads only from PowerShell with an absolute path (`(Resolve-Path ...).Path`).
-- Flyhost keys are libretro names: `A` = DC B, `B` = DC A (the recomp `play.py` keys are DC names). Flycast has no VMU prompt, so it needs one confirm fewer. Recomp: press START by frame 730, or the attract demo starts and adds its sounds.
-- Flycast rumble/AICA frames vary between runs even with `FLYHOST_SYNC=1`; compare within one run.
-
-## Frozen / blocked / backlog
-
-- Puzzle checklist loop frozen (19/59): only playability blockers.
-- Blocked on the user: license choice before reusing Flycast (GPL-2) code.
-- Decisions for the user: none open.
-- Backlog (audit.md): Android Mobile Challenge placeholder; challenge_select_diff fails once after a build (exe locked) and with a relative exe path (pass the absolute path); Stage Select RNG reseed; menu mouse picking; mobile Stage Select seam scan; HD Stage Select pixels; Challenge angle Stage 2 tick 367.
+- Codex owns analysis, code and verification. Haiku handles prescribed batches only in private scratch folders. The bridge last reported busy with a stale reply. Check local/haiku_done.txt and actual outputs before dispatch. No follow-up VMU inventory was sent.
+- Read original code first, record addresses and inspect images. Change failed probes and revisit after about 30 minutes. Only external dependencies count as blocked. No Flycast code reuse without a license decision. No publishing or tagging.
+- Headless only, dummy audio, private CCR_TEST_SAVE_DIR and CCR_SHOT. Never run ccr concurrently with tests or use --prepare on real data. Keep dumps, assets and generated files out of Git.
+- Flyhost A/B/X/Y correspond to DC B/A/Y/X. Recomp play.py uses DC names. Flycast skips the VMU prompt. Compare rumble and AICA within one run.
+- Build with ninja -C build/game-zig ccr input_regression_test challenge_controller_test playthrough_test. Run <py> tools/run_tests.py --assets local/cache/assets before each commit. Commit one change at a time as TideGear with matching docs, then push.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 
 - Build: `<py> tools/recomp/translate.py`; `<py> tools/recomp/rcbackend.py build` (and `gpu`); fuzz `<py> tools/recomp/diff_fuzz.py --cases 3`.
 - Run: `<py> tools/recomp/play.py --frames N --press KEY@f1-f2,... [--sfx] [--wav f] [--shot f]`. Shots: `<py> tools/recomp/shots.py <frames> <dir> --at f1,f2 --press ...` (L/R triggers). Env: `RC_VMU`, `RC_BIOS`, `RC_MAPLE_LOG=1`, `RC_NO_PACK`, `RC_SFX_WAV`, `RC_SFX_BUS`, `RC_SFX_PY=1` (Python arm and voices; C is the default), `RC_AICA_LOG=1`.
-- Menus (recomp, DC names): Mode Select via `START@1350-1360,START@1510-1520,A@1600-1604` (cursor 4P; order Help, 4P, Team, Challenge, Puzzle, Edit, Network, Homepage, Options; DOWN 40 frames apart). 4P with 3 CPUs: START@1300/1450/1600/1750/1900, A@2100. Jump Pack On: the Dec 11 script shifted +600 (recomp.md).
 - Flycast: `build/game/flyhost.exe <core> local/dcsys <save dir> "local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue" <frames> <prefix> [shots] [keys]`; keys `;`-separated, libretro B = DC A. `START@1350-1360;START@1510-1520` = Mode Select. Sound/pack core `local/handoff-check/flycast-reference/flycast_libretro.dll`; `FLYHOST_WAV`, `FLYCAST_AICA_BUS_TRACE`, `FLYHOST_VARS=reicast_device_port1_slot2=Purupuru`.
-- Port: `ninja -C build/game-zig ccr input_regression_test`; `<py> tools/run_tests.py --assets local/cache/assets` before a port commit. Port page: `CCR_PRESENTATION=dreamcast CCR_KEYS=DDDDDE CCR_KEY_TICK=120 build/game/ccr.exe local/cache/assets OPTIONS`.
 - Disasm: `<py> tools/shdis.py <addr>`; GBA `py -3 tools/gba_dis.py <start> <end>`.
