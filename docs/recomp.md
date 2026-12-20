@@ -223,3 +223,4 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-19 Rank coverage: selector golden spans all rank/time buckets, but natural-battle hook replay has missing calls and differing outcomes; saved Team and 4P reference files are identical, so independent Team, boundary and per-call parity remain open (verification.md).
 
 - 2026-12-19 Android Japanese phone text: source-ranged 289 glyph-code records now export separately. Phone Challenge now renders the glyphs (ui_art.md).
+- 2026-12-19 Android phone board placement now follows Core::settingsInit and the original arrow draw callback in both Puzzle and Challenge (ui_art.md).

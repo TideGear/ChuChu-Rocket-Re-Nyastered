@@ -11,13 +11,13 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Japanese phone Challenge intro rendered and inspected for A1–E1 and End. Next revisit projection and Puzzle Edit evidence.
+1. Japanese phone Challenge intro rendered and inspected for A1–E1 and End. Next revisit Puzzle Edit evidence.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 
 1b. GBA Options blocked: local/gba_options_draft.patch; check 0x08002784 and 0x030033CC.
 1c. Rank blocked twice: local/rank_trace.txt; missing calls and differing outcomes.
-1d. Phone projection blocked twice (local/phone_field_trace.txt). Board uses iPad placement. Check GOT virtual address 0x69498 before revisiting ChallengeLoop 0x204ee.
+1d. Android board placement implemented. `tools/oracle/android_phone_field.py` checks all 108 centres. Full-frame comparisons remain open.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: field and scores; alignment unresolved (local/gba_field_alignment.txt).
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
 

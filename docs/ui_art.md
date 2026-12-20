@@ -174,7 +174,9 @@ Mouse cursor anchoring (2026-11-18): r0732 player frames have (-33,-33) centered
 
 ## Android phone field texture (2026-12-19)
 
-Android 1.15 `Render::buildPlayfield` (Ghidra 0x37c50; file virtual address = Ghidra address minus 0x10000) reads tile pitch from device layout +0x20 and field-texture dimensions from +0x43c/+0x440. The phone `dataPhone` table gives pitch 35 and texture 480 x 380; tile copy positions use origin +0x44c/+0x450 = (20, 20). These are texture-space values, not screen coordinates. The field camera/projection and final phone board placement remain open.
+Android 1.15 `Render::buildPlayfield` (Ghidra 0x37c50; file virtual address = Ghidra address minus 0x10000) reads tile pitch from device layout +0x20 and field-texture dimensions from +0x43c/+0x440. The phone `dataPhone` table gives pitch 35 and texture 480 x 380; tile copy positions use origin +0x44c/+0x450 = (20, 20). These are texture-space values, not screen coordinates.
+
+`tools/oracle/android_phone_field.py` uses GOT virtual address 0x69498. Android 1.15 `Core::settingsInit` (Ghidra 0x2bd08, phone flag -1) writes (61, 4) to Core::playfield_offset. `FI_DrawFieldOnGame` registers node 0x2e50c which draws slot 0xa1 at (280, 173). `FI_ConvFieldGridToPos` 0x2deb8 and the arrow callback 0x28a00 give centres from (78.5, 21.5) through (463.5, 301.5). All 108 matched the floating-point model under Unicorn. The port uses the same grid for drawing and aiming. Headless Android-only Puzzle and Challenge captures inspected. These are isolated calls and port captures. Full-frame comparison remains open.
 
 ## Android Japanese font extraction (2026-12-19)
 

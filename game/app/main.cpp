@@ -1097,7 +1097,17 @@ struct App {
                 continue;
             }
             if (t == T_Hole) { blit(atlas, 7, ax, ay, field.scale()); continue; }
-            if (!three) blit(atlas, 8 + floorColor * 2 + ((c ^ r) & 1), ax, ay, 1.0f, 0.0, 1);
+            if (!three) {
+                const int tile = 8 + floorColor * 2 + ((c ^ r) & 1);
+                if (field.cell == phoneField.cell && tile < (int)atlas.fr.size()) {
+                    // Android buildPlayfield (0x37c50) copies the interior at the grid pitch.
+                    // Crop before scaling so the 37px sheet and larger fallback share edges.
+                    SDL_Rect src = atlas.fr[tile];
+                    ++src.x; ++src.y; src.w -= 2; src.h -= 2;
+                    SDL_Rect dst{int(field.x(c)), int(field.y(r)), int(field.cell), int(field.cell)};
+                    SDL_RenderCopy(ren, atlas.tex, &src, &dst);
+                } else blit(atlas, tile, ax, ay, 1.0f, 0.0, 1);
+            }
             if (t >= 1 && t <= 4) { if (!(three && dcLook)) blit(atlas, 6, ax, ay, field.scale()); }   // mobile rocket pad; the Dreamcast look draws only the 3D dome
             else if (isGenerator) blit(atlas, ring[(c >> 2) + 3 * (r / 3)], ax, ay, field.scale());
         }
@@ -1789,6 +1799,8 @@ struct App {
     }
     // ---- Android phone layout (480 x 320 at 2x, centred; values traced from Android 1.15 with tools/oracle/android_challenge_panel_calls.py)
     static constexpr int kPhX = (GW - 960) / 2, kPhY = (GH - 640) / 2;
+    // Android 1.15 Core::settingsInit (0x2bd08), AR_ArrowDraw2D (0x289e4).
+    static constexpr FieldLayout phoneField{kPhX + 2 * 61.0f, kPhY + 2 * 4.0f, 2 * 35.0f};
     void phImg(int id, int frame, float x, float y, float scale = 1.0f, int alpha = 255) {
         Sheet* sh = phoneImg(id); if (!sh || !sh->tex) return;
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); blit(*sh, frame, kPhX + 2.0f * x, kPhY + 2.0f * y, 2.0f * scale); SDL_SetTextureAlphaMod(sh->tex, 255);
@@ -5018,7 +5030,10 @@ struct PuzzleMode : Screen {
         for (int d = 0; d < 4; d++) stock[d] = stages.list[cur].stock[d];
     }
     // Dreamcast Puzzle uses the same measured floor plane as Battle (Flycast Normal Puzzle 01/02: floor quad x 136.929-594.606, y 22.604-365.861 of 640 x 480).
-    FieldLayout pf(const App& a) const { return dreamcastPuzzleControls(a) ? dcBattleField : FieldLayout{}; }
+    FieldLayout pf(const App& a) const {
+        if (dreamcastPuzzleControls(a)) return dcBattleField;
+        return phonePuzzleHudAvailable(a) ? App::phoneField : FieldLayout{};
+    }
     int used(int d) const { int n = 0; for (auto& a : sim.arrows) if (a.live && a.dir == d) n++; return n; }
     int arrowCount() const { int n = 0; for (const auto& arrow : sim.arrows) n += arrow.live; return n; }
     ~PuzzleMode() override { if (pad) SDL_GameControllerClose(pad); if (gApp) gApp->stopSong(); }
@@ -5336,7 +5351,8 @@ struct PuzzleMode : Screen {
                 return;
             }
         }
-        const float x = OX + entity.x * (CELL / kCell), y = OY + entity.z * (CELL / kCell);
+        const FieldLayout field = pf(a);
+        const float x = field.x(entity.x / kCell), y = field.y(entity.z / kCell);
         const int opacity[] = {200, 120, 60};
         float previous = 0.0f;
         for (int age = 0; age < 3 && age < failureFrames; ++age) {
@@ -5679,7 +5695,10 @@ struct ChallengeMode : Screen {
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
     uint64_t previousTotal = 0, resultTotal = 0;
     bool dcLayout(App& a) const { return a.useModels3d() && a.useDcBattleHud(); }
-    FieldLayout pf(App& a) const { return dcLayout(a) ? dcBattleField : FieldLayout{}; }
+    FieldLayout pf(App& a) const {
+        if (dcLayout(a)) return dcBattleField;
+        return !ipad(a) && phone(a) ? App::phoneField : FieldLayout{};
+    }
     static const int* rocketPartnerLids(bool teamBattle) {
         static constexpr int solo[4] = {2, -1, -1, -1};
         static constexpr int team[4] = {2, 3, 0, 1};

@@ -2143,6 +2143,14 @@ int main(int argc, char** argv) {
         app.dcLook = oldDcLook;
     }
     {
+        MouseAim aim;
+        aim.field = App::phoneField;
+        for (int r = 0; r < kRows; ++r) for (int c = 0; c < kCols; ++c) {
+            aim.x = App::kPhX + 2 * (61 + (c + 0.5f) * 35);
+            aim.y = App::kPhY + 2 * (4 + (r + 0.5f) * 35);
+            check(aim.field.x(c + 0.5f) == aim.x && aim.field.y(r + 0.5f) == aim.y &&
+                  aim.cellX() == c && aim.cellY() == r, "phone board and aim share Android cell centres");
+        }
         ChallengeMode challenge;
         check(challenge.load(app.root, 4), "Team Battle Challenge stage load");
         check(challenge.battle && challenge.bgame.game.teamMode,
