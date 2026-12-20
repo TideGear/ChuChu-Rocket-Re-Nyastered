@@ -221,3 +221,5 @@ One line per finding, newest first: date, step, address or number, result.
 - 2026-12-19 Android Japanese font assets: slot 1 and its matching width table now export for both APKs; text rendering remains open (ui_art.md).
 
 - 2026-12-19 Rank coverage: selector golden spans all rank/time buckets, but natural-battle hook replay has missing calls and differing outcomes; saved Team and 4P reference files are identical, so independent Team, boundary and per-call parity remain open (verification.md).
+
+- 2026-12-19 Android Japanese phone text: source-ranged 289 glyph-code records now export separately; runtime drawing remains open (ui_art.md).

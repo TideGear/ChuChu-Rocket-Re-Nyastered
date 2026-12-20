@@ -2,22 +2,22 @@
 
 **Keep under 6,000 characters (`wc -m`).** Evidence: `docs/recomp.md` (one dated line per result), `docs/audit.md`, `docs/combine.md` section 6, `docs/roadmap.md`.
 
-## State (2026-12-18)
+## State (2026-12-19)
 
 - Not ours, leave alone: untracked `.vscode/`, `nul`, the DeepAI Prompt Repeater process.
 - Sound: CD music matches Flycast. Effects run the original ARM7 driver in C (`rc_arm7.c`, `rc_aica.c`, `rc_aica_pcm.c`; default), bus CSV and WAV byte-identical to the Python reference (`RC_SFX_PY=1`).
 - Haiku done signal: Haiku writes local/haiku_done.txt at the end of each job; `sh local/haiku_watch.sh` (background) exits on that file or a changed reply (also on interim replies).
-- Jump Pack and mobile vibration done (recomp.md, audit.md).
+- Vibration partial (audit.md).
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Haiku harness: trace Android slot 1 glyph dimensions and offsets via texture loader and BHLib_SetTextureAnchor; update local/phone_ja_trace.txt. No build/ or game/ edits; signal done.
+1. Japanese glyph TSV exported, focused tests and 33/33 pass. Next implement phone rendering.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 
 1b. GBA Options blocked: local/gba_options_draft.patch; check 0x08002784 and 0x030033CC.
 1c. Rank blocked twice: local/rank_trace.txt; missing calls and differing outcomes.
-1d. Phone projection blocked twice: local/phone_field_trace.txt. Android phone layout (audit.md): the board uses the iPad placement on every phone screen; the original sets it up with Render::createPlayfield (ChallengeLoop 0x204ee) and the device camera, to trace (not Haiku). Japanese phone font: slot 1 + widths key 0x122, UTF-16 strings.
+1d. Phone projection blocked twice (local/phone_field_trace.txt). Board uses iPad placement. Check GOT virtual address 0x69498 before revisiting ChallengeLoop 0x204ee.
 2. GBA cats, handicap, battle field and the GBA CPU done (combine.md, gba_notes.md "GBA CPU whole-battle comparison": lockstep 0 differences; harness starts 4P/Team solo). Open: field and scores; alignment unresolved (local/gba_field_alignment.txt).
 3. Release v2026.12.17 ready (verification.md); publishing is the user's call.
 
