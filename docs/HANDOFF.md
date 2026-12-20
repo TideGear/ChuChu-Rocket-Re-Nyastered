@@ -11,7 +11,7 @@
 
 ## Next, in order (per step: recomp.md line, commit, push)
 
-1. Japanese glyph TSV exported, focused tests and 33/33 pass. Next implement phone rendering.
+1. Japanese phone Challenge intro rendered and inspected for A1–E1 and End. Next revisit projection and Puzzle Edit evidence.
 
 1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Key sounds and X/Y mid-text blocked after two attempts each: local/edcap/se_triggers.txt and kbd_xy.txt. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
 

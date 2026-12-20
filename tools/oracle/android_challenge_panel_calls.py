@@ -28,7 +28,7 @@ def cstr(o, p, wide=False):
     return out.decode('latin-1')
 
 
-def run(path, fn, stage=0, choice=0, bcd=0x2500, time=0, args=(0, 0), keep=()):
+def run(path, fn, stage=0, choice=0, bcd=0x2500, time=0, args=(0, 0), keep=(), language=0):
     o = Oracle(str(path))
     syms, _ = elf_symbols(o.d)
     A = lambda n: BASE + (syms[n][0] & ~1)
@@ -37,6 +37,7 @@ def run(path, fn, stage=0, choice=0, bcd=0x2500, time=0, args=(0, 0), keep=()):
     o.write(slot(0x56c), struct.pack('<i', 0))
     app = HEAP + 0x10000
     o.write(slot(0x31c), struct.pack('<I', app))
+    o.write(app + 0x6c84, struct.pack('<i', language))  # Japanese (5) adjusts text independently of frames
     o.write(app + 0x697c, struct.pack('<i', -1))                     # phone resource table
     o.write(app + 0x6c88, struct.pack('<i', 0x42 if fn == 0x2f95c else 0x40))   # render: a state outside 0x3e..0x41 skips the board, leaving the pause branch
     # texture objects for the image slots the panels size from: AppData[(slot + 0x1a6c) * 4] -> object, +0x28 -> frame table (count + 36-byte

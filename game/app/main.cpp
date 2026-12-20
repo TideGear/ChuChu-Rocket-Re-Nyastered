@@ -31,6 +31,8 @@
 #include "rocket_launch.hpp"
 #include "startup.hpp"
 #include <array>
+#include <fstream>
+#include <iterator>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -594,8 +596,37 @@ struct App {
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
     const std::string& str(int id) { static const std::string none; auto it = strs.find(id); return it == strs.end() ? none : it->second; }
+    std::map<int, std::vector<uint16_t>> phoneJa;
+    std::vector<uint8_t> phoneJaWidths;
+    void loadPhoneJa() {
+        std::ifstream widths(root + "/ret_all/phone_img/font1_widths.bin", std::ios::binary);
+        phoneJaWidths.assign(std::istreambuf_iterator<char>(widths), std::istreambuf_iterator<char>());
+        std::ifstream table(root + "/strings/ja_glyphs.tsv");
+        std::string line;
+        while (std::getline(table, line)) {
+            if (line.size() < 9 || line[4] != '\t' || line.size() % 5 != 4) continue;
+            std::vector<uint16_t> codes;
+            for (size_t i = 5; i < line.size(); i += 5) {
+                char* end;
+                auto code = std::strtoul(line.c_str() + i, &end, 16);
+                if (end != line.c_str() + i + 4 || (*end && *end != ',') ||
+                    (code != 10 && (code < 32 || code - 32 >= phoneJaWidths.size()))) {
+                    codes.clear();
+                    break;
+                }
+                codes.push_back((uint16_t)code);
+            }
+            if (!codes.empty()) phoneJa[atoi(line.c_str())] = std::move(codes);
+        }
+    }
     void loadStrings() {
-        const char* lg = getenv("CCR_LANG"); std::string lang = lg ? lg : "en"; FILE* f = fopen((root + "/strings/" + lang + ".tsv").c_str(), "rb"); if (!f) return;
+        const char* lg = getenv("CCR_LANG"); std::string lang = lg ? lg : "en";
+        if (lang == "ja") {
+            loadPhoneJa();
+            if (!phoneJa.empty() && !phoneImg(1)) phoneJa.clear();
+            lang = "en"; // Latin-only screens and incomplete phone packs
+        }
+        FILE* f = fopen((root + "/strings/" + lang + ".tsv").c_str(), "rb"); if (!f) return;
         std::string all; char buf[4096]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) all.append(buf, n); fclose(f);
         size_t pos = 0; while (pos < all.size()) { size_t e = all.find(0x0a, pos); if (e == std::string::npos) e = all.size(); std::string line = all.substr(pos, e - pos); pos = e + 1; size_t t = line.find(0x09); if (t == std::string::npos) continue;
             std::string txt = line.substr(t + 1), out; for (size_t i = 0; i < txt.size(); i++) { unsigned char c = (unsigned char)txt[i];
@@ -1253,7 +1284,7 @@ struct App {
         if (!loadSheet(retDir + "img/hd_" + std::to_string(id), s, true)) { freeSheet(s); loadSheet(retDir + "loc_" + langDir(lang) + "/img_" + std::to_string(id), s, true); } return s.tex ? &s : nullptr; }
     std::map<int, Sheet> phoneCache;   // Android phone-layout image slots (tools/export_android_images.py: the game's slot -> record mapping)
     Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
-        for (const std::string& base : {retDir + "phone_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, true)) break; freeSheet(s); s = Sheet{}; }
+        for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
     void dropImages() { for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
@@ -1764,11 +1795,58 @@ struct App {
     }
     std::vector<uint8_t> phFontW[2]; bool phFontLoaded = false;
     void phText(const std::string& t, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) {   // Render::printString, align 0 (centred), vcenter 1: font -1 = AppData +0x6c6c (slot 0, widths key 0x121), font 2 = +0x548 (slot 2, key 0x123)
+        if (!phoneJa.empty() && t.size() == 1 && t[0] >= 32 && size_t(t[0] - 32) < phoneJaWidths.size() &&
+            phJapanese({uint16_t(t[0])}, x, y, r, g, b, al, scale)) return;
         if (!phFontLoaded) { phFontLoaded = true; for (int k = 0; k < 2; k++) if (FILE* f = fopen((retDir + "phone_img/font" + (k ? "2" : "0") + "_widths.bin").c_str(), "rb")) { phFontW[k].resize(256); phFontW[k].resize(fread(phFontW[k].data(), 1, 256, f)); fclose(f); } }
         const int k = fontNo == 2 ? 1 : 0; Sheet* sh = phoneImg(k ? 2 : 0); if (!sh) return;
         printWith(*sh, phFontW[k], t, kPhX + 2.0f * x, kPhY + 2.0f * y, r, g, b, al, 2.0f * scale, 0, true);
     }
-    void phRec(int rec, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) { phText(str(rec - 576), x, y, r, g, b, al, scale, fontNo); }   // a resolved text record of the language pack
+    // Android 1.15 BHLib_CreateFont (0x25490), GetStringPixelWidth (0x24440)
+    // and PrintString (0x244e0). Truncate in phone pixels before scaling to the viewport.
+    struct PhoneLine { size_t end; int width, advance; };
+    PhoneLine phJapaneseLine(const std::vector<uint16_t>& codes, size_t start, float s) const {
+        int sum = 0, advance = 0;
+        while (start < codes.size() && codes[start] != 10) {
+            int w = phoneJaWidths[codes[start++] - 32];
+            sum += w;
+            advance += int(w * s);
+        }
+        return {start, int(sum * s), advance};
+    }
+    bool phJapanese(const std::vector<uint16_t>& codes, float x, float y, int r, int g, int b, int al, float scale) {
+        Sheet* sh = phoneImg(1);
+        if (!sh || sh->box.size() <= 91) return false;
+        for (auto c : codes) if (c != 10 && size_t(c - 32) >= sh->fr.size()) return false;
+        const float s = scale * 0.55f, height = int(sh->box[91].y * 0.55f) * scale;
+        int cy = int(int(y) - height);
+        SDL_SetTextureColorMod(sh->tex, r, g, b);
+        SDL_SetTextureAlphaMod(sh->tex, al);
+        for (size_t start = 0; start < codes.size();) {
+            const auto [end, width, advance] = phJapaneseLine(codes, start, s);
+            int cx = int(x - (start ? width * 0.5f : float(width / 2)));
+            for (size_t i = start; i < end; ++i) {
+                const int frame = codes[i] - 32;
+                if (frame) {
+                    const auto off = sh->off[frame], sz = sh->sz[frame];
+                    const int left = int(cx + off.x * s), top = int(cy + off.y * s);
+                    const int right = int(cx + (off.x + sz.x) * s), bottom = int(cy + (off.y + sz.y) * s);
+                    SDL_Rect dst{kPhX + 2 * left, kPhY + 2 * top, 2 * (right - left), 2 * (bottom - top)};
+                    SDL_RenderCopy(ren, sh->tex, &sh->fr[frame], &dst);
+                }
+                cx = int(cx + phoneJaWidths[frame] * s);
+            }
+            cy = int(cy + height);
+            start = end + 1;
+        }
+        SDL_SetTextureColorMod(sh->tex, 255, 255, 255);
+        SDL_SetTextureAlphaMod(sh->tex, 255);
+        return true;
+    }
+    void phRec(int rec, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) {
+        auto it = phoneJa.find(rec - 576);
+        if (it != phoneJa.end() && phJapanese(it->second, x, y, r, g, b, al, scale)) return;
+        phText(str(rec - 576), x, y, r, g, b, al, scale, fontNo);
+    }
     void phFrame(int id, int x, int y, int w, int h, int alpha) {   // Render::drawFrame (Android 0x29520): the iPad routine with the image table at 0x63704 = 0x7f..0x84, 0x7f
         static const int img[7] = {0x7f, 0x80, 0x81, 0x82, 0x83, 0x84, 0x7f};
         if (id < 0 || id > 6) return;
@@ -1789,7 +1867,7 @@ struct App {
     void phButton(float x, float y, int rec, bool hi, int sparkle) {   // Render::drawButton (0x2a678): image 0xab (1 = selected), sparkle 0xac 140 px left when selected, label white at 0.8
         phImg(0xab, hi ? 1 : 0, x, y);
         if (hi) phImg(0xac, sparkle, x - 140.0f, y);
-        phRec(rec, x, y, 255, 255, 255, 255, 0.8f);
+        phRec(rec, x, phoneJa.empty() ? y : y + 9, 255, 255, 255, 255, 0.8f);
     }
     void phPauseBanner(bool conf) {   // Render::drawPauseBanner at (240, 200) on the phone (shared by Puzzle and Challenge)
         auto art = [&](Sheet& sheet, int frame, int x, int y, bool mirror = false) { blitFlip(sheet, frame, kPhX + 2 * x, kPhY + 2 * y, 2.0f, mirror); };
@@ -1811,12 +1889,31 @@ struct App {
     }
     void phStartChallenge(int stage) {   // intro node 0x1f49c (stage from the mode block +0x24)
         phFrame(0, 270, 140, 360, 240, 255); phFrame(4, 270, 60, 300, 0, 255);
-        phRec(767, 270, 60, 55, 55, 255, 255, 0.7f); phRec(768, 230, 90, 255, 55, 55, 255, 0.7f);
-        if (stage != 24) { phText(std::string(1, (char)('A' + stage % 5)), 300, 90, 55, 55, 255, 255, 1.0f); phText(std::string(1, (char)('1' + stage / 5)), 330, 90, 55, 55, 255, 255, 1.0f); }
-        else phRec(749, 315, 90, 55, 55, 255, 255, 1.0f);   // "End" (key 0x1bf)
+        const bool ja = !phoneJa.empty();
+        const float stageY = ja ? 99 : 90;
+        phRec(767, 270, ja ? 69 : 60, 55, 55, 255, 255, 0.7f);
+        // The Japanese pack repeats the full title here. Reserve one scaled space
+        // before the stage code when the original anchors would overlap.
+        int labelX = 230;
+        auto label = phoneJa.find(768 - 576);
+        if (label != phoneJa.end() && phoneJaWidths.size() > 'E' - 32) {
+            const float s = 0.7f * 0.55f;
+            const auto line = phJapaneseLine(label->second, 0, s);
+            int stageLeft = 300 - int(phoneJaWidths['A' + stage % 5 - 32] * 0.55f) / 2;
+            if (stage == 24) {
+                auto end = phoneJa.find(749 - 576);
+                if (end != phoneJa.end()) stageLeft = 315 - phJapaneseLine(end->second, 0, 0.55f).width / 2;
+            }
+            labelX = std::min(labelX, stageLeft - int(phoneJaWidths[0] * s) - line.advance + line.width / 2);
+        }
+        phRec(768, float(labelX), ja ? 97 : 90, 255, 55, 55, 255, 0.7f);
+        if (stage != 24) {
+            phText(std::string(1, (char)('A' + stage % 5)), 300, stageY, 55, 55, 255, 255, 1.0f);
+            phText(std::string(1, (char)('1' + stage / 5)), 330, stageY, 55, 55, 255, 255, 1.0f);
+        } else phRec(749, 315, stageY, 55, 55, 255, 255, 1.0f);
         const int t = stage == 24 ? 5 : stage % 5;
         static const int first[6] = {769, 772, 775, 777, 780, 783}, lines[6] = {2, 2, 1, 2, 2, 3};
-        phRec(first[t], 270, 135, 0, 0, 0, 255, 0.75f, 2);   // font 2
+        phRec(first[t], 270, 135, 0, 0, 0, 255, 0.75f, ja ? -1 : 2);
         static const float y1[1] = {195.8f}, y2[2] = {188, 227}, y3[3] = {175, 201, 227};
         const float* ys = lines[t] == 1 ? y1 : lines[t] == 2 ? y2 : y3;
         for (int k = 0; k < lines[t]; k++) phRec(first[t] + 1 + k, 270, ys[k], 255, 55, 55, 255, 1.1f);
@@ -1831,8 +1928,9 @@ struct App {
         for (int r = 0; r < 3; r++) {
             if (r < 2) phFrame(2, 240, (int)ys[r], 360, 0, 255); else phFrame(3, 304, (int)ys[r], 250, 0, 255);
             phFrame(1, 360, (int)ys[r], 80, 0, 255);
-            phRec(787 + r, r < 2 ? 200.0f : 270.0f, ys[r], 255, 255, 255, 255, 0.8f);
-            phTimeText(vals[r], 332, ys[r]);
+            const float textY = ys[r] + (phoneJa.empty() ? 0 : 10);
+            phRec(787 + r, r < 2 ? 200.0f : (phoneJa.empty() ? 270.0f : 261.0f), textY, 255, 255, 255, 255, 0.8f);
+            phTimeText(vals[r], 332, textY);
         }
         phButton(240, 246, 792, sel == 0, sparkle);   // Next
         phButton(240, 291, 791, sel == 1, sparkle);   // Stage Select
