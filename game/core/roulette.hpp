@@ -10,11 +10,13 @@ public:
     explicit Roulette(Rng& rng) { for (int i = 0; i < 128; i++) table_[i] = rng.next(); }
     int lastA = -1, lastB = -1;          // previous two outcomes
     // rank: score rank of the player (0..3); bcdTime: remaining time in BCD (TI_GetBCDTime); gameTime: frame counter; exclude: outcome to avoid (-1 none)
+    static int bucket(unsigned bcdTime) { return bcdTime <= 0x2fffu ? 0 : bcdTime <= 0xffffu ? 1 : 2; }
+    float threshold(int gameTime) const { return table_[gameTime & 0x7f]; }
     int roll(int rank, unsigned bcdTime, int gameTime, int exclude) const {
-        const float* row = kWeights[(bcdTime <= 0x2fffu ? 0 : bcdTime <= 0xffffu ? 1 : 2) * 4 + rank];
+        const float* row = kWeights[bucket(bcdTime) * 4 + rank];
         int idx = 0;
         for (int attempt = 0; attempt < 128; attempt++) {
-            float thr = table_[(gameTime + attempt) & 0x7f]; float cum = row[0]; idx = 0;
+            float thr = threshold(gameTime + attempt); float cum = row[0]; idx = 0;
             while (!(cum >= thr)) { idx++; if (idx == 7) break; cum = cum + row[idx]; }
             if (idx == exclude) continue;
             if (idx >= 2 && idx <= 5) { if (lastA == idx) continue; return idx; }

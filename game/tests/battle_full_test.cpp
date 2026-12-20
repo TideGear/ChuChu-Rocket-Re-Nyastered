@@ -3,6 +3,8 @@
 #include "../core/battle.hpp"
 #include <cstdio>
 #include <map>
+#include <array>
+#include <cstring>
 #include <cstdlib>
 using namespace ccr;
 struct P { int f, pl, x, y, d; };
@@ -13,9 +15,21 @@ int main(int argc, char** argv) {
     for (uint32_t i = 0; i < n; i++) { uint8_t h[4], w[237], t[32]; Stage st; fread(h, 1, 4, sf); fread(st.tiles, 1, 108, sf); fread(w, 1, 237, sf); fread(t, 1, 32, sf);
         for (int r = 0; r < 10; r++) for (int c = 0; c < 12; c++) st.hw[r * 12 + c] = w[25 * r + c];
         for (int r = 0; r < 9; r++) for (int c = 0; c < 13; c++) st.vw[r * 13 + c] = w[25 * r + 12 + c]; stages.push_back(st); }
-    char line[256]; int cases = 0, ok = 0;
+    using Call = std::array<int, 7>;
+    char line[256]; int cases = 0, ok = 0, calls = 0;
+    const bool strict = getenv("CHECK_SELECTOR") != nullptr;
+    if (strict && (!getenv("FULL") || !getenv("NATURAL"))) return 2;
     while (fgets(line, sizeof line, g)) {
         int idx, seed, frames, nsc, nrl, nsp, npl; if (sscanf(line, "CASE %d %d %d %d %d %d %d", &idx, &seed, &frames, &nsc, &nrl, &nsp, &npl) != 7) continue;
+        std::vector<Call> expected, actual;
+        if (strict) {
+            int mode, type;
+            bool team = getenv("TEAM") != nullptr;
+            if (sscanf(line, "CASE %*d %*d %*d %*d %*d %*d %*d %d %d", &mode, &type) != 2 ||
+                mode != (team ? 13 : 12) || type != int(team) || frames != 3000 ||
+                cases >= 26 || idx != (cases == 25 ? 5 : cases) || seed != (cases == 25 ? 2024 : 1000 + 17 * cases) ||
+                npl != (cases == 25 ? 0 : 75)) return 2;
+        }
         std::map<int, P> pl; std::vector<std::vector<int>> sc; std::vector<int> rl; std::vector<std::vector<int>> sp;
         std::vector<P> pv;
         for (int i = 0; i < npl + nsc + nrl + nsp; i++) {
@@ -24,8 +38,18 @@ int main(int argc, char** argv) {
             if (line[0] == 'A' && sscanf(line, "A %d %d %d %d %d", &a[0], &a[1], &a[2], &a[3], &a[4]) == 5) pl[a[0]] = {a[0], a[1], a[2], a[3], a[4]};
             else if (line[0] == 'S' && line[1] == 'C') { int f, s0, s1, s2, s3; sscanf(line, "SC %d %d %d %d %d", &f, &s0, &s1, &s2, &s3); sc.push_back({f, s0, s1, s2, s3}); }
             else if (line[0] == 'S' && line[1] == ' ') { int f, x, y, d, t; char k[8]; sscanf(line, "S %d %7s %d %d %d %d", &f, k, &x, &y, &d, &t); sp.push_back({f, k[0] == 'c', x, y, d, t}); }
-            else if (line[0] == 'R') { int f; sscanf(line, "RL %d", &f); rl.push_back(f); }
+            else if (line[0] == 'R') {
+                Call c{};
+                const int n = sscanf(line, "RL %d %d %d %d %d %d %d", &c[0], &c[1], &c[2], &c[3], &c[4], &c[5], &c[6]);
+                if (n < 1 || (strict && n != 7)) return 2;
+                rl.push_back(c[0]);
+                // Original timer may tick during events. Only its bucket enters the selector.
+                c[3] = Roulette::bucket(c[3]);
+                expected.push_back(c);
+            }
         }
+        if (strict && (int(pl.size()) != npl || int(expected.size()) != nrl ||
+                       int(sc.size()) != nsc || int(sp.size()) != nsp)) return 2;
         int last = (rl.empty() || getenv("FULL")) ? frames : rl[0] - 1;   // FULL=1: compare the whole log with the roulette (and its events) running in the port too
         FILE* dump = (getenv("DUMP") && getenv("DBG") && atoi(getenv("DBG")) == idx) ? fopen(getenv("DUMP"), "w") : nullptr;
         BattleGame b; if (getenv("FREEZE")) b.freezeOnRoll = b.cpuRunsOnFreeze = true; b.roundFrames = 1 << 30; b.baseScale = 0.25f; b.rouletteEnabled = getenv("FULL") != nullptr; if (getenv("FORCE")) b.forceOutcome = atoi(getenv("FORCE")); if (getenv("TEAM")) b.teamMode = true; b.rouletteManager = false; if (getenv("DECLAG")) b.decLag = atoi(getenv("DECLAG")); if (getenv("FULL")) { b.fixedGameTime = getenv("GT") ? atoi(getenv("GT")) : 0; b.fixedBcd = getenv("BCD") ? (int)strtol(getenv("BCD"), nullptr, 0) : 0; }  b.debug = getenv("DBG") && atoi(getenv("DBG")) == idx; b.start(stages[idx], (uint32_t)seed); if (getenv("THR")) b.roulette->fillTable((float)atof(getenv("THR")));
@@ -34,6 +58,11 @@ int main(int argc, char** argv) {
             for (int k = 0; k < 128; k++) { x ^= x << 13; x ^= x >> 17; x ^= x << 5; tab[k] = (float)(x >> 8) / 16777216.0f; }
             b.roulette->setTable(tab); b.fixedGameTime = idx * 13 + 5; static const int bcds[3] = {0x1000, 0x5000, 0x20000}; b.fixedBcd = bcds[idx % 3]; b.forceOutcome = -1;
         } if (getenv("SPEED")) b.setCharaSpeed((float)atof(getenv("SPEED")));
+        if (strict) b.traceSelector = [&](int frame, int player, int rank, unsigned time, int gt, float threshold, int out) {
+            int bits;
+            std::memcpy(&bits, &threshold, sizeof bits);
+            actual.push_back({frame, player, rank, Roulette::bucket(time), gt, bits, out});
+        };
         std::vector<std::vector<int>> got; int prev[4] = {0, 0, 0, 0};
         for (int f = 1; f <= last; f++) {
             auto it = pl.find(f); if (it != pl.end()) { const int lockSaved = b.cursorLock; b.cursorLock = 0; /* the recorded placements call the original's arrow function directly, which the cursor lock does not gate */ bool okp = b.placeArrow(it->second.pl, it->second.x, it->second.y, it->second.d); b.cursorLock = lockSaved; if (b.debug) printf("PLACE f%d p%d (%d,%d) d%d -> %d coll=%x\n", f, it->second.pl, it->second.x, it->second.y, it->second.d, (int)okp, b.sim.coll[it->second.y][it->second.x]); }
@@ -67,12 +96,27 @@ int main(int argc, char** argv) {
         std::vector<std::vector<int>> want; for (auto& s : sc) if (s[0] <= last) want.push_back(s);
         // golden's first row is the initial state (zeros or first frame); drop all-zero rows
         auto strip = [](std::vector<std::vector<int>> v) { std::vector<std::vector<int>> o; for (auto& r : v) if (r[1] || r[2] || r[3] || r[4]) o.push_back(r); return o; };
-        want = strip(want); got = strip(got);
+        if (strict) {
+            if (!want.empty() && want.front() == std::vector<int>{1, 0, 0, 0, 0}) want.erase(want.begin());
+        } else { want = strip(want); got = strip(got); }
         cases++; size_t bad = 0; bool same = want.size() == got.size();
         for (size_t i = 0; i < want.size() && i < got.size(); i++) if (want[i] != got[i]) { same = false; bad = i; break; }
+        if (strict) {
+            calls += int(expected.size());
+            if (actual != expected) {
+                printf("Selector mismatch stage %d seed %d\n", idx, seed);
+                for (auto& rows : {expected, actual}) {
+                    for (auto& c : rows) { for (int v : c) printf("%d ", v); printf("\n"); }
+                    printf("---\n");
+                }
+                continue;
+            }
+        }
         if (same) ok++; else printf("MISMATCH stage %d seed %d (<=%d): got %zu want %zu changes, first diff #%zu: got %d [%d %d %d %d] want %d [%d %d %d %d]\n", idx, seed, last, got.size(), want.size(), bad,
             bad < got.size() ? got[bad][0] : -1, bad < got.size() ? got[bad][1] : 0, bad < got.size() ? got[bad][2] : 0, bad < got.size() ? got[bad][3] : 0, bad < got.size() ? got[bad][4] : 0,
             bad < want.size() ? want[bad][0] : -1, bad < want.size() ? want[bad][1] : 0, bad < want.size() ? want[bad][2] : 0, bad < want.size() ? want[bad][3] : 0, bad < want.size() ? want[bad][4] : 0);
     }
-    printf("battle full cases: %d, identical: %d\n", cases, ok); return ok == cases ? 0 : 1;
+    if (strict) printf("selector calls: %d\n", calls);
+    printf("battle full cases: %d, identical: %d\n", cases, ok);
+    return cases && ok == cases && (!strict || (cases == 26 && calls > 0)) ? 0 : 1;
 }

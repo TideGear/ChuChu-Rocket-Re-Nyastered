@@ -113,6 +113,8 @@ public:
     bool debug = false;
     int cursorLock = 0;                          // frames cursors stay locked (Cat Attack)
     std::vector<int> lastRoll;
+    // Optional observer for whole-battle differential replays, before any forced outcome.
+    std::function<void(int, int, int, unsigned, int, float, int)> traceSelector;
     int holeLag = 31;   // a mouse that falls into a hole leaves the generator counter about 30 ticks after the event (measured: Mouse Mania stage 5, f1738 -> f1768)
     void preRollCpu(int n) {   // Challenge: the computer-think tasks exist from the first frame of the stage and run through the intro (arrows are refused while the cursors are locked)
         const int lock = cursorLock; cursorLock = 1 << 30;
@@ -345,7 +347,11 @@ private:
         cancelEvents(rollSlot);   // a new roll deletes the running event task (measured: GA_SetCharaSpeed(1.0) at the roll frame in the original)
         int rem = std::max(0, (roundFrames - clock) / 60);
         unsigned bcd = (unsigned)(((rem / 60) << 8) | (((rem % 60) / 10) << 4) | (rem % 10));   // minutes:seconds in BCD (TI_GetBCDTime layout still to be confirmed)
-        int out = roulette->roll(rankOf(lastRoller_), fixedBcd >= 0 ? (unsigned)fixedBcd : (bcd << 8), fixedGameTime >= 0 ? fixedGameTime : frame + gtOff, -1);
+        const int rank = rankOf(lastRoller_);
+        const unsigned time = fixedBcd >= 0 ? (unsigned)fixedBcd : (bcd << 8);
+        const int gt = fixedGameTime >= 0 ? fixedGameTime : frame + gtOff;
+        int out = roulette->roll(rank, time, gt, -1);
+        if (traceSelector) traceSelector(frame, lastRoller_, rank, time, gt, roulette->threshold(gt), out);
         if (gbaRoulette) {                        // 0x08007c0c: the rank is the rolling player's own; the same position never comes twice in a row
             int k; do k = gbaroulette::position(rem, gbaRank(p), gen->draw15()); while (k == gbaLast_);
             gbaLast_ = k; out = gbaroulette::kOutcome[k];
