@@ -2709,6 +2709,15 @@ struct DcEditMode : Screen {
             else if (ok) { a.playSfx(2); if (pauseQuit) leave = true; else paused = false; pauseQuit = false; }
             return; }
         if (fileScreen) {
+            if (slotListActive()) {
+                if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                    if (e.key.keysym.sym == SDLK_LEFT) legendLeft = true;
+                    if (e.key.keysym.sym == SDLK_RIGHT) legendLeft = false;
+                } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                    if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT) legendLeft = true;
+                    if (e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) legendLeft = false;
+                }
+            }
             const bool up = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_UP) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_UP);
             const bool down = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_DOWN) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_DOWN);
             const bool cancel = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_BACKSPACE || e.key.keysym.sym == SDLK_x)) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_B);
@@ -2734,6 +2743,10 @@ struct DcEditMode : Screen {
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) tool = (tool + 1) & 7, stepCue();
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_LEFTSHOULDER) tool = (tool + 7) & 7, stepCue(); }
     void tick(App& a) override { runScript(); ++ticks; if (getenv("CCR_EDIT_PAUSE")) { paused = true; pauseQuit = atoi(getenv("CCR_EDIT_PAUSE")) == 2; } if (paused) return; if (const char* f = getenv("CCR_EDIT_FF")) ff = ticks >= atoi(f);   // headless: F.F. held from this tick
+        if (slotListActive()) {
+            const float target = legendLeft ? 26.f : 140.f; // 0x8c0304f8, position at 0x8c22f084
+            legendX = std::abs(target - legendX) <= 1.f ? target : (target + legendX) * .5f;
+        }
         if (fileScreen == 8 && savingAge > 0 && --savingAge == 0) fileScreen = 0;   // a headless CCR_EDIT_FILES screen 8 (age 0) stays up
         puzzleAudioRequests.beginFrame();   // share the original five mouse-entry requests across both F.F. simulation passes
         for (int pass = 0; pass < (ff && playing ? 2 : 1); ++pass) tickPass(a); }
@@ -3034,13 +3047,22 @@ struct DcEditMode : Screen {
             SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); const SDL_FRect box{224, 88, 241, 25}; SDL_RenderFillRectF(a.ren, &box);
             biosText(a, p->title.substr(0, 20), 224, 88, 230, 230, 230);
         } else biosText(a, "No puzzle data!", 300, 200, 0, 0, 0);
-        if (files.fr.size() > 2) { SDL_SetTextureColorMod(files.tex, 203, 203, 203); const SDL_Rect src{files.fr[2].x, files.fr[2].y, 128, 91}; SDL_RenderCopyF(a.ren, files.tex, &src, &kLegendQuad); SDL_SetTextureColorMod(files.tex, 255, 255, 255); }
+        if (files.fr.size() > 2) {
+            SDL_SetTextureColorMod(files.tex, 203, 203, 203);
+            const SDL_Rect src{files.fr[2].x, files.fr[2].y, 128, 91};
+            const auto dst = legendQuad();
+            SDL_RenderCopyF(a.ren, files.tex, &src, &dst);
+            SDL_SetTextureColorMod(files.tex, 255, 255, 255);
+        }
         if (fileConfirm) drawQuestion(a, save ? std::vector<std::string>{" Puzzle data exists. If you", " continue, the data will be", "overwritten and the old data", " will be lost. Are you sure?"}
                                                : fileScreen == 1 ? std::vector<std::string>{"The current puzzle", "will be lost.", "Are you sure?"} : std::vector<std::string>{"The selected puzzle", "will be deleted.", "Are you sure?"}, save);
     }
     // Measured against the Flycast frames (local/kbcap/out save2_01380, save3/loadf/delf_01460): the legend is pzinfo01 rows 0-90 over 112 x 89 at (512, 365)
     // (crop mean 5.7), the Yes / No box pzinfo02 (112 x 63 texels) over 111 x 61 at (381, 266) on Save and (388, 266) on Load / Delete (5.2-5.4); both shaded 0.8.
-    static constexpr SDL_FRect kLegendQuad{512, 365, 112, 89};
+    bool legendLeft = false;
+    float legendX = 140.f;
+    bool slotListActive() const { return !fileConfirm && (fileScreen == 1 || fileScreen == 2 || fileScreen == 7); }
+    SDL_FRect legendQuad() const { return {212.f + (legendX - 26.f) * (300.f / 114.f), 365, 112, 89}; }
 
     void drawQuestion(App& a, const std::vector<std::string>& lines, bool save) const {   // white box (154, 160, 344, 96) = 0x1409a / 0x158; text (8, 8, 132)
         SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); const SDL_Rect box{154, 160, 344, 96}; SDL_RenderFillRect(a.ren, &box);

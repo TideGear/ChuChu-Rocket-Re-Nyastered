@@ -13,7 +13,7 @@
 
 1. Japanese phone Challenge intro rendered and inspected for A1–E1 and End. Next revisit Puzzle Edit evidence.
 
-1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Keyboard X/Y and Save cues verified in local/night19/midtext and seq1–3. Legend projection blocked: local/edcap/legend_trace.txt and fl_motion.txt.
+1a. Puzzle Edit populated preview blocked after two failed captures: local/edcap/populated_board.txt, pe_out/pr_01500.png. Keyboard X/Y and Save cues verified in local/night19/midtext and seq1–3. Legend motion verified in local/night19/legend.
 
 1b. GBA Options blocked: local/gba_options_draft.patch; check 0x08002784 and 0x030033CC.
 1c. Rank checks pass for both modes and all 336 boundary queries (verification.md).

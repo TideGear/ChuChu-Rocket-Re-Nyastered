@@ -365,6 +365,16 @@ int main(int argc, char** argv) {
             input(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, -1, 0);
             input(SDL_CONTROLLER_BUTTON_DPAD_LEFT, -1, 0);
             check(edit.slotCursor == 1, "Puzzle Edit horizontal inputs retain the empty save slot");
+            for (float x : {83.f, 54.5f, 40.25f, 33.125f, 29.5625f, 27.78125f, 26.890625f, 26.f}) {
+                edit.tick(app);
+                check(edit.legendX == x, "Puzzle Edit legend follows Flycast frames 421–428");
+            }
+            check(edit.legendQuad().x == 212.f, "Puzzle Edit legend reaches left edge");
+            key.key.keysym.sym = SDLK_RIGHT;
+            edit.event(app, key);
+            for (int i = 0; i < 8; ++i) edit.tick(app);
+            check(edit.legendQuad().x == 512.f && edit.slotCursor == 1, "Puzzle Edit legend returns without changing slots");
+            key.key.keysym.sym = SDLK_RETURN;
             input(SDL_CONTROLLER_BUTTON_DPAD_UP, 0, 2);
             input(SDL_CONTROLLER_BUTTON_B, 3, 1);
         }
