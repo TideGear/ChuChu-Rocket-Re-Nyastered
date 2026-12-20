@@ -1,5 +1,7 @@
 # Dreamcast recompilation and lockstep oracle
 
+- 2026-12-19 — Puzzle Edit. Flycast local/night19/midtext at 0x8c240844 and 0x8c240855 shows Y preserves 12|3 and X produces 1|3. Sound queue 0x8c01203a (seq1–3) distinguishes keyboard edits and paired Save row cues. Input regression and full suite passed 33/33.
+
 Decided by the user on 2026-12-08. Re-implementing Dreamcast logic by hand meant reading a function, rewriting it, then proving it against Flycast frames. That is manual compilation with a slow verification loop: Puzzle reached 32% of its checklist in two weeks, and Battle, Challenge, the tutorial, the editor and the menus would repeat it. This document holds the plan, the exit criteria and the findings log. goal.md holds the direction.
 
 ## Track 1: lockstep oracle (verification for the port, and the test bench for the recompiler)

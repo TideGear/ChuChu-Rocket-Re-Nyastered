@@ -2657,7 +2657,8 @@ struct DcEditMode : Screen {
     }
     int music() override { return 11; }   // Puzzle Edit init 0x8c02dcc6 queues CD track 15 (song index = track - 4)
     void event(App& a, const SDL_Event& e) override {
-        if (titleEntry) {   // Dreamcast pad: D-pad moves, A types, X / Y delete, B backs out, Start (the triangle, "Done") or the Enter key saves, L / R switch pages
+        if (titleEntry) {   // Flycast: X backspaces, Y leaves the comment alone, Start saves.
+            const int oldKey = titleKey, oldCursor = titleCursor, oldPage = titlePage;
             const bool key = e.type == SDL_KEYDOWN && !e.key.repeat, pad = e.type == SDL_CONTROLLERBUTTONDOWN;
             if (e.type == SDL_TEXTINPUT) { for (const unsigned char* p = (const unsigned char*)e.text.text; *p; ++p) if (*p >= 0x20 && *p <= 0x7e) kbPut((char)*p); }   // port: a PC keyboard types directly
             else if (key) {
@@ -2676,7 +2677,7 @@ struct DcEditMode : Screen {
                 case SDL_CONTROLLER_BUTTON_DPAD_UP: kbMove(0, -1); break;
                 case SDL_CONTROLLER_BUTTON_DPAD_DOWN: kbMove(0, 1); break;
                 case SDL_CONTROLLER_BUTTON_A: acceptTitleKey(); break;
-                case SDL_CONTROLLER_BUTTON_X: case SDL_CONTROLLER_BUTTON_Y: kbBackspace(); break;   // X "Delete" (Y too, Flycast); only seen at the end of the text
+                case SDL_CONTROLLER_BUTTON_X: kbBackspace(); break;
                 case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); fileScreen = 7; break;   // "Previous": back to the slot list
                 case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
                 case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage ^= 1; break;
@@ -2689,6 +2690,13 @@ struct DcEditMode : Screen {
                     titleKey = row * 16 + col; acceptTitleKey();
                 }
             }
+            // FUN_8c01203a stores each cue at slot +36 in the ring at 0x8c1869ec.
+            if (!titleEntry) {
+                if (!titleConfirmed) a.playSfx(3); // Previous. Saving supplies its own cue.
+            } else if (pad && titleKey != oldKey) a.playSfx(0);
+            else if (titleCursor != oldCursor || titlePage != oldPage ||
+                     (pad && e.cbutton.button == SDL_CONTROLLER_BUTTON_A && titleKey == 30) ||
+                     (key && e.key.keysym.sym == SDLK_DELETE)) a.playSfx(1);
             return;
         }
         const bool start = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_p) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_START);
@@ -2767,7 +2775,10 @@ struct DcEditMode : Screen {
         if (up || down) {
             int& cur = save ? slotCursor : listCursor; int& top = save ? slotTop : listTop; const int n = save ? vms::kEditSlots : (int)listRows.size();
             const int next = cur + (down ? 1 : -1); if (next < 0 || next >= n) return;
-            cur = next; if (cur < top) top = cur; if (cur >= top + 12) top = cur - 11; a.playSfx(0); return; }
+            cur = next; if (cur < top) top = cur; if (cur >= top + 12) top = cur - 11;
+            a.playSfx(0);
+            if (save) a.playSfx(0); // two ring entries on the same frame for a Save row change
+            return; }
         if (cancel) { fileScreen = 0; a.playSfx(3); return; }
         if (!ok) return;
         if (!save) { fileConfirm = true; a.playSfx(4); return; }
@@ -2868,6 +2879,7 @@ struct DcEditMode : Screen {
         if (!puzzleCanSave()) { fileScreen = 3; if (gApp) gApp->playSfx(4); return; }
         if (!gApp || gApp->testRun) { fileScreen = 5; return; }
         fileConfirm = false; fileScreen = 7;   // 'Select a location to save data.' (0x8c02fa60)
+        gApp->playSfx(2);
     }
     void openKeyboard() {   // A on a free slot, the current file's slot, or Yes to overwrite: the keyboard starts from the current puzzle's comment (0x8c02fc9c)
         saveSlot = slotCursor; fileScreen = 0; fileConfirm = false;

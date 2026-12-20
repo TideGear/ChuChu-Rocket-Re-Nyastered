@@ -333,6 +333,42 @@ int main(int argc, char** argv) {
         check(destination && std::string(destination) == "MENU" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "keyboard Enter confirms the Dreamcast VMU picker with cue 2");
 
+        {
+            DcEditMode edit;
+            edit.titleEntry = true;
+            app.sfx[1] = {75, 75};
+            auto input = [&](SDL_GameControllerButton button, int cue, size_t count) {
+                app.voices.clear();
+                pad.cbutton.button = (Uint8)button;
+                edit.event(app, pad);
+                check(app.voices.size() == count, "Puzzle Edit keyboard/list cue count");
+                for (auto& voice : app.voices)
+                    check(cue >= 0 && voice.d == &app.sfx[cue], "Puzzle Edit keyboard/list cue identity");
+            };
+            input(SDL_CONTROLLER_BUTTON_X, -1, 0);
+            for (int i = 0; i < 3; ++i) {
+                input(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 0, 1);
+                input(SDL_CONTROLLER_BUTTON_A, 1, 1);
+            }
+            edit.titleKey = 12;
+            input(SDL_CONTROLLER_BUTTON_A, 1, 1);
+            input(SDL_CONTROLLER_BUTTON_Y, -1, 0);
+            check(edit.titleEntry && edit.titleInput == "123" && edit.titleCursor == 2,
+                  "Puzzle Edit Y leaves the mid-text cursor and text alone");
+            input(SDL_CONTROLLER_BUTTON_X, 1, 1);
+            check(edit.titleInput == "13" && edit.titleCursor == 1,
+                  "Puzzle Edit X removes the preceding character and preserves the suffix");
+            input(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER, 1, 1);
+            input(SDL_CONTROLLER_BUTTON_B, 3, 1);
+            input(SDL_CONTROLLER_BUTTON_DPAD_UP, -1, 0);
+            input(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0, 2);
+            input(SDL_CONTROLLER_BUTTON_DPAD_RIGHT, -1, 0);
+            input(SDL_CONTROLLER_BUTTON_DPAD_LEFT, -1, 0);
+            check(edit.slotCursor == 1, "Puzzle Edit horizontal inputs retain the empty save slot");
+            input(SDL_CONTROLLER_BUTTON_DPAD_UP, 0, 2);
+            input(SDL_CONTROLLER_BUTTON_B, 3, 1);
+        }
+
         check(DcModeSelect::catFrame(0) == DcModeSelect::Cat &&
               DcModeSelect::catFrame(19) == DcModeSelect::Cat &&
               DcModeSelect::catFrame(20) == DcModeSelect::Cat + 1 &&
