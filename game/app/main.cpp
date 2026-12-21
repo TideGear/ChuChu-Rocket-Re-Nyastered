@@ -6797,6 +6797,21 @@ struct GbaCharEditMode : Screen {
     ccr::GbaCharSlot slot;
     int cx = 0, cy = 0, dir = 0, color = 1;
     bool leave = false;
+    bool saveSlot(App& a, const std::string& customPath = {}) const {
+        if (a.testRun && customPath.empty()) return true;
+        const std::string path = customPath.empty() ? a.saveDir + "/gba_char_slot0.bin" : customPath;
+        return writeFileAtomic(path, slot.serialize());
+    }
+    bool loadSlot(App& a, const std::string& customPath = {}) {
+        const std::string path = customPath.empty() ? a.saveDir + "/gba_char_slot0.bin" : customPath;
+        FILE* f = fopen(path.c_str(), "rb");
+        if (!f) return false;
+        std::vector<uint8_t> bytes(ccr::GbaCharSlot::kSerializedBytes);
+        const size_t n = fread(bytes.data(), 1, bytes.size(), f);
+        fclose(f);
+        if (n != bytes.size()) return false;
+        return ccr::GbaCharSlot::deserialize(bytes, slot);
+    }
     GbaCharEditMode() {
         static constexpr uint8_t pal[16][3] = {
             {0,0,0}, {31,31,31}, {31,6,6}, {6,26,6}, {6,12,31}, {31,26,4}, {31,14,24}, {10,28,28},
@@ -6821,6 +6836,8 @@ struct GbaCharEditMode : Screen {
             case SDLK_TAB: dir = (dir + 1) % ccr::GbaCharSlot::kFrames; a.playSfx(0); break;
             case SDLK_q: color = color <= 1 ? 15 : color - 1; a.playSfx(0); break;
             case SDLK_e: color = color >= 15 ? 1 : color + 1; a.playSfx(0); break;
+            case SDLK_F5: saveSlot(a); a.playSfx(2); break;
+            case SDLK_F9: loadSlot(a); a.playSfx(2); break;
             case SDLK_ESCAPE: leave = true; a.playSfx(3); break;
             default: break;
             }
@@ -7486,6 +7503,13 @@ struct BattleMode : Screen {
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
+        const int panes = (splitScreen && !dcProjection) ? 2 : 1;
+        for (int paneIdx = 0; paneIdx < panes; ++paneIdx) {
+            if (panes == 2) {
+                const SDL_Rect vp{paneIdx * (GW / 2), GH / 4, GW / 2, GH / 2};
+                SDL_RenderSetViewport(a.ren, &vp);
+                SDL_RenderSetScale(a.ren, 0.5f, 0.5f);
+            }
         a.stars.draw(a);
         if (dcProjection) if (const Model3D* sky = a.models3d.find("sky")) {
             const int ang[3] = {8 * skyPasses, 16 * skyPasses, 8 * skyPasses};
@@ -7654,6 +7678,14 @@ struct BattleMode : Screen {
             if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
         else if (paused) a.drawGameplayPadHint();
+        }
+        if (panes == 2) {
+            SDL_RenderSetScale(a.ren, 1.0f, 1.0f);
+            SDL_RenderSetViewport(a.ren, nullptr);
+            SDL_SetRenderDrawColor(a.ren, 220, 220, 240, 255);
+            const SDL_Rect div{GW / 2 - 1, GH / 4, 2, GH / 2};
+            SDL_RenderFillRect(a.ren, &div);
+        }
     }
 };
 

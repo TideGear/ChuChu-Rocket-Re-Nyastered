@@ -78,5 +78,19 @@ int main(int argc, char** argv) {
             printf("%s: original E01 read, header and board identical\n", real);
         } else printf("%s: not found, skipped\n", real);
     }
+    {   // DLC character skin .VMS scanner (GBIX+PVRT after 0x200 header)
+        std::vector<uint8_t> syn(0x280 + 32, 0);
+        const size_t o = 0x280;
+        memcpy(&syn[o], "GBIX", 4); syn[o + 8] = 0x22; syn[o + 9] = 0x6f;
+        memcpy(&syn[o + 16], "PVRT", 4); syn[o + 20] = 8; syn[o + 24] = 2; syn[o + 25] = 1;
+        syn[o + 28] = 32; syn[o + 30] = 32;
+        const auto skins = vms::listSkinTextures(syn);
+        CHECK(skins.size() == 1 && skins[0].gbix == 0x6f22u && skins[0].width == 32 && skins[0].height == 32);
+        std::vector<uint8_t> dlc;
+        if (load("../local/cache/assets/dlc/Cartoony.VMS", dlc)) {
+            const auto cartoony = vms::listSkinTextures(dlc);
+            CHECK(cartoony.size() == 8 && cartoony[0].gbix == 0x6f22u && cartoony[7].gbix == 0x6f68u);
+        }
+    }
     printf("vms test: %s\n", fails ? "FAILED" : "ok"); return fails;
 }

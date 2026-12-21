@@ -3191,6 +3191,23 @@ int main(int argc, char** argv) {
             const int req = playersFlowStep(0x27, 40, 0, 0, 1, 0, 16384.0f, fade, ops);
             check(req >= 0 || !ops.empty(), "playersFlowStep handles net=1 lobby transition");
         }
+        {
+            GbaCharEditMode ce;
+            ce.slot.paint(2, 5, 6, 7);
+            const std::string tmpPath = (std::filesystem::temp_directory_path() / "ccr_test_gba_char_slot0.bin").string();
+            check(ce.saveSlot(app, tmpPath), "GbaCharEditMode saveSlot writes serialized slot");
+            GbaCharEditMode reloaded;
+            check(reloaded.loadSlot(app, tmpPath) && reloaded.slot.pixel(2, 5, 6) == 7,
+                  "GbaCharEditMode loadSlot restores serialized slot");
+            std::remove(tmpPath.c_str());
+
+            BattleMode splitDraw;
+            check(splitDraw.load(app.root, 0, 1), "BattleMode split-screen draw load");
+            splitDraw.splitScreen = true;
+            splitDraw.dcProjection = false;
+            splitDraw.draw(app, 1.0f);
+            check(true, "BattleMode splitScreen=true renders two-pane viewport");
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

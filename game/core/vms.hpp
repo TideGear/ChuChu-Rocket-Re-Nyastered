@@ -151,5 +151,34 @@ inline std::vector<uint8_t> writeVmi(size_t vmsSize, const std::string& resource
     v[104] = (uint8_t)size; v[105] = (uint8_t)(size >> 8); v[106] = (uint8_t)(size >> 16); v[107] = (uint8_t)(size >> 24);
     return v;
 }
+
+struct SkinTextureInfo {
+    uint32_t offset = 0, gbix = 0;
+    uint16_t width = 0, height = 0;
+    uint8_t pixelFmt = 0, dataFmt = 0;
+};
+
+// Scans Dreamcast character-pack .VMS bytes (Cartoony, DEChar, UFOCow) for GBIX+PVRT textures after the 0x200 header.
+inline std::vector<SkinTextureInfo> listSkinTextures(const std::vector<uint8_t>& vms) {
+    std::vector<SkinTextureInfo> out;
+    size_t i = 0x200;
+    while (i + 32 <= vms.size()) {
+        if (vms[i] == 'G' && vms[i + 1] == 'B' && vms[i + 2] == 'I' && vms[i + 3] == 'X') {
+            if (i + 32 <= vms.size() && vms[i + 16] == 'P' && vms[i + 17] == 'V' && vms[i + 18] == 'R' && vms[i + 19] == 'T') {
+                const uint32_t gbix = (uint32_t)vms[i + 8] | ((uint32_t)vms[i + 9] << 8) | ((uint32_t)vms[i + 10] << 16) | ((uint32_t)vms[i + 11] << 24);
+                const uint32_t size = (uint32_t)vms[i + 20] | ((uint32_t)vms[i + 21] << 8) | ((uint32_t)vms[i + 22] << 16) | ((uint32_t)vms[i + 23] << 24);
+                const uint16_t w = (uint16_t)vms[i + 28] | ((uint16_t)vms[i + 29] << 8);
+                const uint16_t h = (uint16_t)vms[i + 30] | ((uint16_t)vms[i + 31] << 8);
+                out.push_back({(uint32_t)i, gbix, w, h, vms[i + 24], vms[i + 25]});
+                const size_t next = i + 24 + size;
+                if (next <= i) break;
+                i = next;
+                continue;
+            }
+        }
+        ++i;
+    }
+    return out;
+}
 }  // namespace vms
 }  // namespace ccr
