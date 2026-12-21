@@ -2,6 +2,9 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 Challenge stage 24 seed 3000 — `challenge_battle_game_test.exe local/cache/assets/battle_stages.bin 24 3000 4300 3000` vs Unicorn oracle `tools/oracle/challenge_probe.py` (`local/night21/ch24/notes.txt`): 0 divergences through f4300 across score words, 134 CPU arrow placements, and the 108-cell heat map at f2780 (timeout/round-end path remains open).
+2026-12-21 Dreamcast Team Battle result overlay — headless `ccr.exe local/night21/v22_cache/assets battle` (`CCR_TEAM=1 CCR_MINUTES=1 CCR_MODELS=1 CCR_TICKS=4550`) verified `drawDcBattleResult(true, ...)` against Flycast `local/night21/team_res/f__15700.bmp` (2D `Winner!`, player plates, 4 team panel quads, 3-digit scores, and rocket slots match; 3D camera tilt/animation timing remains open).
+
 2026-12-21 GBA Character Edit core — `GbaCharSlot` (`game/core/gba_char_edit.hpp`: `0xFFFF` empty-slot header check from `0x080173AA`, 4 walk frames, 16x16 4-bit pixels, RGB555 palette, serialize/deserialize) verified in `editor_test`.
 2026-12-21 Challenge clear variants & End stage — `input_regression_test` verifies `ChallengeMode` clear bits across types 0/2/3 and End stage 24 (`finalChallengeComplete`, Chao costume unlock `0x1ffffff`, Next wrap 23->0 locked vs 23->24->0 unlocked).
 2026-12-21 Unlockables & Unlock All — `ChallengeMode` Next wrap and `HdChallengeSelectMode::finalAvailable` now respect `unlock_all` alongside `dcCostumeUnlocked`, `maxStage`, and `isTutorialCleared` (`input_regression_test`).
