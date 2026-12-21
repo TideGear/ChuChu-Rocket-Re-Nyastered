@@ -2636,6 +2636,30 @@ struct DcEditMode : Screen {
          {0x828f, 0x8290, 0x8291, 0x8292, 0x8293, 0x8294, 0x8295, 0x8296, 0x8297, 0x8298, 0x8299, 0x829a, 0x8183, 0x8184, 0x8140, 0x8140}}};
     static constexpr const char* kKbTyped[2][5] = {{"`1234567890-=\\", "ABCDEFGHIJKLMN[]", "OPQRSTUVWXYZ;'/?", "abcdefghijklmn", "opqrstuvwxyz,."},
                                                    {"~!@#$%^&*()_+|", "ABCDEFGHIJKLMN{}", "OPQRSTUVWXYZ:\"/?", "abcdefghijklmn", "opqrstuvwxyz<>"}};
+    static constexpr const char* kKbTypedLang[4][3][5] = {
+        // en (0x8c0cbeb4)
+        {{"`1234567890-=\\  ", "ABCDEFGHIJKLMN[]", "OPQRSTUVWXYZ;'/?", "abcdefghijklmn  ", "opqrstuvwxyz,.  "},
+         {"~!@#$%^&*()_+|  ", "ABCDEFGHIJKLMN{}", "OPQRSTUVWXYZ:\"/?", "abcdefghijklmn  ", "opqrstuvwxyz<>  "},
+         {"1234567890+-\\$  ", "ABCDEFGHIJKLMN%#", "OPQRSTUVWXYZ@_\\/", "abcdefghijklmn  ", "opqrstuvwxyz;,  "}},
+        // fr (0x8c0cc438)
+        {{"\xb2&\xe9\"'(-\xe8_\xe7\xe0)=<  ", "ABCDEFGHIJKLMN^$", "OPQRSTUVWXYZ\xfa*:!", "abcdefghijklmn  ", "opqrstuvwxyz,;  "},
+         {"\xb2" "1234567890\xb0+>  ", "ABCDEFGHIJKLMN\xa8\xa3", "OPQRSTUVWXYZ%\xb5/\xa7", "abcdefghijklmn  ", "opqrstuvwxyz?.  "},
+         {"\xb2&~#{[|`\\^@]}<  ", "ABCDEFGHIJKLMN^\xa4", "OPQRSTUVWXYZ\xfa*:!", "abcdefghijklmn  ", "opqrstuvwxyz,;  "}},
+        // de (0x8c0cc9ac)
+        {{"^1234567890\xdf\xb4#  ", "ABCDEFGHIJKLMN\xdc+", "OPQRSTUVWXYZ\xd6\xc4<-", "abcdefghijklmn  ", "opqrstuvwxyz,.  "},
+         {"\xb0!\"\xa7$%&/()=?`'  ", "ABCDEFGHIJKLMN\xfc*", "OPQRSTUVWXYZ\xf6\xe4>_", "abcdefghijklmn  ", "opqrstuvwxyz;:  "},
+         {"1234567890\xb2\xb3\\~  ", "ABCDEFGHIJKLMN@\xa2", "OPQRSTUVWXYZ{[]}", "abcdefghijklmn  ", "opqrstuvwxyz|\xb5  "}},
+        // es (0x8c0ccf38)
+        {{"\xba" "1234567890'\xa1\xc7  ", "ABCDEFGHIJKLMN`+", "OPQRSTUVWXYZ\xd1\xb4<-", "abcdefghijklmn  ", "opqrstuvwxyz,.  "},
+         {"\xaa!\"\xb7$%&/()=?\xbf\xe7  ", "ABCDEFGHIJKLMN^*", "OPQRSTUVWXYZ\xf1\xa8>_", "abcdefghijklmn  ", "opqrstuvwxyz;:  "},
+         {"\\1234567890|@#  ", "ABCDEFGHIJKLMN[]", "OPQRSTUVWXYZ\xd1\xac{}", "abcdefghijklmn  ", "opqrstuvwxyz,.  "}}
+    };
+    static int kbLangIndex(int lang) { return lang == 1 ? 1 : lang == 3 ? 2 : lang == 4 ? 3 : 0; }
+    static const char* kbTypedRow(int lang, int page, int row) {
+        const int li = kbLangIndex(lang);
+        const int p = std::clamp(page, 0, li == 0 ? 1 : 2);
+        return kKbTypedLang[li][p][std::clamp(row, 0, 4)];
+    }
     static constexpr const char* kKbPhrases[12] = {"OK!", "Hello!", "Nice to meet you!", "Let's play a game!", "I'll create a team.", "May I join?", "Let's start!",
                                                    "Congrats! You're good!", "Play again?", "I need to go.", "How about one more game?", "See you later!"};
     static bool kbWideRow(int row) { return row == 0 || row == 1 || row == 4 || row == 5; }
@@ -2665,8 +2689,8 @@ struct DcEditMode : Screen {
         if (col >= 14 && row == 1) { kbDelete(); return; }
         if (col >= 14 && row == 4) { kbPut(' '); return; }
         if (col >= 14 && row == 5) { confirmTitle(); return; }
-        const char* typed = kKbTyped[titlePage][row - 1];
-        if (col < (int)strlen(typed)) kbPut(typed[col]);
+        const char* typed = kbTypedRow(gApp ? gApp->lang : 0, titlePage, row - 1);
+        if (col < (int)strlen(typed) && !(kbWideRow(row) && col >= 14)) kbPut(typed[col]);
     }
     int music() override { return 11; }   // Puzzle Edit init 0x8c02dcc6 queues CD track 15 (song index = track - 4)
     void event(App& a, const SDL_Event& e) override {
@@ -2682,7 +2706,7 @@ struct DcEditMode : Screen {
                 else if (k == SDLK_DELETE) kbDelete();
                 else if (k == SDLK_LEFT) { if (titleCursor > 0) --titleCursor; }
                 else if (k == SDLK_RIGHT) { if (titleCursor < (int)titleInput.size()) ++titleCursor; }
-                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage ^= 1;
+                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage = (titlePage + 1) % (kbLangIndex(a.lang) == 0 ? 2 : 3);
             } else if (pad) {
                 switch (e.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT: kbMove(-1, 0); break;
@@ -2693,7 +2717,7 @@ struct DcEditMode : Screen {
                 case SDL_CONTROLLER_BUTTON_X: kbBackspace(); break;
                 case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); fileScreen = 7; break;   // "Previous": back to the slot list
                 case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
-                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage ^= 1; break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage = (titlePage + 1) % (kbLangIndex(a.lang) == 0 ? 2 : 3); break;
                 default: break;
                 }
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {   // port: click a key (key r, c at (32 + 28c, 286 + 28r))
@@ -3143,7 +3167,7 @@ struct DcEditMode : Screen {
         if (!art) {   // without the disc art: a plain fallback with the same keys
             SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &panel);
             a.text("Enter a comment before saving.", 120, 100, 20, 255); a.text(titleInput, 200, 190, 20, 255);
-            for (int r = 0; r < 5; ++r) a.text(kKbTyped[titlePage][r], 32, 316 + 28 * r, 20, (titleKey / 16 == r + 1) ? 255 : 160);
+            for (int r = 0; r < 5; ++r) a.text(kbTypedRow(a.lang, titlePage, r), 32, 316 + 28 * r, 20, (titleKey / 16 == r + 1) ? 255 : 160);
             return;
         }
         SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
@@ -3174,8 +3198,12 @@ struct DcEditMode : Screen {
           const SDL_Rect d1{430, 406, top.w, 32}, d2{430, 438, top.w, 32}; SDL_RenderCopy(a.ren, kb.tex, &top, &d1); SDL_RenderCopy(a.ren, kb.tex, &bottom, &d2); }
         if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 8, 8, 128);
         SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 8, 8, 128);
-        for (int r = 0; r < 5; ++r) for (int c = 0; c < 16; ++c) if (kKbShown[titlePage][r][c] != 0x8140 && !sjis(kKbShown[titlePage][r][c], 32 + 28 * c, 316 + 28 * r))   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key; glyph cells measured 1 left, 2 down
-            ansi((unsigned char)kKbTyped[titlePage][r][c], 37.0f + 28 * c, 318.0f + 28 * r, 1.0f);   // no BIOS glyph: the typed character, half width
+        const bool isEn = kbLangIndex(a.lang) == 0;
+        for (int r = 0; r < 5; ++r) for (int c = 0; c < 16; ++c) {
+            const char ch = kbTypedRow(a.lang, titlePage, r)[c];
+            if (isEn && kKbShown[titlePage][r][c] != 0x8140 && sjis(kKbShown[titlePage][r][c], 32 + 28 * c, 316 + 28 * r)) continue;   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key; glyph cells measured 1 left, 2 down
+            if (ch != ' ') ansi((unsigned char)ch, 37.0f + 28 * c, 318.0f + 28 * r, 1.0f);   // no BIOS glyph: the typed character, half width
+        }
         if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
         SDL_SetTextureColorMod(kb.tex, 216, 216, 216); { const SDL_FRect d{494, 324, 122, 131}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[4], &d); } SDL_SetTextureColorMod(kb.tex, 255, 255, 255);   // legend (pzinfo03, shaded, measured box)
         if (titleKey < 12) {   // a highlighted phrase key shows its phrase in a balloon above it (Flycast edit_01080..01300: left 27 + 28k, width 9n + 13)

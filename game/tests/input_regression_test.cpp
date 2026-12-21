@@ -2916,6 +2916,16 @@ int main(int argc, char** argv) {
         check(rotDirs.first == 2 && rotDirs.second == -1, "Control Method Rotate A/B: A starts North");
         check(dpadDirs.first == -1 && dpadDirs.second == 3, "Control Method A + D-pad: A alone does not place, A+Right places East");
         app.settings.controlMethod = "pro";
+
+        // Puzzle Edit de/fr/es keyboard layouts (1ST_READ.BIN 0x8c0cc438 / 0x8c0cc9ac / 0x8c0ccf38; lang: 0=en, 1=fr, 3=de, 4=es).
+        check(DcEditMode::kbTypedRow(0, 0, 0)[0] == '`' &&
+              (unsigned char)DcEditMode::kbTypedRow(1, 0, 0)[2] == 0xe9 &&
+              (unsigned char)DcEditMode::kbTypedRow(3, 0, 0)[11] == 0xdf &&
+              (unsigned char)DcEditMode::kbTypedRow(4, 0, 0)[0] == 0xba &&
+              (unsigned char)DcEditMode::kbTypedRow(4, 0, 2)[12] == 0xd1 &&
+              (unsigned char)DcEditMode::kbTypedRow(3, 2, 1)[15] == 0xa2 &&
+              (unsigned char)DcEditMode::kbTypedRow(1, 2, 1)[15] == 0xa4,
+              "Puzzle Edit en/fr/de/es keyboards match 1ST_READ.BIN Latin-1 tables");
     }
     app.models3d.clear();
     app.rouletteDraw.reset();
