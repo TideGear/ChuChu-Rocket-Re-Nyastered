@@ -549,6 +549,54 @@ struct App {
         std::sort(out.begin(), out.end());
         return out;
     }
+    std::string dlcSkinKey;
+    std::array<std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>, 8> dlcSkinTex{
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture),
+        std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)>(nullptr, SDL_DestroyTexture)
+    };
+    bool ensureDlcSkinTextures() {
+        if (settings.dlcSkin.empty()) {
+            if (!dlcSkinKey.empty()) { dlcSkinKey.clear(); for (auto& t : dlcSkinTex) t.reset(); }
+            return false;
+        }
+        if (dlcSkinKey == settings.dlcSkin) return dlcSkinTex[0] != nullptr;
+        dlcSkinKey = settings.dlcSkin;
+        for (auto& t : dlcSkinTex) t.reset();
+        if (!ren) return false;
+        std::vector<uint8_t> bytes;
+        const std::string path = root + "/dlc/" + settings.dlcSkin + ".VMS";
+        if (FILE* f = fopen(path.c_str(), "rb")) {
+            fseek(f, 0, SEEK_END); const long sz = ftell(f); rewind(f);
+            if (sz > 0) { bytes.resize((size_t)sz); if (fread(bytes.data(), 1, (size_t)sz, f) != (size_t)sz) bytes.clear(); }
+            fclose(f);
+        }
+        const auto infos = vms::listSkinTextures(bytes);
+        if (infos.size() < 8) return false;
+        std::vector<uint8_t> rgba, rot;
+        for (size_t i = 0; i < 8; ++i) {
+            if (!vms::decodeSkinTextureRgba(bytes, infos[i], rgba)) return false;
+            const int w = infos[i].width, h = infos[i].height;
+            rot.resize((size_t)w * h * 4);
+            // .VMS character-pack sprites are stored rotated 90 deg CCW; rotate 90 deg CW to upright east-facing.
+            for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+                const size_t s = ((size_t)y * w + x) * 4;
+                const size_t d = ((size_t)x * h + (h - 1 - y)) * 4;
+                rot[d + 0] = rgba[s + 0]; rot[d + 1] = rgba[s + 1]; rot[d + 2] = rgba[s + 2]; rot[d + 3] = rgba[s + 3];
+            }
+            SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, h, w);
+            if (!tex) return false;
+            SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+            SDL_UpdateTexture(tex, nullptr, rot.data(), h * 4);
+            dlcSkinTex[i].reset(tex);
+        }
+        return true;
+    }
     SDL_Texture* buildGbaCharTexture(const ccr::GbaCharSlot& slot) {
         if (!ren) return nullptr;
         constexpr int w = ccr::GbaCharSlot::kSize * ccr::GbaCharSlot::kFrames;
@@ -2340,11 +2388,28 @@ struct App {
             }
             const float drawHeight = sim.dreamcastMouseHop && en.mouse
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
-            if (useModels3d() && (holeFall || rocketEntry) &&
+            const bool hasDlcSkin = !hideCharacters && ensureDlcSkinTextures();
+            if (!hasDlcSkin && useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
-            if (useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
+            if (!hasDlcSkin && useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
                 draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, bodyScale, drawHeight, alpha)) continue;
             if (hideCharacters) continue;
+            if (hasDlcSkin) {
+                const float dlcScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
+                if (dlcScale <= 0.0f) continue;
+                const int texIdx = (en.mouse ? 0 : 4) + ((entityMouseFrame >= 0 ? entityMouseFrame : (gtime >> 2)) & 3);
+                if (SDL_Texture* tex = dlcSkinTex[texIdx].get()) {
+                    const float sc = dlcScale * field.cell * 0.95f / 32.0f;
+                    const int dw = std::max(1, (int)std::lround(32.0f * sc)), dh = std::max(1, (int)std::lround(32.0f * sc));
+                    const unsigned a = (unsigned)ang & 0xffff;
+                    const bool flip = a > 0x2000 && a < 0x8000;
+                    if (en.mouse && en.type == 1) SDL_SetTextureColorMod(tex, 255, 220, 80);
+                    else SDL_SetTextureColorMod(tex, 255, 255, 255);
+                    SDL_Rect dst{(int)std::lround(x) - dw / 2, (int)std::lround(z - drawHeight * (field.cell / 15.0f)) - dh * 2 / 3, dw, dh};
+                    SDL_RenderCopyEx(ren, tex, nullptr, &dst, 0.0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    continue;
+                }
+            }
             if (en.drawsHoleFall()) {
                 drawImage(0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * field.scale(), 255);
                 if (headless && getenv("CCR_CAT_HOLE_TRACE"))
@@ -8054,6 +8119,7 @@ int main(int argc, char** argv) {
         if (const char* v = getenv("CCR_BATTLE_BOARDS")) app.settings.battleBoards = v;   // headless runs: "gba" picks the GBA battle boards (settings battle_boards)
         if (const char* v = getenv("CCR_CHALLENGE_BOARDS")) app.settings.challengeBoards = v;   // headless runs: "gba" picks the GBA Challenge set (settings challenge_boards)
         if (const char* cs = getenv("CCR_CHARACTER_STYLE")) { app.settings.characterStyle = atoi(cs); app.settings.unlockAll = true; }   // headless comparison: force the Chao (1) or Pian (2) costume
+        if (const char* ds = getenv("CCR_DLC_SKIN")) app.settings.dlcSkin = ds;                                                         // headless comparison: force a DLC skin (.VMS stem) or GBA_CUSTOM
         if (!quiet) {
             const Settings st = loadOrCreateSettings(app.saveDir); app.settings = st;
             if (st.fullscreen) ccrSetEnv("CCR_FULLSCREEN", "1", 0);

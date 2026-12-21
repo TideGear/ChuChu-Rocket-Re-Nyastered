@@ -180,5 +180,33 @@ inline std::vector<SkinTextureInfo> listSkinTextures(const std::vector<uint8_t>&
     }
     return out;
 }
+inline uint32_t untwiddleIndex(int x, int y) {
+    uint32_t r = 0;
+    for (int i = 0; i < 10; ++i)
+        r |= (uint32_t)(((x >> i) & 1) << (2 * i)) | (uint32_t)(((y >> i) & 1) << (2 * i + 1));
+    return r;
+}
+
+// Decodes a twiddled ARGB4444 (pixelFmt=2, dataFmt=1) GBIX+PVRT texture into RGBA8888 (row-major, w * h * 4 bytes).
+inline bool decodeSkinTextureRgba(const std::vector<uint8_t>& vms, const SkinTextureInfo& info, std::vector<uint8_t>& outRgba) {
+    if (info.width == 0 || info.height == 0 || info.pixelFmt != 2 || info.dataFmt != 1) return false;
+    const size_t dataOffset = (size_t)info.offset + 32;
+    const size_t pixels = (size_t)info.width * (size_t)info.height;
+    if (dataOffset + pixels * 2 > vms.size()) return false;
+    outRgba.resize(pixels * 4);
+    for (int y = 0; y < info.height; ++y) {
+        for (int x = 0; x < info.width; ++x) {
+            const size_t src = dataOffset + (size_t)untwiddleIndex(x, y) * 2;
+            if (src + 2 > vms.size()) return false;
+            const uint16_t v = (uint16_t)vms[src] | ((uint16_t)vms[src + 1] << 8);
+            const size_t dst = ((size_t)y * info.width + x) * 4;
+            outRgba[dst + 0] = (uint8_t)(((v >> 8) & 15) * 17);
+            outRgba[dst + 1] = (uint8_t)(((v >> 4) & 15) * 17);
+            outRgba[dst + 2] = (uint8_t)((v & 15) * 17);
+            outRgba[dst + 3] = (uint8_t)(((v >> 12) & 15) * 17);
+        }
+    }
+    return true;
+}
 }  // namespace vms
 }  // namespace ccr

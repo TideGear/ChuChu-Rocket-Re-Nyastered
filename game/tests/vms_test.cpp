@@ -79,17 +79,23 @@ int main(int argc, char** argv) {
         } else printf("%s: not found, skipped\n", real);
     }
     {   // DLC character skin .VMS scanner (GBIX+PVRT after 0x200 header)
-        std::vector<uint8_t> syn(0x280 + 32, 0);
+        std::vector<uint8_t> syn(0x280 + 32 + 32 * 32 * 2, 0);
         const size_t o = 0x280;
         memcpy(&syn[o], "GBIX", 4); syn[o + 8] = 0x22; syn[o + 9] = 0x6f;
-        memcpy(&syn[o + 16], "PVRT", 4); syn[o + 20] = 8; syn[o + 24] = 2; syn[o + 25] = 1;
+        memcpy(&syn[o + 16], "PVRT", 4); syn[o + 20] = (uint8_t)((8 + 32 * 32 * 2) & 0xff); syn[o + 21] = (uint8_t)((8 + 32 * 32 * 2) >> 8); syn[o + 24] = 2; syn[o + 25] = 1;
         syn[o + 28] = 32; syn[o + 30] = 32;
+        // Pixel (0, 0) -> twiddle 0: ARGB4444 0xF123 -> RGBA (0x11, 0x22, 0x33, 0xFF)
+        syn[o + 32] = 0x23; syn[o + 33] = 0xF1;
         const auto skins = vms::listSkinTextures(syn);
         CHECK(skins.size() == 1 && skins[0].gbix == 0x6f22u && skins[0].width == 32 && skins[0].height == 32);
+        std::vector<uint8_t> rgba;
+        CHECK(vms::decodeSkinTextureRgba(syn, skins[0], rgba) && rgba.size() == 32 * 32 * 4);
+        CHECK(rgba[0] == 0x11 && rgba[1] == 0x22 && rgba[2] == 0x33 && rgba[3] == 0xff);
         std::vector<uint8_t> dlc;
         if (load("../local/cache/assets/dlc/Cartoony.VMS", dlc)) {
             const auto cartoony = vms::listSkinTextures(dlc);
             CHECK(cartoony.size() == 8 && cartoony[0].gbix == 0x6f22u && cartoony[7].gbix == 0x6f68u);
+            for (const auto& tex : cartoony) CHECK(vms::decodeSkinTextureRgba(dlc, tex, rgba) && rgba.size() == 32 * 32 * 4);
         }
     }
     printf("vms test: %s\n", fails ? "FAILED" : "ok"); return fails;

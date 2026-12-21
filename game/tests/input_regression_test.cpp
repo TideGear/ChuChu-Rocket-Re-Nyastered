@@ -3230,6 +3230,21 @@ int main(int argc, char** argv) {
                   std::find(skins.begin(), skins.end(), "DEChar") != skins.end() &&
                   std::find(skins.begin(), skins.end(), "UFOCow") != skins.end(),
                   "availableDlcSkins discovers Cartoony, DEChar, and UFOCow");
+            {
+                const std::string prevSkin = app.settings.dlcSkin;
+                app.settings.dlcSkin = "Cartoony";
+                const bool loadedSkin = app.ensureDlcSkinTextures();
+                int dw = 0, dh = 0;
+                const bool texOk = loadedSkin && app.dlcSkinTex[0] && SDL_QueryTexture(app.dlcSkinTex[0].get(), nullptr, nullptr, &dw, &dh) == 0 && dw == 32 && dh == 32;
+                check(texOk, "ensureDlcSkinTextures decodes Cartoony.VMS 32x32 textures");
+                if (texOk) {
+                    BattleMode dlcBattle;
+                    check(dlcBattle.load(app.root, 0, 1), "BattleMode loads with Cartoony DLC skin");
+                    dlcBattle.draw(app, 1.0f);
+                }
+                app.settings.dlcSkin = prevSkin;
+                app.ensureDlcSkinTextures();
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;
