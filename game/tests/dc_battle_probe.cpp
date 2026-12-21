@@ -38,12 +38,19 @@ int main(int argc, char** argv) {
     fclose(f);
     if (invalid || rows.size() < 2) { puts("invalid watch capture"); return 2; }
     size_t begin = 0;
-    while (begin < rows.size() && rows[begin].state != 0xdead0cabu) ++begin;
-    if (begin == rows.size()) { puts("demo seed not captured"); return 2; }
+    if (const char* bf = getenv("DC_BATTLE_BEGIN_FRAME")) {
+        const int wantFrame = atoi(bf);
+        while (begin < rows.size() && rows[begin].frame < wantFrame) ++begin;
+        if (begin >= rows.size()) { puts("begin frame not captured"); return 2; }
+    } else {
+        while (begin < rows.size() && rows[begin].state != 0xdead0cabu) ++begin;
+        if (begin == rows.size()) { puts("demo seed not captured"); return 2; }
+        while (begin + 1 < rows.size() && rows[begin + 1].state == rows[begin].state) ++begin;
+    }
     const size_t seeded = begin;
-    while (begin + 1 < rows.size() && rows[begin + 1].state == rows[begin].state) ++begin;
     if (begin + 2 >= rows.size()) { puts("gameplay not captured"); return 2; }
     BattleGame g; g.dreamcastRng = true;
+    if (const char* cl = getenv("DC_BATTLE_CPU")) { int a=0,b=0,c=0; if (sscanf(cl, "%d,%d,%d", &a, &b, &c) == 3) { g.setCpu(1, a); g.setCpu(2, b); g.setCpu(3, c); } }
     const auto before = g_rngDraws;
     g.start(st, rows[begin].state);
     const auto setupDraws = g_rngDraws - before;
@@ -52,7 +59,7 @@ int main(int argc, char** argv) {
         cursors[p].x = (g.sim.rocketPos[p][0] + 0.5f) * kCell;
         cursors[p].y = (g.sim.rocketPos[p][1] + 0.5f) * kCell;
     }
-    if (argc == 4) { g.freezeOnRoll = true; g.rotateOwn = false; g.gtOff = -1; }
+    if (argc == 4 || getenv("DC_BATTLE_FREEZE")) { g.freezeOnRoll = true; g.rotateOwn = false; g.gtOff = -1; }
     const char* dumpPath = getenv("DC_BATTLE_DUMP");
     FILE* dump = dumpPath ? fopen(dumpPath, "w") : nullptr;
     if (dumpPath && !dump) return 2;

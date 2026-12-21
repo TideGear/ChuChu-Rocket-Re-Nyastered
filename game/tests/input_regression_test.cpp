@@ -3345,6 +3345,35 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            {
+                const std::string stagesPath = app.root + "/battle_stages.bin";
+                FILE* bf = fopen(stagesPath.c_str(), "rb");
+                if (bf) {
+                    uint32_t bn = 0; fread(&bn, 4, 1, bf);
+                    Stage st0{}; bool found0 = false;
+                    for (uint32_t i = 0; i < bn; ++i) {
+                        uint8_t hdr[4]; uint8_t walls[237]; char title[32];
+                        if (fread(hdr, 1, 4, bf) != 4 || fread(st0.tiles, 1, 108, bf) != 108 ||
+                            fread(walls, 1, 237, bf) != 237 || fread(title, 1, 32, bf) != 32) break;
+                        for (int r = 0; r < 10; ++r) for (int c = 0; c < 12; ++c) st0.hw[r * 12 + c] = walls[25 * r + c];
+                        for (int r = 0; r < 9; ++r) for (int c = 0; c < 13; ++c) st0.vw[r * 13 + c] = walls[25 * r + 12 + c];
+                        if (hdr[0] == 2) { found0 = true; break; }
+                    }
+                    fclose(bf);
+                    if (found0) {
+                        BattleGame bg;
+                        bg.dreamcastRng = true;
+                        bg.freezeOnRoll = true;
+                        bg.rotateOwn = false;
+                        bg.gtOff = -1;
+                        bg.setCpu(1, 0); bg.setCpu(2, 0); bg.setCpu(3, 0);
+                        bg.start(st0, 0x0002b0f5u);
+                        for (int t = 0; t < 464; ++t) bg.tick();
+                        check(bg.gen->rng().dreamcastState() == 0xdcc0a294u,
+                              "SH-4 whole-battle 4P parity: 464 ticks from 0x0002b0f5 end at 0xdcc0a294");
+                    }
+                }
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;
