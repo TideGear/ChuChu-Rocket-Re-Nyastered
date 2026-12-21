@@ -7,7 +7,8 @@ from cat_probe import *
 init_tables()
 BX_LR = b'\x70\x47'
 for ga in (0x3d434, 0x3d438, 0x3d444, 0x3d448, 0x3d44c, 0x3d450, 0x3d454, 0x3d458, 0x3d45c, 0x3d464, 0x3d480, 0x3d49c, 0x3d4b4, 0x3d4cc, 0x3d4e4, 0x3d508,
-           0x69b04, 0x69b0c, 0x69b18, 0x69b3c, 0x69b48, 0x69b54, 0x69b60, 0x69b74, 0x2bb28, 0x383c0):          # sound/BGM entry points call into JNI: no-ops
+           0x69b04, 0x69b0c, 0x69b18, 0x69b3c, 0x69b48, 0x69b54, 0x69b60, 0x69b74, 0x2bb28, 0x383c0,
+           0x3e894, 0x3e920):          # sound/BGM entry points + unmapped Data save-bit helpers (clearChallenge, isChallengeFinalAvailableNotCleared)
     o.write(BASE + ga - G, BX_LR)
 MB = 0x17b614
 PATCHES = 'challenge_patches.txt'   # render/sound/draw functions the harness stubs (one ghidra address per line); a fault appends one and exits with status 3 so the caller re-runs (Unicorn caches translated blocks, so patches must be in place before execution)

@@ -179,9 +179,9 @@ public:
         if (over) return;
         frame++;
         for (float& pulse : puku) pulse = std::max(1.0f, pulse - rocketPulseDecay);
-        if (!roll_.active) { clock++; int left = roundFrames - clock; if (sfx && left >= 0 && left % 60 == 0 && left / 60 <= 5) sfx(0x13 - left / 60); }   // FourBattleLoop: ChuSECall(0x13 - seconds) as the BCD countdown (mm:ss:ff, ff = 60 Hz frames) reaches 5, 4, 3, 2, 1, 0 s
         const uint32_t mask = freezeOnRoll ? taskMask() : 0;
         const bool m1 = mask == 0x1f, m2 = mask == 0x13;   // RL status 1 mask 0x1f; status 2 mask 0x13
+        if (!(freezeOnRoll && (m1 || m2)) && !roll_.active) { clock++; int left = roundFrames - clock; if (sfx && left >= 0 && left % 60 == 0 && left / 60 <= 5) sfx(0x13 - left / 60); }   // FourBattleLoop / ChallengeLoop: ChuSECall(0x13 - seconds) as the BCD countdown reaches 5..0 s; frozen while RL status is 1 or 2
         if (freezeOnRoll && m1) { for (auto& h : sim.heat) h = 0; const bool was = roll_.active; thaw_ = false; if (cpuRunsOnFreeze) runCpu(); updateEvent(); if (was && !roll_.active) thaw_ = true; return; }   // while RL_GetRoulette4Status is 1 the task server skips every task whose char ID is in mask 0x1f (mice 1, arrow tasks 4, 8, generator 0x10); the roulette task (ID 0) keeps running; the mask follows the status one frame late
         for (auto& a : sim.arrows) if (a.live && a.ttl > 0 && --a.ttl == 0) { a.live = false; sim.refreshCell(a.x, a.y); }
         if (cursorLock > 0) cursorLock--;

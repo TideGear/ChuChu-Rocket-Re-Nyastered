@@ -3310,6 +3310,41 @@ int main(int argc, char** argv) {
                       !peer0.game.sim.arrows.empty(),
                       "Two-peer UDP lockstep BattleMode stays in lockstep after arrow placement");
             }
+            {
+                const std::string stagesPath = app.root + "/battle_stages.bin";
+                FILE* bf = fopen(stagesPath.c_str(), "rb");
+                if (bf) {
+                    uint32_t bn = 0; fread(&bn, 4, 1, bf);
+                    Stage st24{}; bool found24 = false;
+                    for (uint32_t i = 0; i < bn; ++i) {
+                        uint8_t hdr[4]; uint8_t walls[237]; char title[32];
+                        if (fread(hdr, 1, 4, bf) != 4 || fread(st24.tiles, 1, 108, bf) != 108 ||
+                            fread(walls, 1, 237, bf) != 237 || fread(title, 1, 32, bf) != 32) break;
+                        for (int r = 0; r < 10; ++r) for (int c = 0; c < 12; ++c) st24.hw[r * 12 + c] = walls[25 * r + c];
+                        for (int r = 0; r < 9; ++r) for (int c = 0; c < 13; ++c) st24.vw[r * 13 + c] = walls[25 * r + 12 + c];
+                        if (hdr[0] == 3 && (hdr[2] | (hdr[3] << 8)) == 24) { found24 = true; break; }
+                    }
+                    fclose(bf);
+                    if (found24) {
+                        ChallengeBattleGame cb;
+                        cb.start(st24, 24, 3000u);
+                        int phase4At = -1, phase5At = -1, w8At4850 = -1;
+                        for (int fr = 1; fr <= 5100; ++fr) {
+                            if (fr >= 480 && (fr - 480) % 40 == 0) {
+                                const int k = (fr - 480) / 40;
+                                const uint32_t h = (3000u * 1000003u + (uint32_t)k * 7919u) * 2654435761u;
+                                cb.placeArrow((int)(h % 12), (int)((h >> 8) % 9), (int)((h >> 16) % 4));
+                            }
+                            cb.tick();
+                            if (fr == 4850) w8At4850 = cb.teamScore(0);
+                            if (phase4At < 0 && cb.phase == ChallengeBattleGame::Success) phase4At = fr;
+                            if (phase5At < 0 && cb.phase == ChallengeBattleGame::Result) phase5At = fr;
+                        }
+                        check(w8At4850 == 8 && phase4At == 4860 && phase5At == 5070,
+                              "Challenge stage 24 seed 3000 matches original (w8=8 @ f4850, phase 4 @ f4860, phase 5 @ f5070)");
+                    }
+                }
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;
