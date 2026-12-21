@@ -22,7 +22,7 @@ Method: each checkable claim compared with the extracted files, the decompiles (
 | GBA has 4P Battle, Team Battle, Stage Challenge, Puzzle, stage/character editor, data exchange | ROM menu screens ([gba_notes.md](gba_notes.md)); "Night Time!" was seen in the title battle demo, consistent with a GBA-only roulette event. The count of 13 events is confirmed: roll table `0x080945b3`, 12 handlers plus the special Mouse Mania (2026-12-16, `rules_events.md`). |
 | GBA user-puzzle pack comes from the Dreamcast server stages (about 2,500) | 2,500 records confirmed. Server provenance is separate from the count. |
 | Android build is about 16.9 MB | The APKs are 17,731,347 bytes (1.14) and 17,746,115 bytes (1.15) = 16.91 / 16.92 MiB. |
-| Android has no working human multiplayer | The network-battle classes exist but no transport ships ([modes.md](modes.md)). Local split-screen classes (`SplitFourBattle...`) exist in all builds; whether they are reachable on Android phones was not tested. |
+| Android has no working human multiplayer | No network transport ships. Android 1.14 and 1.15 omit the split-screen toggle from phone and A800 Battle settings. This does not settle shared-screen input. See [modes.md](modes.md). |
 | Dreamcast online used a modem server on UDP 9789 and is revived by private servers | Dreamcast Live connection guide (external, read 2026-11-13). |
 
 ## Not testable from the game files (outside the software, or builds we do not have)
@@ -32,7 +32,7 @@ Release dates and prices, delisting dates, review quotes, Wikipedia-derived fact
 - GBA roulette count (13 claimed): **first measurement: the ROM's event dispatcher has 12 distinct outcome handlers (jump table indices 0..11)**, not 13 ([rules_events.md](rules_events.md)); still to confirm which index is which event and whether a 13th exists elsewhere.
 - GBA control schemes (3 claimed): press keys in each scheme in the GBA harness.
 - Dreamcast button/keyboard mappings and the Chao / Pian unlockable skins with their unlock conditions: in the Dreamcast executable (input code, save flags).
-- Android local multiplayer: whether the split-screen battle classes are reachable from the Android menus.
+- Android local multiplayer: verify shared-screen input for additional humans.
 
 ## New facts from the files that the document lacks
 - Dreamcast build differs from mobile in the battle speed-option table: last entry 4.0 (mobile 2.0).

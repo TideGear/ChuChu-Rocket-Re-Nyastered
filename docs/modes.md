@@ -29,6 +29,11 @@ TeamBattle, Help, HelpOptions, Credits, End, Sega, SonicTeam.
 Update 2026-12-09: Android `MenuScreen::handleInput` blocks menu items 1-3 (sound 3) until `Data::isTutorialCleared()`, and blocks item 2 while `AppData[0x13c]` is set; item 5 opens a sub-menu, the others change state to 0x13. Items 1–3 are Puzzle, Stage Challenge and Battle (phone strings 0153–0155, `ui_art.md`). Dreamcast modes now run on the recomp (`docs/recomp.md`).
 Audit the Dreamcast (`1ST_READ.BIN`, `2_DP.BIN`) and GBA for modes, including Stage Challenge and team play.
 
+## Battle settings reachability (2026-12-20)
+
+- Android ARM 1.14 and 1.15. Run `tools/oracle/android_battle_menu.py` with both library paths. It intercepts item registration, supplies empty texture metadata and sets the device type explicitly. With 1, 2 or 4 human slots, phone (0) and A800 (3) register only items 0–9. Forcing type 1 registers 0–36. In 1.15 the type 1 input path alone handles 35/36 (shared/split) in `handleSettingsPaneInput` (0x59354) in the Ghidra listing. This tests the settings route, not physical devices or additional shared-screen touches.
+- iOS 1.0.2 (0x36e38) and 1.1.2 (0x33fa0) also register 35/36 in the local type 1 branch. HD 1.0 (0x31690) selects the 37-item layout via +0xa7c. Settings input 0x32d24 writes +0xa7d. In `tools/oracle/players_state_probe.py --grid`, state 0x27 tick 5 requests 15/16 (shared/split Four), 19/20 (shared/split Team) or 17 with the network flag forced. Forced requests do not verify a live Game Center session. The port still rejects split launch with cue 3.
+
 ## Local multiplayer input (app, 2026-11-13)
 Battle mode supports 1-4 human players: `CCR_HUMANS=1..4` makes that many slots human (the rest CPU level 3; levels via the 5th argument). Mouse = player 1 (click places, click again rotates); keyboard sets WASD+Q (P1), IJKL+U (P2), keypad 8/4/5/6+0 (P3); gamepads in connection order (D-pad moves the cursor, Dreamcast-style face buttons Y/A/X/B place up/down/left/right). Verified headless with injected keys (player 2 moved and placed two arrows; screenshot checked). Gamepad path compiled but not exercised (no pad attached). Not done: a player-select screen (humans are chosen by the environment variable), puzzle co-op, Challenge/Team modes.
 
