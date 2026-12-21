@@ -2971,6 +2971,29 @@ int main(int argc, char** argv) {
               "Rule Set switches to Custom when a single rule row changes");
         app.settings = savedRules;
         app.saveSettings();
+
+        // Unlockables & Unlock All cross-check: costumes (Chao/Pian), puzzle groups 0..3, tutorial gate, Challenge stage 25.
+        {
+            const bool savedUnlock = app.settings.unlockAll;
+            const uint32_t savedClr[4] = {app.clr[0], app.clr[1], app.clr[2], app.clr[3]};
+            const uint32_t savedTut = app.tutDone;
+            const uint32_t savedChal = app.challengeMask;
+            const bool savedClrLoaded = app.clrLoaded, savedChalLoaded = app.challengeMaskLoaded;
+            app.clrLoaded = true; app.challengeMaskLoaded = true;
+            memset(app.clr, 0, sizeof app.clr); app.tutDone = 0; app.challengeMask = 0;
+            app.settings.unlockAll = false;
+            HdChallengeSelectMode cs; cs.progress.mask = 0;
+            check(app.dcAvailableCharacterStyles() == std::vector<int>({0}) && app.maxStage() == 0 &&
+                  !app.isTutorialCleared() && !cs.finalAvailable(),
+                  "Locked state: only Normal costume, puzzle group 0, tutorial gate, and Challenge stage 25 locked");
+            app.settings.unlockAll = true;
+            check(app.dcAvailableCharacterStyles() == std::vector<int>({0, 1, 2}) && app.maxStage() == 3 &&
+                  app.isTutorialCleared() && cs.finalAvailable(),
+                  "Unlock All opens Chao/Pian costumes, all 4 puzzle groups, tutorial gate, and Challenge stage 25");
+            app.settings.unlockAll = savedUnlock;
+            memcpy(app.clr, savedClr, sizeof app.clr); app.tutDone = savedTut; app.challengeMask = savedChal;
+            app.clrLoaded = savedClrLoaded; app.challengeMaskLoaded = savedChalLoaded;
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

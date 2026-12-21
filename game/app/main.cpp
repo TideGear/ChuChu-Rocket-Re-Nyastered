@@ -6070,7 +6070,7 @@ struct ChallengeMode : Screen {
             int stage = cur + 1;
             // 0x8c02ace0..acf2: stage 25 requires all first 24 clear bits
             // (predicate 0x8c02b508); otherwise Next wraps to stage 1.
-            if (stage == 24 && (a.challengeClearedMask() & 0xffffff) != 0xffffff) stage = 0;   // HD 1.0 ChallengeLoop 0x361da: VMU::isChallengeFinalAvailable, the same test
+            if (stage == 24 && !a.settings.unlockAll && !getenv("CCR_CLEAR_ALL") && (a.challengeClearedMask() & 0xffffff) != 0xffffff) stage = 0;   // HD 1.0 ChallengeLoop 0x361da: VMU::isChallengeFinalAvailable, the same test
             begin(stage); return;
         }
         if (!supportedNow()) return;
@@ -6531,7 +6531,7 @@ struct HdChallengeSelectMode : Screen {
         progress = ChallengeMode::loadSave(a.challengeSavePath());   // the constructor reads VMU::getChallengeTime for every stage once
         return true;
     }
-    bool finalAvailable() const { return (progress.mask & 0xffffff) == 0xffffff; }   // VMU::isChallengeFinalAvailable (0x370f0)
+    bool finalAvailable() const { return (gApp && gApp->settings.unlockAll) || getenv("CCR_CLEAR_ALL") || (progress.mask & 0xffffff) == 0xffffff; }   // VMU::isChallengeFinalAvailable (0x370f0)
     static int total(const ChallengeMode::Save& s) { int t = 0; for (uint32_t v : s.best) t += (int)v; return t; }
     struct Item { int x, y, w, h; };
     static Item item(App& a, int i) {   // init: stage items 46 x 30 from (228, 259), 54 / 34 apart; item 0x19 the back arrow at the bottom left (slot 0x410 frame 0 size)
