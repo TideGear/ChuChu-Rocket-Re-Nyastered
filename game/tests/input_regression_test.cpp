@@ -3374,6 +3374,38 @@ int main(int argc, char** argv) {
                     }
                 }
             }
+            {
+                ChallengeSelectMode cs;
+                cs.progress.mask = ChallengeSelectMode::kRegularClearMask;
+                check(cs.finalUnlocked(), "ChallengeSelectMode unlocks End capsule when stages 0..23 are cleared");
+                cs.selected = 23;
+                cs.move(app, 1);
+                check(cs.selected == 24, "ChallengeSelectMode navigates into End capsule when unlocked");
+
+                BattleMode splitInput;
+                splitInput.lv[0] = -1; splitInput.lv[1] = -1; splitInput.lv[2] = 3; splitInput.lv[3] = 3;
+                check(splitInput.load(app.root, 0, 1), "BattleMode split-screen input test loads");
+                splitInput.splitScreen = true;
+                splitInput.dcProjection = false;
+                splitInput.intro = 120;
+                const float p0x = splitInput.field.x(2.5f) * 0.5f, p0y = GH * 0.25f + splitInput.field.y(2.5f) * 0.5f;
+                const float p1x = GW * 0.5f + splitInput.field.x(4.5f) * 0.5f, p1y = GH * 0.25f + splitInput.field.y(4.5f) * 0.5f;
+                SDL_Event ev{};
+                ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)p0x; ev.button.y = (int)p0y;
+                splitInput.event(app, ev);
+                ev.type = SDL_MOUSEBUTTONUP; ev.button.x = (int)p0x + 30; ev.button.y = (int)p0y;
+                splitInput.event(app, ev);
+                ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)p1x; ev.button.y = (int)p1y;
+                splitInput.event(app, ev);
+                ev.type = SDL_MOUSEBUTTONUP; ev.button.x = (int)p1x; ev.button.y = (int)p1y + 30;
+                splitInput.event(app, ev);
+                bool hasP0 = false, hasP1 = false;
+                for (const auto& ar : splitInput.game.sim.arrows) {
+                    if (ar.live && ar.owner == 0 && ar.x == 2 && ar.y == 2) hasP0 = true;
+                    if (ar.live && ar.owner == 1 && ar.x == 4 && ar.y == 4) hasP1 = true;
+                }
+                check(hasP0 && hasP1, "BattleMode splitScreen routes left/right pane touch/mouse independently to P1 and P2");
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;

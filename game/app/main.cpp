@@ -6997,7 +6997,7 @@ struct DcBattleSetupMode : Screen {
             if (d == 2) c = (c + 4) % 5; else if (d == 3) c = (c + 1) % 5; else if (d == 0) r = (r + 4) % 5; else r = (r + 1) % 5;
             stage = r * 5 + c;
         }
-        a.playSfx(1);
+        a.playSfx(0);
     }
     void tick(App&) override { ++ticks; }
     const char* next() override { if (leave) { leave = false; return "MENU"; } return std::exchange(destination, nullptr); }
@@ -7043,6 +7043,11 @@ struct DcBattleSetupMode : Screen {
             { const SDL_Rect& r = sh.fr[1]; SDL_RenderCopy(a.ren, sh.tex, &r, nullptr); }
             put(team ? 4 : 2, 16, 32); put(team ? 5 : 3, 528, 32);
             for (int i = 0; i < 25; ++i) put(i == stage ? 18 : 19, 36 + 54 * (i % 5), 115 + 34 * (i / 5));
+            if (a.dcCursors.tex && !a.dcCursors.fr.empty()) {
+                const SDL_Rect& cr = a.dcCursors.fr[0];
+                const SDL_Rect cd{36 + 54 * (stage % 5) + 34, 115 + 34 * (stage / 5) + 18, 32, 32};
+                SDL_RenderCopy(a.ren, a.dcCursors.tex, &cr, &cd);
+            }
             put(20, 32, 112); put(21, 16, 300); put(22, 16, 372); put(23 + points - 1, 88, 304);
             const SDL_Rect aperture{364, 244, 252, 187}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture);
             const Stage& st = stages.list[stage == 24 ? 0 : stage].st;
@@ -7394,7 +7399,7 @@ struct BattleMode : Screen {
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
     bool randomNextBoard = false; uint32_t boardLcg = 1; int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
-    DragGesture drag; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
+    DragGesture drag; int dragPlayer = 0; int curX[4] = {2, 9, 2, 9}, curY[4] = {2, 2, 6, 6}; SDL_GameController* pads[4] = {nullptr, nullptr, nullptr, nullptr};
     bool tauntTriggerHeld[4][2]{};   // [p][0] L, [p][1] R (SDL has no C/Z, which the original reads with them)
     // Dreamcast phrase task: round init 0x8c027b14 creates one (0x8c056a64) per human player (0x8c025592 == -1); update 0x8c0565e0. Counters +48 (R) and +50 (L)
     // count held frames and wrap at 330; phrase = counter / 30 (11 per trigger, L adds 11). Float +12 counts passes from 0. While held, 0x8c056800 draws
@@ -7681,8 +7686,22 @@ struct BattleMode : Screen {
             if (k == SDLK_SPACE) { if (!dcProjection || !e.key.repeat) togglePause(a); }
             else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); restart(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); restart(); } }
-        else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) { tapped = true; drag.begin(a, e, field); }
-        else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(0, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
+        else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            tapped = true;
+            if (splitScreen && !dcProjection) {
+                float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+                dragPlayer = lx >= GW * 0.5f ? 1 : 0;
+                FieldLayout paneField = field;
+                paneField.left = (dragPlayer * GW * 0.5f) + field.left * 0.5f;
+                paneField.top = GH * 0.25f + field.top * 0.5f;
+                paneField.cell = field.cell * 0.5f;
+                drag.begin(a, e, paneField);
+            } else {
+                dragPlayer = 0;
+                drag.begin(a, e, field);
+            }
+        }
+        else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(dragPlayer, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
     }
     void tick(App& a) override {
         if (back || quitToStages) return;
