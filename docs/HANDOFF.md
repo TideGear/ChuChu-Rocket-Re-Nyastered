@@ -17,7 +17,7 @@ Dreamcast uses static recompilation of 1ST_READ.BIN since Dec 9. The former Puzz
 ## Resume here
 
 1. Populated preview implemented. See local/night19/pop2 and docs/recomp.md for exact inputs. E01 from vmu_save_A1.bin blocks 196,195,194 loads directly as port/puzzle_edit/CCRE01.VMS. Check cat pose and comment byte 0x60 with refreshed assets (local cache v21 expects v22). Load/Delete cues verified in two1 and two2. Next GBA Options. Haiku completed local/night19/edit_inventory.tsv.
-2. GBA Options and controls. Review local/gba_options_draft.patch and local/gba_opts_commit_20261219.log against 0x08002784 and 0x030033CC. Neither this nor the preview needs external input.
+2. Battle and Control Method menu writes verified with tools/oracle/gba_options_check.py. Trace gameplay reads of 0x030042C4 (0x080055FA, 0x08008E30, 0x0800CFDA) and 0x030042BC (0x0800BD1E). Check Set all modes, Records and Language. The GBA draft is superseded.
 3. Check combine.md speed, puzzle count, tutorial gate, multiplayer reach and Jump Pack commands. For GBA field mice and 4P scores align boards, active frames and RNG first (local/gba_field_alignment.txt). CPU lockstep alone does not settle scores.
 4. Remaining phone languages, de/fr/es keyboards and kana, Challenge clears and End, Team results, CPU pop-up, HUD prompts, unlocks, costumes, music and GBA Character Edit. Continue local/next_goal.txt items 13–21, then reconcile audit and combine against tests and milestone criteria.
 

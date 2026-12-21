@@ -1,5 +1,7 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+2026-12-19 GBA ROM — tools/oracle/gba_options_check.py passed all 20 selections and resets for Battle and Control Method. This verifies menu writes only. Gameplay handling and physical hardware are separate checks.
+
 Method (tools/oracle/, development only, needs the user's own library, nothing from it is committed or shipped):
 the library is loaded into a Unicorn ARM Thumb emulator; its own functions are called with the original setup order
 (`SmpTskInit`, `GA_SetGameType(3)`, `FI_InitFieldCollision`, `AR_StartArrowPzManager`, `RO_StartRocketPzManager`,
