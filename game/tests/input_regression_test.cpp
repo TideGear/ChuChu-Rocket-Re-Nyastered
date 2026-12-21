@@ -2994,6 +2994,56 @@ int main(int argc, char** argv) {
             memcpy(app.clr, savedClr, sizeof app.clr); app.tutDone = savedTut; app.challengeMask = savedChal;
             app.clrLoaded = savedClrLoaded; app.challengeMaskLoaded = savedChalLoaded;
         }
+
+        // Challenge clear variants (types 0, 2, 3) and End stage (cur == 24) -> Chao costume & Next wrap.
+        {
+            const bool savedTestRun = app.testRun;
+            const bool savedGba = gChallengeGba;
+            const uint32_t savedChal = app.challengeMask;
+            const bool savedChalLoaded = app.challengeMaskLoaded;
+            const bool savedUnlock = app.settings.unlockAll;
+            app.testRun = true;
+            gChallengeGba = false;
+            app.settings.unlockAll = false;
+            ChallengeMode ch;
+            check(ch.load(app.root, 0), "ChallengeMode loads 25 stages");
+            ch.saveResult(app);
+            check((app.challengeMask & 1u) != 0 && !ch.finalChallengeComplete,
+                  "Challenge stage 0 saveResult sets bit 0 without finalChallengeComplete");
+            ch.begin(2); ch.saveResult(app);
+            check((app.challengeMask & (1u << 2)) != 0,
+                  "Challenge type-2 stage saveResult sets bit 2");
+            ch.begin(3);
+            check(ch.battle && ChallengeBattleGame::supports(3),
+                  "Challenge type-3 stage runs on ChallengeBattleGame");
+            ch.saveResult(app);
+            check((app.challengeMask & (1u << 3)) != 0,
+                  "Challenge type-3 stage saveResult sets bit 3");
+            app.challengeMask = 0xffffffu; app.challengeMaskLoaded = true;
+            ch.begin(24);
+            ch.saveResult(app);
+            check(ch.finalChallengeComplete && (app.challengeMask & 0x1ffffffu) == 0x1ffffffu &&
+                  app.dcCostumeUnlocked(1),
+                  "Challenge End stage (24) completes 25-bit mask and unlocks Chao costume");
+            app.challengeMask = 0; app.challengeMaskLoaded = true;
+            ch.begin(23);
+            ch.nextStageRequested = true;
+            ch.tick(app);
+            check(ch.cur == 0, "Challenge Next from stage 23 wraps to 0 when stage 24 is locked");
+            app.challengeMask = 0xffffffu; app.challengeMaskLoaded = true;
+            ch.begin(23);
+            ch.nextStageRequested = true;
+            ch.tick(app);
+            check(ch.cur == 24, "Challenge Next from stage 23 enters End stage 24 when 0..23 cleared");
+            ch.nextStageRequested = true;
+            ch.tick(app);
+            check(ch.cur == 0, "Challenge Next from End stage 24 wraps to 0");
+            app.testRun = savedTestRun;
+            gChallengeGba = savedGba;
+            app.challengeMask = savedChal;
+            app.challengeMaskLoaded = savedChalLoaded;
+            app.settings.unlockAll = savedUnlock;
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

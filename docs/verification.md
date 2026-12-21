@@ -2,6 +2,7 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 Challenge clear variants & End stage — `input_regression_test` verifies `ChallengeMode` clear bits across types 0/2/3 and End stage 24 (`finalChallengeComplete`, Chao costume unlock `0x1ffffff`, Next wrap 23->0 locked vs 23->24->0 unlocked).
 2026-12-21 Unlockables & Unlock All — `ChallengeMode` Next wrap and `HdChallengeSelectMode::finalAvailable` now respect `unlock_all` alongside `dcCostumeUnlocked`, `maxStage`, and `isTutorialCleared` (`input_regression_test`).
 2026-12-21 Dreamcast music lifecycle — `MusicPlayback` (`audio_mix.hpp`) and `App::playSong` / `fadeSong` / `stopSong` (`main.cpp`) handle looping wrap, one-shot stop, and linear fade-out (`audio_mix_test`).
 2026-12-21 Puzzle Edit Japanese kana keyboard — `DcEditMode::kKbJaKana` / `kbSjisKey` / `kbPutSjis` wired from `1ST_READ.BIN` (`0x8c0c8510` hiragana, `0x8c0c85b5` katakana, `0x8c0c865a` ASCII); `input_regression_test` verifies Shift-JIS tables, 2-byte insertion/backspace, and 20-byte comment cap.

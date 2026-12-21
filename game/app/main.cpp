@@ -5907,7 +5907,7 @@ struct ChallengeMode : Screen {
     static Save loadSave(const std::string& path) { Save s; if (FILE* f = fopen(path.c_str(), "rb")) { if (fread(&s, sizeof s, 1, f) != 1) s = Save(); fclose(f); } return s; }
     void logResult(App& a) { char b[160]; snprintf(b, sizeof b, "challenge stage %d: cleared in %d s", cur + 1, battle ? bgame.clearSeconds() : game.clearSeconds()); a.log.write(1, b); }
     void saveResult(App& a) { logResult(a);   // Data::clearChallenge: mark the stage cleared, keep the smaller non-zero time
-        Save s = loadSave(a.challengeSavePath()); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
+        Save s = (a.testRun && a.challengeMaskLoaded) ? Save{a.challengeMask} : loadSave(a.challengeSavePath()); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
         const bool wasComplete = (s.mask & 0x1ffffff) == 0x1ffffff;
         s.mask |= 1u << cur; if (newBest) s.best[cur] = (uint32_t)t; bestSeconds = (int)s.best[cur]; resultTotal = 0; for (uint32_t seconds : s.best) resultTotal += seconds;
         finalChallengeComplete = cur == 24 && (s.mask & 0x1ffffff) == 0x1ffffff;
