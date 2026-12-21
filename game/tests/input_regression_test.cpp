@@ -3245,6 +3245,34 @@ int main(int argc, char** argv) {
                 app.settings.dlcSkin = prevSkin;
                 app.ensureDlcSkinTextures();
             }
+            {
+                const std::string prevSave = app.saveDir;
+                const std::string prevSkin = app.settings.dlcSkin;
+                const std::filesystem::path gbaDir = std::filesystem::temp_directory_path() / "ccr_test_gba_custom";
+                std::filesystem::create_directories(gbaDir);
+                app.saveDir = gbaDir.string();
+                GbaCharEditMode ce;
+                ce.slot.setColorRgb5(1, 31, 0, 16);
+                for (int d = 0; d < GbaCharSlot::kFrames; ++d)
+                    for (int y = 3; y < 13; ++y)
+                        for (int x = 3; x < 13; ++x)
+                            ce.slot.paint(d, x, y, 1);
+                check(ce.saveSlot(app), "GbaCharEditMode saveSlot writes default gba_char_slot0.bin");
+                app.settings.dlcSkin = "GBA_CUSTOM";
+                const bool gbaOk = app.ensureGbaCharTexture();
+                int gw = 0, gh = 0;
+                check(gbaOk && app.gbaCharTex && SDL_QueryTexture(app.gbaCharTex.get(), nullptr, nullptr, &gw, &gh) == 0 && gw == 64 && gh == 16,
+                      "ensureGbaCharTexture loads gba_char_slot0.bin as 64x16 sheet");
+                if (gbaOk) {
+                    BattleMode gbaBattle;
+                    check(gbaBattle.load(app.root, 0, 1), "BattleMode loads with GBA_CUSTOM sprite");
+                    gbaBattle.draw(app, 1.0f);
+                }
+                app.settings.dlcSkin = prevSkin;
+                app.saveDir = prevSave;
+                app.ensureGbaCharTexture();
+                std::filesystem::remove_all(gbaDir);
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;

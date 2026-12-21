@@ -597,6 +597,38 @@ struct App {
         }
         return true;
     }
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaCharTex{nullptr, SDL_DestroyTexture};
+    std::string gbaCharTexDir;
+    bool loadGbaCustomSlot(ccr::GbaCharSlot& slot) const {
+        std::vector<uint8_t> bytes;
+        const std::string path = saveDir + "/gba_char_slot0.bin";
+        if (FILE* f = fopen(path.c_str(), "rb")) {
+            fseek(f, 0, SEEK_END); const long sz = ftell(f); rewind(f);
+            if (sz > 0) { bytes.resize((size_t)sz); if (fread(bytes.data(), 1, (size_t)sz, f) != (size_t)sz) bytes.clear(); }
+            fclose(f);
+        }
+        return ccr::GbaCharSlot::deserialize(bytes, slot) && !slot.isEmpty();
+    }
+    bool hasGbaCustomChar() const { ccr::GbaCharSlot s; return loadGbaCustomSlot(s); }
+    bool ensureGbaCharTexture() {
+        if (settings.dlcSkin != "GBA_CUSTOM") {
+            if (!gbaCharTexDir.empty()) { gbaCharTexDir.clear(); gbaCharTex.reset(); }
+            return false;
+        }
+        if (gbaCharTex && gbaCharTexDir == saveDir) return true;
+        gbaCharTex.reset();
+        gbaCharTexDir = saveDir;
+        if (!ren) return false;
+        ccr::GbaCharSlot slot;
+        if (!loadGbaCustomSlot(slot)) return false;
+        gbaCharTex.reset(buildGbaCharTexture(slot));
+        return gbaCharTex != nullptr;
+    }
+    std::vector<std::string> costumeSkins() const {
+        auto skins = availableDlcSkins();
+        if (hasGbaCustomChar()) skins.push_back("GBA_CUSTOM");
+        return skins;
+    }
     SDL_Texture* buildGbaCharTexture(const ccr::GbaCharSlot& slot) {
         if (!ren) return nullptr;
         constexpr int w = ccr::GbaCharSlot::kSize * ccr::GbaCharSlot::kFrames;
@@ -2388,12 +2420,27 @@ struct App {
             }
             const float drawHeight = sim.dreamcastMouseHop && en.mouse
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
-            const bool hasDlcSkin = !hideCharacters && ensureDlcSkinTextures();
-            if (!hasDlcSkin && useModels3d() && (holeFall || rocketEntry) &&
+            const bool hasGbaCustom = !hideCharacters && en.mouse && ensureGbaCharTexture();
+            const bool hasDlcSkin = !hasGbaCustom && !hideCharacters && ensureDlcSkinTextures();
+            if (!hasGbaCustom && !hasDlcSkin && useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
-            if (!hasDlcSkin && useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
+            if (!hasGbaCustom && !hasDlcSkin && useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
                 draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, bodyScale, drawHeight, alpha)) continue;
             if (hideCharacters) continue;
+            if (hasGbaCustom) {
+                const float gbaScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
+                if (gbaScale <= 0.0f) continue;
+                if (SDL_Texture* tex = gbaCharTex.get()) {
+                    const int dir = (((unsigned)ang + 0x2000u) >> 14) & 3;
+                    SDL_Rect src{dir * ccr::GbaCharSlot::kSize, 0, ccr::GbaCharSlot::kSize, ccr::GbaCharSlot::kSize};
+                    const float sc = gbaScale * field.cell * 0.95f / (float)ccr::GbaCharSlot::kSize;
+                    const int dw = std::max(1, (int)std::lround(ccr::GbaCharSlot::kSize * sc));
+                    const int dh = std::max(1, (int)std::lround(ccr::GbaCharSlot::kSize * sc));
+                    SDL_Rect dst{(int)std::lround(x) - dw / 2, (int)std::lround(z - drawHeight * (field.cell / 15.0f)) - dh * 2 / 3, dw, dh};
+                    SDL_RenderCopy(ren, tex, &src, &dst);
+                    continue;
+                }
+            }
             if (hasDlcSkin) {
                 const float dlcScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
                 if (dlcScale <= 0.0f) continue;
@@ -4368,7 +4415,7 @@ struct OptionsMode : Screen {
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
     int music() override { return phase == 0x11 ? -1 : 5; }
     int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
-        const int dlc = sub == 4 ? (int)a.availableDlcSkins().size() : 0;
+        const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
         for (int i = 0; i < N; i++) if (shown(i, dlc)) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; }
         int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(dlc); return -1; }
     void setVol(App& a, int which, float lx) { int v = (int)((lx - (float)sliderX(a)) * (255.0f / (float)SW)); v = std::max(0, std::min(255, v)); if (which == 0) a.musicVol = v; else a.sfxVol = v; }
@@ -4401,7 +4448,7 @@ struct OptionsMode : Screen {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly);
             if (hit == 0 || hit == 1) { drag = hit; setVol(a, hit, lx); a.saveOptions(); } else if (hit == 2) { a.playSfx(2); sub = 0; sel = 0; } return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly); if (hit < 0) return;
-        const int dlc = sub == 4 ? (int)a.availableDlcSkins().size() : 0;
+        const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
         int before = sel; if (hit != back(dlc)) sel = hit;
         if (before != hit && hit != back(dlc)) { a.playSfx(0); return; }
         if (sub == 2) {   // HelpOptionsScreen::handleLanguageMenuItemSelection 0x2437c: items 0..5 -> AppData::setLocale + reload the language textures, 6 = back to the main list
@@ -4413,7 +4460,7 @@ struct OptionsMode : Screen {
             if (hit < 3) {
                 if (a.dcCostumeUnlocked(hit)) { a.settings.characterStyle = hit; a.settings.dlcSkin.clear(); a.saveSettings(); } else a.playSfx(0x13);
             } else {
-                const auto skins = a.availableDlcSkins();
+                const auto skins = a.costumeSkins();
                 if (hit - 3 < (int)skins.size()) { a.settings.characterStyle = 0; a.settings.dlcSkin = skins[hit - 3]; a.saveSettings(); } else a.playSfx(0x13);
             }
             return; }
@@ -4470,9 +4517,9 @@ struct OptionsMode : Screen {
             }
             return; }
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
-        const auto dlcSkins = sub == 4 ? a.availableDlcSkins() : std::vector<std::string>{};
+        const auto dlcSkins = sub == 4 ? a.costumeSkins() : std::vector<std::string>{};
         for (int i = 0; i < N; i++) { if (!shown(i, (int)dlcSkins.size())) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
-            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : ("DLC: " + dlcSkins[i - 3]); const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(px[i] + w / 2), (float)py[i] + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : (dlcSkins[i - 3] == "GBA_CUSTOM" ? std::string("GBA Custom") : ("DLC: " + dlcSkins[i - 3])); const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(px[i] + w / 2), (float)py[i] + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(px[i] + w / 2 + o.x), (float)(py[i] + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
