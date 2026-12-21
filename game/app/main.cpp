@@ -377,7 +377,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -386,6 +386,7 @@ struct App {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
+        case PortRuleSet: { const std::string rs = ruleSetName(st); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
         case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
         case PortBattleCats: return std::string("Battle Cats: ") + (st.battleCats == "gba" ? "GBA" : "DC/Mobile");
         case PortBattleField: return std::string("Battle Field: ") + (st.battleField == "gba" ? "GBA" : st.battleField == "mobile" ? "Mobile" : "Dreamcast");
@@ -411,6 +412,7 @@ struct App {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
         case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
+        case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA. Editing any rule switches to Custom.";
         case PortCpu: return "Battle computer players: the Dreamcast/mobile AI, or the GBA's AI and its skill types.";
         case PortGbaRoulette: return "Battle roulette: add the GBA's five extra events and its odds (needs the GBA ROM).";
         case PortBattleCats: return "DC/Mobile: a cat in a rocket takes a third of the mice. GBA: cats grow after 50 mice and take half.";
@@ -437,6 +439,17 @@ struct App {
         case PortLook: st.presentation = nextChoice(st.presentation, dir); ccrSetEnv("CCR_PRESENTATION", "", 1); resolvePresentation(); models3d.clear(); models3dTried = false; break;
         case PortSound: st.soundSource = nextChoice(st.soundSource, dir); ccrSetEnv("CCR_SOUND_SOURCE", "", 1); reloadSounds(); break;
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
+        case PortRuleSet: {
+            static constexpr const char* presets[] = {"dreamcast", "mobile", "gba"};
+            const std::string cur = ruleSetName(st);
+            const int idx = cur == "mobile" ? 1 : cur == "gba" ? 2 : 0;
+            const std::string next = cur == "custom" ? (dir < 0 ? "gba" : "dreamcast") : presets[(idx + (dir < 0 ? 2 : 1)) % 3];
+            const bool hasGba = gbaRouletteInstalled() && gbaPuzzlesInstalled() && gbaBattleBoardsInstalled(root) && gbaChallengeInstalled(root);
+            applyRuleSet(st, next, hasGba);
+            syncChallengeSet();
+            battlePreviewLoaded = false; battlePreviewStages.list.clear(); battlePreviewKey = -1;
+            break;
+        }
         case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleCats: st.battleCats = st.battleCats == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleField: {

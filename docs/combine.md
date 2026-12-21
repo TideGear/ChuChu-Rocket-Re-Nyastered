@@ -43,7 +43,7 @@ The test output (diverging frame, magnitude) goes into the row, and the option's
 
 ## 4. Presets and custom
 
-Options > Settings gets a **Rule set** entry: Dreamcast, Mobile, GBA, Custom.
+Options > Settings gets a **Rule set** entry (`PortRuleSet`, `ruleSetName`, `applyRuleSet` in `userdata.hpp` / `main.cpp`): Dreamcast, Mobile, GBA, Custom (`userdata_test`, `input_regression_test`, 2026-12-21).
 
 - A preset sets every choice row to that version's value. Each preset is tested as a whole: a full battle and puzzle run under the preset must match that version's original (whole-battle diffs: SH-4 for Dreamcast, the Android/iOS oracles, the GBA ROM harness).
 - Changing any single row switches the label to Custom. Custom mixes are not compared with any original (none exists). They are checked for determinism, no crash, and netplay sync (both sides must use the same settings; the settings go into the netplay handshake).

@@ -38,6 +38,29 @@ struct Settings {
     int logKeepFiles = 5;        // rotated log files kept
     int logMaxKb = 256;          // size at which the log rotates
 };
+// Rule-set presets (docs/combine.md §4): Dreamcast, Mobile, GBA, or Custom. Look and Sound stay independent.
+inline std::string ruleSetName(const Settings& s) {
+    if (s.cpuStyle == "dreamcast" && s.battleNextBoard == "next" && s.battleCats == "dreamcast" && !s.gbaRoulette &&
+        s.puzzleBoards == "dreamcast" && s.battleBoards == "dreamcast" && s.challengeBoards == "dreamcast") {
+        if (s.battleField == "dreamcast") return "dreamcast";
+        if (s.battleField == "mobile") return "mobile";
+    }
+    if (s.cpuStyle == "gba" && s.battleField == "gba" && s.battleNextBoard == "random" && s.battleCats == "gba" &&
+        s.gbaRoulette && s.puzzleBoards == "gba" && s.battleBoards == "gba" && s.challengeBoards == "gba") {
+        return "gba";
+    }
+    return "custom";
+}
+inline void applyRuleSet(Settings& s, const std::string& preset, bool gbaRomInstalled = true) {
+    if (preset == "gba") {
+        s.cpuStyle = "gba"; s.battleField = "gba"; s.battleNextBoard = "random"; s.battleCats = "gba";
+        if (gbaRomInstalled) { s.gbaRoulette = true; s.puzzleBoards = "gba"; s.battleBoards = "gba"; s.challengeBoards = "gba"; }
+        return;
+    }
+    s.cpuStyle = "dreamcast"; s.battleField = preset == "mobile" ? "mobile" : "dreamcast";
+    s.battleNextBoard = "next"; s.battleCats = "dreamcast"; s.gbaRoulette = false;
+    s.puzzleBoards = "dreamcast"; s.battleBoards = "dreamcast"; s.challengeBoards = "dreamcast";
+}
 inline std::string trim(std::string s) { const char* w = " \t\r\n"; s.erase(0, s.find_first_not_of(w)); const size_t e = s.find_last_not_of(w); s.erase(e == std::string::npos ? 0 : e + 1); return s; }
 inline bool parseBool(const std::string& v, bool def) { std::string t; for (char c : v) t += (char)tolower((unsigned char)c); if (t == "1" || t == "true" || t == "yes" || t == "on") return true; if (t == "0" || t == "false" || t == "no" || t == "off") return false; return def; }
 inline Settings parseSettings(const std::string& text) {

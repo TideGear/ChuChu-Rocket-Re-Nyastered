@@ -2926,6 +2926,23 @@ int main(int argc, char** argv) {
               (unsigned char)DcEditMode::kbTypedRow(3, 2, 1)[15] == 0xa2 &&
               (unsigned char)DcEditMode::kbTypedRow(1, 2, 1)[15] == 0xa4,
               "Puzzle Edit en/fr/de/es keyboards match 1ST_READ.BIN Latin-1 tables");
+
+        // Rule Set preset (docs/combine.md §4): Dreamcast -> Mobile -> GBA -> Custom on single-row edit.
+        const Settings savedRules = app.settings;
+        applyRuleSet(app.settings, "dreamcast");
+        check(ruleSetName(app.settings) == "dreamcast", "Rule Set starts at Dreamcast");
+        app.portSettingChange(App::PortRuleSet, 1);
+        check(ruleSetName(app.settings) == "mobile" && app.settings.battleField == "mobile",
+              "Rule Set cycles Dreamcast -> Mobile");
+        app.portSettingChange(App::PortRuleSet, 1);
+        check(app.settings.cpuStyle == "gba" && app.settings.battleField == "gba" &&
+              app.settings.battleNextBoard == "random" && app.settings.battleCats == "gba",
+              "Rule Set cycles Mobile -> GBA");
+        app.portSettingChange(App::PortBattleCats, 1);
+        check(ruleSetName(app.settings) == "custom",
+              "Rule Set switches to Custom when a single rule row changes");
+        app.settings = savedRules;
+        app.saveSettings();
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

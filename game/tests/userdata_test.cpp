@@ -50,6 +50,12 @@ int main() {
           parseSettings("control_method = dpad").controlMethod == "dpad" &&
           parseSettings("control_method = bogus").controlMethod == "pro");
     { Settings s; s.controlMethod = "rotate"; CHECK(parseSettings(settingsText(s)).controlMethod == "rotate"); }
+    { Settings s; CHECK(ruleSetName(s) == "dreamcast");
+      s.presentation = "mobile"; s.soundSource = "dreamcast";
+      applyRuleSet(s, "mobile"); CHECK(ruleSetName(s) == "mobile" && s.presentation == "mobile" && s.soundSource == "dreamcast");
+      applyRuleSet(s, "gba"); CHECK(ruleSetName(s) == "gba" && s.cpuStyle == "gba" && s.battleField == "gba" && s.battleNextBoard == "random" && s.battleCats == "gba" && s.gbaRoulette && s.puzzleBoards == "gba" && s.battleBoards == "gba" && s.challengeBoards == "gba" && s.presentation == "mobile");
+      s.battleCats = "dreamcast"; CHECK(ruleSetName(s) == "custom");
+      applyRuleSet(s, "dreamcast"); CHECK(ruleSetName(s) == "dreamcast"); }
     // data folder
     CHECK(resolveDataDir((tmp / "prog").string(), (tmp / "assets").string(), false) == (tmp / "assets").string());
     CHECK(resolveDataDir((tmp / "prog").string(), (tmp / "assets").string(), true) == (tmp / "prog" / "data").generic_string() && fs::is_directory(tmp / "prog" / "data"));
