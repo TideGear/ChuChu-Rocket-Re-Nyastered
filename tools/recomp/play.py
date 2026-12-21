@@ -18,7 +18,17 @@ import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
 def jp_strength(w1):
     """Jump Pack strength from the command's payload word (encoder FUN_8c10f6e6): level in bits 12-14, strength level*65535//7 (Flycast's values: level 4 = 37448, level 2 = 18724)."""
-    return ((w1 >> 12) & 7) * 65535 // 7
+    return min(7, ((w1 >> 8) & 7) + ((w1 >> 12) & 7)) * 65535 // 7
+
+
+def jp_duration(word, auto_ms):
+    """Flycast maple_sega_purupuru: continuous commands use the pack auto-stop timer."""
+    freq = (word >> 16) & 255
+    step = (word >> 24) & 255 if word & 0x8800 else 0
+    if not freq or (word & 1 and not step):
+        return auto_ms
+    cycles = step * max((word >> 8) & 7, (word >> 12) & 7) if step else 1
+    return min(auto_ms, 1000 * cycles // freq)
 
 BTN = {'C': 0x1, 'B': 0x2, 'A': 0x4, 'START': 0x8, 'UP': 0x10, 'DOWN': 0x20, 'LEFT': 0x40, 'RIGHT': 0x80, 'Y': 0x200, 'X': 0x400, 'L': 0x10000, 'R': 0x20000}   # L / R are the analog triggers, as in shots.py
 
@@ -51,7 +61,7 @@ def main(a):
         if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
     every = int(get('--report', '300')); nodraw = '--nodraw' in a                                  # fps line interval; --nodraw times the game without the GPU
     shot = get('--shot', ''); frames = int(get('--frames', '0')) or (1 << 40)
-    st = {'last': -1, 'draw': 0, 't0': time.perf_counter(), 'next': time.perf_counter(), 'n0': 0, 'tt': time.perf_counter(), 'vib': 0, 'rum': 0}
+    st = {'last': -1, 'draw': 0, 't0': time.perf_counter(), 'next': time.perf_counter(), 'n0': 0, 'tt': time.perf_counter(), 'vib': 0, 'auto_ms': 5000}
     pad = (ctypes.c_uint32 * 5)(); out = np.zeros((480, 640, 3), np.uint8)
 
     def on_frame(L, mv, f):
@@ -76,12 +86,21 @@ def main(a):
         if window or evs:                                                                              # the SDL path: keyboard, mouse emulation, controller (window only)
             quit_ = G.rc_gpu_poll(ctypes.addressof(pad)); L.rc_set_pad(0, pad[0] & ~held & 0xffff, pad[1], pad[2], pad[3], pad[4])
         else: L.rc_set_pad(0, 0xffff & ~held, 255 if held & 0x10000 else 0, 255 if held & 0x20000 else 0, 128, 128)
-        for i in range(st['vib'], L.rc_vib_count()):                                                  # Jump Pack commands (rc_hw.c): the strength holds until the next command
+        for i in range(st['vib'], L.rc_vib_count()):
             ev = (ctypes.c_uint32 * 4)(); L.rc_vib_get(i, ev)
-            if ev[1] in (12, 14): st['rum'] = jp_strength(ev[3])
-            if vlog: vlog.write('frame %d cmd %d %08x %08x strength %d\n' % (ev[0], ev[1], ev[2], ev[3], st['rum']))
+            word2 = L.rc_vib_word2(i)
+            duration = 0
+            if ev[1] == 12:  # BlockWrite sets the timeout for future commands, without stopping the motors.
+                st['auto_ms'] = 250 * (1 + ((word2 >> 16) & 255))
+            elif ev[1] == 14:
+                duration = jp_duration(ev[3], st['auto_ms'])
+                if window:
+                    G.rc_gpu_rumble(jp_strength(ev[3]), duration)
+            if vlog:
+                vlog.write('frame %d cmd %d %08x %08x strength %d word2 %08x auto_ms %d duration_ms %d\n' %
+                           (ev[0], ev[1], ev[2], ev[3], jp_strength(ev[3]) if ev[1] == 14 else 0,
+                            word2, st['auto_ms'], duration))
         st['vib'] = L.rc_vib_count()
-        if window: G.rc_gpu_rumble(st['rum'], 50)                                                    # re-sent every frame, so the motors hold between events
         if os.environ.get('RC_RAM_DUMP') and f == int(os.environ['RC_RAM_DUMP'].split(':')[0]):   # RC_RAM_DUMP=frame:path writes main RAM (0x8c000000 +0) at that frame
             open(os.environ['RC_RAM_DUMP'].split(':', 1)[1], 'wb').write(ctypes.string_at(L.rc_ram_ptr(), 0x1000000))
         extra = None
@@ -122,6 +141,8 @@ def main(a):
         return quit_
 
     def setup(L):
+        L.rc_vib_word2.argtypes = [ctypes.c_int]
+        L.rc_vib_word2.restype = ctypes.c_uint32
         L.rc_ram_ptr.restype = ctypes.c_void_p; L.rc_aram_ptr.restype = ctypes.c_void_p; L.rc_aica_regs_ptr.restype = ctypes.c_void_p; L.rc_cdda_get.argtypes = [ctypes.c_int, ctypes.c_void_p]; L.rc_vram_ptr.restype = ctypes.c_void_p; L.rc_frame_data.restype = ctypes.c_void_p; L.rc_frame_count.restype = ctypes.c_int; L.rc_frame_len.restype = ctypes.c_size_t
         L.rc_vib_count.restype = ctypes.c_int; L.rc_vib_get.argtypes = [ctypes.c_int, ctypes.c_void_p]
         L.rc_pvr_word.restype = ctypes.c_uint32; L.rc_pvr_word.argtypes = [ctypes.c_uint32]; L.rc_set_pad.argtypes = [ctypes.c_int] + [ctypes.c_uint32] * 5

@@ -150,6 +150,12 @@ static void vmu_cmd(int cmd, int src, uint32_t addr, uint32_t rx, uint32_t pl, i
 /* Jump Pack (vibration pack) in controller expansion socket 2 of port A (RC_NO_PACK=1: not inserted). Its identity is Flycast's reply as the game stored it.
    Every command the game sends to it is recorded as {video frame, command, first word, second word}; the host turns them into rumble (rc_vib_get). */
 static uint32_t vib_ev[4096][4]; static int vib_n;
+/* Keep the original four-word getter ABI. BlockWrite carries auto-stop in byte 10. */
+static uint32_t vib_word2[4096];
+RC_EXPORT_HW uint32_t rc_vib_word2(int i) {
+    if (i < 0 || i >= vib_n || i < vib_n - 4096) return 0;
+    return vib_word2[i & 4095];
+}
 RC_EXPORT_HW int rc_vib_count(void) { return vib_n; }
 RC_EXPORT_HW int rc_vib_get(int i, uint32_t* o) { if (i < 0 || i >= vib_n || i < vib_n - 4096) return 0; memcpy(o, vib_ev[i & 4095], 16); return 1; }
 static void pack_cmd(int cmd, int src, uint32_t sender, uint32_t rx, uint32_t data, int words) {
@@ -166,6 +172,7 @@ static void pack_cmd(int cmd, int src, uint32_t sender, uint32_t rx, uint32_t da
         return;
     }
     uint32_t* e = vib_ev[vib_n & 4095];
+    vib_word2[vib_n & 4095] = words > 2 ? get32(data + 8) : 0;
     e[0] = (uint32_t)(rc_ticks / FRAME_TICKS); e[1] = (uint32_t)cmd; e[2] = words > 0 ? get32(data) : 0; e[3] = words > 1 ? get32(data + 4) : 0; ++vib_n;
     if (getenv("RC_MAPLE_LOG")) fprintf(stderr, "pack: frame %u cmd %d words %d data %08x %08x\n", e[0], cmd, words, e[2], e[3]);
     put32(rx, 7u | ((uint32_t)src << 8) | (sender << 16));                     /* acknowledge */
