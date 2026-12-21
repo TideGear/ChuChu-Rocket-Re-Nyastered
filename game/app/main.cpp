@@ -377,7 +377,7 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
+    enum PortRow { PortLook, PortSound, Port3d, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortRowCount };
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -397,6 +397,7 @@ struct App {
         case PortChallengeBoards: return std::string("Challenge: ") + (!gbaChallengeInstalled(root) ? "DC/Mobile (No ROM)" : st.challengeBoards == "gba" ? "GBA" : "DC/Mobile");
         case PortUnlock: return std::string("Unlock All: ") + (st.unlockAll ? "On" : "Off");
         case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (No Pad)");
+        case PortControlMethod: return std::string("Control Method: ") + (st.controlMethod == "rotate" ? "Rotate A/B" : st.controlMethod == "dpad" ? "A + D-pad" : "Pro");
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
@@ -421,6 +422,7 @@ struct App {
         case PortBattleBoards: return "Battle boards: the DC/Mobile set or the GBA's 24, six of them GBA-only (needs the GBA ROM).";
         case PortChallengeBoards: return "Stage Challenge: DC/Mobile stages, or the GBA's 25 stages with their own rules and records.";
         case PortVibration: return "Rumble the controller on mouse-rocket arrivals, departures and wins.";
+        case PortControlMethod: return "Controller arrow placement: Pro (4 buttons), Rotate A/B, or hold A/B + D-pad.";
         case PortFullscreen: return "Fill the whole screen instead of a window.";
         case PortVsync: return "Wait for the display refresh, which stops tearing.";
         case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
@@ -455,6 +457,12 @@ struct App {
         case PortPuzzleBoards: if (!gbaPuzzlesInstalled()) return; st.puzzleBoards = st.puzzleBoards == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleBoards: if (!gbaBattleBoardsInstalled(root)) return; st.battleBoards = st.battleBoards == "gba" ? "dreamcast" : "gba"; battlePreviewLoaded = false; battlePreviewStages.list.clear(); battlePreviewKey = -1; break;
         case PortVibration: st.vibration = !st.vibration; break;
+        case PortControlMethod: {
+            static constexpr const char* methods[] = {"pro", "rotate", "dpad"};
+            const int idx = st.controlMethod == "dpad" ? 2 : st.controlMethod == "rotate" ? 1 : 0;
+            st.controlMethod = methods[(idx + (dir < 0 ? 2 : 1)) % 3];
+            break;
+        }
         case PortFullscreen: st.fullscreen = !st.fullscreen; if (win) SDL_SetWindowFullscreen(win, st.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); break;
         case PortVsync: st.vsync = !st.vsync; vsync = st.vsync; if (ren) SDL_RenderSetVSync(ren, vsync); break;
         case PortFilter: st.filter = st.filter == "linear" ? "nearest" : "linear"; break;
@@ -5905,8 +5913,11 @@ struct ChallengeMode : Screen {
                 aim.y = padAim.logicalY(1.0f, pf(a));
                 aim.field = pf(a);
                 aim.inside = true;
-                for (int direction = 0; direction < 4; ++direction)
-                    if (button == a.padMap.arrow[direction]) place(a, direction);
+                const bool aOrBHeld = SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(controller, SDL_CONTROLLER_BUTTON_B);
+                int ownDir = -1;
+                for (const auto& ar : game.sim.arrows) if (ar.live && ar.x == aim.cellX() && ar.y == aim.cellY() && ar.owner == 0) { ownDir = ar.dir; break; }
+                const int direction = gbaControlPlaceDir(a.settings.controlMethod, a.padMap, button, aOrBHeld, ownDir);
+                if (direction >= 0) place(a, direction);
             }
             return;
         }
@@ -6932,7 +6943,11 @@ struct BattleMode : Screen {
     void padButton(int p, int button) {
         if (p < 0 || p > 3 || lv[p] >= 0) return;
         if (p == 0) mouseCursor = false;
-        for (int d = 0; d < 4; d++) if (button == gApp->padMap.arrow[d]) { place(p, curX[p], curY[p], d); break; }
+        const bool aOrBHeld = pads[p] && (SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_B));
+        int ownDir = -1;
+        for (const auto& ar : game.sim.arrows) if (ar.live && ar.x == curX[p] && ar.y == curY[p] && ar.owner == p) { ownDir = ar.dir; break; }
+        const int d = gbaControlPlaceDir(gApp->settings.controlMethod, gApp->padMap, button, aOrBHeld, ownDir);
+        if (d >= 0) place(p, curX[p], curY[p], d);
     }
     void padTrigger(int p, int side, int value) {
         if (p < 0 || p > 3 || side < 0 || side > 1) return;
@@ -7136,6 +7151,8 @@ struct BattleMode : Screen {
                                              game.activeTaskMask(), game.rollPending())) {
             for (int p = 0; p < 4; ++p) {
                 if (lv[p] >= 0 || (!pads[p] && p != 0)) continue;   // player 1 can also steer with the keyboard arrows
+                const bool aOrBHeld = pads[p] && (SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_B));
+                if (gbaControlBlocksCursor(a.settings.controlMethod, aOrBHeld)) continue;
                 auto& pointer = padAim[p];
                 pointer.tick(pads[p], p == 0 ? kb.held : 0);
                 if (p == 0 && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) mouseCursor = false;

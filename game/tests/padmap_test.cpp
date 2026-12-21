@@ -24,5 +24,12 @@ int main() {
     CHECK(chord.button(10, 1, true).activate && chord.active);
     chord.disconnect(10);
     CHECK(!chord.active && !chord.button(10, 6, false).activate);
+    CHECK(gbaControlPlaceDir("pro", d, 0, false, -1) == 0 && gbaControlPlaceDir("pro", d, 1, false, -1) == 3 && gbaControlPlaceDir("pro", d, 11, true, -1) == -1);
+    CHECK(gbaControlPlaceDir("rotate", d, 0, false, -1) == 2 && gbaControlPlaceDir("rotate", d, 1, false, -1) == 0 &&
+          gbaControlPlaceDir("rotate", d, 0, false, 2) == 3 && gbaControlPlaceDir("rotate", d, 1, false, 3) == 0 &&
+          gbaControlPlaceDir("rotate", d, 2, false, -1) == -1);
+    CHECK(gbaControlPlaceDir("dpad", d, 11, false, -1) == -1 && gbaControlPlaceDir("dpad", d, 11, true, -1) == 2 &&
+          gbaControlPlaceDir("dpad", d, 14, true, -1) == 3 && gbaControlPlaceDir("dpad", d, 0, true, -1) == -1 &&
+          !gbaControlBlocksCursor("pro", true) && !gbaControlBlocksCursor("dpad", false) && gbaControlBlocksCursor("dpad", true));
     printf("padmap test: %s\n", fails ? "FAILED" : "ok"); return fails;
 }

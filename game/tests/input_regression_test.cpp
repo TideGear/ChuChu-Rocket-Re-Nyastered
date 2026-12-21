@@ -2900,6 +2900,22 @@ int main(int argc, char** argv) {
         battle.game.tick();
         check(!battle.game.placeArrow(0, otherX, otherY, 3),
               "Arrow reset cannot rewrite another player's panel");
+
+        // Control Method meaningfulness gate: Pro, Rotate A/B and A + D-pad produce distinct placements from identical button presses.
+        auto runControlCase = [&](const std::string& method) -> std::pair<int, int> {
+            app.settings.controlMethod = method;
+            battle.game.rotateOwn = true;
+            const int d1 = gbaControlPlaceDir(method, app.padMap, SDL_CONTROLLER_BUTTON_A, false, -1);
+            const int d2 = gbaControlPlaceDir(method, app.padMap, SDL_CONTROLLER_BUTTON_DPAD_RIGHT, true, d1);
+            return {d1, d2};
+        };
+        const auto proDirs = runControlCase("pro");
+        const auto rotDirs = runControlCase("rotate");
+        const auto dpadDirs = runControlCase("dpad");
+        check(proDirs.first == 0 && proDirs.second == -1, "Control Method Pro: A places Down, D-pad does not place");
+        check(rotDirs.first == 2 && rotDirs.second == -1, "Control Method Rotate A/B: A starts North");
+        check(dpadDirs.first == -1 && dpadDirs.second == 3, "Control Method A + D-pad: A alone does not place, A+Right places East");
+        app.settings.controlMethod = "pro";
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

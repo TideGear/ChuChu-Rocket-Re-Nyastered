@@ -46,6 +46,10 @@ int main() {
     Settings battle = parseSettings("battle_time=2\nbattle_speed=5\nbattle_mice=1\nbattle_arrow=1\n");
     CHECK(battle.battleTime == 2 && battle.battleSpeed == 5 && battle.battleMice == 1 && battle.battleArrow == 1);
     CHECK(parseSettings(settingsText(battle)).battleTime == 2 && parseSettings(settingsText(battle)).battleArrow == 1);
+    CHECK(r.controlMethod == "pro" && parseSettings("control_method = rotate").controlMethod == "rotate" &&
+          parseSettings("control_method = dpad").controlMethod == "dpad" &&
+          parseSettings("control_method = bogus").controlMethod == "pro");
+    { Settings s; s.controlMethod = "rotate"; CHECK(parseSettings(settingsText(s)).controlMethod == "rotate"); }
     // data folder
     CHECK(resolveDataDir((tmp / "prog").string(), (tmp / "assets").string(), false) == (tmp / "assets").string());
     CHECK(resolveDataDir((tmp / "prog").string(), (tmp / "assets").string(), true) == (tmp / "prog" / "data").generic_string() && fs::is_directory(tmp / "prog" / "data"));

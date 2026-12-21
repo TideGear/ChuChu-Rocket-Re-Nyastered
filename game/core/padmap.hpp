@@ -47,6 +47,29 @@ inline PadMap loadOrCreatePadMap(const std::string& dir) { std::string t; if (re
 // Counts ticks while both quit buttons are held; returns true once the hold time is reached.
 struct QuitHold { int held = 0; bool tick(bool a, bool b, int need) { held = (a && b) ? held + 1 : 0; return held >= need; } };
 
+// GBA Control Method (0x08004D48 / 0x08017BF6): "pro" (4-button), "rotate" (A=North, B=South, clockwise on owned arrow), "dpad" (hold A/B + D-pad).
+// Arrow directions: 0=Down/South, 1=Left/West, 2=Up/North, 3=Right/East. SDL_GameControllerButton: A=0, B=1, D-pad 11..14 (Up/Down/Left/Right).
+inline int gbaControlPlaceDir(const std::string& method, const PadMap& map, int button, bool aOrBHeld, int existingOwnDir) {
+    if (method == "rotate") {
+        if (button != 0 && button != 1) return -1;
+        if (existingOwnDir >= 0) return (existingOwnDir + 1) & 3;
+        return button == 0 ? 2 : 0;
+    }
+    if (method == "dpad") {
+        if (!aOrBHeld) return -1;
+        switch (button) {
+        case 11: return 2;
+        case 12: return 0;
+        case 13: return 1;
+        case 14: return 3;
+        default: return -1;
+        }
+    }
+    for (int d = 0; d < 4; d++) if (button == map.arrow[d]) return d;
+    return -1;
+}
+inline bool gbaControlBlocksCursor(const std::string& method, bool aOrBHeld) { return method == "dpad" && aOrBHeld; }
+
 // Dreamcast manual p.4: holding all four face buttons plus Start returns to Title.
 // SDL_GameControllerButton values: A=0, B=1, X=2, Y=3, Start=6.
 struct DreamcastTitleChord {
