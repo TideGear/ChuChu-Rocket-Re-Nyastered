@@ -2867,7 +2867,15 @@ struct DcEditMode : Screen {
             a.stepAngles(sim, true);   // death spin/held pose continues without advancing gameplay or the global character clock
             if (++failureAge >= kFailureEndAge()) stopPlay();
         }
-        else if (endAge >= 0) { ++endAge; a.stepAngles(sim, true); for (int c = 0; c < kCols * kRows; ++c) if (st.tiles[c] == T_Rocket) lids[c].tick(a.globalTime, c); if (endAge >= kEndAge()) stopPlay(); } }
+        else if (endAge >= 0) { ++endAge; a.stepAngles(sim, true); for (int c = 0; c < kCols * kRows; ++c) if (st.tiles[c] == T_Rocket) lids[c].tick(a.globalTime, c); if (endAge >= kEndAge()) stopPlay(); }
+        else if (!fileScreen) a.stepAngles(sim);
+        else if (fileScreen == 1 || fileScreen == 2 || fileScreen == 7) {
+            const bool save = fileScreen == 7;
+            if (const VmsPuzzle* p = save ? (slotUsed[slotCursor] ? &slotPuzzle[slotCursor] : nullptr) : rowPuzzle(listCursor)) {
+                Sim pieces; pieces.load(puzzleStage(*p)); a.stepAngles(pieces);
+            }
+        }
+    }
     int failureFocusTarget() const {
         if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
         return sim.lastCatInRocket;

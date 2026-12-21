@@ -3044,6 +3044,31 @@ int main(int argc, char** argv) {
             app.challengeMaskLoaded = savedChalLoaded;
             app.settings.unlockAll = savedUnlock;
         }
+        {
+            const std::vector<float> savedCphase = app.cphase;
+            const std::vector<float> savedCphasePrev = app.cphasePrev;
+            const uint32_t savedSampleTime = app.cphaseSampleTime;
+            DcEditMode edit;
+            edit.st.tiles[1] = T_CatS;
+            edit.sim.load(edit.st);
+            app.cphase.clear(); app.cphasePrev.clear();
+            edit.tick(app);
+            check(!app.cphase.empty() && app.cphase[0] > 0.0f,
+                  "DcEditMode advances cat walk phase on editor board");
+            const float editorPhase = app.cphase[0];
+            edit.slotUsed[0] = true;
+            edit.slotPuzzle[0] = edit.currentPuzzle(1);
+            edit.slotPuzzle[0].title = "`";
+            edit.fileScreen = 7;
+            edit.slotCursor = 0;
+            edit.tick(app);
+            check(!app.cphase.empty() && app.cphase[0] > editorPhase &&
+                  edit.slotPuzzle[0].title[0] == 0x60,
+                  "DcEditMode advances cat walk phase on file preview and preserves comment byte 0x60");
+            app.cphase = savedCphase;
+            app.cphasePrev = savedCphasePrev;
+            app.cphaseSampleTime = savedSampleTime;
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();
