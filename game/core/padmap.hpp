@@ -69,6 +69,11 @@ inline int gbaControlPlaceDir(const std::string& method, const PadMap& map, int 
     return -1;
 }
 inline bool gbaControlBlocksCursor(const std::string& method, bool aOrBHeld) { return method == "dpad" && aOrBHeld; }
+inline std::string padArrowPrompt(const PadMap& m, const std::string& controlMethod) {
+    if (controlMethod == "rotate") return "Arrows: A (N) / B (S) Rotate";
+    if (controlMethod == "dpad") return "Arrows: Hold A/B + D-pad";
+    return "Arrows: " + padButtonLabel(m.arrow[2]) + "/" + padButtonLabel(m.arrow[0]) + "/" + padButtonLabel(m.arrow[1]) + "/" + padButtonLabel(m.arrow[3]);
+}
 
 // Dreamcast manual p.4: holding all four face buttons plus Start returns to Title.
 // SDL_GameControllerButton values: A=0, B=1, X=2, Y=3, Start=6.

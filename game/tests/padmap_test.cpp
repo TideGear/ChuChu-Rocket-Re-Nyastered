@@ -31,5 +31,9 @@ int main() {
     CHECK(gbaControlPlaceDir("dpad", d, 11, false, -1) == -1 && gbaControlPlaceDir("dpad", d, 11, true, -1) == 2 &&
           gbaControlPlaceDir("dpad", d, 14, true, -1) == 3 && gbaControlPlaceDir("dpad", d, 0, true, -1) == -1 &&
           !gbaControlBlocksCursor("pro", true) && !gbaControlBlocksCursor("dpad", false) && gbaControlBlocksCursor("dpad", true));
+    CHECK(padArrowPrompt(d, "pro") == "Arrows: Y/A/X/B" &&
+          padArrowPrompt(e, "pro") == "Arrows: LB/D-pad down/X/B" &&
+          padArrowPrompt(d, "rotate") == "Arrows: A (N) / B (S) Rotate" &&
+          padArrowPrompt(d, "dpad") == "Arrows: Hold A/B + D-pad");
     printf("padmap test: %s\n", fails ? "FAILED" : "ok"); return fails;
 }

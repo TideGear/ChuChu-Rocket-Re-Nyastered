@@ -2,6 +2,7 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 HUD pad prompts — `padArrowPrompt` (`padmap.hpp`) formats active arrow bindings for `pro`, `rotate`, and `dpad` in `PortRemap` / `DcOptionsMode` (`padmap_test`).
 2026-12-21 Rule Set presets — `ruleSetName` / `applyRuleSet` (`userdata.hpp`) and `PortRuleSet` (`main.cpp`) wire Dreamcast, Mobile, GBA, and Custom presets while keeping Look and Sound independent (`userdata_test`, `input_regression_test`).
 2026-12-21 Puzzle Edit `de`/`fr`/`es` keyboards — `DcEditMode::kKbTypedLang` / `kbTypedRow` wired from `1ST_READ.BIN` (`0x8c0cc438`, `0x8c0cc9ac`, `0x8c0ccf38`); `input_regression_test` verifies Latin-1 entries across `en`/`fr`/`de`/`es` (`0xe9`, `0xdf`, `0xba`, `0xd1`, `0xa2`, `0xa4`).
 2026-12-21 Port GBA Control Method — `control_method` (`pro`, `rotate`, `dpad`) wired in `userdata.hpp`, `padmap.hpp` (`gbaControlPlaceDir`, `gbaControlBlocksCursor`), and `main.cpp` (Settings + Battle/Challenge); `userdata_test`, `padmap_test`, and `input_regression_test` verify round-trip persistence and distinct arrow-placement outcomes.

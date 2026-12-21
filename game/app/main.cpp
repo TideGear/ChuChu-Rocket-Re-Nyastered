@@ -403,7 +403,7 @@ struct App {
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
         case PortLog: snprintf(b, sizeof b, "Log Detail: %d", st.logLevel); return b;
-        default: return "Remap Arrow Buttons";
+        default: return "Remap: " + padArrowPrompt(padMap, st.controlMethod);
         }
     }
     // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
@@ -4665,7 +4665,7 @@ struct DcOptionsMode : Screen {
             SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
             for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
             {   // what the selected row changes: up to three lines of 48 BIOS characters
-                const std::string help = App::portSettingHelp(portRow); std::string line, word; int n = 0;
+                const std::string help = (portRow == App::PortRemap || portRow == App::PortControlMethod) ? std::string(App::portSettingHelp(portRow)) + " " + padArrowPrompt(a.padMap, a.settings.controlMethod) + "." : App::portSettingHelp(portRow); std::string line, word; int n = 0;
                 auto put = [&](const std::string& t) { if (n < 3) drawText(a, t, 32, kPortHelpY + 24 * n); ++n; };
                 for (size_t k = 0; k <= help.size(); ++k) { if (k == help.size() || help[k] == ' ') { const std::string t = line.empty() ? word : line + " " + word; if (t.size() > 48 && !line.empty()) { put(line); line = word; } else line = t; word.clear(); } else word += help[k]; }
                 if (!line.empty()) put(line);
