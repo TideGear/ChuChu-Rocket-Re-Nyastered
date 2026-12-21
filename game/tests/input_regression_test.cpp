@@ -3129,6 +3129,27 @@ int main(int argc, char** argv) {
             app.challengeMask = savedChal;
             app.challengeMaskLoaded = savedChalLoaded;
         }
+        {
+            GbaCharEditMode ce;
+            auto pressKey = [&](SDL_Keycode sym) {
+                SDL_Event ev{}; ev.type = SDL_KEYDOWN; ev.key.keysym.sym = sym;
+                ce.event(app, ev);
+            };
+            pressKey(SDLK_RIGHT);
+            pressKey(SDLK_DOWN);
+            check(ce.cx == 1 && ce.cy == 1, "GbaCharEditMode moves cursor");
+            pressKey(SDLK_e);
+            check(ce.color == 2, "GbaCharEditMode cycles color");
+            pressKey(SDLK_RETURN);
+            check(ce.slot.pixel(0, 1, 1) == 2 && !ce.slot.isEmpty(), "GbaCharEditMode paints pixel");
+            pressKey(SDLK_BACKSPACE);
+            check(ce.slot.pixel(0, 1, 1) == 0, "GbaCharEditMode erases pixel");
+            pressKey(SDLK_TAB);
+            check(ce.dir == 1, "GbaCharEditMode switches walk frame");
+            pressKey(SDLK_ESCAPE);
+            const char* nx = ce.next();
+            check(nx && std::string(nx) == "MENU", "GbaCharEditMode Escape exits to MENU");
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

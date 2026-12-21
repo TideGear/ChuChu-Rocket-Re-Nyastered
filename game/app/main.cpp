@@ -23,6 +23,7 @@
 #include "../core/puzzle_pause.hpp"
 #include "../core/vms.hpp"
 #include "../core/editor.hpp"
+#include "../core/gba_char_edit.hpp"
 #include "model3d.hpp"
 #include <filesystem>
 #ifdef _WIN32
@@ -6786,6 +6787,95 @@ struct DcBattleSetupMode : Screen {
     }
 };
 
+struct GbaCharEditMode : Screen {
+    ccr::GbaCharSlot slot;
+    int cx = 0, cy = 0, dir = 0, color = 1;
+    bool leave = false;
+    GbaCharEditMode() {
+        static constexpr uint8_t pal[16][3] = {
+            {0,0,0}, {31,31,31}, {31,6,6}, {6,26,6}, {6,12,31}, {31,26,4}, {31,14,24}, {10,28,28},
+            {20,20,20}, {12,12,12}, {24,12,4}, {16,6,24}, {31,18,6}, {16,31,10}, {10,20,31}, {31,28,20}
+        };
+        for (int i = 0; i < 16; ++i) slot.setColorRgb5(i, pal[i][0], pal[i][1], pal[i][2]);
+    }
+    void event(App& a, const SDL_Event& e) override {
+        auto move = [&](int dx, int dy) {
+            cx = std::clamp(cx + dx, 0, ccr::GbaCharSlot::kSize - 1);
+            cy = std::clamp(cy + dy, 0, ccr::GbaCharSlot::kSize - 1);
+            a.playSfx(0);
+        };
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+            switch (e.key.keysym.sym) {
+            case SDLK_LEFT: case SDLK_a: move(-1, 0); break;
+            case SDLK_RIGHT: case SDLK_d: move(1, 0); break;
+            case SDLK_UP: case SDLK_w: move(0, -1); break;
+            case SDLK_DOWN: case SDLK_s: move(0, 1); break;
+            case SDLK_RETURN: case SDLK_SPACE: slot.paint(dir, cx, cy, (uint8_t)color); a.playSfx(1); break;
+            case SDLK_BACKSPACE: case SDLK_DELETE: slot.erase(dir, cx, cy); a.playSfx(1); break;
+            case SDLK_TAB: dir = (dir + 1) % ccr::GbaCharSlot::kFrames; a.playSfx(0); break;
+            case SDLK_q: color = color <= 1 ? 15 : color - 1; a.playSfx(0); break;
+            case SDLK_e: color = color >= 15 ? 1 : color + 1; a.playSfx(0); break;
+            case SDLK_ESCAPE: leave = true; a.playSfx(3); break;
+            default: break;
+            }
+        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+            switch (e.cbutton.button) {
+            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: move(-1, 0); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: move(1, 0); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: move(0, -1); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(0, 1); break;
+            case SDL_CONTROLLER_BUTTON_A: slot.paint(dir, cx, cy, (uint8_t)color); a.playSfx(1); break;
+            case SDL_CONTROLLER_BUTTON_X: slot.erase(dir, cx, cy); a.playSfx(1); break;
+            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: dir = (dir + 1) % ccr::GbaCharSlot::kFrames; a.playSfx(0); break;
+            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: color = color >= 15 ? 1 : color + 1; a.playSfx(0); break;
+            case SDL_CONTROLLER_BUTTON_B: leave = true; a.playSfx(3); break;
+            default: break;
+            }
+        }
+    }
+    void tick(App&) override {}
+    const char* next() override { return leave ? (leave = false, "MENU") : nullptr; }
+    void draw(App& a, float) override {
+        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_SetRenderDrawColor(a.ren, 20, 26, 44, 255); SDL_RenderClear(a.ren);
+        static const char* dirNames[4] = {"Down", "Left", "Up", "Right"};
+        a.text("GBA CHARACTER EDIT", 32, 20, 22, 255);
+        a.text(std::string("Frame: ") + dirNames[dir] + "  (Tab)", 360, 24, 16, 220);
+        constexpr int cell = 20, ox = 40, oy = 68;
+        for (int y = 0; y < ccr::GbaCharSlot::kSize; ++y) {
+            for (int x = 0; x < ccr::GbaCharSlot::kSize; ++x) {
+                const uint8_t idx = slot.pixel(dir, x, y);
+                const uint16_t c = slot.palette[idx];
+                const SDL_Rect r{ox + x * cell, oy + y * cell, cell - 1, cell - 1};
+                if (idx == 0) SDL_SetRenderDrawColor(a.ren, 42, 48, 70, 255);
+                else SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255);
+                SDL_RenderFillRect(a.ren, &r);
+            }
+        }
+        SDL_SetRenderDrawColor(a.ren, 255, 220, 40, 255);
+        const SDL_Rect cur{ox + cx * cell - 1, oy + cy * cell - 1, cell + 1, cell + 1};
+        SDL_RenderDrawRect(a.ren, &cur);
+        for (int y = 0; y < ccr::GbaCharSlot::kSize; ++y) {
+            for (int x = 0; x < ccr::GbaCharSlot::kSize; ++x) {
+                const uint8_t idx = slot.pixel(dir, x, y);
+                if (idx == 0) continue;
+                const uint16_t c = slot.palette[idx];
+                const SDL_Rect p{420 + x * 4, 100 + y * 4, 4, 4};
+                SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255);
+                SDL_RenderFillRect(a.ren, &p);
+            }
+        }
+        for (int i = 1; i < 16; ++i) {
+            const uint16_t c = slot.palette[i];
+            const SDL_Rect sw{40 + (i - 1) * 26, 406, 22, 22};
+            SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255);
+            SDL_RenderFillRect(a.ren, &sw);
+            if (i == color) { SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderDrawRect(a.ren, &sw); }
+        }
+        a.text("Arrows: Move  Enter: Paint  Bksp: Erase  Q/E: Color  Esc: Exit", 40, 444, 13, 200);
+    }
+};
+
 struct StageSelectMode : Screen {
     Stages stages; int cur = 0, page = 0; bool go = false, back = false; static constexpr int COLS = 5, ROWS = 4, PER = COLS * ROWS;
     bool dc() const { return gApp && gApp->stageSet == 0 && gApp->dcLook && gApp->dcPuzzleSelect.tex && stages.list.size() >= 100; }
@@ -7911,6 +8001,7 @@ int main(int argc, char** argv) {
         }
         else if (name == "BASICS") { auto m = std::make_unique<PuzzleMode>(); app.nextStage = -1; if (!m->load(app.root, 0)) { printf("cannot load puzzle stages\n"); return false; } m->basics = true; m->tut.enabled = true; m->tut.reset(0); mode = std::move(m); }   // The Basics: Main Menu item 0 starts Puzzle stage 0 with the tutorial flag (MenuScreen 0xf410 writes AppData +0x378)
         else if (name == "STAGES") { auto m = std::make_unique<StageSelectMode>(); if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
+        else if (name == "GBA_CHAR_EDIT") { mode = std::make_unique<GbaCharEditMode>(); }
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
         else if ((name == "BATTLE" || name == "TEAM_BATTLE") && DcBattleSetupMode::available(app)) { auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; } mode = std::move(m); }
         else if (name == "DC_BATTLE_MATCH") {
