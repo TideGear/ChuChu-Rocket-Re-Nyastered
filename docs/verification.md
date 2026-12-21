@@ -1,6 +1,6 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
-2026-12-19 GBA ROM — tools/oracle/gba_options_check.py passed all 20 selections and resets for Battle and Control Method. Also checked 62 ROM audio requests, language reopen, empty character rejection and synthetic win counter reset. Gameplay handling and physical hardware are separate checks.
+2026-12-19 GBA ROM — tools/oracle/gba_options_check.py passed all 20 selections and resets for Battle and Control Method. Also checked 62 ROM audio requests, language reopen, character headers, 445 synthetic Records bytes and ROM button handlers through the placement call boundary. No physical hardware or port parity claim.
 
 Method (tools/oracle/, development only, needs the user's own library, nothing from it is committed or shipped):
 the library is loaded into a Unicorn ARM Thumb emulator; its own functions are called with the original setup order
