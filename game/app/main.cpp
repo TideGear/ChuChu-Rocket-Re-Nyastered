@@ -24,6 +24,8 @@
 #include "../core/vms.hpp"
 #include "../core/editor.hpp"
 #include "../core/gba_char_edit.hpp"
+#include "../core/netplay.hpp"
+#include "../core/udp.hpp"
 #include "model3d.hpp"
 #include <filesystem>
 #ifdef _WIN32
@@ -4263,6 +4265,84 @@ struct BattleSetupMode : Screen {
     const char* destination = nullptr;
 
     static constexpr int kHcapY = 400;   // port row in the empty lower part of each player pane
+    static constexpr int kHostX = 244, kJoinX = 395, kNetY = 436, kNetW = 140, kNetH = 29;
+    enum class NetRole { None, Host, Join };
+    NetRole netRole = NetRole::None;
+    std::unique_ptr<ccr::UdpSocket> netSock;
+    ccr::UdpAddr netPeer{};
+    uint32_t netSeed = 1;
+    uint8_t netStage = 0, netTeam = 0, netSplit = 0;
+    bool netReady = false;
+    int netHelloTick = 0;
+
+    static uint16_t defaultNetPort() {
+        const char* p = getenv("CCR_NET_PORT");
+        return p && atoi(p) > 0 ? (uint16_t)atoi(p) : 19784;
+    }
+    uint16_t startHost(const char* bindIp = "0.0.0.0", uint16_t port = 0) {
+        netSock = std::make_unique<ccr::UdpSocket>();
+        const uint16_t bound = netSock->open(bindIp, port ? port : defaultNetPort());
+        if (!bound) { netSock.reset(); netRole = NetRole::None; return 0; }
+        netRole = NetRole::Host;
+        netReady = false;
+        netSeed = (uint32_t)SDL_GetTicks() | 1u;
+        netStage = (uint8_t)settings.stage;
+        netTeam = (uint8_t)frame.team;
+        netSplit = (uint8_t)(settings.rules.split ? 1 : 0);
+        return bound;
+    }
+    uint16_t startJoin(const char* hostIp = nullptr, uint16_t hostPort = 0,
+                       const char* bindIp = "0.0.0.0", uint16_t localPort = 0) {
+        netSock = std::make_unique<ccr::UdpSocket>();
+        const uint16_t bound = netSock->open(bindIp, localPort);
+        if (!bound) { netSock.reset(); netRole = NetRole::None; return 0; }
+        const char* targetIp = hostIp ? hostIp : (getenv("CCR_NET_HOST") ? getenv("CCR_NET_HOST") : "127.0.0.1");
+        const uint16_t targetPort = hostPort ? hostPort : defaultNetPort();
+        netPeer = ccr::makeAddr(targetIp, targetPort);
+        netRole = NetRole::Join;
+        netReady = false;
+        netHelloTick = 0;
+        const std::vector<uint8_t> hello{'C','C','R','L','O','B','B','Y','_','H','E','L','L','O'};
+        netSock->send(netPeer, hello);
+        return bound;
+    }
+    void pollNetLobby() {
+        if (netRole == NetRole::None || !netSock || netReady) return;
+        std::vector<uint8_t> pkt;
+        ccr::UdpAddr from{};
+        if (netRole == NetRole::Host) {
+            while (netSock->recv(pkt, &from)) {
+                if (pkt.size() >= 14 && std::memcmp(pkt.data(), "CCRLOBBY_HELLO", 14) == 0) {
+                    netPeer = from;
+                    std::vector<uint8_t> start{'C','C','R','L','O','B','B','Y','_','S','T','A','R','T',
+                        (uint8_t)(netSeed & 0xff), (uint8_t)((netSeed >> 8) & 0xff),
+                        (uint8_t)((netSeed >> 16) & 0xff), (uint8_t)((netSeed >> 24) & 0xff),
+                        netStage, netTeam, netSplit};
+                    netSock->send(netPeer, start);
+                    netReady = true;
+                    destination = "BATTLE_MATCH";
+                    break;
+                }
+            }
+        } else if (netRole == NetRole::Join) {
+            if (++netHelloTick % 10 == 0) {
+                const std::vector<uint8_t> hello{'C','C','R','L','O','B','B','Y','_','H','E','L','L','O'};
+                netSock->send(netPeer, hello);
+            }
+            while (netSock->recv(pkt, &from)) {
+                if (pkt.size() >= 21 && std::memcmp(pkt.data(), "CCRLOBBY_START", 14) == 0) {
+                    netSeed = (uint32_t)pkt[14] | ((uint32_t)pkt[15] << 8) | ((uint32_t)pkt[16] << 16) | ((uint32_t)pkt[17] << 24);
+                    netStage = pkt[18];
+                    netTeam = pkt[19];
+                    netSplit = pkt[20];
+                    netPeer = from;
+                    netReady = true;
+                    destination = "BATTLE_MATCH";
+                    break;
+                }
+            }
+        }
+    }
     BattleSetupMode() { frame.state = 0x24; }  // SDL loads the required sheets before the fade.
 
     static bool available(App& app) {
@@ -4279,9 +4359,19 @@ struct BattleSetupMode : Screen {
         ccrWindowToLogical(app.ren, event.button.x, event.button.y, &x, &y);
         if (x < 0 || x > GW || y < 0 || y > GH) return;
         if (frame.pane == 0) {
-            if (players.controls.d58 == -1) for (int p = 0; p < 4; ++p) {   // port row: the GBA handicap (0x08003466), humans only; tap cycles 0-5
-                const int hx = 244 + 151 * p;
-                if (x >= hx && x < hx + 104 && y >= kHcapY && y < kHcapY + 29) { int& h = app.settings.handicap[p]; h = (h + 1) % 6; app.saveSettings(); app.playSfx(1); return; }
+            if (players.controls.d58 == -1) {
+                if (x >= kHostX && x < kHostX + kNetW && y >= kNetY && y < kNetY + kNetH) {
+                    app.playSfx(startHost() ? 2 : 0x13);
+                    return;
+                }
+                if (x >= kJoinX && x < kJoinX + kNetW && y >= kNetY && y < kNetY + kNetH) {
+                    app.playSfx(startJoin() ? 2 : 0x13);
+                    return;
+                }
+                for (int p = 0; p < 4; ++p) {   // port row: the GBA handicap (0x08003466), humans only; tap cycles 0-5
+                    const int hx = 244 + 151 * p;
+                    if (x >= hx && x < hx + 104 && y >= kHcapY && y < kHcapY + 29) { int& h = app.settings.handicap[p]; h = (h + 1) % 6; app.saveSettings(); app.playSfx(1); return; }
+                }
             }
             players.touch(static_cast<int>(x), static_cast<int>(y), 0);
             const auto& input = players.controls;
@@ -4308,6 +4398,7 @@ struct BattleSetupMode : Screen {
     }
 
     void tick(App&) override {
+        pollNetLobby();
         if (frame.state == 0x25 || destination) return;
         std::string ops;
         int request = playersFlowStep(frame.state, ++stateTicks, players.controls.a3c,
@@ -4333,6 +4424,14 @@ struct BattleSetupMode : Screen {
                     Sheet* lab = app.imgSheet(36); if (!lab || lab->sz.size() < 2) break;
                     const int hx = 244 + 151 * q; app.imgQuad(*lab, 1, hx, kHcapY, lab->sz[1].x, lab->sz[1].y);
                     app.printString("Handicap " + std::to_string(app.settings.handicap[q]), hx + 52.0f, kHcapY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
+                }
+                if (p.d58 == -1) {
+                    if (Sheet* lab = app.imgSheet(36)) if (lab->sz.size() >= 2) {
+                        app.imgQuad(*lab, 1, kHostX, kNetY, kNetW, kNetH);
+                        app.printString(netRole == NetRole::Host ? "Hosting UDP" : "Host UDP", kHostX + kNetW * 0.5f, kNetY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
+                        app.imgQuad(*lab, 1, kJoinX, kNetY, kNetW, kNetH);
+                        app.printString(netRole == NetRole::Join ? "Joining UDP" : "Join UDP", kJoinX + kNetW * 0.5f, kNetY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
+                    }
                 }
             } else {
                 SettingsPaneItems::drawPadStageGrid(app, settings.stage, nullptr);
@@ -7282,6 +7381,11 @@ struct BattleMode : Screen {
     FieldLayout field;
     bool dcProjection = false;
     bool splitScreen = false;
+    bool netActive = false;
+    std::unique_ptr<ccr::UdpSocket> netSock;
+    ccr::UdpAddr netPeer{};
+    ccr::Lockstep netLockstep;
+    ccr::NetInput pendingNetInput{};
     Stages stages; int cur = 0; uint32_t seed = 1; int lv[4] = {-1, 3, 3, 3}; BattleGame game; std::vector<std::pair<float, float>> prev; bool paused = false, back = false, pauseQuit = false, quitToStages = false;
     // Mouse and keyboard control player 1. Controller face buttons place arrows.
     // FourBattleLoop (HD 1.0 0x1c2b8) mode 1: a 120-tick intro (the round panel from tick 1 for 75 ticks, the Round START banner at tick 90 for 45 ticks), then play starts
@@ -7355,7 +7459,17 @@ struct BattleMode : Screen {
             if (auto* pad = SDL_GameControllerOpen(i)) unassignedPads.push_back(pad);
         }
     }
-    void place(int p, int cx, int cy, int d) { if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return; if (!dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending())) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */ if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; } game.placeArrow(p, cx, cy, d); }
+    void place(int p, int cx, int cy, int d) {
+        if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return;
+        if (!dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending())) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */
+        if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; }
+        if (netActive) {
+            if (p == netLockstep.me && cx >= 0 && cx < 12 && cy >= 0 && cy < 9)
+                pendingNetInput = {1, (uint8_t)cx, (uint8_t)cy, (uint8_t)(d & 3)};
+            return;
+        }
+        game.placeArrow(p, cx, cy, d);
+    }
     void togglePause(App& a) {
         if (mode != 2) return;
         if (paused) {
@@ -7644,7 +7758,23 @@ struct BattleMode : Screen {
         if (mouseCursor && aim.inside) { game.humanCell[0][0] = aim.cellX(); game.humanCell[0][1] = aim.cellY(); }
         const int previousClock = game.clock;
         const int simNow = game.sim.now;
-        if (mode == 2 || mode == 3) { game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
+        if (mode == 2 || mode == 3) {
+            if (netActive && netSock) {
+                std::vector<uint8_t> pkt;
+                while (netSock->recv(pkt)) netLockstep.receive(pkt);
+                if (netLockstep.needLocal()) {
+                    netLockstep.localInput(pendingNetInput);
+                    pendingNetInput = {};
+                }
+                netSock->send(netPeer, netLockstep.makePacket(1 - netLockstep.me));
+                if (!netLockstep.ready()) return;
+                for (int q = 0; q < netLockstep.players; ++q) {
+                    const ccr::NetInput& in = netLockstep.inputOf(q);
+                    if (in.has) game.placeArrow(q, in.x, in.y, in.dir);
+                }
+                netLockstep.advance();
+            }
+            game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
             if (const char* ce = getenv("CCR_CAT_EATEN")) for (Entity& c : game.sim.ents) if (!c.mouse && !c.rocketIn && c.gbaEaten < atoi(ce)) c.gbaEaten = atoi(ce); }   // headless checks: cats that already ate this many (50 = big)
         mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
@@ -8235,12 +8365,22 @@ int main(int argc, char** argv) {
         else if (name == "BATTLE" || name == "battle" || name == "BATTLE_MATCH" || name == "TEAM_BATTLE") {
             auto battle = std::make_unique<BattleMode>();
             if (name == "BATTLE_MATCH") {
-                const auto& setup = static_cast<const BattleSetupMode&>(*mode);
-                const auto& p = setup.players.controls;
-                const int cpu[] = {0, p.d3c, p.d40, p.d44};
-                for (int i = 0; i < 4; ++i) battle->lv[i] = cpu[i] ? setup.players.levels[i] : -1;
-                battle->splitScreen = setup.settings.rules.split;
-                if (!battle->load(app.root, setup.settings.stage, seed, &setup.settings.rules, setup.frame.team)) return false;
+                auto& setup = static_cast<BattleSetupMode&>(*mode);
+                if (setup.netReady && setup.netSock) {
+                    battle->lv[0] = -1; battle->lv[1] = -1; battle->lv[2] = 3; battle->lv[3] = 3;
+                    battle->splitScreen = setup.netSplit != 0;
+                    battle->netActive = true;
+                    battle->netSock = std::move(setup.netSock);
+                    battle->netPeer = setup.netPeer;
+                    battle->netLockstep.start(setup.netRole == BattleSetupMode::NetRole::Host ? 0 : 1, 2, 6);
+                    if (!battle->load(app.root, setup.netStage, setup.netSeed, &setup.settings.rules, setup.netTeam)) return false;
+                } else {
+                    const auto& p = setup.players.controls;
+                    const int cpu[] = {0, p.d3c, p.d40, p.d44};
+                    for (int i = 0; i < 4; ++i) battle->lv[i] = cpu[i] ? setup.players.levels[i] : -1;
+                    battle->splitScreen = setup.settings.rules.split;
+                    if (!battle->load(app.root, setup.settings.stage, seed, &setup.settings.rules, setup.frame.team)) return false;
+                }
                 if (app.headless && getenv("CCR_BATTLE_SETUP_TRACE")) {
                     printf("battle %d %d %d %d %a %a %d %d %d %d\n", battle->cur, battle->game.teamMode,
                            battle->winPoint, battle->game.roundFrames, battle->game.baseScale,

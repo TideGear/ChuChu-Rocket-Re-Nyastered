@@ -3273,6 +3273,43 @@ int main(int argc, char** argv) {
                 app.ensureGbaCharTexture();
                 std::filesystem::remove_all(gbaDir);
             }
+            {
+                BattleSetupMode hostSetup, joinSetup;
+                hostSetup.frame.state = 0x25;
+                joinSetup.frame.state = 0x25;
+                hostSetup.settings.stage = 2;
+                const uint16_t port = hostSetup.startHost("127.0.0.1", 0);
+                check(port != 0, "BattleSetupMode startHost binds UDP socket");
+                const uint16_t jport = joinSetup.startJoin("127.0.0.1", port, "127.0.0.1", 0);
+                check(jport != 0, "BattleSetupMode startJoin binds UDP socket");
+                for (int i = 0; i < 60 && !(hostSetup.netReady && joinSetup.netReady); ++i) {
+                    hostSetup.tick(app);
+                    joinSetup.tick(app);
+                }
+                check(hostSetup.netReady && joinSetup.netReady &&
+                      hostSetup.netSeed == joinSetup.netSeed && hostSetup.netStage == 2 && joinSetup.netStage == 2,
+                      "BattleSetupMode Host/Join UDP lobby handshake syncs seed and stage");
+                BattleMode peer0, peer1;
+                peer0.lv[0] = -1; peer0.lv[1] = -1; peer0.lv[2] = 3; peer0.lv[3] = 3;
+                peer1.lv[0] = -1; peer1.lv[1] = -1; peer1.lv[2] = 3; peer1.lv[3] = 3;
+                peer0.netActive = true; peer0.netSock = std::move(hostSetup.netSock); peer0.netPeer = hostSetup.netPeer;
+                peer1.netActive = true; peer1.netSock = std::move(joinSetup.netSock); peer1.netPeer = joinSetup.netPeer;
+                peer0.netLockstep.start(0, 2, 6);
+                peer1.netLockstep.start(1, 2, 6);
+                check(peer0.load(app.root, hostSetup.netStage, hostSetup.netSeed, &hostSetup.settings.rules, hostSetup.netTeam) &&
+                      peer1.load(app.root, joinSetup.netStage, joinSetup.netSeed, &joinSetup.settings.rules, joinSetup.netTeam),
+                      "Two-peer UDP lockstep BattleMode instances load synced match");
+                for (int t = 0; t < 150; ++t) {
+                    if (t == 125) peer0.place(0, 4, 4, 2);
+                    peer0.tick(app);
+                    peer1.tick(app);
+                }
+                check(peer0.game.frame == peer1.game.frame &&
+                      peer0.game.sim.ents.size() == peer1.game.sim.ents.size() &&
+                      peer0.game.sim.arrows.size() == peer1.game.sim.arrows.size() &&
+                      !peer0.game.sim.arrows.empty(),
+                      "Two-peer UDP lockstep BattleMode stays in lockstep after arrow placement");
+            }
 
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;
