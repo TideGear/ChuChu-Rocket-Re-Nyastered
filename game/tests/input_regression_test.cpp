@@ -896,6 +896,43 @@ int main(int argc, char** argv) {
         std::string expectedProgress(20, '\0'); expectedProgress[0] = '\x02';
         check(readFile(progressPath.string(), savedProgress) && savedProgress == expectedProgress,
               "Normal 02 clear serializes the four clear masks and tutorial word as 02 00 00 00 followed by zeros");
+        {
+            App menuApp;
+            menuApp.headless = menuApp.menuOk = menuApp.clrLoaded = true;
+            menuApp.settings.unlockAll = false;
+            menuApp.root = app.root;
+            MenuMode phone;
+            phone.choose(menuApp);
+            check(phone.next() != nullptr, "missing tutorial assets leave Puzzle reachable");
+            SDL_Texture* stub = reinterpret_cast<SDL_Texture*>(&menuApp);
+            menuApp.hdButton.tex = menuApp.hdFrame73.tex = menuApp.hdFont.tex = stub;
+            menuApp.hdFont.box.resize(92);
+            menuApp.hdFontW.resize(256);
+            menuApp.hdTextMap[0x1be] = 1;
+            menuApp.hdText[1] = "Tutorial";
+            SDL_Event accept{}; accept.type = SDL_CONTROLLERBUTTONDOWN; accept.cbutton.button = SDL_CONTROLLER_BUTTON_A;
+            HdMenuMode hd; hd.phase = 0xf;
+            for (int i = 1; i <= 3; ++i) {
+                phone.sel = hd.sel = i;
+                phone.event(menuApp, accept); hd.event(menuApp, accept);
+                check(!phone.next() && hd.chosen == -1, "both mobile menus lock Puzzle, Challenge and Battle");
+            }
+            phone.sel = 0; phone.event(menuApp, accept);
+            const char* route = phone.next();
+            check(route && !strcmp(route, "BASICS"), "controller can enter Basics while locked");
+            menuApp.settings.unlockAll = true;
+            phone.sel = 3; phone.event(menuApp, accept);
+            check(phone.next() && !menuApp.tutDone, "unlock-all bypass leaves tutorial progress unchanged");
+            menuApp.settings.unlockAll = false;
+            PuzzleMode lesson; lesson.basics = true; lesson.cur = 2;
+            lesson.nextPuzzle();
+            menuApp.saveDir = app.saveDir; menuApp.clrLoaded = false;
+            SDL_Event enter{}; enter.type = SDL_KEYDOWN; enter.key.keysym.sym = SDLK_RETURN;
+            phone.sel = 1; phone.event(menuApp, enter);
+            check(lesson.back && phone.next() && menuApp.tutDone && menuApp.clr[0] == 2,
+                  "third Basics clear persists the unlock alongside prior progress");
+            menuApp.hdButton.tex = menuApp.hdFrame73.tex = menuApp.hdFont.tex = nullptr;
+        }
         memcpy(app.clr, oldClear, sizeof oldClear); app.tutDone = oldTutorial; app.clrLoaded = oldClrLoaded; app.testRun = oldTestRun;
         DcEditMode emptyEditor;
         emptyEditor.openFiles(1);

@@ -470,7 +470,7 @@ struct App {
         if (adev) SDL_UnlockAudioDevice(adev);
     }
     void savePadMap() { writeTextAtomic(saveDir + "/controls.ini", padMapText(padMap)); } bool headless = false, quit = false, vsync = true; FILE* audioCapture = nullptr;
-    int stageSet = 0;     // puzzle stage group: 0 = the 100 main stages, 1 = the 2,466 further GBA stages
+    int stageSet = 0;     // puzzle stage group: 0 = the 100 main stages, 1 = the 2,500 further GBA stages
     uint32_t clr[4] = {0, 0, 0, 0}, tutDone = 0; bool clrLoaded = false;   // VMU puzzle-cleared bits: word = stage / 25, bit = stage % 25 (VMU::isPuzzleCleared 0x37154); persisted in <assets>/progress.bin
     uint32_t challengeMask = 0; bool challengeMaskLoaded = false;
     Sheet dcPuzzleResult, dcPuzzleIntro, dcPuzzleSelect, dcPuzzleSaved;
@@ -4229,7 +4229,25 @@ struct HdMenuMode : Screen {
     static constexpr int px[N] = {184, 264, 344, 424, 504}, py[N] = {173, 263, 353, 433, 523};                                                       // table at 0xe6cb4
     static bool ok(App& a) { return a.mnBg.tex && a.mnBars.tex && a.mnMasc.tex && a.mnDeco.tex && a.hdBub9.tex && a.hdFont1.tex && a.hdFont.tex; }
     int music() override { return phase == 0xe ? -1 : 0; }
-    bool tutorialCleared(App& a) { return a.isTutorialCleared(); }   // VMU::isTutorialCleared (0x37008)
+    static bool basicsAvailable(App& a) {
+        return a.hdFrame73.tex && a.hdButton.tex && a.hdFont.tex && a.hdFont.box.size() >= 92 &&
+               !a.hdFontW.empty() && a.hdString(0x1be);
+    }
+    static bool locked(App& a, int i) {
+        // Android 0x51814 and HD 0xf584. Partial packs must have a playable route to unlock.
+        return i >= 1 && i <= 3 && basicsAvailable(a) && !a.isTutorialCleared();
+    }
+    static SDL_Keycode menuKey(const SDL_Event& e) {
+        if (e.type == SDL_KEYDOWN) return e.key.keysym.sym;
+        if (e.type == SDL_CONTROLLERBUTTONDOWN) switch (e.cbutton.button) {
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: return SDLK_UP;
+            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: return SDLK_DOWN;
+            case SDL_CONTROLLER_BUTTON_A:
+            case SDL_CONTROLLER_BUTTON_START: return SDLK_RETURN;
+            case SDL_CONTROLLER_BUTTON_B: return SDLK_ESCAPE;
+        }
+        return SDLK_UNKNOWN;
+    }
     void event(App& a, const SDL_Event& e) override {
         if (phase != 0xf) return; int hit = -1;
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
@@ -4237,10 +4255,10 @@ struct HdMenuMode : Screen {
             for (int i = 0; i < N && hit < 0; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) hit = i; }   // inclusive rects, first match
             if (hit < 0) return; int before = sel; sel = hit;
             if (before == hit) act(a, hit); else a.playSfx(0); }
-        else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; if (k == SDLK_DOWN) { sel = (sel + 1) % N; a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + N - 1) % N; a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
+        else if (SDL_Keycode k = menuKey(e)) { if (k == SDLK_DOWN) { sel = (sel + 1) % N; a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + N - 1) % N; a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
     void act(App& a, int i) {
-        if (!tutorialCleared(a) && i >= 1 && i <= 3) { a.playSfx(3); return; }
-        if ((i == 0 && !(a.hdFrame73.tex && a.hdButton.tex && !a.hdFontW.empty() && a.hdString(0x1be))) || (i == 2 && !challengeBoardsAvailable(a.root)) || (i == 4 && !OptionsMode::ok(a))) { a.playSfx(0x13); return; }   // The Basics is not ported yet; Stage Challenge needs the Challenge boards (docs/roadmap.md)
+        if (locked(a, i)) { a.playSfx(3); return; }
+        if ((i == 0 && !basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root)) || (i == 4 && !OptionsMode::ok(a))) { a.playSfx(0x13); return; }
         a.playSfx(2); chosen = i; fade = 0; phase = 0x10; }
     void tick(App& a) override {
         if (phase == 0xe) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0xf; } }
@@ -4255,7 +4273,7 @@ struct HdMenuMode : Screen {
         a.rtex(a.mnDeco, 0, 208, 50, a.mnDeco.fr[0].w, a.mnDeco.fr[0].h);
         if (descKey >= 0) if (const std::string* d = a.hdString(descKey)) a.drawBubble(792, 367, 350, *d, 1, bubbleFrame, 255);
         if (const std::string* d = a.hdString(0x15b)) a.drawBubble(156, 714, 240, *d, 4, 0, 255);   // "Enjoy ChuChu Rocket!"
-        for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; int alpha = (!tutorialCleared(a) && i >= 1 && i <= 3) ? 0x80 : 0xff;
+        for (int i = 0; i < N; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; int alpha = locked(a, i) ? 0x80 : 0xff;
             SDL_SetTextureAlphaMod(a.mnBars.tex, (Uint8)alpha); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h); SDL_SetTextureAlphaMod(a.mnBars.tex, 255);
             if (const std::string* t = a.hdString(lab[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*t, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }
             if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.w), (float)(py[i] + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); descKey = desc[i]; } }
@@ -4726,10 +4744,9 @@ struct DcModeSelect : Screen {
 struct MenuMode : Screen {
     // Original main menu (docs/ui_art.md). iPad class (1024x768; art = iPad HD pack: yellow tile-map background 879, 340-wide bars, cat decoration at (208,50)): items at (184,173) (264,263) (344,353) (424,443) (504,533);
     // phone class (480x320): 200x38 bars at (35,50) (75,100) (115,150) (155,200) (195,250). Bars are frames 0 (purple) / 1 (orange = selected); labels are the localized strings 0152 The Basics, 0153 Puzzle,
-    // 0154 Stage Challenge, 0155 Battle, 0157 Options, centred in the bar and shrunk to fit. Only Puzzle and Battle exist in this game so far.
+    // 0154 Stage Challenge, 0155 Battle, 0157 Options, centred in the bar and shrunk to fit.
     int sel = 1; const char* chosen = nullptr; bool back = false; static constexpr int N = 5; static constexpr int sid[N] = {152, 153, 154, 155, 157};
     static constexpr int pbx[N] = {35, 75, 115, 155, 195}, pby[N] = {50, 100, 150, 200, 250}, ibx[N] = {184, 264, 344, 424, 504}, iby[N] = {173, 263, 353, 443, 533};
-    bool avail(int i) const { return i == 1 || i == 3; }
     int music() override { return 0; }
     bool bare(const App& a) const { return !a.menuOk && !a.padOk; }
     void geom(App& a, int i, int& x, int& y, int& w, int& h) { if (a.padOk) { const SDL_Rect& f = a.pbtn.fr[0]; x = ibx[i]; y = iby[i]; w = f.w; h = f.h; } else { const SDL_Rect& f = a.mbtn.fr[0]; x = pbx[i]; y = pby[i]; w = f.w; h = f.h; } }
@@ -4750,14 +4767,22 @@ struct MenuMode : Screen {
             }
             return;
         }
-        if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
+        if (SDL_Keycode k = HdMenuMode::menuKey(e)) {
             if (k == SDLK_DOWN) sel = (sel + 1) % N; else if (k == SDLK_UP) sel = (sel + N - 1) % N; else if (k == SDLK_RETURN || k == SDLK_SPACE) choose(a); else if (k == SDLK_ESCAPE) back = true; }
         else if (e.type == SDL_MOUSEMOTION || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) {
             int mx = e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, my = e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y;
             SDL_RenderSetLogicalSize(a.ren, a.padOk ? 1024 : 480, a.padOk ? 768 : 320); float lx, ly; ccrWindowToLogical(a.ren, mx, my, &lx, &ly); SDL_RenderSetLogicalSize(a.ren, W, H);
             for (int i = 0; i < N; i++) { int x, y, w, h; geom(a, i, x, y, w, h); if (lx >= x && lx < x + w && ly >= y && ly < y + h) { sel = i; if (e.type == SDL_MOUSEBUTTONDOWN) choose(a); } } }
     }
-    void choose(App& a) { if (sel == 1) chosen = "STAGES"; else if (sel == 2 && challengeBoardsAvailable(a.root)) chosen = "CHALLENGE"; else if (sel == 3) chosen = "BATTLE"; else a.playSfx(0x13); }
+    void choose(App& a) {
+        if (!bare(a) && HdMenuMode::locked(a, sel)) { a.playSfx(3); return; }
+        if (sel == 0 && HdMenuMode::basicsAvailable(a)) chosen = "BASICS";
+        else if (sel == 1) chosen = "STAGES";
+        else if (sel == 2 && challengeBoardsAvailable(a.root)) chosen = "CHALLENGE";
+        else if (sel == 3) chosen = "BATTLE";
+        else if (sel == 4 && OptionsMode::ok(a)) chosen = "OPTIONS";
+        else a.playSfx(0x13);
+    }
     const char* next() override { if (back) { back = false; return "TITLE"; } const char* c = chosen; chosen = nullptr; return c; }
     void draw(App& a, float) override {
         if (bare(a)) {
@@ -5137,6 +5162,7 @@ struct PuzzleMode : Screen {
                 else if (!dreamcastPuzzleControls(a) && (k == SDLK_ESCAPE || k == SDLK_b)) back = true; // DC 0x8c01a35e accepts only A/Start
                 return;
             }
+            if (k == SDLK_RETURN && !tutIntro() && tut.pressNext()) { a.playSfx(2); return; }
             if (!a.headless && arrowKey(k) >= 0) aim.update(a, 0, 0, pf(a));
             if (!e.key.repeat && (k == SDLK_q || k == SDLK_BACKSPACE)) { if (dreamcastPuzzleControls(a)) undoLastArrow(a); else mobileCancel(a); return; }
             if (k == SDLK_SPACE) { if (state == 0) { if (startRun() && dreamcastPuzzleControls(a)) a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* DC Go cue 2 at 0x8c02bd04; a cleared stage leads to the next one */
@@ -5164,6 +5190,7 @@ struct PuzzleMode : Screen {
         }
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && pad &&
                  SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(pad)) == e.cbutton.which) { int b = e.cbutton.button;
+            if (!paused && b == SDL_CONTROLLER_BUTTON_A && !tutIntro() && tut.pressNext()) { a.playSfx(2); return; }
             if (!paused && state == 0 && (b == SDL_CONTROLLER_BUTTON_A || b == SDL_CONTROLLER_BUTTON_START) && skipDcIntro()) {
                 mouseCursor = false;
                 if (b == SDL_CONTROLLER_BUTTON_A) return; // 0x8c02c9f4..ca1c: A ends the banner; Start also continues to its pause handler
