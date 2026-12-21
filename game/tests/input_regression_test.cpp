@@ -3069,6 +3069,29 @@ int main(int argc, char** argv) {
             app.cphasePrev = savedCphasePrev;
             app.cphaseSampleTime = savedSampleTime;
         }
+        {
+            DcBattleSetupMode setup;
+            auto pressKey = [&](SDL_Keycode sym) {
+                SDL_Event ev{}; ev.type = SDL_KEYDOWN; ev.key.keysym.sym = sym;
+                setup.event(app, ev);
+            };
+            setup.col = 1; setup.row = 2;
+            pressKey(SDLK_RETURN);
+            check(setup.cpuPopup && setup.cpuPopupCursor == 0,
+                  "DcBattleSetupMode opens CPU-type pop-up at current type");
+            pressKey(SDLK_DOWN);
+            pressKey(SDLK_DOWN);
+            check(setup.cpuPopupCursor == 2,
+                  "DcBattleSetupMode CPU-type pop-up Down moves to Loves mice");
+            pressKey(SDLK_RETURN);
+            check(!setup.cpuPopup && setup.type[1] == 2 && !setup.human[1],
+                  "DcBattleSetupMode Enter confirms CPU type and closes pop-up");
+            pressKey(SDLK_RETURN);
+            pressKey(SDLK_UP);
+            pressKey(SDLK_ESCAPE);
+            check(!setup.cpuPopup && setup.type[1] == 2,
+                  "DcBattleSetupMode Escape cancels CPU-type pop-up without changing type");
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

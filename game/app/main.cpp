@@ -6636,6 +6636,7 @@ static bool hdChallengeSelectOk(App& a) { return HdChallengeSelectMode::ok(a); }
 
 struct DcBattleSetupMode : Screen {
     int phase = 0, col = 0, row = 0, stage = 0, points = 3, ticks = 0; bool team = false; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0};
+    bool cpuPopup = false; int cpuPopupCursor = 0;
     Stages stages; const char* destination = nullptr; bool leave = false;
     static bool available(App& a) { return a.dcLook && a.dcBattleSetup.tex && a.dcBattleSetup.fr.size() == 30 && a.useModels3d(); }
     bool load(App& a) { return loadBattleBoards(a.root, stages, a.gbaBattleBoards()) && stages.list.size() >= 24; }   // boards 0..23 and Random (chosenStage)
@@ -6643,12 +6644,18 @@ struct DcBattleSetupMode : Screen {
     bool canStart() const { for (int p = 0; p < 4; ++p) if (human[p]) return true; return false; }
     void act(App& a, int what) {   // 0 activate, 1 start game, 2 back, 3 points -1, 4 points +1
         if (phase == 0) {
+            if (cpuPopup) {
+                if (what == 0) { human[col] = false; type[col] = cpuPopupCursor; cpuPopup = false; a.playSfx(1); }
+                else if (what == 2) { cpuPopup = false; a.playSfx(3); }
+                else if (what == 1) { cpuPopup = false; if (canStart()) { a.playSfx(2); phase = 1; } else a.playSfx(0x13); }
+                return;
+            }
             if (what == 2) { leave = true; return; }
             if (what == 1) { if (canStart()) { a.playSfx(2); phase = 1; } else a.playSfx(0x13); return; }
             if (what != 0) return;
             if (row == 0) { human[col] = true; a.playSfx(1); }
             else if (row == 1) { human[col] = false; a.playSfx(1); }
-            else if (row == 2) { human[col] = false; type[col] = (type[col] + 1) % 6; a.playSfx(1); }
+            else if (row == 2) { human[col] = false; cpuPopup = true; cpuPopupCursor = type[col]; a.playSfx(1); }
             else { int& h = a.settings.handicap[col]; h = (h + 1) % 6; a.saveSettings(); a.playSfx(1); }   // port row: the GBA handicap (0x08003466), humans only
         } else {
             if (what == 2) { phase = 0; return; }
@@ -6679,7 +6686,16 @@ struct DcBattleSetupMode : Screen {
         } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
             if (phase == 0) {
-                static const int x0[4] = {42, 194, 346, 495};
+                static const int x0[4] = {42, 194, 346, 495}, plate[4] = {52, 204, 356, 505};
+                if (cpuPopup) {
+                    static const int py[6] = {230, 254, 278, 302, 334, 366};
+                    bool hit = false;
+                    if (lx >= plate[col] - 2 && lx < plate[col] + 110) {
+                        for (int i = 0; i < 6; ++i) if (ly >= py[i] && ly < py[i] + 24) { cpuPopupCursor = i; act(a, 0); hit = true; break; }
+                    }
+                    if (!hit) { cpuPopup = false; a.playSfx(3); }
+                    return;
+                }
                 for (int c = 0; c < 4; ++c) {
                     if (lx < x0[c] || lx >= x0[c] + 128) continue;
                     const int r = ly >= 136 && ly < 168 ? 0 : ly >= 195 && ly < 227 ? 1 : ly >= 231 && ly < 263 ? 2 : ly >= kHcapY && ly < kHcapY + 32 ? 3 : -1;
@@ -6691,6 +6707,11 @@ struct DcBattleSetupMode : Screen {
             return;
         } else return;
         if (phase == 0) {
+            if (cpuPopup) {
+                if (d == 0) { cpuPopupCursor = (cpuPopupCursor + 5) % 6; a.playSfx(0); }
+                else if (d == 1) { cpuPopupCursor = (cpuPopupCursor + 1) % 6; a.playSfx(0); }
+                return;
+            }
             if (d == 2) col = (col + 3) % 4; else if (d == 3) col = (col + 1) % 4; else if (d == 0) row = (row + 3) % 4; else row = (row + 1) % 4;
         } else {
             int r = stage / 5, c = stage % 5;
@@ -6722,9 +6743,22 @@ struct DcBattleSetupMode : Screen {
                     for (const char* q = s; *q; ++q) { const unsigned char ch = (unsigned char)*q; if (ch > 0x20 && ch <= 0x7e) { const SDL_Rect d{x, kHcapY + 7, 8, 18}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[ch - 0x20], &d); } x += 8; }
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); }
             }
+            if (cpuPopup) {   // Flycast 4P Battle Select Players (local/night21/dc_cpu_popup2/run/p__01900.bmp): 6-entry list with 2 dashed dividers
+                static const int py[6] = {230, 254, 278, 302, 334, 366};
+                const int bx = plate[col] - 2, by = 226, bw = 112, bh = 170;
+                SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255);
+                const SDL_Rect bg{bx, by, bw, bh}; SDL_RenderFillRect(a.ren, &bg);
+                SDL_SetRenderDrawColor(a.ren, 40, 40, 108, 255);
+                SDL_RenderDrawRect(a.ren, &bg);
+                for (int dy : {328, 360}) for (int x = bx + 6; x < bx + bw - 8; x += 6) SDL_RenderDrawLine(a.ren, x, dy, x + 3, dy);
+                for (int i = 0; i < 6; ++i) put(12 + i, text[col], py[i]);
+                SDL_SetRenderDrawColor(a.ren, 255, 200, 0, 255);
+                const SDL_Rect hi{bx - 1, py[cpuPopupCursor] + 1, bw + 2, 24}; SDL_RenderDrawRect(a.ren, &hi);
+                const SDL_Rect hi2{bx, py[cpuPopupCursor] + 2, bw, 22}; SDL_RenderDrawRect(a.ren, &hi2);
+            }
             if (a.dcCursors.tex && !a.dcCursors.fr.empty()) {   // the blue pointer at the focused button
                 static const int fy[4] = {160, 219, 255, kHcapY + 24};
-                const SDL_Rect& r = a.dcCursors.fr[0]; const SDL_Rect d{x0[col] + 100, fy[row], 32, 32}; SDL_RenderCopy(a.ren, a.dcCursors.tex, &r, &d);
+                const SDL_Rect& r = a.dcCursors.fr[0]; const SDL_Rect d{x0[col] + 100, fy[cpuPopup ? 1 : row], 32, 32}; SDL_RenderCopy(a.ren, a.dcCursors.tex, &r, &d);
             }
         } else {
             { const SDL_Rect& r = sh.fr[1]; SDL_RenderCopy(a.ren, sh.tex, &r, nullptr); }
