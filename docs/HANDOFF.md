@@ -4,7 +4,7 @@ Keep under 6,000 characters. Start with docs/goal.md, docs/audit.md A–F, docs/
 
 ## Stopping point
 
-Main through badac5d pushed. All 33 tests passed after rebuilding the editor. No pending implementation edits. Session keepawake stopped. Leave the user's DeepAI Prompt Repeater, .vscode/, local-empty-structure-before-junction/ and nul alone.
+Resumed from a926ca7. Populated preview tested 33/33. Leave the user's DeepAI Prompt Repeater, .vscode/, local-empty-structure-before-junction/ and nul alone.
 
 Dreamcast uses static recompilation of 1ST_READ.BIN since Dec 9. The former Puzzle reimplementation checklist (19/59) is frozen and cannot measure overall progress. Recomp sound reached Dec 17. The C ARM7/AICA path matches the Python bus CSV and WAV. Music lifecycle and remaining per-mode checks still belong to the audit.
 
@@ -16,14 +16,14 @@ Dreamcast uses static recompilation of 1ST_READ.BIN since Dec 9. The former Puzz
 
 ## Resume here
 
-1. Puzzle Edit populated preview. Read local/edcap/populated_board.txt and pe_place.py. Earlier captures entered Save and the keyboard before placing pieces. local/modecap/pe/m_02290.state starts at Mode Select. Copy local/kbcap/sys_clean to a fresh private system folder and use a separate save folder. Try B@30-33 then R2 at 260/310/360, check tool and cursor visually, then B at 410. Watch 22f070:48:220. Verify placements before setting FLY_POKE_ONCE=<frame>:22f07c=10000 after the last edit. X opens Save, B selects a slot, START saves from the keyboard. Reopen and inspect a used slot before changing drawPreviewBoard in game/app/main.cpp. This sequence is a proposed probe.
+1. Populated preview implemented. See local/night19/pop2 and docs/recomp.md for exact inputs. E01 from vmu_save_A1.bin blocks 196,195,194 loads directly as port/puzzle_edit/CCRE01.VMS. Check cat pose and comment byte 0x60 with refreshed assets (local cache v21 expects v22). Next verify Load/Delete sounds with two occupied slots and private VMUs. Haiku completed local/night19/edit_inventory.tsv.
 2. GBA Options and controls. Review local/gba_options_draft.patch and local/gba_opts_commit_20261219.log against 0x08002784 and 0x030033CC. Neither this nor the preview needs external input.
 3. Check combine.md speed, puzzle count, tutorial gate, multiplayer reach and Jump Pack commands. For GBA field mice and 4P scores align boards, active frames and RNG first (local/gba_field_alignment.txt). CPU lockstep alone does not settle scores.
 4. Remaining phone languages, de/fr/es keyboards and kana, Challenge clears and End, Team results, CPU pop-up, HUD prompts, unlocks, costumes, music and GBA Character Edit. Continue local/next_goal.txt items 13–21, then reconcile audit and combine against tests and milestone criteria.
 
 ## Working rules
 
-- Codex owns analysis, code and verification. Haiku handles prescribed batches only in private scratch folders. The bridge last reported busy with a stale reply. Check local/haiku_done.txt and actual outputs before dispatch. No follow-up VMU inventory was sent.
+- Codex owns analysis, code and verification. Haiku handles prescribed batches only in private scratch folders. Check local/haiku_done.txt and actual output files because bridge replies can lag.
 - Read original code first, record addresses and inspect images. Change failed probes and revisit after about 30 minutes. Only external dependencies count as blocked. No Flycast code reuse without a license decision. No publishing or tagging.
 - Headless only, dummy audio, private CCR_TEST_SAVE_DIR and CCR_SHOT. Never run ccr concurrently with tests or use --prepare on real data. Keep dumps, assets and generated files out of Git.
 - Flyhost A/B/X/Y correspond to DC B/A/Y/X. Recomp play.py uses DC names. Flycast skips the VMU prompt. Compare rumble and AICA within one run.

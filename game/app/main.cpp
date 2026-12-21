@@ -2823,10 +2823,16 @@ struct DcEditMode : Screen {
         const std::string& path = puzzlePaths[r - 100]; std::string stem = std::filesystem::path(path).stem().string(); char n[24]; snprintf(n, sizeof n, "%.8s#%02d", stem.c_str(), puzzleSlots[r - 100] + 1); return n; }   // port-only label for pack entries
     void openFiles(int action) { refreshPuzzleFiles(action == 1); fileConfirm = false; emptyFileAction = action; fileScreen = listRows.empty() ? 4 : action; if (gApp && listRows.empty()) gApp->playSfx(0); }   // Load 0x8c030c00 / Delete 0x8c02ffc0 list only the files that exist (0x8c04d4e0)   // imported VMS packs are load sources, never Delete targets
     const char* noDataPrompt() const { return emptyFileAction == 2 ? "Select a file to delete." : "Select a file to load."; }
-    void applyPuzzle(const VmsPuzzle& p) {
-        memset(&st, 0, sizeof st); memcpy(st.tiles, p.tiles, sizeof st.tiles); arrows.clear();
+    static Stage puzzleStage(const VmsPuzzle& p) {
+        Stage st{};
+        memcpy(st.tiles, p.tiles, sizeof st.tiles);
         for (int r = 0; r < 10; ++r) for (int c = 0; c < kCols; ++c) st.hw[r * kCols + c] = p.walls[25 * r + c];
         for (int r = 0; r < kRows; ++r) for (int c = 0; c < 13; ++c) st.vw[r * 13 + c] = p.walls[25 * r + 12 + c];
+        return st;
+    }
+    void applyPuzzle(const VmsPuzzle& p) {
+        st = puzzleStage(p);
+        arrows.clear();
         for (const auto& ar : p.arrows) if (ar.x < kCols && ar.y < kRows) arrows.push_back({ar.x, ar.y, ar.dir});
         saved = false; playing = false; endAge = -1; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); fileScreen = 0; if (gApp) gApp->playSfx(3);
     }
@@ -3076,10 +3082,14 @@ struct DcEditMode : Screen {
     // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
     void drawPreviewBoard(App& a, const VmsPuzzle& p) {
         static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f};
-        Stage s{}; memcpy(s.tiles, p.tiles, sizeof s.tiles);
-        for (int r = 0; r < 10; ++r) for (int c = 0; c < kCols; ++c) s.hw[r * kCols + c] = p.walls[25 * r + c];
-        for (int r = 0; r < kRows; ++r) for (int c = 0; c < 13; ++c) s.vw[r * 13 + c] = p.walls[25 * r + 12 + c];
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); a.board(s, 2, 2, preview); SDL_RenderSetLogicalSize(a.ren, 640, 480);
+        const Stage s = puzzleStage(p);
+        Sim pieces;
+        pieces.load(s);
+        std::vector<std::pair<float, float>> positions;
+        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        a.board(s, 2, 2, preview);
+        a.drawFieldObjects(pieces, positions, 1.f, nullptr, preview, true);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
     }
     void drawFileOverlay(App& a) {
         if (fileScreen == 4) { drawNoPuzzleData(a); return; }

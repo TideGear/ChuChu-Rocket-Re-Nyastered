@@ -596,6 +596,18 @@ int main(int argc, char** argv) {
                 ink += pixels[i] == 8 && pixels[i + 1] == 8 && pixels[i + 2] == 132;
             check(ink > 30, "all three editor confirmation lines remain readable when the font atlas is missing");
         }
+        VmsPuzzle slot;
+        slot.tiles[0] = T_MouseS; slot.tiles[1] = T_CatS;
+        slot.tiles[2] = T_Rocket; slot.tiles[3] = T_Hole;
+        editor.drawPreviewBoard(app, slot);
+        check(app.fieldObjects.size() == 3 &&
+              std::count_if(app.fieldObjects.begin(), app.fieldObjects.end(),
+                            [](const auto& obj) { return obj.rocket; }) == 1,
+              "Puzzle Edit Load preview submits both animals and one dome");
+        check(editor.st.tiles[0] == T_Floor && editor.sim.ents.empty(),
+              "preview preserves the working puzzle");
+        editor.drawPreviewBoard(app, VmsPuzzle{});
+        check(app.fieldObjects.empty(), "changing preview clears the previous slot's objects");
         SDL_RenderSetLogicalSize(app.ren, logicalW, logicalH);
         app.freeSheet(app.dcEditor); app.dcEditor = std::move(oldEditor); app.dcBiosAnsi = std::move(oldBios);
     }

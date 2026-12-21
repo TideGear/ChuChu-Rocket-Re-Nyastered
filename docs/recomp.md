@@ -1,5 +1,7 @@
 # Dreamcast recompilation and lockstep oracle
 
+- 2026-12-19 — Puzzle Edit Load. From pe/m_02290.state, B30, R2 at 260/310/360, B410, R2 460, Right510 B560, R2 610/660 Right710 B760, R2 810 Right860 B910 R2 960. Set 0x8c22f07c to 0x10000 at 1055 to enable Save. X1060 B1200 B1500 Start1600 Y2000. local/night19/pop2/out_02120.png and port.png use the same E01 (VMU blocks 196,195,194). Four pieces present. Cache v21 warns v22 expected. Cat feet and title byte 0x60 differ visually.
+
 - 2026-12-19 — Puzzle Edit file legend. 0x8c0304f8 halves the distance to 26 or 140 and snaps within one unit. Flycast local/night19/legend frames 421–428 and 471–478 confirm both directions at 0x8c22f084. The first two leftward steps move the gold edge 150 and 75 px.
 
 - 2026-12-19 — Puzzle Edit. Flycast local/night19/midtext at 0x8c240844 and 0x8c240855 shows Y preserves 12|3 and X produces 1|3. Sound queue 0x8c01203a (seq1–3) distinguishes keyboard edits and paired Save row cues. Input regression and full suite passed 33/33.
