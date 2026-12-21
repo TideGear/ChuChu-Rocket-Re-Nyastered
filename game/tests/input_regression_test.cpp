@@ -3150,6 +3150,25 @@ int main(int argc, char** argv) {
             const char* nx = ce.next();
             check(nx && std::string(nx) == "MENU", "GbaCharEditMode Escape exits to MENU");
         }
+        {
+            BattleSetupMode splitSetup;
+            splitSetup.frame.state = 0x25;
+            splitSetup.frame.pane = 1;
+            splitSetup.frame.team = 0;
+            splitSetup.settings.rules.split = true;
+            splitSetup.frame.state = 0x27;
+            splitSetup.stateTicks = 0;
+            for (int i = 0; i < 60 && !splitSetup.destination; ++i) splitSetup.tick(app);
+            check(splitSetup.destination && std::string(splitSetup.destination) == "BATTLE_MATCH",
+                  "BattleSetupMode split=true launches 4P BATTLE_MATCH");
+            BattleSetupMode splitTeam;
+            splitTeam.frame.state = 0x27;
+            splitTeam.frame.team = 1;
+            splitTeam.settings.rules.split = true;
+            for (int i = 0; i < 60 && !splitTeam.destination; ++i) splitTeam.tick(app);
+            check(splitTeam.destination && std::string(splitTeam.destination) == "BATTLE_MATCH",
+                  "BattleSetupMode split=true launches Team BATTLE_MATCH");
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

@@ -4129,12 +4129,6 @@ struct BattleSetupMode : Screen {
         using Action = SettingsPaneItems::LocalPadInput::Action;
         const auto result = settings.touch(static_cast<int>(x), static_cast<int>(y), 0);
         if (result.action == Action::Launch) {
-            // Split-screen rendering is still open.
-            if (settings.rules.split) {
-                settings.launching = false;
-                app.playSfx(3);
-                return;
-            }
             frame.state = 0x27;
             stateTicks = 0;
         } else if (result.action == Action::Players) {
@@ -4151,7 +4145,7 @@ struct BattleSetupMode : Screen {
                                       frame.team, 0, settings.rules.split, 16384.0f, frame.fade, ops);
         if (frame.state == 0x24 && frame.fade == 0.0f) frame.state = 0x25;
         if (request == 4) destination = "MENU";
-        if (request == 0xf || request == 0x13) destination = "BATTLE_MATCH";
+        if (request == 0xf || request == 0x10 || request == 0x13 || request == 0x14) destination = "BATTLE_MATCH";
     }
 
     int music() override { return frame.state == 0x24 ? -1 : 5; }
@@ -7084,6 +7078,7 @@ struct BattleMode : Screen {
     std::array<SDL_FPoint, 4> playerTagStart;
     FieldLayout field;
     bool dcProjection = false;
+    bool splitScreen = false;
     Stages stages; int cur = 0; uint32_t seed = 1; int lv[4] = {-1, 3, 3, 3}; BattleGame game; std::vector<std::pair<float, float>> prev; bool paused = false, back = false, pauseQuit = false, quitToStages = false;
     // Mouse and keyboard control player 1. Controller face buttons place arrows.
     // FourBattleLoop (HD 1.0 0x1c2b8) mode 1: a 120-tick intro (the round panel from tick 1 for 75 ticks, the Round START banner at tick 90 for 45 ticks), then play starts
@@ -8021,6 +8016,7 @@ int main(int argc, char** argv) {
                 const auto& p = setup.players.controls;
                 const int cpu[] = {0, p.d3c, p.d40, p.d44};
                 for (int i = 0; i < 4; ++i) battle->lv[i] = cpu[i] ? setup.players.levels[i] : -1;
+                battle->splitScreen = setup.settings.rules.split;
                 if (!battle->load(app.root, setup.settings.stage, seed, &setup.settings.rules, setup.frame.team)) return false;
                 if (app.headless && getenv("CCR_BATTLE_SETUP_TRACE")) {
                     printf("battle %d %d %d %d %a %a %d %d %d %d\n", battle->cur, battle->game.teamMode,
