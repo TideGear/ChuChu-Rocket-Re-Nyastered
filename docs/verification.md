@@ -2,6 +2,7 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 Dreamcast music lifecycle — `MusicPlayback` (`audio_mix.hpp`) and `App::playSong` / `fadeSong` / `stopSong` (`main.cpp`) handle looping wrap, one-shot stop, and linear fade-out (`audio_mix_test`).
 2026-12-21 Puzzle Edit Japanese kana keyboard — `DcEditMode::kKbJaKana` / `kbSjisKey` / `kbPutSjis` wired from `1ST_READ.BIN` (`0x8c0c8510` hiragana, `0x8c0c85b5` katakana, `0x8c0c865a` ASCII); `input_regression_test` verifies Shift-JIS tables, 2-byte insertion/backspace, and 20-byte comment cap.
 2026-12-21 Language inventory — iOS (`ccrpad`/`ccrphn`/`ccrret` for `de/en/es/fr/it/ja`; `ret_all/loc_{de,en,es,fr,it}/hd_text.tsv` 544/543/543/538/541 lines), Android (`strings/{de,en,es,fr,it}.tsv` 287 lines + 324 `strings.json` keys), and GBA (`ja/en/de/fr/es` at `0x03003D80`) inventoried and reconciled in `audit.md` / `combine.md`.
 2026-12-21 HUD pad prompts — `padArrowPrompt` (`padmap.hpp`) formats active arrow bindings for `pro`, `rotate`, and `dpad` in `PortRemap` / `DcOptionsMode` (`padmap_test`).

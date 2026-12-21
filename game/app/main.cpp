@@ -662,7 +662,7 @@ struct App {
     }   // Android title screen art (tools/export_android_ui.py)
     // Audio: one callback-driven mixer (looped music stream + one-shot SFX voices), device format 44.1 kHz stereo s16.
     SDL_AudioDeviceID adev = 0; // Music: the 15 songs of the original (song n = mobile file Mnn = Dreamcast CD track n+4). Loaded on demand; loops from the end of the disc's 2 s lead-in over the length of the mobile file (the disc stores four repetitions of some songs).
-    struct Song { std::vector<int16_t> pcm; size_t loopStart = 0, loopEnd = 0; bool loop = true, tried = false; }; Song songs[15]; int curTrack = -1; size_t musPos = 0; bool musOn = false;
+    struct Song { std::vector<int16_t> pcm; size_t loopStart = 0, loopEnd = 0; bool loop = true, tried = false; }; Song songs[15]; int curTrack = -1; MusicPlayback music;
     std::vector<std::vector<int16_t>> sfx; struct Voice { const std::vector<int16_t>* d; size_t pos; int slot = -1; uint64_t generation = 0; }; std::vector<Voice> voices;
     std::array<uint64_t, 8> sfxSlotGeneration{}; int nextSfxSlot = 0, nextRouletteSlot = 0; uint32_t lastCue7Time = 0; bool hasCue7Time = false;
     int soundOutput = 1; // Dreamcast General Settings: 0 Monaural, 1 Stereo.
@@ -861,9 +861,10 @@ struct App {
     }
     static void audioCb(void* ud, Uint8* stream, int len) {
         App* a = (App*)ud; int16_t* out = (int16_t*)stream; int n = len / 4; std::fill(out, out + n * 2, (int16_t)0);
-        if (a->musOn && a->curTrack >= 0 && !a->songs[a->curTrack].pcm.empty()) {
-            Song& sg = a->songs[a->curTrack]; const auto& m = sg.pcm;
-            for (int i = 0; i < n * 2; i++) { if (a->musPos >= sg.loopEnd) { if (!sg.loop) { a->musOn = false; break; } a->musPos = sg.loopStart; } out[i] = (int16_t)(m[a->musPos++] * ((float)a->musicVol / 255.0f)); }   // AppData::playSong: volume = +0x54 / 255
+        if (a->music.active && a->curTrack >= 0 && !a->songs[a->curTrack].pcm.empty()) {
+            const Song& sg = a->songs[a->curTrack];
+            a->music.render(sg.pcm.data(), out, static_cast<size_t>(n), a->musicVol);   // AppData::playSong: volume = +0x54 / 255
+            if (!a->music.active) a->curTrack = -1;
         }
         for (auto& v : a->voices) {
             if (v.slot >= 0 && v.generation != a->sfxSlotGeneration[v.slot]) continue;
@@ -885,7 +886,7 @@ struct App {
     // Options "Sound" row: drop every decoded song and cue, then load them again from the newly chosen source (music restarts on the next screen request).
     void reloadSounds() {
         if (adev) SDL_LockAudioDevice(adev);
-        voices.clear(); musOn = false; curTrack = -1; musPos = 0;
+        voices.clear(); music.stop(); curTrack = -1;
         for (Song& sg : songs) sg = Song{};
         sfx.clear(); sfxJapanese.clear(); for (auto& v : rouletteVoice) v.clear(); for (auto& v : rouletteVoiceJapanese) v.clear();
         loadSoundFiles();
@@ -1023,9 +1024,10 @@ struct App {
         if (n == 14 && sg.loopStart == 0) sg.loop = false;   // song 14 is a 5 s jingle (the mobile fallback)
     }
     // AppData::playSong(song): switch to a song (restarts only when it is a different one)
-    void playSong(int n) { if (!adev || n < 0 || n > 14) return; if (n == curTrack) return; loadSong(n); if (songs[n].pcm.empty()) return;
-        SDL_LockAudioDevice(adev); curTrack = n; musPos = songs[n].loopStart; musOn = true; SDL_UnlockAudioDevice(adev); }
-    void stopSong() { if (!adev) return; SDL_LockAudioDevice(adev); musOn = false; curTrack = -1; musPos = 0; SDL_UnlockAudioDevice(adev); }
+    void playSong(int n) { if (!adev || n < 0 || n > 14) return; if (n == curTrack && music.active) return; loadSong(n); if (songs[n].pcm.empty()) return;
+        SDL_LockAudioDevice(adev); curTrack = n; music.start(songs[n].loopStart, songs[n].loopEnd, songs[n].loop); SDL_UnlockAudioDevice(adev); }
+    void fadeSong(int ticks = 30) { if (!adev) return; SDL_LockAudioDevice(adev); music.startFade(ticks * 44100 / 60); if (!music.active) curTrack = -1; SDL_UnlockAudioDevice(adev); }
+    void stopSong() { if (!adev) return; SDL_LockAudioDevice(adev); music.stop(); curTrack = -1; SDL_UnlockAudioDevice(adev); }
     void pumpMusic(int song) { if (song == -2) return; if (song >= 0) playSong(song); else stopSong(); }
     // --- drawing helpers ---
     void number(int v, int x, int y, int hgt) {

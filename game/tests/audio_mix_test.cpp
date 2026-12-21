@@ -22,6 +22,34 @@ int main() {
         std::puts("stereo voice pan was not preserved");
         return 1;
     }
+
+    // MusicPlayback: loop, one-shot stop, and linear fade-out.
+    const int16_t track[] = {100, -100, 200, -200, 300, -300, 400, -400}; // 4 stereo frames, loopStart at sample 2 (frame 1)
+    int16_t buf[12] = {};
+    ccr::MusicPlayback mp;
+    mp.start(2, 8, true);
+    mp.render(track, buf, 5, 255); // frames 1,2,3 then wrap to 1,2
+    if (!mp.active || buf[0] != 200 || buf[4] != 400 || buf[6] != 200 || buf[8] != 300) {
+        std::puts("looping music did not wrap cleanly");
+        return 1;
+    }
+    int16_t oneShot[10] = {9, 9, 9, 9, 9, 9, 9, 9, 9, 9};
+    mp.start(4, 8, false);
+    mp.render(track, oneShot, 4, 255); // only 2 frames available before end
+    if (mp.active || oneShot[0] != 300 || oneShot[2] != 400 || oneShot[4] != 9) {
+        std::puts("one-shot music did not stop at loopEnd");
+        return 1;
+    }
+    int16_t fadeBuf[12] = {};
+    const int16_t flat[] = {1000, -1000, 1000, -1000, 1000, -1000, 1000, -1000, 1000, -1000};
+    mp.start(0, 10, true);
+    mp.startFade(4);
+    mp.render(flat, fadeBuf, 6, 255);
+    if (mp.active || mp.fadeTotal != 0 || fadeBuf[0] != 1000 || fadeBuf[2] != 750 || fadeBuf[4] != 500 || fadeBuf[6] != 250 || fadeBuf[8] != 0) {
+        std::puts("music fade-out did not ramp to 0 and stop");
+        return 1;
+    }
+
     std::puts("Dreamcast mono effect fold preserves stereo CDDA and mono voice output");
     return 0;
 }

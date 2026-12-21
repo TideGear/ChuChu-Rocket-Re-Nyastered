@@ -27,4 +27,51 @@ inline void mixSoundVoice(int16_t* destination, const int16_t* source, size_t fr
         }
     }
 }
+
+// Dreamcast CDDA music playback state: start, repeat/one-shot end, linear fade-out, and stop.
+struct MusicPlayback {
+    bool active = false;
+    bool loop = false;
+    size_t pos = 0, loopStart = 0, loopEnd = 0;
+    int fadeLeft = 0, fadeTotal = 0;
+
+    void start(size_t startPos, size_t endPos, bool doLoop) {
+        loopStart = startPos;
+        loopEnd = endPos;
+        loop = doLoop;
+        pos = startPos;
+        fadeLeft = 0;
+        fadeTotal = 0;
+        active = endPos > startPos;
+    }
+
+    void stop() {
+        active = false;
+        pos = 0;
+        fadeLeft = 0;
+        fadeTotal = 0;
+    }
+
+    void startFade(int frames) {
+        if (!active) return;
+        if (frames <= 0) { stop(); return; }
+        fadeLeft = fadeTotal = frames;
+    }
+
+    void render(const int16_t* pcm, int16_t* out, size_t frames, int volume) {
+        if (!active || !pcm || !out) return;
+        const float baseGain = static_cast<float>(volume) / 255.0f;
+        for (size_t i = 0; i < frames; ++i) {
+            if (pos + 1 >= loopEnd) {
+                if (loop && loopEnd > loopStart + 1) pos = loopStart;
+                else { stop(); break; }
+            }
+            const float gain = fadeTotal > 0 ? baseGain * (static_cast<float>(fadeLeft) / static_cast<float>(fadeTotal)) : baseGain;
+            out[2 * i] = static_cast<int16_t>(pcm[pos] * gain);
+            out[2 * i + 1] = static_cast<int16_t>(pcm[pos + 1] * gain);
+            pos += 2;
+            if (fadeTotal > 0 && --fadeLeft <= 0) { stop(); break; }
+        }
+    }
+};
 } // namespace ccr

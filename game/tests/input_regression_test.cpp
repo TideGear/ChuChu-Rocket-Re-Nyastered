@@ -1192,7 +1192,7 @@ int main(int argc, char** argv) {
         for (int i = 0; i < 15; ++i) {
             options.genMusic = i;
             options.event(app, confirm);
-            allTracksPlay = allTracksPlay && app.curTrack == i && app.musOn && app.musPos == 0;
+            allTracksPlay = allTracksPlay && app.curTrack == i && app.music.active && app.music.pos == 0;
         }
         check(allTracksPlay,
               "confirm plays all Dreamcast Music Test selections (CD tracks 4-18)");
