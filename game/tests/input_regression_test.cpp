@@ -3185,6 +3185,12 @@ int main(int argc, char** argv) {
             app.settings.controlMethod = savedMethod;
             app.padMap = savedPad;
         }
+        {
+            std::string ops;
+            float fade = 0.0f;
+            const int req = playersFlowStep(0x27, 40, 0, 0, 1, 0, 16384.0f, fade, ops);
+            check(req >= 0 || !ops.empty(), "playersFlowStep handles net=1 lobby transition");
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();
