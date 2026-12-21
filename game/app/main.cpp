@@ -2668,9 +2668,30 @@ struct DcEditMode : Screen {
          {"\\1234567890|@#  ", "ABCDEFGHIJKLMN[]", "OPQRSTUVWXYZ\xd1\xac{}", "abcdefghijklmn  ", "opqrstuvwxyz,.  "}}
     };
     static int kbLangIndex(int lang) { return lang == 1 ? 1 : lang == 3 ? 2 : lang == 4 ? 3 : 0; }
+    static constexpr uint16_t kKbJaKana[2][5][16] = {
+        // Page 0: Hiragana (1ST_READ.BIN 0x8c0c8510)
+        {{0x82a0, 0x82a9, 0x82b3, 0x82bd, 0x82c8, 0x82cd, 0x82dc, 0x82e2, 0x82e7, 0x82ed, 0x829f, 0x82e1, 0x8160, 0x8195, 0x8140, 0x8140},
+         {0x82a2, 0x82ab, 0x82b5, 0x82bf, 0x82c9, 0x82d0, 0x82dd, 0x814a, 0x82e8, 0x82f0, 0x82a1, 0x82c1, 0x816f, 0x8170, 0x8169, 0x816a},
+         {0x82a4, 0x82ad, 0x82b7, 0x82c2, 0x82ca, 0x82d3, 0x82de, 0x82e4, 0x82e9, 0x82f1, 0x82a3, 0x82e3, 0x8163, 0x8145, 0x8147, 0x8143},
+         {0x82a6, 0x82af, 0x82b9, 0x82c4, 0x82cb, 0x82d6, 0x82df, 0x814b, 0x82ea, 0x8142, 0x82a5, 0x82ec, 0x8149, 0x8148, 0x8140, 0x8140},
+         {0x82a8, 0x82b1, 0x82bb, 0x82c6, 0x82cc, 0x82d9, 0x82e0, 0x82e6, 0x82eb, 0x8141, 0x82a7, 0x82e5, 0x8175, 0x8176, 0x8140, 0x8140}},
+        // Page 1: Katakana (1ST_READ.BIN 0x8c0c85b5)
+        {{0x8341, 0x834a, 0x8354, 0x835e, 0x8369, 0x836e, 0x837d, 0x8384, 0x8389, 0x838f, 0x8340, 0x8383, 0x817c, 0x8181, 0x8140, 0x8140},
+         {0x8343, 0x834c, 0x8356, 0x8360, 0x836a, 0x8371, 0x837e, 0x814a, 0x838a, 0x8392, 0x8342, 0x8362, 0x8196, 0x8168, 0x8183, 0x8184},
+         {0x8345, 0x834e, 0x8358, 0x8363, 0x836b, 0x8374, 0x8380, 0x8386, 0x838b, 0x8393, 0x8344, 0x8385, 0x8165, 0x8166, 0x8162, 0x814f},
+         {0x8347, 0x8350, 0x835a, 0x8365, 0x836c, 0x8377, 0x8381, 0x814b, 0x838c, 0x8142, 0x8346, 0x838e, 0x8149, 0x8148, 0x8140, 0x8140},
+         {0x8349, 0x8352, 0x835c, 0x8367, 0x836d, 0x837a, 0x8382, 0x8388, 0x838d, 0x8141, 0x8348, 0x8387, 0x816d, 0x816e, 0x8140, 0x8140}}
+    };
+    static int kbPageCount(int lang) { return lang == 0 ? 2 : 3; }
+    static uint16_t kbSjisKey(int lang, int page, int row, int col) {
+        if (lang != 5 || page < 0 || page > 1 || row < 0 || row > 4 || col < 0 || col > 15) return 0;
+        const uint16_t code = kKbJaKana[page][row][col];
+        return code == 0x8140 ? 0 : code;
+    }
     static const char* kbTypedRow(int lang, int page, int row) {
+        if (lang == 5) return kKbTypedLang[0][2][std::clamp(row, 0, 4)];   // Japanese page 2 is ASCII/symbols (0x8c0c865a)
         const int li = kbLangIndex(lang);
-        const int p = std::clamp(page, 0, li == 0 ? 1 : 2);
+        const int p = std::clamp(page, 0, kbPageCount(lang) - 1);
         return kKbTypedLang[li][p][std::clamp(row, 0, 4)];
     }
     static constexpr const char* kKbPhrases[12] = {"OK!", "Hello!", "Nice to meet you!", "Let's play a game!", "I'll create a team.", "May I join?", "Let's start!",
@@ -2682,13 +2703,39 @@ struct DcEditMode : Screen {
         if (dy) { row = (row + dy + 6) % 6; if (kbWideRow(row)) col = std::min(col, 14); }
         titleKey = row * 16 + col;
     }
+    static bool isSjisLead(unsigned char c) { return (c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc); }
+    static int sjisCharLenAt(const std::string& s, int pos) {
+        if (pos < 0 || pos >= (int)s.size()) return 0;
+        return (isSjisLead((unsigned char)s[pos]) && pos + 1 < (int)s.size()) ? 2 : 1;
+    }
+    static int sjisPrevStep(const std::string& s, int pos) {
+        if (pos <= 0) return 0;
+        return (pos >= 2 && isSjisLead((unsigned char)s[pos - 2])) ? 2 : 1;
+    }
     void kbPut(char c) {   // the field overwrites at its cursor (Flycast: "``", Left x2, '=', then OK! leaves "=OK!")
         if (titleCursor >= 20) return;
-        if (titleCursor < (int)titleInput.size()) titleInput[titleCursor] = c; else titleInput.push_back(c);
+        const int oldLen = sjisCharLenAt(titleInput, titleCursor);
+        if (oldLen > 0) titleInput.replace((size_t)titleCursor, (size_t)oldLen, 1, c);
+        else titleInput.push_back(c);
         ++titleCursor;
     }
-    void kbBackspace() { if (titleCursor > 0) { titleInput.erase((size_t)titleCursor - 1, 1); --titleCursor; } }
-    void kbDelete() { if (titleCursor < (int)titleInput.size()) titleInput.erase((size_t)titleCursor, 1); }
+    void kbPutSjis(uint16_t code) {
+        if (!code || titleCursor + 2 > 20) return;
+        const char buf[2] = {(char)(code >> 8), (char)(code & 0xff)};
+        const int oldLen = sjisCharLenAt(titleInput, titleCursor);
+        if (oldLen == 1 && titleInput.size() >= 20) return;
+        if (oldLen > 0) titleInput.replace((size_t)titleCursor, (size_t)oldLen, buf, 2);
+        else titleInput.append(buf, 2);
+        titleCursor += 2;
+    }
+    void kbBackspace() {
+        const int step = sjisPrevStep(titleInput, titleCursor);
+        if (step > 0) { titleInput.erase((size_t)(titleCursor - step), (size_t)step); titleCursor -= step; }
+    }
+    void kbDelete() {
+        const int step = sjisCharLenAt(titleInput, titleCursor);
+        if (step > 0) titleInput.erase((size_t)titleCursor, (size_t)step);
+    }
     void confirmTitle() { titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); savePuzzle(); }
     void acceptTitleKey() {   // A on the highlighted key
         const int row = titleKey / 16, col = titleKey % 16;
@@ -2702,7 +2749,12 @@ struct DcEditMode : Screen {
         if (col >= 14 && row == 1) { kbDelete(); return; }
         if (col >= 14 && row == 4) { kbPut(' '); return; }
         if (col >= 14 && row == 5) { confirmTitle(); return; }
-        const char* typed = kbTypedRow(gApp ? gApp->lang : 0, titlePage, row - 1);
+        const int lang = gApp ? gApp->lang : 0;
+        if (const uint16_t code = kbSjisKey(lang, titlePage, row - 1, col)) {
+            if (!(kbWideRow(row) && col >= 14)) kbPutSjis(code);
+            return;
+        }
+        const char* typed = kbTypedRow(lang, titlePage, row - 1);
         if (col < (int)strlen(typed) && !(kbWideRow(row) && col >= 14)) kbPut(typed[col]);
     }
     int music() override { return 11; }   // Puzzle Edit init 0x8c02dcc6 queues CD track 15 (song index = track - 4)
@@ -2717,9 +2769,9 @@ struct DcEditMode : Screen {
                 else if (k == SDLK_ESCAPE) { titleEntry = false; SDL_StopTextInput(); fileScreen = 7; }   // B 'Previous': back to the slot list
                 else if (k == SDLK_BACKSPACE) kbBackspace();
                 else if (k == SDLK_DELETE) kbDelete();
-                else if (k == SDLK_LEFT) { if (titleCursor > 0) --titleCursor; }
-                else if (k == SDLK_RIGHT) { if (titleCursor < (int)titleInput.size()) ++titleCursor; }
-                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage = (titlePage + 1) % (kbLangIndex(a.lang) == 0 ? 2 : 3);
+                else if (k == SDLK_LEFT) { titleCursor -= sjisPrevStep(titleInput, titleCursor); }
+                else if (k == SDLK_RIGHT) { titleCursor += sjisCharLenAt(titleInput, titleCursor); }
+                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage = (titlePage + 1) % kbPageCount(a.lang);
             } else if (pad) {
                 switch (e.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT: kbMove(-1, 0); break;
@@ -2730,7 +2782,7 @@ struct DcEditMode : Screen {
                 case SDL_CONTROLLER_BUTTON_X: kbBackspace(); break;
                 case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); fileScreen = 7; break;   // "Previous": back to the slot list
                 case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
-                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage = (titlePage + 1) % (kbLangIndex(a.lang) == 0 ? 2 : 3); break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage = (titlePage + 1) % kbPageCount(a.lang); break;
                 default: break;
                 }
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {   // port: click a key (key r, c at (32 + 28c, 286 + 28r))
@@ -3201,7 +3253,22 @@ struct DcEditMode : Screen {
         SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); SDL_Rect field{200, 190, 241, 25}; SDL_RenderFillRect(a.ren, &field);
         if (titleCursor < 20) { SDL_SetRenderDrawColor(a.ren, 32, 128, 32, (Uint8)(255 * pulse)); SDL_Rect cur{200 + 12 * titleCursor, 190, 12, 24}; SDL_RenderFillRect(a.ren, &cur); }
         SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 230, 230, 230);
-        for (size_t i = 0; i < titleInput.size(); ++i) ansi((unsigned char)titleInput[i], 200.0f + 12.0f * (float)i, 190.0f, 1.0f);
+        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 230, 230, 230);
+        for (size_t i = 0; i < titleInput.size();) {
+            if (isSjisLead((unsigned char)titleInput[i]) && i + 1 < titleInput.size()) {
+                const uint16_t code = (uint16_t)(((unsigned char)titleInput[i] << 8) | (unsigned char)titleInput[i + 1]);
+                const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
+                if (a.dcBiosSjis.tex && it != a.dcSjisCodes.end() && *it == code &&
+                    (size_t)(it - a.dcSjisCodes.begin()) < a.dcBiosSjis.fr.size()) {
+                    const SDL_FRect d{200.0f + 12.0f * (float)i, 190.0f, 24.0f, 24.0f};
+                    SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d);
+                }
+                i += 2;
+            } else {
+                ansi((unsigned char)titleInput[i], 200.0f + 12.0f * (float)i, 190.0f, 1.0f);
+                ++i;
+            }
+        }
         const SDL_FRect bed{28, 282, 512 * 458.0f / 456.0f, 256 * 458.0f / 456.0f}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[0], &bed);   // the bed is drawn 458 / 456 of its size both ways (separators measured)
         { const int row = titleKey / 16, col = titleKey % 16; const bool wide = kbWideRow(row) && col >= 14;
           SDL_SetRenderDrawColor(a.ren, 32, 128, 32, 255); SDL_Rect hl{32 + 28 * col, 286 + 28 * row, wide ? 56 : 28, 28}; SDL_RenderFillRect(a.ren, &hl); }
@@ -3211,8 +3278,12 @@ struct DcEditMode : Screen {
           const SDL_Rect d1{430, 406, top.w, 32}, d2{430, 438, top.w, 32}; SDL_RenderCopy(a.ren, kb.tex, &top, &d1); SDL_RenderCopy(a.ren, kb.tex, &bottom, &d2); }
         if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 8, 8, 128);
         SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 8, 8, 128);
-        const bool isEn = kbLangIndex(a.lang) == 0;
+        const bool isEn = kbLangIndex(a.lang) == 0 && a.lang != 5;
         for (int r = 0; r < 5; ++r) for (int c = 0; c < 16; ++c) {
+            if (const uint16_t jaCode = kbSjisKey(a.lang, titlePage, r, c)) {
+                sjis(jaCode, 32 + 28 * c, 316 + 28 * r);
+                continue;
+            }
             const char ch = kbTypedRow(a.lang, titlePage, r)[c];
             if (isEn && kKbShown[titlePage][r][c] != 0x8140 && sjis(kKbShown[titlePage][r][c], 32 + 28 * c, 316 + 28 * r)) continue;   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key; glyph cells measured 1 left, 2 down
             if (ch != ' ') ansi((unsigned char)ch, 37.0f + 28 * c, 318.0f + 28 * r, 1.0f);   // no BIOS glyph: the typed character, half width

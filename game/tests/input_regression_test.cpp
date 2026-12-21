@@ -2927,6 +2927,34 @@ int main(int argc, char** argv) {
               (unsigned char)DcEditMode::kbTypedRow(1, 2, 1)[15] == 0xa4,
               "Puzzle Edit en/fr/de/es keyboards match 1ST_READ.BIN Latin-1 tables");
 
+        // Puzzle Edit Japanese kana entry (1ST_READ.BIN 0x8c0c8510 hiragana, 0x8c0c85b5 katakana, 0x8c0c865a ASCII).
+        check(DcEditMode::kbSjisKey(5, 0, 0, 0) == 0x82a0 &&
+              DcEditMode::kbSjisKey(5, 0, 2, 9) == 0x82f1 &&
+              DcEditMode::kbSjisKey(5, 1, 0, 0) == 0x8341 &&
+              DcEditMode::kbSjisKey(5, 1, 2, 9) == 0x8393 &&
+              DcEditMode::kbSjisKey(5, 2, 0, 0) == 0 &&
+              DcEditMode::kbTypedRow(5, 2, 0)[0] == '1',
+              "Puzzle Edit Japanese kana pages match 1ST_READ.BIN Shift-JIS tables");
+        {
+            DcEditMode jaEdit;
+            jaEdit.titleInput.clear();
+            jaEdit.titleCursor = 0;
+            jaEdit.kbPutSjis(0x82a0);
+            jaEdit.kbPutSjis(0x8341);
+            check(jaEdit.titleInput.size() == 4 && jaEdit.titleCursor == 4 &&
+                  (unsigned char)jaEdit.titleInput[0] == 0x82 && (unsigned char)jaEdit.titleInput[1] == 0xa0 &&
+                  (unsigned char)jaEdit.titleInput[2] == 0x83 && (unsigned char)jaEdit.titleInput[3] == 0x41,
+                  "Puzzle Edit kbPutSjis inserts 2-byte Shift-JIS kana");
+            jaEdit.kbBackspace();
+            check(jaEdit.titleInput.size() == 2 && jaEdit.titleCursor == 2,
+                  "Puzzle Edit kbBackspace removes a full 2-byte Shift-JIS character");
+            jaEdit.titleInput.assign(19, 'a');
+            jaEdit.titleCursor = 19;
+            jaEdit.kbPutSjis(0x82a0);
+            check(jaEdit.titleInput.size() == 19,
+                  "Puzzle Edit kbPutSjis respects the 20-byte comment cap");
+        }
+
         // Rule Set preset (docs/combine.md §4): Dreamcast -> Mobile -> GBA -> Custom on single-row edit.
         const Settings savedRules = app.settings;
         applyRuleSet(app.settings, "dreamcast");
