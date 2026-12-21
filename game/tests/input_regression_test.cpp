@@ -3092,6 +3092,43 @@ int main(int argc, char** argv) {
             check(!setup.cpuPopup && setup.type[1] == 2,
                   "DcBattleSetupMode Escape cancels CPU-type pop-up without changing type");
         }
+        {
+            const int savedStyle = app.settings.characterStyle;
+            const bool savedUnlock = app.settings.unlockAll;
+            const uint32_t savedChal = app.challengeMask;
+            const bool savedChalLoaded = app.challengeMaskLoaded;
+            const auto savedBarsBox = app.mnBars.box;
+            const auto savedArrowsSz = app.ssArrows.sz;
+            if (app.mnBars.box.empty()) app.mnBars.box.push_back({400, 60});
+            if (app.ssArrows.sz.empty()) app.ssArrows.sz.push_back({80, 80});
+            OptionsMode opt;
+            opt.phase = 0x12;
+            opt.sel = 4;
+            auto click = [&](float lx, float ly) {
+                SDL_Event ev{}; ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT;
+                ev.button.x = (int)lx; ev.button.y = (int)ly;
+                opt.event(app, ev);
+            };
+            click(OptionsMode::px[4] + 20.0f, OptionsMode::py[4] + 10.0f);
+            check(opt.sub == 4, "OptionsMode Costumes opens sub 4");
+            app.settings.unlockAll = false;
+            app.challengeMask = 0; app.challengeMaskLoaded = true;
+            app.settings.characterStyle = 0;
+            opt.sel = 1;
+            click(OptionsMode::px[1] + 20.0f, OptionsMode::py[1] + 10.0f);
+            check(app.settings.characterStyle == 0, "Locked Chao costume does not equip");
+            app.settings.unlockAll = true;
+            click(OptionsMode::px[1] + 20.0f, OptionsMode::py[1] + 10.0f);
+            check(app.settings.characterStyle == 1, "Unlocked Chao costume equips from Costumes sub");
+            click(10.0f, 750.0f);
+            check(opt.sub == 0 && opt.sel == 4, "Costumes back arrow returns to Options main list");
+            app.mnBars.box = savedBarsBox;
+            app.ssArrows.sz = savedArrowsSz;
+            app.settings.characterStyle = savedStyle;
+            app.settings.unlockAll = savedUnlock;
+            app.challengeMask = savedChal;
+            app.challengeMaskLoaded = savedChalLoaded;
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();
