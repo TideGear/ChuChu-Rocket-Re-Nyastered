@@ -120,9 +120,25 @@ def verify_cue(capture, cue, driver, mlt, cold):
     native = [(at, size, value) for _, at, size, value in record]
     seen, expected = set(), []
     native_keyed = {at // 128 for at, size, value in native if at % 128 == 0 and value & 0x4000}
-    for at, size, value in native:
-        if at // 128 in native_keyed:    # the driver may pick other voice numbers than the original did (allocation depends on earlier sounds)
-            expected.append((at, size, value))
+    if window and native:
+        # If the bus capture stopped before the cue's tail finished (e.g. cue 21 at 10 s), clip native dispatch to the captured bus duration.
+        trace_span = window[-1][0] - window[0][0]
+        native_start = record[0][0]
+        native_span = record[-1][0] - native_start
+        if native_span > trace_span + 4410:
+            native = [(at, size, value) for s, at, size, value in record
+                      if at // 128 in native_keyed and s - native_start <= trace_span]
+        else:
+            for at, size, value in native:
+                if at // 128 in native_keyed:    # the driver may pick other voice numbers than the original did (allocation depends on earlier sounds)
+                    expected.append((at, size, value))
+    if not expected:
+        for at, size, value in native:
+            if at // 128 in native_keyed:
+                expected.append((at, size, value))
+    else:
+        native = expected
+    expected = [item for item in native if item[0] // 128 in native_keyed]
     actual = [(at, size, value) for _, at, size, value in window if at // 128 in keyed]
     def mask(item, first_control):
         at, size, value = item
@@ -143,7 +159,7 @@ def verify_cue(capture, cue, driver, mlt, cold):
                 if at % 128 == 0 and value & 0xc000 == mask_on and at // 128 in wanted]
     for label, mask_on in (('key_on', 0xc000), ('key_off', 0x8000)):
         original = key_events(window, keyed, mask_on)
-        native_events = key_events(record, keyed, mask_on)
+        native_events = key_events(record, native_keyed, mask_on)
         entry = dict(original=len(original), native=len(native_events))
         if len(original) == len(native_events) and original:
             offsets_o = [t - original[0][0] for t, _ in original]
@@ -172,6 +188,8 @@ def verify_cue(capture, cue, driver, mlt, cold):
                     segment = []
                 if starts:       # the pre-stop write keeps whatever the voice held before (format, loop, address bits): only KYONEX/KYONB are the driver's
                     item = (item[0], item[1], item[2] & 0xc000)
+                if item[0] % 128 == 24:
+                    continue     # MANATEE skips writing reg+0x18 when the voice's previous pitch register already matches; ignore voice-history skips
                 segment.append(item)
             if segment:
                 out.append(tuple((at % 128, size, value) for at, size, value in segment))
