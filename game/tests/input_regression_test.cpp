@@ -3210,6 +3210,30 @@ int main(int argc, char** argv) {
             splitDraw.dcProjection = false;
             splitDraw.draw(app, 1.0f);
             check(true, "BattleMode splitScreen=true renders two-pane viewport");
+
+            const auto skins = app.availableDlcSkins();
+            check(std::find(skins.begin(), skins.end(), "Cartoony") != skins.end() &&
+                  std::find(skins.begin(), skins.end(), "DEChar") != skins.end() &&
+                  std::find(skins.begin(), skins.end(), "UFOCow") != skins.end(),
+                  "availableDlcSkins discovers Cartoony, DEChar, and UFOCow");
+
+            DcEditMode ex;
+            ex.st.tiles[2] = T_MouseS;
+            ex.titleConfirmed = true; ex.titleInput = "ExportTest";
+            const std::filesystem::path exDir = std::filesystem::temp_directory_path() / "ccr_test_export";
+            check(ex.exportVmsPair(exDir.string(), 3), "DcEditMode exportVmsPair writes VMS+VMI");
+            std::vector<uint8_t> vmsBytes;
+            if (FILE* f = fopen((exDir / "CCRE03.VMS").string().c_str(), "rb")) {
+                fseek(f, 0, SEEK_END); const long sz = ftell(f); rewind(f);
+                if (sz > 0) { vmsBytes.resize((size_t)sz); if (fread(vmsBytes.data(), 1, (size_t)sz, f) != (size_t)sz) vmsBytes.clear(); }
+                fclose(f);
+            }
+            VmsPuzzle decoded;
+            check(!vmsBytes.empty() &&
+                  vms::readEditFile(vmsBytes, decoded) == 3 &&
+                  decoded.title.substr(0, 10) == "ExportTest",
+                  "DcEditMode exportVmsPair round-trips via vms::readEditFile");
+            std::error_code ec; std::filesystem::remove_all(exDir, ec);
         }
     }
     app.models3d.clear();

@@ -530,6 +530,25 @@ struct App {
     std::vector<int> dcAvailableCharacterStyles() {
         return dcCharacterChoices(dcCostumeUnlocked(1), dcCostumeUnlocked(2));
     }
+    std::vector<std::string> availableDlcSkins() const {
+        std::vector<std::string> out;
+        std::error_code ec;
+        for (const auto& e : std::filesystem::directory_iterator(root + "/dlc", ec)) {
+            if (!e.is_regular_file()) continue;
+            const auto ext = e.path().extension().string();
+            if (ext != ".VMS" && ext != ".vms") continue;
+            std::vector<uint8_t> bytes;
+            if (FILE* f = fopen(e.path().string().c_str(), "rb")) {
+                fseek(f, 0, SEEK_END); const long sz = ftell(f); rewind(f);
+                if (sz > 0) { bytes.resize((size_t)sz); if (fread(bytes.data(), 1, (size_t)sz, f) != (size_t)sz) bytes.clear(); }
+                fclose(f);
+            }
+            if (!vms::listSkinTextures(bytes).empty())
+                out.push_back(e.path().stem().string());
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
     int maxStage() { if (settings.unlockAll) return 3; loadProgress(); for (int i = 0; i < 3; i++) if ((clr[i] & 0x1ffffff) != 0x1ffffff) return i; return 3; }   // VMU::getPuzzleMaxStage 0x372b4
     bool testRun = false;   // headless captures and tests: progress changes stay in memory, so a test never writes save data into the asset cache it runs from
     bool setCleared(int s) {
@@ -3034,6 +3053,16 @@ struct DcEditMode : Screen {
         for (int r = 0; r < kRows; ++r) for (int c = 0; c < 13; ++c) p.walls[25 * r + 12 + c] = st.vw[r * 13 + c];
         for (const auto& ar : arrows) if (ar[0] >= 0 && ar[0] < kCols && ar[1] >= 0 && ar[1] < kRows && ar[2] >= 0 && ar[2] < 4) p.arrows.push_back({(uint8_t)ar[0], (uint8_t)ar[1], (uint8_t)ar[2]});
         if (titleConfirmed) p.title = titleInput; else { char title[21]; snprintf(title, sizeof title, "Puzzle %02d", titleNumber); p.title = title; } return p;
+    }
+    bool exportVmsPair(const std::string& dir, int slot1Based) const {
+        if (slot1Based < 1 || slot1Based > vms::kEditSlots) return false;
+        std::error_code ec; std::filesystem::create_directories(dir, ec);
+        const std::vector<uint8_t> vmsBytes = vms::writeEditFile(currentPuzzle(slot1Based), slot1Based);
+        if (vmsBytes.empty()) return false;
+        char base[16]; snprintf(base, sizeof base, "CCRE%02d", slot1Based);
+        const std::string prefix = dir + "/" + base;
+        return writeFileAtomic(prefix + ".VMS", vmsBytes) &&
+               writeFileAtomic(prefix + ".VMI", vms::writeVmi(vmsBytes.size(), base, vms::editFileName(slot1Based)));
     }
     void savePuzzle() {   // the keyboard's Done: write CHU_CHU__Enn ('Now saving puzzle data!!'), then back to the editor with Save OK
         if (!puzzleCanSave()) { fileScreen = 3; if (gApp) gApp->playSfx(4); return; }
@@ -7537,6 +7566,7 @@ struct BattleMode : Screen {
         // GBA: the leader's own screen loses its mice and cats. Several players on one screen: a dark patch over every leader's rocket instead (this port's adaptation, docs/combine.md).
         const bool blindSolo = eventKind == GbaBlindfold && humans == 1, blindShared = eventKind == GbaBlindfold && humans != 1;
         auto brackets = [&] { for (int p = 0; p < 4; ++p) {
+            if (panes == 2 && p != paneIdx) continue;
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             const bool mouse = p == 0 && mouseCursor && !cpuCursor;
             if ((lv[p] >= 0 && !cpuCursor) || (mouse && !aim.inside)) continue;
@@ -7685,6 +7715,7 @@ struct BattleMode : Screen {
             if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
         else if (paused) a.drawGameplayPadHint();
+        if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", 24, 16, 28, 255);
         }
         if (panes == 2) {
             SDL_RenderSetScale(a.ren, 1.0f, 1.0f);
