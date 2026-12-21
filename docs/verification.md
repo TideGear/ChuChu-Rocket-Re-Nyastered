@@ -1,5 +1,7 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
+
 2026-12-19 GBA ROM — tools/oracle/gba_options_check.py passed all 20 selections and resets for Battle and Control Method. Also checked 62 ROM audio requests, language reopen, character headers, 445 synthetic Records bytes and ROM button handlers through the placement call boundary. No physical hardware or port parity claim.
 
 Method (tools/oracle/, development only, needs the user's own library, nothing from it is committed or shipped):

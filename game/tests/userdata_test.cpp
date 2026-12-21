@@ -22,6 +22,7 @@ int main() {
     { Settings s; s.puzzleBoards = "gba"; s.battleBoards = "gba"; const Settings t = parseSettings(settingsText(s)); CHECK(t.puzzleBoards == "gba" && t.battleBoards == "gba"); }
     { Settings s; s.battleNextBoard = "random"; CHECK(r.battleNextBoard == "next" && parseSettings(settingsText(s)).battleNextBoard == "random" && parseSettings("battle_next_board = x").battleNextBoard == "next"); }
     { Settings s; s.battleField = "gba"; CHECK(r.battleField == "dreamcast" && parseSettings(settingsText(s)).battleField == "gba" && parseSettings("battle_field = x").battleField == "dreamcast"); }
+    { Settings s; s.battleField = "mobile"; CHECK(parseSettings(settingsText(s)).battleField == "mobile"); }
     { Settings s; s.battleCats = "gba"; s.handicap[0] = 2; s.handicap[3] = 5; const Settings t = parseSettings(settingsText(s)); CHECK(r.battleCats == "dreamcast" && t.battleCats == "gba" && t.handicap[0] == 2 && t.handicap[1] == 0 && t.handicap[3] == 5);
       CHECK(parseSettings("battle_handicap = 9 -1 3 1").handicap[0] == 5 && parseSettings("battle_handicap = 9 -1 3 1").handicap[1] == 0 && parseSettings("battle_handicap = 1 2").handicap[0] == 0 && parseSettings("battle_cats = x").battleCats == "dreamcast"); }
     CHECK(!r.unlockAll && parseSettings("unlock_all = yes").unlockAll && parseSettings(settingsText(parseSettings("unlock_all = true"))).unlockAll);

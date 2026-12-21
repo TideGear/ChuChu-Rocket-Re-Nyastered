@@ -19,7 +19,7 @@ struct Settings {
     std::string puzzleBoards = "dreamcast";   // Puzzle main 100: "dreamcast" (Dreamcast/mobile boards) or "gba" (the GBA's own 100; #3 and #12 differ)
     std::string challengeBoards = "dreamcast";   // Stage Challenge: "dreamcast" (Dreamcast/mobile CHSTAGE25 and rules) or "gba" (the GBA's 25 boards and its rules; own records file)
     std::string battleBoards = "dreamcast";   // Battle boards: "dreamcast" (Dreamcast/mobile, BTSTAGE25) or "gba" (the GBA's 24 boards, 6 of them GBA-only)
-    std::string battleField = "dreamcast";  // Battle field: "dreamcast" or "gba" (the GBA speed table by the speed option, cell-by-cell movement, at most 64 mice; docs/gba_notes.md "GBA battle field")
+    std::string battleField = "dreamcast";  // Dreamcast and Mobile differ at top speed. GBA has its own movement and cap.
     std::string battleNextBoard = "next";   // Board of the next battle round: "next" (the following board, GA_SetStageNumber(stage + 1)) or "random" (GBA Start Immediately: a random board, redrawn up to 5 times while it equals the last one, 0x080213B4)
     std::string battleCats = "dreamcast";   // Battle cats: "dreamcast" (a cat in a rocket takes a third, rounded up) or "gba" (cats grow after 50 mice, a big cat takes half, over 99 it leaves; docs/gba_notes.md "GBA cats")
     int handicap[4] = {0, 0, 0, 0};   // 4P/Team handicap per human player, 0-5 (GBA 0x08003466): levels 1-4 cut what a cat takes by 20% steps, 5 = nothing
@@ -68,7 +68,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "puzzle_boards") { if (v == "dreamcast" || v == "gba") s.puzzleBoards = v; }
         else if (k == "challenge_boards") { if (v == "dreamcast" || v == "gba") s.challengeBoards = v; }
         else if (k == "battle_boards") { if (v == "dreamcast" || v == "gba") s.battleBoards = v; }
-        else if (k == "battle_field") { if (v == "dreamcast" || v == "gba") s.battleField = v; }
+        else if (k == "battle_field") { if (v == "dreamcast" || v == "mobile" || v == "gba") s.battleField = v; }
         else if (k == "battle_next_board") { if (v == "next" || v == "random") s.battleNextBoard = v; }
         else if (k == "battle_cats") { if (v == "dreamcast" || v == "gba") s.battleCats = v; }
         else if (k == "battle_handicap") { int h[4] = {0, 0, 0, 0}; if (sscanf(v.c_str(), "%d %d %d %d", h, h + 1, h + 2, h + 3) == 4) for (int p = 0; p < 4; p++) s.handicap[p] = std::max(0, std::min(5, h[p])); }
@@ -96,7 +96,7 @@ inline std::string settingsText(const Settings& s) {
         "# Puzzle main 100 boards: dreamcast (the Dreamcast and mobile boards) or gba (the GBA's 100; two boards differ; needs the GBA ROM at setup).\npuzzle_boards = %s\n\n"
         "# Battle boards: dreamcast (the Dreamcast and mobile boards) or gba (the GBA's 24 boards; needs the GBA ROM at setup).\nbattle_boards = %s\n\n"
         "# Stage Challenge: dreamcast (the Dreamcast and mobile stages) or gba (the GBA's 25 stages and rules, with their own records; needs the GBA ROM at setup).\nchallenge_boards = %s\n\n"
-        "# Battle field: dreamcast (Dreamcast speeds and moves) or gba (the GBA's slower speeds, moves a whole cell at a time, at most 64 mice).\nbattle_field = %s\n\n"
+        "# Battle field: dreamcast (4x maximum), mobile (2x maximum) or gba (whole-cell moves, at most 64 mice).\nbattle_field = %s\n\n"
         "# Board of the next battle round: next (the following board, like the Dreamcast and mobile games) or random (like the GBA: a random board, rarely the same one twice).\nbattle_next_board = %s\n\n"
         "# Battle cats: dreamcast (a cat in a rocket takes a third of the score) or gba (cats that eat 50 mice grow and take half; over 99 they leave).\nbattle_cats = %s\n\n"
         "# 4P/Team handicap of players 1-4, 0-5: levels 1-4 cut what a cat takes by 20%% steps, 5 = a cat takes nothing (humans only).\nbattle_handicap = %d %d %d %d\n\n"

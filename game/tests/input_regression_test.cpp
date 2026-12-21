@@ -2743,11 +2743,32 @@ int main(int argc, char** argv) {
         unsetenv("CCR_MINUTES");
 #endif
         app.settings.battleSpeed = 5;
+        // Board 0, seed 1, identical normal mouse at the centre. Check actual
+        // displacement on the first active frame as well as the menu scale.
+        BattleMode trial;
+        for (const char* field : {"mobile", "gba", "dreamcast"}) {
+            app.settings.battleField = field;
+            check(trial.load(app.root, 0, 1), "speed comparison battle loads");
+            auto& sim = trial.game.sim;
+            check(sim.gbaCells == (app.settings.battleField == "gba"), "only GBA snaps to the next cell");
+            const auto index = sim.ents.size();
+            sim.spawn(true, 0, 5, 4, East);
+            const auto initial = sim.ents[index];
+            trial.game.tick();
+            const auto& moved = sim.ents[index];
+            const float step = std::abs(moved.x - initial.x) + std::abs(moved.z - initial.z);
+            const float expected = app.settings.battleField == "gba" ? 1025.f * 15 / 4096 :
+                                   app.settings.battleField == "mobile" ? 3.f : 6.f;
+            check(std::abs(step - expected) < 0.0001f, "fastest Battle field changes actual mouse travel");
+            trial.restart();
+            check(std::abs(sim.mouseSpeed - expected) < 0.0001f, "field speed survives round restart");
+        }
+        app.settings.battleField = "dreamcast";
         app.settings.battleMice = 1;
         app.settings.battleArrow = 1;
         check(battle.load(app.root, 0, 1), "Battle load with saved options");
         check(battle.game.roundFrames == 7200, "saved duration applies without override");
-        check(battle.game.baseScale == 2.0f &&
+        check(battle.game.baseScale == 4.0f &&
               battle.game.generatorParams.pSpecial2 == GenParams{}.pSpecial2 * 5.0f &&
               battle.game.rotateOwn,
               "saved speed, high-mouse frequency, and arrow reset apply");

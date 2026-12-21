@@ -40,12 +40,14 @@ def main():
     assets = ROOT / 'local' / 'cache' / 'assets'
     requests = ''.join(' '.join(map(str, case)) + '\n' for case in cases)
     for mode, rows in zip((0xc, 0xd), expected):
-        env = dict(os.environ, CCR_HEADLESS='1', CCR_PAD_MATCH_RULES='1')
+        env = dict(os.environ, CCR_HEADLESS='1', CCR_PAD_MATCH_RULES='1', CCR_BATTLE_FIELD='mobile')
         env.pop('CCR_TEAM', None)
         if mode == 0xd:
             env['CCR_TEAM'] = '1'
         output = subprocess.run([exe, assets], env=env, input=requests, text=True,
                                 capture_output=True, check=True).stdout.splitlines()
+        if output and output[0].startswith("Dreamcast art in ") and "is out of date" in output[0]:
+            print(output.pop(0), file=sys.stderr)
         assert len(output) == 2 * len(rows), (len(output), len(rows))
         for index, line in enumerate(output):
             points, frames, cat, mouse, special = line.split()
