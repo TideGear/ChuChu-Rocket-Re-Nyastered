@@ -549,6 +549,24 @@ struct App {
         std::sort(out.begin(), out.end());
         return out;
     }
+    SDL_Texture* buildGbaCharTexture(const ccr::GbaCharSlot& slot) {
+        if (!ren) return nullptr;
+        constexpr int w = ccr::GbaCharSlot::kSize * ccr::GbaCharSlot::kFrames;
+        constexpr int h = ccr::GbaCharSlot::kSize;
+        uint32_t px[w * h]{};
+        for (int f = 0; f < ccr::GbaCharSlot::kFrames; ++f) {
+            for (int y = 0; y < h; ++y) for (int x = 0; x < ccr::GbaCharSlot::kSize; ++x) {
+                const uint8_t idx = slot.pixel(f, x, y);
+                if (!idx) continue;
+                const uint16_t c = slot.palette[idx];
+                const uint32_t r = (uint32_t)((c & 31) * 255 / 31), g = (uint32_t)(((c >> 5) & 31) * 255 / 31), b = (uint32_t)(((c >> 10) & 31) * 255 / 31);
+                px[y * w + f * ccr::GbaCharSlot::kSize + x] = 0xFF000000u | (r << 16) | (g << 8) | b;
+            }
+        }
+        SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
+        if (tex) { SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_UpdateTexture(tex, nullptr, px, w * 4); }
+        return tex;
+    }
     int maxStage() { if (settings.unlockAll) return 3; loadProgress(); for (int i = 0; i < 3; i++) if ((clr[i] & 0x1ffffff) != 0x1ffffff) return i; return 3; }   // VMU::getPuzzleMaxStage 0x372b4
     bool testRun = false;   // headless captures and tests: progress changes stay in memory, so a test never writes save data into the asset cache it runs from
     bool setCleared(int s) {
@@ -4255,10 +4273,10 @@ struct OptionsMode : Screen {
     static constexpr int N = 7; static constexpr int key[N] = {0x15c, 0x15d, 0x15e, 0x15f, 0x160, 0x161, 0x1d8};   // How to Play, Sounds, Language, iPod Music, Costumes, Credits, Game Center
     static constexpr int px[N] = {145, 225, 305, 385, 465, 545, 625}, py[N] = {173, 263, 353, 433, 523, 613, 630};   // table at 0xe786c (initLanguageMenuItems uses its first six rows)
     static bool ok(App& a) { return a.opBg.tex && a.opHdr.tex && a.mnBars.tex && a.mnMasc.tex && a.ssArrows.tex && a.hdFont1.tex; }
-    bool shown(int i) const { return sub == 4 ? i < 3 : sub == 2 ? i < 6 : i != 6; }   // slot 3 (iPod Music, iOS-only) carries this port's own settings page   // iPod Music is iOS-only and Game Center is absent (AppData[5] == 0): not shown
+    bool shown(int i, int dlcCount = 0) const { return sub == 4 ? i < 3 + std::min(3, dlcCount) : sub == 2 ? i < 6 : i != 6; }   // slot 3 (iPod Music, iOS-only) carries this port's own settings page   // iPod Music is iOS-only and Game Center is absent (AppData[5] == 0): not shown
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
-    int back() const { return sub == 4 ? 3 : sub == 2 ? 6 : sub == 1 ? 2 : 7; }
+    int back(int dlcCount = 0) const { return sub == 4 ? 3 + std::min(3, dlcCount) : sub == 2 ? 6 : sub == 1 ? 2 : 7; }
     static constexpr int PR = App::PortRowCount, PSPLIT = App::PortVibration, PY0 = 173, PPITCH = 66;   // port settings rows (App::portSettingLabel order) on two pages, each in two columns: page 0 the game choices (rows 0-12), page 1 vibration, display and system (13-18)
     int page = 0;
     static int pageOf(int i) { return i < PSPLIT ? 0 : 1; }
@@ -4285,8 +4303,9 @@ struct OptionsMode : Screen {
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
     int music() override { return phase == 0x11 ? -1 : 5; }
     int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
-        for (int i = 0; i < N; i++) if (shown(i)) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; }
-        int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(); return -1; }
+        const int dlc = sub == 4 ? (int)a.availableDlcSkins().size() : 0;
+        for (int i = 0; i < N; i++) if (shown(i, dlc)) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; }
+        int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(dlc); return -1; }
     void setVol(App& a, int which, float lx) { int v = (int)((lx - (float)sliderX(a)) * (255.0f / (float)SW)); v = std::max(0, std::min(255, v)); if (which == 0) a.musicVol = v; else a.sfxVol = v; }
     void event(App& a, const SDL_Event& e) override {
         if (phase == 0x12 && sub == 3) {
@@ -4317,17 +4336,23 @@ struct OptionsMode : Screen {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly);
             if (hit == 0 || hit == 1) { drag = hit; setVol(a, hit, lx); a.saveOptions(); } else if (hit == 2) { a.playSfx(2); sub = 0; sel = 0; } return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly); if (hit < 0) return;
-        int before = sel; if (hit != back()) sel = hit;
-        if (before != hit && hit != back()) { a.playSfx(0); return; }
+        const int dlc = sub == 4 ? (int)a.availableDlcSkins().size() : 0;
+        int before = sel; if (hit != back(dlc)) sel = hit;
+        if (before != hit && hit != back(dlc)) { a.playSfx(0); return; }
         if (sub == 2) {   // HelpOptionsScreen::handleLanguageMenuItemSelection 0x2437c: items 0..5 -> AppData::setLocale + reload the language textures, 6 = back to the main list
-            a.playSfx(2); if (hit == back()) { sub = 0; sel = 0; return; }
+            a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 0; return; }
             if (a.langAvailable(hit)) a.setLanguage(hit); else a.playSfx(0x13);   // selected locale files missing (including Japanese with the HD 1.0 assets)
             return; }
         if (sub == 4) {
-            a.playSfx(2); if (hit == back()) { sub = 0; sel = 4; return; }
-            if (a.dcCostumeUnlocked(hit)) { a.settings.characterStyle = hit; a.saveSettings(); } else a.playSfx(0x13);
+            a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 4; return; }
+            if (hit < 3) {
+                if (a.dcCostumeUnlocked(hit)) { a.settings.characterStyle = hit; a.settings.dlcSkin.clear(); a.saveSettings(); } else a.playSfx(0x13);
+            } else {
+                const auto skins = a.availableDlcSkins();
+                if (hit - 3 < (int)skins.size()) { a.settings.characterStyle = 0; a.settings.dlcSkin = skins[hit - 3]; a.saveSettings(); } else a.playSfx(0x13);
+            }
             return; }
-        if (hit == back()) { a.playSfx(2); chosen = 7; fade = 0; phase = 0x13; return; }
+        if (hit == back(dlc)) { a.playSfx(2); chosen = 7; fade = 0; phase = 0x13; return; }
         if (hit == 0 && HelpMode::ok(a)) { a.playSfx(2); chosen = 0; fade = 0; phase = 0x13; return; }   // How to Play
         if (hit == 5 && CreditsMode::ok(a)) { a.playSfx(2); chosen = 5; fade = 0; phase = 0x13; return; }   // Credits
         if (hit == 1) { a.playSfx(2); sub = 1; drag = -1; return; }   // Sounds
@@ -4380,8 +4405,9 @@ struct OptionsMode : Screen {
             }
             return; }
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
-        for (int i = 0; i < N; i++) { if (!shown(i)) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
-            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)"; const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(px[i] + w / 2), (float)py[i] + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+        const auto dlcSkins = sub == 4 ? a.availableDlcSkins() : std::vector<std::string>{};
+        for (int i = 0; i < N; i++) { if (!shown(i, (int)dlcSkins.size())) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
+            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : ("DLC: " + dlcSkins[i - 3]); const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(px[i] + w / 2), (float)py[i] + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(px[i] + w / 2 + o.x), (float)(py[i] + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }

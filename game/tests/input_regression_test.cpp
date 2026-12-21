@@ -3125,6 +3125,15 @@ int main(int argc, char** argv) {
             check(app.settings.characterStyle == 1, "Unlocked Chao costume equips from Costumes sub");
             click(10.0f, 750.0f);
             check(opt.sub == 0 && opt.sel == 4, "Costumes back arrow returns to Options main list");
+            const std::string savedDlc = app.settings.dlcSkin;
+            opt.sub = 4; opt.sel = 3;
+            click(OptionsMode::px[3] + 20.0f, OptionsMode::py[3] + 10.0f);
+            check(app.settings.dlcSkin == "Cartoony" && app.settings.characterStyle == 0,
+                  "OptionsMode Costumes selects Cartoony DLC skin");
+            opt.sel = 0;
+            click(OptionsMode::px[0] + 20.0f, OptionsMode::py[0] + 10.0f);
+            check(app.settings.dlcSkin.empty(), "Default costume clears dlcSkin");
+            app.settings.dlcSkin = savedDlc;
             app.mnBars.box = savedBarsBox;
             app.ssArrows.sz = savedArrowsSz;
             app.settings.characterStyle = savedStyle;
@@ -3202,6 +3211,11 @@ int main(int argc, char** argv) {
             GbaCharEditMode reloaded;
             check(reloaded.loadSlot(app, tmpPath) && reloaded.slot.pixel(2, 5, 6) == 7,
                   "GbaCharEditMode loadSlot restores serialized slot");
+            SDL_Texture* gbaTex = app.buildGbaCharTexture(reloaded.slot);
+            int tw = 0, th = 0;
+            check(gbaTex != nullptr && SDL_QueryTexture(gbaTex, nullptr, nullptr, &tw, &th) == 0 && tw == 64 && th == 16,
+                  "buildGbaCharTexture builds 64x16 ARGB8888 sprite sheet");
+            if (gbaTex) SDL_DestroyTexture(gbaTex);
             std::remove(tmpPath.c_str());
 
             BattleMode splitDraw;

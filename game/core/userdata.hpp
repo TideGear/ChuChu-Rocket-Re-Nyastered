@@ -32,6 +32,7 @@ struct Settings {
     bool vibration = true;       // mobile only: rumble a pad on a 50 or ? mouse entering a rocket, a rocket departure and the congratulations (Android Core::vibrate)
     std::string controlMethod = "pro";   // controller arrow placement: "pro" (4 buttons), "rotate" (A/B, GBA 0x08004D48), or "dpad" (hold A/B + D-pad)
     int characterStyle = 0;      // Dreamcast mouse appearance: 0 Normal, 1 Chao, 2 Pians
+    std::string dlcSkin;         // Optional DLC character-pack .VMS stem (e.g. Cartoony, DEChar, UFOCow)
     int battleTime = 3, battleSpeed = 3, battleMice = 0, battleArrow = 0;
     int soundOutput = 1, jumpPack = 0, musicTest = 0, seTest = 0;
     int logLevel = 1;            // 0 = no log, 1 = sessions and results, 2 = also every screen change
@@ -81,6 +82,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "vibration") s.vibration = parseBool(v, s.vibration);
         else if (k == "control_method") { if (v == "pro" || v == "rotate" || v == "dpad") s.controlMethod = v; }
         else if (k == "character_style") s.characterStyle = std::max(0, std::min(2, atoi(v.c_str())));
+        else if (k == "dlc_skin") s.dlcSkin = v;
         else if (k == "battle_time") s.battleTime = std::max(1, std::min(3, atoi(v.c_str())));
         else if (k == "battle_speed") s.battleSpeed = std::max(1, std::min(5, atoi(v.c_str())));
         else if (k == "battle_mice") s.battleMice = std::max(0, std::min(1, atoi(v.c_str())));
@@ -134,13 +136,14 @@ inline std::string settingsText(const Settings& s) {
         "# Rumble a game controller with rumble on 50 or ? mouse rocket arrivals, rocket departures and congratulations: true or false (mobile only).\nvibration = %s\n\n"
         "# Controller arrow placement: pro (4 buttons), rotate (A starts North / B starts South and rotates clockwise), or dpad (hold A/B + D-pad).\ncontrol_method = %s\n\n"
         "# Dreamcast mouse appearance: 0 = Normal, 1 = Chao, 2 = Pians (requires the original unlock conditions).\ncharacter_style = %d\n\n"
+        "# Optional DLC character-pack .VMS stem.\ndlc_skin = %s\n\n"
         "# Dreamcast Options 4P/Team values: play time 1-3, speed 1-5, High mice, and arrow reset.\n"
         "battle_time = %d\nbattle_speed = %d\nbattle_mice = %d\nbattle_arrow = %d\n\n"
         "# Dreamcast Options General values: output, Jump Pack, Music Test 0-14, and SE Test 0-127.\n"
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
-        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle,
+        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle, s.dlcSkin.c_str(),
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;

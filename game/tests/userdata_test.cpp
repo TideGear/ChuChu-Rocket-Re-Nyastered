@@ -49,7 +49,7 @@ int main() {
     CHECK(r.controlMethod == "pro" && parseSettings("control_method = rotate").controlMethod == "rotate" &&
           parseSettings("control_method = dpad").controlMethod == "dpad" &&
           parseSettings("control_method = bogus").controlMethod == "pro");
-    { Settings s; s.controlMethod = "rotate"; CHECK(parseSettings(settingsText(s)).controlMethod == "rotate"); }
+    { Settings s; s.controlMethod = "rotate"; s.dlcSkin = "Cartoony"; CHECK(parseSettings(settingsText(s)).controlMethod == "rotate" && parseSettings(settingsText(s)).dlcSkin == "Cartoony"); }
     { Settings s; CHECK(ruleSetName(s) == "dreamcast");
       s.presentation = "mobile"; s.soundSource = "dreamcast";
       applyRuleSet(s, "mobile"); CHECK(ruleSetName(s) == "mobile" && s.presentation == "mobile" && s.soundSource == "dreamcast");
