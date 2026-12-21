@@ -6780,14 +6780,21 @@ struct DcBattleSetupMode : Screen {
             put(20, 32, 112); put(21, 16, 300); put(22, 16, 372); put(23 + points - 1, 88, 304);
             const SDL_Rect aperture{364, 244, 252, 187}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture);
             const Stage& st = stages.list[stage == 24 ? 0 : stage].st;
-            if (stage != 24) {
-                a.board(st, 0, 0, ChallengeSelectMode::preview);   // Battle boards: floor yuka01 (purple and tan), wall colour 0
-                const Model3D* lids[] = {a.models3d.find("lid1"), a.models3d.find("lid2"), a.models3d.find("lid3"), a.models3d.find("lid4")};
-                for (int r = 0; r < kRows; ++r) for (int c = 0; c < kCols; ++c) {
-                    const int tile = st.tiles[r * kCols + c];
-                    if (tile < 1 || tile > 4 || !lids[tile - 1]) continue;
-                    a.models3d.drawDcRocketDome(a.ren, *lids[tile - 1], {ChallengeSelectMode::preview.x(c + 0.5f), ChallengeSelectMode::preview.y(r + 0.5f)}, ChallengeSelectMode::preview.camera, ChallengeSelectMode::preview.cell / 15.0f, 1.0f, ChallengeSelectMode::preview.cameraDistance, nullptr);
-                }
+            a.board(st, 0, 0, ChallengeSelectMode::preview);   // Battle boards: floor yuka01 (purple and tan), wall colour 0
+            const Model3D* lids[] = {a.models3d.find("lid1"), a.models3d.find("lid2"), a.models3d.find("lid3"), a.models3d.find("lid4")};
+            for (int r = 0; r < kRows; ++r) for (int c = 0; c < kCols; ++c) {
+                const int tile = st.tiles[r * kCols + c];
+                if (tile < 1 || tile > 4 || !lids[tile - 1]) continue;
+                a.models3d.drawDcRocketDome(a.ren, *lids[tile - 1], {ChallengeSelectMode::preview.x(c + 0.5f), ChallengeSelectMode::preview.y(r + 0.5f)}, ChallengeSelectMode::preview.camera, ChallengeSelectMode::preview.cell / 15.0f, 1.0f, ChallengeSelectMode::preview.cameraDistance, nullptr);
+            }
+            if (stage == 24) {   // Flycast Team Battle Stage Select '?' preview (local/night22/dc_setup_cap/team4__02230.bmp)
+                auto centered = [&](const char* s, int y, int h) {
+                    const int x = aperture.x + (aperture.w - a.textWidth(s, h)) / 2;
+                    a.text(s, x + 2, y + 2, h, 24);
+                    a.text(s, x, y, h, 255);
+                };
+                centered("?", 266, 92);
+                centered("Random", 316, 44);
             }
         }
     }

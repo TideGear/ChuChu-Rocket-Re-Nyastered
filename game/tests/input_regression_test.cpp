@@ -3091,6 +3091,9 @@ int main(int argc, char** argv) {
             pressKey(SDLK_ESCAPE);
             check(!setup.cpuPopup && setup.type[1] == 2,
                   "DcBattleSetupMode Escape cancels CPU-type pop-up without changing type");
+            setup.phase = 1; setup.stage = 24;
+            check(setup.chosenStage(29) == 5, "DcBattleSetupMode stage '?' chooses seed % 24");
+            if (DcBattleSetupMode::available(app) && setup.load(app)) setup.draw(app, 1.0f);
         }
         {
             const int savedStyle = app.settings.characterStyle;
