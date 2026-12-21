@@ -56,7 +56,9 @@ GBA_TILE = {0x000: 0, 0x020: 1, 0x080: 0x11, 0x101: 9, 0x102: 0xa, 0x103: 0xb, 0
 BATTLE_START, BATTLE_COUNT, BATTLE_STRIDE = 0x92f50, 24, 216
 CHALLENGE_START, CHALLENGE_COUNT = 0xa7778, 25   # 296-byte records with titles, like the main set
 MAIN_START, MAIN_COUNT = 0xaf3e8, 100          # 296-byte records: 216 cells + 80 extras (title at +256, UTF-16LE, char-0x20)
-USER_START, USER_END, USER_STRIDE = 0xb6c90, 0x152090, 256   # 216 cells + 40 extras, no title
+# 0800b5c8 adds the two menu indices and shifts by eight before adding
+# 080b6790. The next table starts at 08152b90. Sparse walls are legal.
+USER_START, USER_END, USER_STRIDE = 0xb6790, 0x152b90, 256
 
 def to_board(c):
     """108 cell halfwords -> (tiles[108], walls[237]) in the mobile layout. Unknown contents keep 0xf0|raw marker bits."""
@@ -79,8 +81,6 @@ def main_records(rom):
     return [MAIN_START + MAIN_STRIDE * k for k in range(MAIN_COUNT)] if False else [MAIN_START + STRIDE * k for k in range(MAIN_COUNT)]
 
 def user_records(rom):
-    out = []
-    for o in range(USER_START, USER_END, USER_STRIDE):
-        c = cells(rom, o); bad, _ = consistent(c)
-        if bad == 0 and sum(1 for v in c if v >> 12) >= 12: out.append(o)
-    return out
+    if len(rom) < USER_END:
+        raise ValueError("truncated GBA user puzzle table")
+    return list(range(USER_START, USER_END, USER_STRIDE))

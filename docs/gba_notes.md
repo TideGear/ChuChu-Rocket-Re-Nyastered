@@ -118,7 +118,7 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 
 ## Extra puzzle extraction count (2026-12-19)
 
-`gba_stages.user_records` scans 2,484 candidate 256-byte records at ROM offsets 0xb6c90..0x15208f; 2,466 pass its consistency and edge-bit filters and 18 fail the latter. `docs/stage_registry.json` lists those 2,466 records as 2,462 distinct board fingerprints; the local extraction manifest also reports 2,466. This establishes the extractor/registry count only: original indexing, the 18 filtered records and the claim of 2,500 stages remain unverified.
+`tools/oracle/gba_puzzle_table_check.py` runs 0x0800B5C8 through the address calculation before 0x0800B5DC for every index. Both this and 0x08001876 use 0x080B6790 + index × 256. The next table begins at 0x08152B90. There are 2,500 entries and 2,496 distinct boards. The old scan omitted five at the start, eleven at the end and eighteen sparse boards. All shared edges agree. The ROM copies 20 halfwords from offset 216 at 0x08010ED4.
 
 ## Field-count alignment attempt (2026-12-19)
 

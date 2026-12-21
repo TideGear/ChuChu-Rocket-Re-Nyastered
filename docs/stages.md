@@ -57,8 +57,8 @@ ROM `ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).gba`. Cells are little-endian halfwor
 - **Main set**: 100 records at 0xAF3E8, stride 296 (216 bytes cells + 80 bytes extras; title at +256 as UTF-16LE with char-0x20). Titles
   match the mobile/Dreamcast list in order ("Where to go?" ... "Panic!!"). 98 of 100 boards identical to the Dreamcast/mobile puzzle set,
   2 differ (variants to review).
-- **User-puzzle set**: 2,466 valid records (2,462 unique boards) between 0xB6C90 and ~0x151F90, stride 256 (216 cells + 40 extras, no title).
-  Wikipedia says the GBA carries 2,500 of the 17,000 user puzzles uploaded to the Dreamcast servers; this matches (2,466 valid slots of ~2,483).
+- **User-puzzle set** has 2,500 records (2,496 unique boards) starting at 0xB6790 with stride 256 (216 bytes of cells and 40 bytes of metadata).
+  The ROM lookup at 0x0800B5C8 confirms every offset through 0x152A90.
 - Content codes: `0x000` floor, `0x020` rocket, `0x080` hole, `0x100..0x103` mouse (direction), `0x200..0x203` cat (direction)
   (mapped from 99 matched pairs and the mobile editor code).
 - **Overlay bits `0x40/0x44/0x48/0x4C` = the stage's reference solution arrows** (position + direction). Evidence: in 99 of the 100 main stages the number
@@ -68,9 +68,9 @@ ROM `ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).gba`. Cells are little-endian halfwor
   the GBA is the source for solution positions (usable for hints and for solution-replay tests). Ignored for the board key.
 
 ## Overlaps
-- GBA user set contains 390 of the 403 "extra" mobile puzzles (the mobile puzzles beyond the Dreamcast 100) and 7 of the 50 DLC puzzles.
+- GBA user set contains 400 of the 403 "extra" mobile puzzles (the mobile puzzles beyond the Dreamcast 100) and 8 of the 50 DLC puzzles.
 - No GBA user puzzle equals a battle/challenge stage or a GBA main puzzle.
 
-**Union of all boards so far: 2,669** (100 puzzle + 50 battle/challenge + 2,462 GBA user + mobile extras not in the GBA user set + DLC not elsewhere...
-see `docs/stage_registry.json`; each board lists every source it appears in). Still open: the 13 mobile extras and 43 DLC puzzles that exist
+**Union of all boards in the registry is 2,693.** The generated registry lists sources by fingerprint.
+The union includes 3 mobile extras and 42 DLC puzzles that exist
 only in their own source are kept; the 2 GBA main variants; GBA-exclusive content check against the Dreamcast server-pool puzzles (not on disc).

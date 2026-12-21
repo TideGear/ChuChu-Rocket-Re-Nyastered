@@ -48,7 +48,7 @@ Measured: the Dreamcast logo (`TITLE_newtitle0`, ChuChu Rocket! speech-bubble lo
 - **Title prompt**: Dreamcast `ENGLISH/PRESSSTART` on keyboard/pad platforms, phone/iPad "TAP THE SCREEN!" on Android.
 - **Puzzle sets**: main 100 and extra stages from the GBA ROM and mobile packs; Dreamcast Express (`DEPuzzle`) with the arrow stock decoded from the Dreamcast slot format ([dlc.md](dlc.md)). PuzzleP is selectable with stock derived from its VMS count/direction fields; verify live stock behavior against the original game.
 - **Dreamcast sound effects**: decoded (4-bit AICA ADPCM) but not used in play: the sample rate is unknown ([audio.md](audio.md)); the mobile effect files are used.
-- **GBA**: stages (2,566 boards) and the CPU player (transcribed from the ROM, diff-tested per routine) only; GBA art and sound are not used yet.
+- **GBA**: stages (2,600 puzzle records) and the CPU player (transcribed from the ROM, diff-tested per routine) only; GBA art and sound are not used yet.
 
 ## Fallback text fonts (2026-11-18)
 Without a BIOS image the Dreamcast's ROM-font text (Puzzle hint, Challenge clock) is drawn from glyphs `tools/export_dc_ui.py` rasterises at setup from two bundled, unmodified fonts (licence texts beside them in `tools/fonts/`; Google Fonts metadata lists `license: "OFL"` for both):
