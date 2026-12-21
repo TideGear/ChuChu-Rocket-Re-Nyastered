@@ -2,6 +2,7 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 GBA Character Edit core — `GbaCharSlot` (`game/core/gba_char_edit.hpp`: `0xFFFF` empty-slot header check from `0x080173AA`, 4 walk frames, 16x16 4-bit pixels, RGB555 palette, serialize/deserialize) verified in `editor_test`.
 2026-12-21 Challenge clear variants & End stage — `input_regression_test` verifies `ChallengeMode` clear bits across types 0/2/3 and End stage 24 (`finalChallengeComplete`, Chao costume unlock `0x1ffffff`, Next wrap 23->0 locked vs 23->24->0 unlocked).
 2026-12-21 Unlockables & Unlock All — `ChallengeMode` Next wrap and `HdChallengeSelectMode::finalAvailable` now respect `unlock_all` alongside `dcCostumeUnlocked`, `maxStage`, and `isTutorialCleared` (`input_regression_test`).
 2026-12-21 Dreamcast music lifecycle — `MusicPlayback` (`audio_mix.hpp`) and `App::playSong` / `fadeSong` / `stopSong` (`main.cpp`) handle looping wrap, one-shot stop, and linear fade-out (`audio_mix_test`).

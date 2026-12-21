@@ -1,5 +1,6 @@
 // Replays local/testdata/editor_golden.bin (tools/oracle/make_editor_golden.py: the emulated Android Editor::convertField) through core/editor.hpp.
 #include "../core/editor.hpp"
+#include "../core/gba_char_edit.hpp"
 #include <cstdio>
 #include <vector>
 using namespace ccr;
@@ -20,6 +21,27 @@ int main(int argc, char** argv) {
     }
     { const uint8_t k[] = {'1', '2', '3', '4', '5', '6', '7', '8', '9'}; if (editorCrc(k, 9) != 0xCBF43926u || editorCrc(k, 0) != 0) { printf("CRC known answer failed\n"); return 1; } }
     { uint8_t tiles[108] = {}; CHECK(!editorHasMouse(tiles)); for (int i = 0; i < 100; ++i) tiles[i] = 9; CHECK(editorHasMouse(tiles)); CHECK(!editorCanPlaceTile(tiles, 100, 9)); CHECK(editorCanPlaceTile(tiles, 0, 10)); tiles[0] = 13; for (int i = 1; i < 21; ++i) tiles[i] = 13; CHECK(!editorCanPlaceTile(tiles, 30, 16)); CHECK(editorCanPlaceTile(tiles, 30, 1)); for (int i = 0; i < 30; ++i) tiles[i] = 1; CHECK(!editorCanPlaceTile(tiles, 40, 1)); CHECK(editorCanPlaceTile(tiles, 40, 9)); CHECK(editorCanAddArrow(11) && !editorCanAddArrow(12)); }
+    {
+        GbaCharSlot slot;
+        CHECK(slot.isEmpty());
+        slot.paint(0, 3, 4, 9);
+        CHECK(!slot.isEmpty() && slot.pixel(0, 3, 4) == 9);
+        slot.erase(0, 3, 4);
+        CHECK(slot.pixel(0, 3, 4) == 0);
+        slot.paint(0, 1, 2, 12);
+        slot.copyFrame(0, 2);
+        CHECK(slot.pixel(2, 1, 2) == 12);
+        slot.setColorRgb5(5, 31, 15, 0);
+        slot.adjustColor(5, 0, 10);
+        slot.adjustColor(5, 2, -5);
+        CHECK((slot.palette[5] & 31) == 31 && ((slot.palette[5] >> 5) & 31) == 15 && ((slot.palette[5] >> 10) & 31) == 0);
+        const auto bytes = slot.serialize();
+        CHECK(bytes.size() == GbaCharSlot::kSerializedBytes);
+        GbaCharSlot decoded;
+        CHECK(GbaCharSlot::deserialize(bytes, decoded) && !decoded.isEmpty() && decoded.pixel(2, 1, 2) == 12 && decoded.palette[5] == slot.palette[5]);
+        std::vector<uint8_t> bad(10, 0);
+        CHECK(!GbaCharSlot::deserialize(bad, decoded));
+    }
     if (fails) return 1;
     printf("editor golden cases: %u, identical: %d (CRC and Dreamcast edit limits ok)\n", n, ok);
     return ok == (int)n ? 0 : 1;
