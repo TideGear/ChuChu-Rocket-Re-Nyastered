@@ -2567,12 +2567,70 @@ int main(int argc, char** argv) {
               "Dreamcast Battle match-end timeout exits with cues 3 then 7");
     }
     {
+        const bool oldVibration = app.settings.vibration;
+        app.vibrationPending = false;
+        app.settings.vibration = true;
+        PuzzleMode puzzle;
+        check(puzzle.load(app.root, 0), "vibration puzzle load");
+        puzzle.state = 2;
+        puzzle.tick(app);
+        check(app.vibrationPending, "Puzzle departure requests rumble");
+        app.flushVibration();
+        puzzle.tick(app);
+        check(!app.vibrationPending, "Puzzle departure does not repeat on the next tick");
+        ChallengeMode solo;
+        check(solo.load(app.root, 0) && !solo.battle, "vibration solo Challenge load");
+        solo.game.phase = ChallengeGame::Success;
+        solo.tick(app);
+        check(app.vibrationPending, "solo Challenge departure requests rumble");
+        app.flushVibration();
+        solo.tick(app);
+        check(!app.vibrationPending, "solo Challenge departure requests only once");
+
+        BattleMode four;
+        check(four.load(app.root, 0, 1), "vibration Four Battle load");
+        four.game.score.player[1] = 10;
+        four.endRound();
+        check(app.vibrationPending, "Four Battle winner departure requests rumble");
+        app.flushVibration();
+        four.intro = 120; four.mode = 5; four.sub5 = 3; four.cnt5 = 238;
+        four.tickBattle(app);
+        check(!app.vibrationPending, "no early congratulations rumble");
+        four.tickBattle(app);
+        check(app.vibrationPending && four.congra, "congratulations requests rumble with the banner");
+        app.flushVibration();
+
         BattleMode battle;
         check(battle.load(app.root, 0, 1), "Team Battle result rocket load");
         battle.game.teamMode = true;
         battle.game.score.team[0] = 12;
         battle.game.score.team[1] = 30;
         battle.endRound();
+        check(app.vibrationPending, "Team winner departure requests rumble");
+        struct Motors { int calls = 0; Uint16 low = 0, high = 0; } motors;
+        SDL_VirtualJoystickDesc desc{};
+        desc.version = SDL_VIRTUAL_JOYSTICK_DESC_VERSION;
+        desc.type = SDL_JOYSTICK_TYPE_GAMECONTROLLER;
+        desc.naxes = SDL_CONTROLLER_AXIS_MAX; desc.nbuttons = SDL_CONTROLLER_BUTTON_MAX;
+        desc.userdata = &motors;
+        desc.Rumble = [](void* data, Uint16 low, Uint16 high) {
+            auto& out = *static_cast<Motors*>(data);
+            ++out.calls; out.low = low; out.high = high;
+            return 0;
+        };
+        const int index = SDL_JoystickAttachVirtualEx(&desc);
+        check(index >= 0, "attach virtual rumble controller");
+        OpenControllers rumblePads;
+        rumblePads.add(index);
+        auto* previousPads = app.pads;
+        app.pads = &rumblePads;
+        app.requestVibration();
+        app.flushVibration();
+        check(!app.vibrationPending && motors.calls == 1 && motors.low == 0x8000 && motors.high == 0x8000,
+              "coalesced departure reaches both virtual SDL motors");
+        app.pads = previousPads;
+        rumblePads.closeAll();
+        if (index >= 0) SDL_JoystickDetachVirtual(index);
         const float expectedX = app.layF(0x3e8) + app.layF(0x3e4) +
             app.layF(0x30c + battle.winPoint * 0x14 + 0x64);
         check(battle.mode == 4 && battle.roundWinner == 1 && battle.rockets_.size() == 1 &&
@@ -2588,7 +2646,10 @@ int main(int argc, char** argv) {
         teamZero.game.teamMode = true;
         teamZero.game.score.team[0] = 30;
         teamZero.game.score.team[1] = 12;
+        app.settings.vibration = false;
         teamZero.endRound();
+        check(!app.vibrationPending, "disabled vibration suppresses Team departure");
+        app.settings.vibration = true;
         check(teamZero.rockets_.size() == 1 && teamZero.rockets_[0].player == 4 &&
               std::fabs(teamZero.rockets_[0].x - (app.layF(0x3e4) + app.layF(0x30c + teamZero.winPoint * 0x14))) < 0.001f,
               "Team Battle team-0 rocket uses its corresponding icon lane");
@@ -2597,6 +2658,8 @@ int main(int argc, char** argv) {
         tie.game.teamMode = true;
         tie.game.score.team[0] = tie.game.score.team[1] = 30;
         tie.endRound();
+        check(!app.vibrationPending, "draw has no departure rumble");
+        app.settings.vibration = oldVibration;
         check(tie.drawFlag == 1 && tie.rockets_.empty(),
               "Team Battle draw does not launch a winner rocket");
     }
