@@ -3169,6 +3169,22 @@ int main(int argc, char** argv) {
             check(splitTeam.destination && std::string(splitTeam.destination) == "BATTLE_MATCH",
                   "BattleSetupMode split=true launches Team BATTLE_MATCH");
         }
+        {
+            const std::string savedMethod = app.settings.controlMethod;
+            const PadMap savedPad = app.padMap;
+            app.settings.controlMethod = "pro";
+            app.padMap = PadMap{};
+            check(app.gameplayPadHint() == "Arrows: Y/A/X/B",
+                  "gameplayPadHint formats pro pad bindings");
+            app.settings.controlMethod = "rotate";
+            check(app.gameplayPadHint() == "Arrows: A (N) / B (S) Rotate",
+                  "gameplayPadHint formats rotate control method");
+            app.settings.controlMethod = "dpad";
+            check(app.gameplayPadHint() == "Arrows: Hold A/B + D-pad",
+                  "gameplayPadHint formats dpad control method");
+            app.settings.controlMethod = savedMethod;
+            app.padMap = savedPad;
+        }
     }
     app.models3d.clear();
     app.rouletteDraw.reset();

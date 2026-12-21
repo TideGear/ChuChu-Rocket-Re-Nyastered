@@ -2,6 +2,7 @@
 
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
+2026-12-21 Gameplay HUD pad prompts & BASICS dialog — `App::gameplayPadHint` / `drawGameplayPadHint` wired into Puzzle, Challenge, and Battle pause overlays (`input_regression_test` verifies `pro`, `rotate`, `dpad` prompt strings). `ccr.exe local/cache/assets BASICS` (`CCR_PRESENTATION=mobile CCR_TICKS=150`) verified tutorial dialog & mascot bubble (`local/night21/basics/basics_t150.bmp`).
 2026-12-21 Challenge stage 24 seed 3000 (f5500) — `local/night21/ch24_end/notes.txt`: matches Unicorn oracle through f4300; port enters phase 4 at f4675 / phase 5 at f4885 while oracle remains in phase 3 (`w8 = 8` at f4850) and stops at f4860 on an unmapped read in `isChallengeFinalAvailableNotCleared`.
 2026-12-21 Port split-screen launch — `BattleSetupMode` (`0x10`/`0x14`) now launches `BATTLE_MATCH` with `BattleMode::splitScreen = setup.settings.rules.split`; `input_regression_test` verifies 4P and Team split launch paths (per-player split viewport rendering remains open).
 2026-12-21 Effects batch 4 — `tools/effects_sheet.py` generated and compared `11_drum`, `12a_cat_attack`, `12b_monopoly`, `13a_move`, `13b_speed_up`, and `13c_slow_down` in `docs/combine.md` §6 (all 19 effects rows now have captured sheets and recorded differences).

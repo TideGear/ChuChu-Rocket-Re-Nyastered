@@ -407,6 +407,16 @@ struct App {
         default: return "Remap: " + padArrowPrompt(padMap, st.controlMethod);
         }
     }
+    std::string gameplayPadHint() const { return padArrowPrompt(padMap, settings.controlMethod); }
+    void drawGameplayPadHint() {
+        const std::string hint = gameplayPadHint();
+        const int w = textWidth(hint, 16) + 24;
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(ren, 12, 16, 28, 210);
+        const SDL_Rect bg{(GW - w) / 2, GH - 34, w, 26};
+        SDL_RenderFillRect(ren, &bg);
+        text(hint, (GW - w) / 2 + 12, GH - 29, 16, 235);
+    }
     // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
     static const char* portSettingHelp(int i) {
         switch (i) {
@@ -5761,7 +5771,8 @@ struct PuzzleMode : Screen {
             }
             a.drawIpadPauseBanner(pconf);
             a.drawFrame5(512, 50, 320);
-            if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); } }
+            if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
+            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint(); }
         SDL_RenderSetViewport(a.ren, nullptr);
     }
 };
@@ -6198,6 +6209,7 @@ struct ChallengeMode : Screen {
             a.hdFrame(5, (int)a.layF(0x65c), (int)a.layF(0x664), (int)a.layF(0x668), 0, 255);
             static const int title[6] = {0x191, 0x194, 0x197, 0x199, 0x19c, 0x19f};
             a.hdPrint(a.hdString(title[std::clamp(cur == 24 ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), 0.0f + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
+            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }
     }
     void finishFailure(App& a) {
@@ -7639,7 +7651,9 @@ struct BattleMode : Screen {
                 }
             }
             a.drawDcPause(-60.0f, 270.0f, pauseQuit);
+            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
+        else if (paused) a.drawGameplayPadHint();
     }
 };
 
