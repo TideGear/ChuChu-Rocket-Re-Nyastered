@@ -1,5 +1,7 @@
 # Dreamcast recompilation and lockstep oracle
 
+- 2026-12-19 — Load 0x8c030c00 and Delete 0x8c02ffc0. Flycast local/night19/two1 with E01/E02, ring 0x8c1869ec. Down/Up at 2160/2210 and 2960/3010 each queued 0 twice. Questions 4, No 3, Load Yes 2 at 2521 and Delete Yes 2 at 3329. Frame 3530 shows E02 alone. two2 list cancels 3 at 2181/2571.
+
 - 2026-12-19 — Puzzle Edit Load. From pe/m_02290.state, B30, R2 at 260/310/360, B410, R2 460, Right510 B560, R2 610/660 Right710 B760, R2 810 Right860 B910 R2 960. Set 0x8c22f07c to 0x10000 at 1055 to enable Save. X1060 B1200 B1500 Start1600 Y2000. local/night19/pop2/out_02120.png and port.png use the same E01 (VMU blocks 196,195,194). Four pieces present. Cache v21 warns v22 expected. Cat feet and title byte 0x60 differ visually.
 
 - 2026-12-19 — Puzzle Edit file legend. 0x8c0304f8 halves the distance to 26 or 140 and snaps within one unit. Flycast local/night19/legend frames 421–428 and 471–478 confirm both directions at 0x8c22f084. The first two leftward steps move the gold edge 150 and 75 px.

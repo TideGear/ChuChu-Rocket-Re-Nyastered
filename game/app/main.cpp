@@ -2790,7 +2790,7 @@ struct DcEditMode : Screen {
             const int next = cur + (down ? 1 : -1); if (next < 0 || next >= n) return;
             cur = next; if (cur < top) top = cur; if (cur >= top + 12) top = cur - 11;
             a.playSfx(0);
-            if (save) a.playSfx(0); // two ring entries on the same frame for a Save row change
+            a.playSfx(0); // two ring entries on the same frame for all three lists
             return; }
         if (cancel) { fileScreen = 0; a.playSfx(3); return; }
         if (!ok) return;
@@ -2821,7 +2821,7 @@ struct DcEditMode : Screen {
     const VmsPuzzle* rowPuzzle(int row) const { if (row < 0 || row >= (int)listRows.size()) return nullptr; const int r = listRows[row]; return r < 100 ? &slotPuzzle[r] : r - 100 < (int)savedPuzzles.size() ? &savedPuzzles[r - 100] : nullptr; }
     std::string rowName(int row) const { const int r = listRows[row]; if (r < 100) return vms::editFileName(r + 1);
         const std::string& path = puzzlePaths[r - 100]; std::string stem = std::filesystem::path(path).stem().string(); char n[24]; snprintf(n, sizeof n, "%.8s#%02d", stem.c_str(), puzzleSlots[r - 100] + 1); return n; }   // port-only label for pack entries
-    void openFiles(int action) { refreshPuzzleFiles(action == 1); fileConfirm = false; emptyFileAction = action; fileScreen = listRows.empty() ? 4 : action; if (gApp && listRows.empty()) gApp->playSfx(0); }   // Load 0x8c030c00 / Delete 0x8c02ffc0 list only the files that exist (0x8c04d4e0)   // imported VMS packs are load sources, never Delete targets
+    void openFiles(int action) { refreshPuzzleFiles(action == 1); fileConfirm = false; emptyFileAction = action; fileScreen = listRows.empty() ? 4 : action; if (gApp) gApp->playSfx(listRows.empty() ? 0 : 2); }   // Load 0x8c030c00 / Delete 0x8c02ffc0 list only the files that exist (0x8c04d4e0)   // imported VMS packs are load sources, never Delete targets
     const char* noDataPrompt() const { return emptyFileAction == 2 ? "Select a file to delete." : "Select a file to load."; }
     static Stage puzzleStage(const VmsPuzzle& p) {
         Stage st{};
@@ -2834,7 +2834,7 @@ struct DcEditMode : Screen {
         st = puzzleStage(p);
         arrows.clear();
         for (const auto& ar : p.arrows) if (ar.x < kCols && ar.y < kRows) arrows.push_back({ar.x, ar.y, ar.dir});
-        saved = false; playing = false; endAge = -1; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); fileScreen = 0; if (gApp) gApp->playSfx(3);
+        saved = false; playing = false; endAge = -1; sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear(); fileScreen = 0;
     }
     void loadSelected() { const VmsPuzzle* p = rowPuzzle(listCursor); if (!p) return; const int r = listRows[listCursor]; const VmsPuzzle q = *p; applyPuzzle(q);
         if (r < 100) { currentSlot = r; currentComment = q.title; } fileConfirm = false; if (gApp) gApp->playSfx(2); }

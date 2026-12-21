@@ -377,6 +377,23 @@ int main(int argc, char** argv) {
             key.key.keysym.sym = SDLK_RETURN;
             input(SDL_CONTROLLER_BUTTON_DPAD_UP, 0, 2);
             input(SDL_CONTROLLER_BUTTON_B, 3, 1);
+            app.sfx[4] = {125, 125};
+            edit.listRows = {0, 1};
+            for (int screen : {2, 1}) {
+                edit.fileScreen = screen;
+                edit.listCursor = 0;
+                input(SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0, 2);
+                input(SDL_CONTROLLER_BUTTON_DPAD_DOWN, -1, 0);
+                input(SDL_CONTROLLER_BUTTON_DPAD_UP, 0, 2);
+                input(SDL_CONTROLLER_BUTTON_A, 4, 1);
+                input(SDL_CONTROLLER_BUTTON_B, 3, 1);
+                check(!edit.fileConfirm && edit.fileScreen == screen, "No returns to the same file list");
+                if (screen == 1) {
+                    input(SDL_CONTROLLER_BUTTON_A, 4, 1);
+                    input(SDL_CONTROLLER_BUTTON_A, 2, 1);
+                    check(edit.fileScreen == 0 && edit.currentSlot == 0, "Load confirms without a back cue");
+                } else input(SDL_CONTROLLER_BUTTON_B, 3, 1);
+            }
         }
 
         check(DcModeSelect::catFrame(0) == DcModeSelect::Cat &&
