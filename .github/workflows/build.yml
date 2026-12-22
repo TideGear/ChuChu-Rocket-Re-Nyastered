@@ -112,6 +112,27 @@ jobs:
       - name: Build Android APK
         working-directory: android
         run: gradle assembleDebug
+      - name: Verify 16 KB ELF LOAD alignment in APK
+        run: |
+          python3 - <<'PY'
+          import zipfile, struct, sys
+          bad = []
+          with zipfile.ZipFile('android/app/build/outputs/apk/debug/app-debug.apk') as z:
+              for info in z.infolist():
+                  if info.filename.endswith('.so'):
+                      d = z.read(info.filename)
+                      if d[:4] == b'\x7fELF' and d[4] == 2:
+                          phoff = struct.unpack_from('<Q', d, 32)[0]
+                          phent, phnum = struct.unpack_from('<HH', d, 54)
+                          aligns = [struct.unpack_from('<Q', d, phoff + i*phent + 48)[0]
+                                    for i in range(phnum) if struct.unpack_from('<I', d, phoff + i*phent)[0] == 1]
+                          print(info.filename, [hex(a) for a in aligns])
+                          if any(a < 0x4000 for a in aligns):
+                              bad.append((info.filename, aligns))
+          if bad:
+              print('ERROR: unaligned .so files:', bad)
+              sys.exit(1)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: ccr-android-arm64

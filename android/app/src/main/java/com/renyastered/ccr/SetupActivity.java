@@ -9,18 +9,20 @@ import android.net.Uri;
 import android.os.Bundle;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.Button;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
 import com.chaquo.python.android.AndroidPlatform;
+import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.FileReader;
 import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SetupActivity extends Activity {
     private static final int REQ_PICK_FILES = 1001;
@@ -44,7 +46,7 @@ public class SetupActivity extends Activity {
         root.addView(title);
 
         TextView desc = new TextView(this);
-        desc.setText("Select your own ChuChu Rocket! files (ZIP, APK, IPA, GBA, or Dreamcast CUE/GDI + BIN tracks).\nAssets will be extracted directly on your device.");
+        desc.setText("Select your own ChuChu Rocket! files (CUE/BIN or GDI ZIP, Android APK, iOS IPA, or GBA ROM).\nNote: CHD disc images are not supported — use a CUE/BIN or GDI ZIP.");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
         desc.setGravity(Gravity.CENTER);
@@ -117,10 +119,31 @@ public class SetupActivity extends Activity {
         f.delete();
     }
 
+    private String tailLog(File logFile, int maxLines) {
+        if (!logFile.isFile()) return "";
+        List<String> lines = new ArrayList<>();
+        try (BufferedReader br = new BufferedReader(new FileReader(logFile))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                String t = line.trim();
+                if (!t.isEmpty()) lines.add(t);
+            }
+        } catch (Throwable ignored) {}
+        if (lines.isEmpty()) return "";
+        int start = Math.max(0, lines.size() - maxLines);
+        StringBuilder sb = new StringBuilder();
+        for (int i = start; i < lines.size(); i++) {
+            if (sb.length() > 0) sb.append('\n');
+            sb.append(lines.get(i));
+        }
+        return sb.toString();
+    }
+
     private void runImport(List<Uri> uris) {
         File base = getExternalFilesDir(null);
         if (base == null) base = getFilesDir();
         File tmpDir = new File(base, "import_tmp");
+        File logFile = new File(base, "setup.log");
         deleteTree(tmpDir);
         tmpDir.mkdirs();
 
@@ -141,14 +164,29 @@ public class SetupActivity extends Activity {
                 }
             }
 
-            runOnUiThread(() -> statusView.setText("Extracting assets on device (this may take a few minutes)..."));
+            runOnUiThread(() -> statusView.setText("Extracting assets on device (this can take 2-4 minutes)..."));
             if (!Python.isStarted()) {
                 Python.start(new AndroidPlatform(this));
             }
+
+            AtomicBoolean running = new AtomicBoolean(true);
+            Thread poller = new Thread(() -> {
+                while (running.get()) {
+                    try { Thread.sleep(750); } catch (InterruptedException ignored) {}
+                    if (!running.get()) break;
+                    String tail = tailLog(logFile, 2);
+                    if (!tail.isEmpty()) {
+                        runOnUiThread(() -> statusView.setText("Extracting assets on device...\n" + tail));
+                    }
+                }
+            });
+            poller.start();
+
             Python py = Python.getInstance();
             PyObject mod = py.getModule("ccr_android_prepare");
             PyObject res = mod.callAttr("run", tmpDir.getAbsolutePath(), base.getAbsolutePath());
             int code = res.toInt();
+            running.set(false);
             deleteTree(tmpDir);
 
             if (code == 0 && CcrActivity.hasAssets(base)) {
@@ -158,10 +196,10 @@ public class SetupActivity extends Activity {
                     finish();
                 });
             } else {
-                File logFile = new File(base, "setup.log");
+                final String details = tailLog(logFile, 4);
                 runOnUiThread(() -> {
                     pickButton.setEnabled(true);
-                    statusView.setText("Extraction failed (code " + code + "). Check " + logFile.getAbsolutePath());
+                    statusView.setText("Extraction failed:\n" + (details.isEmpty() ? ("code " + code) : details));
                 });
             }
         } catch (Throwable t) {
