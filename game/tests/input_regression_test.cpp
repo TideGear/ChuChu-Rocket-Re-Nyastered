@@ -3456,6 +3456,99 @@ int main(int argc, char** argv) {
                   decoded.title.substr(0, 10) == "ExportTest",
                   "DcEditMode exportVmsPair round-trips via vms::readEditFile");
             std::error_code ec; std::filesystem::remove_all(exDir, ec);
+
+            {
+                int origW = 0, origH = 0;
+                SDL_GetWindowSize(app.win, &origW, &origH);
+                SDL_SetWindowSize(app.win, 2800, 1320);
+                SDL_RenderSetLogicalSize(app.ren, GW, GH);
+                ccrResetLogicalViewport(app.ren);
+                float sx1 = 0, sy1 = 0, cx1 = 0, cy1 = 0;
+                SDL_RenderWindowToLogical(app.ren, 1400, 660, &sx1, &sy1);
+                ccrWindowToLogical(app.ren, 1400, 660, &cx1, &cy1);
+                SDL_RenderSetLogicalSize(app.ren, 640, 480);
+                ccrResetLogicalViewport(app.ren);
+                float sx2 = 0, sy2 = 0, cx2 = 0, cy2 = 0;
+                SDL_RenderWindowToLogical(app.ren, 1400, 660, &sx2, &sy2);
+                ccrWindowToLogical(app.ren, 1400, 660, &cx2, &cy2);
+                check(std::fabs(cx1 - 512.0f) < 1.0f && std::fabs(cy1 - 384.0f) < 1.0f &&
+                      std::fabs(sx1 - cx1) < 1.5f && std::fabs(sy1 - cy1) < 1.5f &&
+                      std::fabs(cx2 - 320.0f) < 1.0f && std::fabs(cy2 - 240.0f) < 1.0f &&
+                      std::fabs(sx2 - cx2) < 1.5f && std::fabs(sy2 - cy2) < 1.5f,
+                      "ccrResetLogicalViewport keeps widescreen 1024x768 and 640x480 logical viewports centered");
+
+                auto logicalToWin = [&](int lw, int lh, float lx, float ly) -> std::pair<int, int> {
+                    SDL_RenderSetLogicalSize(app.ren, lw, lh);
+                    int wx = 0, wy = 0;
+                    SDL_RenderLogicalToWindow(app.ren, lx, ly, &wx, &wy);
+                    return {wx, wy};
+                };
+
+                DcHelpMode help;
+                auto [hx, hy] = logicalToWin(640, 480, 320.0f, 168.0f);
+                SDL_Event tev{};
+                tev.type = SDL_MOUSEBUTTONDOWN;
+                tev.button.button = SDL_BUTTON_LEFT;
+                tev.button.which = SDL_TOUCH_MOUSEID;
+                tev.button.x = hx; tev.button.y = hy;
+                help.event(app, tev);
+                check(help.sel == 0 && (help.page >= 0 || help.leave),
+                      "DcHelpMode responds to widescreen touch tap on topic row");
+                if (help.page >= 0) {
+                    help.onBackButton(app);
+                    check(help.page < 0, "DcHelpMode onBackButton returns from topic page to menu");
+                }
+
+                DcOptionsMode dcOpt;
+                auto [ox, oy] = logicalToWin(640, 480, 300.0f, (float)DcOptionsMode::kRows[DcOptionsMode::kPortMenuRow]);
+                tev.button.x = ox; tev.button.y = oy;
+                dcOpt.event(app, tev);
+                check(dcOpt.sel == DcOptionsMode::kPortMenuRow && dcOpt.page == DcOptionsMode::kPortPage,
+                      "DcOptionsMode widescreen touch opens Re-Nyastered Settings row");
+                dcOpt.onBackButton(app);
+                check(dcOpt.page == -1, "DcOptionsMode onBackButton closes subpage");
+
+                ChallengeMode chTouch;
+                if (chTouch.load(app.root, 0)) {
+                    chTouch.skipIntro(app);
+                    for (int t = 0; t < 180 && chTouch.phase() != ChallengeGame::Play; ++t) chTouch.tick(app);
+                    int tx = 4, ty = 4;
+                    for (int r = 1; r < kRows - 1; ++r)
+                        for (int c = 1; c < kCols - 1; ++c)
+                            if ((chTouch.simRef().coll[r][c] & 0xF00) == 0) { tx = c; ty = r; r = kRows; break; }
+                    const FieldLayout cf = chTouch.pf(app);
+                    auto [c0x, c0y] = logicalToWin(GW, GH, cf.x(tx + 0.5f), cf.y(ty + 0.5f));
+                    auto [c1x, c1y] = logicalToWin(GW, GH, cf.x(tx + 0.5f) + 8.0f, cf.y(ty + 0.5f) + 4.0f);
+                    auto [c2x, c2y] = logicalToWin(GW, GH, cf.x(tx + 0.5f) + 42.0f, cf.y(ty + 0.5f));
+                    tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = c0x; tev.button.y = c0y;
+                    chTouch.event(app, tev);
+                    tev.type = SDL_MOUSEBUTTONUP; tev.button.x = c1x; tev.button.y = c1y;
+                    chTouch.event(app, tev);
+                    chTouch.tick(app); chTouch.tick(app);
+                    check(chTouch.simRef().arrows.empty() && chTouch.touchInput && !chTouch.mouseCursor,
+                          "Touch tap jitter within deadzone does not place accidental arrow or spawn desktop cursor");
+                    tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = c0x; tev.button.y = c0y;
+                    chTouch.event(app, tev);
+                    tev.type = SDL_MOUSEBUTTONUP; tev.button.x = c2x; tev.button.y = c2y;
+                    chTouch.event(app, tev);
+                    chTouch.tick(app); chTouch.tick(app);
+                    bool eastArrow = false;
+                    for (const auto& ar : chTouch.simRef().arrows)
+                        if (ar.live && ar.x == tx && ar.y == ty && ar.dir == 3) eastArrow = true;
+                    check(eastArrow, "ChallengeMode touch swipe places directional arrow (East)");
+                }
+
+                GbaCharEditMode gbaEd;
+                auto [gx, gy] = logicalToWin(640, 480, 40.0f + 3.5f * 20.0f, 68.0f + 2.5f * 20.0f);
+                tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy;
+                gbaEd.event(app, tev);
+                tev.type = SDL_MOUSEBUTTONUP;
+                gbaEd.event(app, tev);
+                check(gbaEd.slot.pixel(0, 3, 2) == 1, "GbaCharEditMode touch paints selected pixel");
+
+                if (origW > 0 && origH > 0) SDL_SetWindowSize(app.win, origW, origH);
+                SDL_RenderSetLogicalSize(app.ren, GW, GH);
+            }
         }
     }
     app.models3d.clear();

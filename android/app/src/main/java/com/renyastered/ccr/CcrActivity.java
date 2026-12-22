@@ -1,8 +1,10 @@
 package com.renyastered.ccr;
 
 import android.content.Intent;
+import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
+import android.view.WindowManager;
 import java.io.File;
 import org.libsdl.app.SDLActivity;
 
@@ -32,6 +34,11 @@ public class CcrActivity extends SDLActivity {
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        if (Build.VERSION.SDK_INT >= 28) {
+            WindowManager.LayoutParams lp = getWindow().getAttributes();
+            lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(lp);
+        }
         File base = getExternalFilesDir(null);
         if (base == null) {
             base = getFilesDir();

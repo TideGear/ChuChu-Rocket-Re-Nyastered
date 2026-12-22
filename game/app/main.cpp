@@ -102,6 +102,37 @@ static void ccrWindowToLogical(SDL_Renderer* ren, int wx, int wy, float* lx, flo
     const float scale = std::min(ww / (float)lw, wh / (float)lh), ox = (ww - lw * scale) * 0.5f, oy = (wh - lh * scale) * 0.5f;
     *lx = (wx - ox) / scale; *ly = (wy - oy) / scale;
 }
+// SDL_RenderSetViewport(ren, nullptr) overwrites SDL_RenderSetLogicalSize's centered pillarbox/letterbox viewport with (0,0,outputW,outputH),
+// pushing widescreen renders to the top-left and skewing SDL's logical event coordinates. Re-apply the logical size instead so centering stays intact.
+static void ccrResetLogicalViewport(SDL_Renderer* ren) {
+    int lw = 0, lh = 0; SDL_RenderGetLogicalSize(ren, &lw, &lh);
+    if (lw > 0 && lh > 0) SDL_RenderSetLogicalSize(ren, lw, lh);
+    else SDL_RenderSetViewport(ren, nullptr);
+}
+static void ccrSetLogicalSubViewport(SDL_Renderer* ren, int lw, int lh, const SDL_Rect& sub, float subScale) {
+    int ow = 0, oh = 0;
+    if (lw <= 0 || lh <= 0 || SDL_GetRendererOutputSize(ren, &ow, &oh) < 0 || ow <= 0 || oh <= 0) {
+        SDL_RenderSetViewport(ren, &sub);
+        SDL_RenderSetScale(ren, subScale, subScale);
+        return;
+    }
+    const float scale = std::min(ow / (float)lw, oh / (float)lh);
+    const float ox = (ow - lw * scale) * 0.5f, oy = (oh - lh * scale) * 0.5f;
+    SDL_RenderSetLogicalSize(ren, 0, 0);
+    const SDL_Rect phys{
+        (int)std::lround(ox + sub.x * scale),
+        (int)std::lround(oy + sub.y * scale),
+        std::max(1, (int)std::lround(sub.w * scale)),
+        std::max(1, (int)std::lround(sub.h * scale))
+    };
+    SDL_RenderSetViewport(ren, &phys);
+    SDL_RenderSetScale(ren, scale * subScale, scale * subScale);
+}
+static bool ccrIsTouchMouse(const SDL_Event& e) {
+    if (e.type == SDL_MOUSEMOTION) return e.motion.which == SDL_TOUCH_MOUSEID;
+    if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) return e.button.which == SDL_TOUCH_MOUSEID;
+    return false;
+}
 struct FieldLayout {
     float left = OX, top = OY, cell = CELL;
     float wallMagnification = 1.0f;
@@ -924,10 +955,16 @@ struct App {
         headless = getenv("CCR_SHOT") || getenv("CCR_HEADLESS") || getenv("CCR_BENCH");
         bool gpu = getenv("CCR_GPU") != nullptr;   // CCR_GPU=1 with CCR_BENCH: accelerated renderer on a HIDDEN window (nothing is shown, no audio)
         if (headless) { if (!gpu) ccrSetEnv("SDL_VIDEODRIVER", "dummy", 1); ccrSetEnv("SDL_AUDIODRIVER", "dummy", 1); if (!gpu) SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software"); }   // never take the user's screen/audio
+#ifdef __ANDROID__
+        SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+#endif
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) { printf("SDL: %s\n", SDL_GetError()); return false; }
         int winW = GW, winH = GH; if (const char* sz = getenv("CCR_SIZE")) { int a = 0, b = 0; if (sscanf(sz, "%dx%d", &a, &b) == 2 && a > 0 && b > 0) { winW = a; winH = b; } }
         SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, getenv("CCR_FILTER") ? getenv("CCR_FILTER") : "linear");
         Uint32 wf = SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (getenv("CCR_FULLSCREEN") ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0) | (headless ? SDL_WINDOW_HIDDEN : 0);
+#ifdef __ANDROID__
+        if (!headless) wf |= SDL_WINDOW_FULLSCREEN;
+#endif
 #ifdef __EMSCRIPTEN__
         wf = 0;   // browser: fixed canvas of the logical size; the page's CSS scales it (a resizable SDL window would take its size from the CSS box)
 #endif
@@ -2506,7 +2543,7 @@ void StarBackground::draw(App& a) const {
 }
 
 static App* gApp = nullptr;   // for sound hooks
-struct Screen { virtual ~Screen() {} virtual void event(App&, const SDL_Event&) {} virtual void tick(App&) {} virtual void draw(App&, float) {} virtual int music() { return -1; } virtual const char* next() { return nullptr; } };
+struct Screen { virtual ~Screen() {} virtual void event(App&, const SDL_Event&) {} virtual bool onBackButton(App&) { return false; } virtual void tick(App&) {} virtual void draw(App&, float) {} virtual int music() { return -1; } virtual const char* next() { return nullptr; } };
 
 // Keep controllers open across screens so SDL delivers controller events at
 // startup and menus as well as in the gameplay modes that own their own pads.
@@ -2547,11 +2584,11 @@ inline bool App::padHasRumble() const { if (pads) for (auto* d : pads->devices) 
 struct ModelViewerMode : Screen {
     ModelPack pack; bool loaded = false; int tickCount = 0; bool leave = false;
     bool load(App& a) { loaded = pack.load(a.ren, a.root + "/dreamcast/models.bin"); return loaded; }
-    void event(App&, const SDL_Event& e) override { if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) leave = true; }
+    void event(App&, const SDL_Event& e) override { if ((e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) leave = true; }
     void tick(App&) override { tickCount++; }
     const char* next() override { if (!leave) return nullptr; leave = false; return "MENU"; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 70, 80, 110, 255); SDL_RenderClear(a.ren);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 70, 80, 110, 255); SDL_RenderClear(a.ren);
         const float yaw = (float)(tickCount % 360);
         if (const Model3D* cat = pack.find("cat")) pack.draw(a.ren, *cat, 280.0f, 560.0f, 12.0f, yaw, 10.0f, 1.0f, (tickCount / 3) % 24);   // the head morphs through its 24 frames
         const int frame = (tickCount / 3) % 8;   // the walk cycle: eight keyframe meshes
@@ -2608,7 +2645,7 @@ struct DcStartupMode : Screen {
     const char* next() override { if (std::exchange(leave, false)) return "DC_VMU_SELECT"; return std::exchange(attract, false) ? "DC_DEMO" : nullptr; }
     static float step(int k) { return std::clamp(k, 0, 11) / 11.0f; }   // fade progress for step k
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         const Sheet& sh = a.dcStartup;
         auto copy = [&](int frame, int x, int y) { const SDL_Rect& r = sh.fr[frame]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
         float black = 0.0f;   // overlay opacity
@@ -2666,7 +2703,12 @@ struct DcVmuSelectMode : Screen {
         } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
             if (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_START) accept(a);
             else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_B) cancel(a);
-        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) accept(a);
+        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            SDL_RenderSetLogicalSize(a.ren, 640, 480);
+            float lx = 0, ly = 0; ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            if (lx >= 404 && lx <= 564 && ly >= 386 && ly <= 472) cancel(a);
+            else accept(a);
+        }
     }
     const char* next() override {
         const char* result = destination;
@@ -2675,7 +2717,6 @@ struct DcVmuSelectMode : Screen {
     }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_RenderSetViewport(a.ren, nullptr);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
         SDL_RenderClear(a.ren);
         const Sheet& sh = a.dcVmuSelect;
@@ -2922,6 +2963,13 @@ struct DcEditMode : Screen {
         if (col < (int)strlen(typed) && !(kbWideRow(row) && col >= 14)) kbPut(typed[col]);
     }
     int music() override { return 11; }   // Puzzle Edit init 0x8c02dcc6 queues CD track 15 (song index = track - 4)
+    bool onBackButton(App& a) override {
+        if (titleEntry) { titleEntry = false; SDL_StopTextInput(); fileScreen = 7; a.playSfx(3); return true; }
+        if (fileScreen) { fileKey(a, false, false, true, false); return true; }
+        if (dialog) { edit(1); return true; }
+        if (paused) { paused = false; pauseQuit = false; a.playSfx(2); return true; }
+        paused = true; pauseQuit = false; a.playSfx(4); return true;
+    }
     void event(App& a, const SDL_Event& e) override {
         if (titleEntry) {   // Flycast: X backspaces, Y leaves the comment alone, Start saves.
             const int oldKey = titleKey, oldCursor = titleCursor, oldPage = titlePage;
@@ -2950,10 +2998,16 @@ struct DcEditMode : Screen {
                 default: break;
                 }
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {   // port: click a key (key r, c at (32 + 28c, 286 + 28r))
-                const int dx = e.button.x - 32, dy = e.button.y - 286;
+                float lx = (float)e.button.x, ly = (float)e.button.y;
+                if (!a.headless) { SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); }
+                const int dx = (int)lx - 32, dy = (int)ly - 286;
                 if (dx >= 0 && dy >= 0 && dx < 448 && dy < 168) {
                     const int row = dy / 28, col = std::min(dx / 28, kbWideRow(dy / 28) ? 14 : 15);
                     titleKey = row * 16 + col; acceptTitleKey();
+                } else if (lx >= 488 && lx < 626 && ly >= 316 && ly < 464) {
+                    if (ly < 364) titlePage = (titlePage + 1) % kbPageCount(a.lang);
+                    else if (ly < 412) confirmTitle();
+                    else { titleEntry = false; SDL_StopTextInput(); fileScreen = 7; }
                 }
             }
             // FUN_8c01203a stores each cue at slot +36 in the ring at 0x8c1869ec.
@@ -2967,6 +3021,12 @@ struct DcEditMode : Screen {
         }
         const bool start = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_p) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_START);
         if (paused) {   // the Puzzle pause overlay (RESUME / QUIT; Left / Right move, A confirms, Start resumes), Flycast local/modecap/pe frames 2500 / 2560
+            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+                float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+                if (lx >= 200 && lx < 470 && ly >= 305 && ly < 435) { paused = false; pauseQuit = false; a.playSfx(2); }
+                else if (lx >= 555 && lx < 830 && ly >= 305 && ly < 435) { a.playSfx(2); paused = false; pauseQuit = false; leave = true; }
+                return;
+            }
             const bool l = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_LEFT) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_LEFT);
             const bool r = (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_RIGHT) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
             const bool ok = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_z)) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_A);
@@ -2975,6 +3035,33 @@ struct DcEditMode : Screen {
             else if (ok) { a.playSfx(2); if (pauseQuit) leave = true; else paused = false; pauseQuit = false; }
             return; }
         if (fileScreen) {
+            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+                float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+                if (fileScreen == 3 || fileScreen == 4 || fileScreen == 5 || fileScreen == 6) {
+                    fileKey(a, false, false, false, true);
+                } else if (fileConfirm) {
+                    if (lx >= 360 && lx < 515 && ly >= 258 && ly < 335) fileKey(a, false, false, ly >= 297, ly < 297);
+                } else if (slotListActive()) {
+                    const bool save = fileScreen == 7;
+                    int& cur = save ? slotCursor : listCursor;
+                    int& top = save ? slotTop : listTop;
+                    const int rows = save ? vms::kEditSlots : (int)listRows.size();
+                    if (lx >= 24 && lx < 208 && ly >= 80 && ly < 113) { if (top > 0) { --top; cur = std::min(cur, top + 11); a.playSfx(0); } }
+                    else if (lx >= 24 && lx < 208 && ly >= 425 && ly < 464) { if (top + 12 < rows) { ++top; cur = std::max(cur, top); a.playSfx(0); } }
+                    else if (lx >= 24 && lx < 208 && ly >= 113 && ly < 425) {
+                        const int idx = top + (int)((ly - 113) / 26);
+                        if (idx >= 0 && idx < rows) {
+                            if (cur == idx || ccrIsTouchMouse(e)) { cur = idx; fileKey(a, false, false, false, true); }
+                            else { cur = idx; a.playSfx(0); }
+                        }
+                    } else {
+                        const SDL_FRect leg = legendQuad();
+                        if (lx >= leg.x - 8 && lx < leg.x + leg.w + 8 && ly >= leg.y - 8 && ly < leg.y + leg.h + 8)
+                            fileKey(a, false, false, ly >= leg.y + leg.h * 0.55f, ly < leg.y + leg.h * 0.55f);
+                    }
+                }
+                return;
+            }
             if (slotListActive()) {
                 if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                     if (e.key.keysym.sym == SDLK_LEFT) legendLeft = true;
@@ -2991,6 +3078,33 @@ struct DcEditMode : Screen {
             fileKey(a, up, down, cancel, ok);
             return; }
         if (start) { paused = true; a.playSfx(4); return; }
+        if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) { ff = false; return; }
+        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            float lx6 = 0, ly6 = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx6, &ly6);
+            if (dialog) {
+                if (lx6 >= 336 && lx6 < 512 && ly6 >= 274 && ly6 < 372) edit(ly6 < 323 ? 0 : 1);
+                return;
+            }
+            if (lx6 >= 20 && lx6 < 116 && ly6 >= 20 && ly6 < 176) { paused = true; pauseQuit = false; a.playSfx(4); return; }
+            if (lx6 >= 24 && lx6 < 116 && ly6 >= 180 && ly6 < 420) {
+                const int t = std::clamp((int)((ly6 - 180) / 30), 0, 7);
+                if (tool != t) { tool = t; stepCue(); }
+                else if (tool <= 1) edit(0);
+                return;
+            }
+            if (lx6 >= 110 && lx6 < 636 && ly6 >= 398 && ly6 < 476) {
+                const int btn = std::clamp((int)((lx6 - 113.2f) / ((631.9f - 113.2f) * 0.25f)), 0, 3);
+                edit(btn);
+                return;
+            }
+            float lxg = 0, lyg = 0; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lxg, &lyg);
+            const int gx = (int)std::floor((lxg - field.left) / field.cell), gy = (int)std::floor((lyg - field.top) / field.cell);
+            if (gx >= 0 && gx < kCols && gy >= 0 && gy < kRows && !playing) {
+                cx = gx; cy = gy;
+                if (tool >= 2) edit(0);
+                return;
+            }
+        }
         if (e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) leave = true;
         else if (e.type == SDL_KEYUP && e.key.keysym.sym == SDLK_c) ff = false;
         else if (e.type == SDL_CONTROLLERBUTTONUP && e.cbutton.button == SDL_CONTROLLER_BUTTON_X) ff = false;
@@ -3487,7 +3601,7 @@ struct DcEditMode : Screen {
     void move(int dx, int dy) { cx = (cx + dx + 12) % 12; cy = (cy + dy + 9) % 9; }
     const char* next() override { if (!leave) return nullptr; leave = false; return "MENU"; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         if (const char* c = getenv("CCR_EDIT_CELL")) { int x = 0, y = 0; if (sscanf(c, "%d,%d", &x, &y) == 2) { cx = (x % 12 + 12) % 12; cy = (y % 9 + 9) % 9; } }
         runScript();
@@ -3608,6 +3722,7 @@ struct DcStaffRollMode : Screen {
     int music() override { return 12; }   // init 0x8c050abc queues CD track 16 through 0x8c012350; song index = track - 4
     void event(App&, const SDL_Event& e) override {   // 0x8c050c70: any of A / B / C / X / Y (pad pressed mask 0x60e) leaves, whether or not the roll has finished
         if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) leave = true;
+        else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) leave = true;
         else if (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_X || e.cbutton.button == SDL_CONTROLLER_BUTTON_Y || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)) leave = true; }
     void tick(App& a) override {
         // New tasks are first updated on the following scheduler pass.
@@ -3644,7 +3759,7 @@ struct DcStaffRollMode : Screen {
             nullptr, costumed ? 1.0f : 178.0f / 255.0f, height, scale * (costumed ? 1.3f : 1.0f));
     }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         const Sheet& sh = a.dcStaffRoll; if (!sh.tex) return;
         for (int i = 0; i < 22 && i < (int)sh.fr.size(); ++i) {
@@ -3693,14 +3808,19 @@ struct CreditsMode : Screen {
                 if (n == 'i') { ents.push_back({0.0f, tot, 3, ""}); i += 4; break; } else if (n == 's') { style = 2; i += 2; } else if (n == 'x') i += 2; else i += 1; } }
         total = tot; }
     int music() override { return -1; }
-    void event(App& a, const SDL_Event& e) override { if (phase == 0x18 && e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) { a.playSfx(2); a14 = 0; phase = 0x19; } }
+    void event(App& a, const SDL_Event& e) override {
+        if (phase == 0x18 && ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) ||
+                              (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_SPACE)))) {
+            a.playSfx(2); a14 = 0; phase = 0x19;
+        }
+    }
     void tick(App& a) override {
         if (phase == 0x17) { a14 += 16384.0; if (a14 >= 500000.0) { a14 = 0; phase = 0x18; } }
         else if (phase == 0x18) { a14 += 16384.0; a18 += 16384.0 * 8e-5f; if (a18 > total) { a14 = 0; a18 = 0; phase = 0x19; } }   // scroll speed 8e-5 per microsecond
         else if (phase == 0x19) { a14 += 16384.0; if (a14 >= 1000000.0) { a14 = 1000000.0; leave = true; } } }
     const char* next() override { if (!leave) return nullptr; leave = false; return "OPTIONS"; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         for (auto& e : ents) { if (e.type != 0 && e.type != 2) continue; if (!(e.y < (float)a18 + 768.0f && (float)a18 < e.y + e.h)) continue;
             if (e.type == 0) a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 255, 255, 255, 255, S0, 0, false, 1); else a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 0xe0, 0x90, 0x10, 255, S2, 0, false, 1); }
         if (phase == 0x17 || phase == 0x19) { float f = phase == 0x17 ? (float)(a14 / 500000.0 * -255.0 + 255.0) : (float)(a14 / 1000000.0 * 255.0); SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)std::max(0.0f, std::min(255.0f, f))); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
@@ -3718,17 +3838,22 @@ struct HelpMode : Screen {
     static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
     int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
     void event(App& a, const SDL_Event& e) override {
+        if (phase == 0x15 && e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) {
+            if (a34 < 0) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; }
+            else if (a34 == 1) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
+            return;
+        }
         if (phase != 0x15 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int x = (int)lx, y = (int)ly;
         if (a34 < 0) {   // topic list
             int h = hit(a, lx, ly); if (h < 0) return; int before = sel; if (h < 6) sel = h;
-            if (before == h || h == 6) { a.playSfx(2); if (h == 6) { phase = 0x16; a20 = 0; leaveTo = 1; return; } topic = h; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
+            if (before == h || h == 6 || ccrIsTouchMouse(e)) { a.playSfx(2); if (h == 6) { phase = 0x16; a20 = 0; leaveTo = 1; return; } topic = h; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
             else a.playSfx(0); return; }
         if (a34 != 1) return;   // page view: left / right half = previous / next page, the bar's arrows, the back area
         const int cnt = pagesN[topic]; auto prev = [&] { if (page == 0) return; page--; a.playSfx(2); }; auto next = [&] { if (page >= cnt - 1) return; page++; a.playSfx(2); };
-        if (!(512 < x || y >= 718)) prev(); else if (!(x <= 512 || y >= 718)) next();
-        else if (357 <= x && x <= 404 && 724 <= y && y <= 768) prev(); else if (617 <= x && x <= 664 && 724 <= y && y <= 768) next();
-        else if (x <= 0x31 && y > 718) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); } }
+        if (x <= 120 && y >= 680) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
+        else if (!(512 < x || y >= 718)) prev(); else if (!(x <= 512 || y >= 718)) next();
+        else if (340 <= x && x <= 420 && 700 <= y && y <= 768) prev(); else if (600 <= x && x <= 680 && 700 <= y && y <= 768) next(); }
     void tick(App& a) override {
         if (phase == 0x14) { a20 -= 16384.0; if (a20 <= 0) { a20 = 0; phase = 0x15; } }
         else if (phase == 0x16) { a20 += 16384.0; if (a20 >= 500000.0) { a20 = 500000.0; leave = true; } }
@@ -3747,7 +3872,7 @@ struct HelpMode : Screen {
         for (int i = 0; i < n; i++, x += s1.x) { a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
         x = GW - px - s0.x - s1.x; a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         if (a31 || a34 < 0) {
@@ -4411,9 +4536,15 @@ struct BattleSetupMode : Screen {
     int music() override { return frame.state == 0x24 ? -1 : 5; }
     const char* next() override { return std::exchange(destination, nullptr); }
 
+    bool onBackButton(App& app) override {
+        if (frame.state != 0x25) return true;
+        if (frame.pane == 1) { frame.pane = 0; players.controls.d58 = -1; app.playSfx(3); return true; }
+        if (players.controls.d58 != -1) { players.controls.d58 = -1; app.playSfx(3); return true; }
+        frame.state = 0x26; frame.fade = 0.0f; app.playSfx(3); return true;
+    }
+
     void draw(App& app, float) override {
         SDL_RenderSetLogicalSize(app.ren, GW, GH);
-        SDL_RenderSetViewport(app.ren, nullptr);
         frame.draw(app, [&](int pane) {
             if (pane == 0) {
                 const auto& p = players.controls;
@@ -4537,19 +4668,28 @@ struct OptionsMode : Screen {
             if (capture >= 0 && e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) { capture = -1; return; }
             if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym; if (k == SDLK_ESCAPE) portBack(a); else if (capture < 0 && (k == SDLK_PAGEDOWN || k == SDLK_PAGEUP)) setPage(a, k == SDLK_PAGEDOWN ? 1 : 0); else if (capture < 0 && (k == SDLK_DOWN || k == SDLK_UP)) portMove(a, 0, k == SDLK_DOWN ? 1 : -1); else if (capture < 0 && (k == SDLK_LEFT || k == SDLK_RIGHT)) portMove(a, k == SDLK_RIGHT ? 1 : -1, 0); else if ((k == SDLK_RETURN || k == SDLK_SPACE) && capture < 0) { a.playSfx(2); portAct(a, sel); } return; }
             if (e.type == SDL_CONTROLLERBUTTONDOWN && capture < 0) { int b = e.cbutton.button; if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN || b == SDL_CONTROLLER_BUTTON_DPAD_UP) portMove(a, 0, b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : -1); else if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) portMove(a, b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 1 : -1, 0); else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER || b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) setPage(a, b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER ? 1 : 0); else if (b == SDL_CONTROLLER_BUTTON_A) { a.playSfx(2); portAct(a, sel); } else if (b == SDL_CONTROLLER_BUTTON_B) portBack(a); return; }
-            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && capture < 0) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int h = portHit(lx, ly, a); if (h == 99) portBack(a); else if (h == 98) setPage(a, 1); else if (h >= 0) { if (sel != h) { sel = h; a.playSfx(0); } else { a.playSfx(2); portAct(a, h); } } }
+            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && capture < 0) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int h = portHit(lx, ly, a); if (h == 99) portBack(a); else if (h == 98) setPage(a, 1); else if (h >= 0) { if (sel != h && !ccrIsTouchMouse(e)) { sel = h; a.playSfx(0); } else { sel = h; a.playSfx(2); portAct(a, h); } } }
             return; }
+        if (phase == 0x12 && e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) {
+            if (sub != 0) { a.playSfx(3); sub = 0; sel = 0; drag = -1; }
+            else { a.playSfx(3); chosen = 7; fade = 0; phase = 0x13; }
+            return;
+        }
         if (phase == 0x12 && sub == 1 && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONUP) && drag >= 0) {   // handleInput param_3 == 1 (move) and 2 (release)
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &lx, &ly);
             if (e.type == SDL_MOUSEMOTION) setVol(a, drag, lx); else { if (drag == 1 && hitTest(a, lx, ly) == 1) a.playSfx(1); a.saveOptions(); drag = -1; } return; }
         if (phase != 0x12 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         if (sub == 1) {   // handleInput, state 1 (sounds)
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly);
-            if (hit == 0 || hit == 1) { drag = hit; setVol(a, hit, lx); a.saveOptions(); } else if (hit == 2) { a.playSfx(2); sub = 0; sel = 0; } return; }
+            if (hit < 0 && lx >= 260 && lx <= 760) {
+                if (ly >= SY0 - 16 && ly <= SY0 + 52) hit = 0;
+                else if (ly >= SY0 + SPITCH - 16 && ly <= SY0 + SPITCH + 52) hit = 1;
+            }
+            if (hit == 0 || hit == 1) { drag = hit; setVol(a, hit, lx); a.saveOptions(); } else if (hit == 2 || (lx <= 120 && ly >= 680)) { a.playSfx(2); sub = 0; sel = 0; } return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly); if (hit < 0) return;
         const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
         int before = sel; if (hit != back(dlc)) sel = hit;
-        if (before != hit && hit != back(dlc)) { a.playSfx(0); return; }
+        if (before != hit && hit != back(dlc) && !ccrIsTouchMouse(e)) { a.playSfx(0); return; }
         if (sub == 2) {   // HelpOptionsScreen::handleLanguageMenuItemSelection 0x2437c: items 0..5 -> AppData::setLocale + reload the language textures, 6 = back to the main list
             a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 0; return; }
             if (a.langAvailable(hit)) a.setLanguage(hit); else a.playSfx(0x13);   // selected locale files missing (including Japanese with the HD 1.0 assets)
@@ -4591,7 +4731,7 @@ struct OptionsMode : Screen {
         else if (phase == 0x13) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
     const char* next() override { if (!leave) return nullptr; leave = false; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};   // tilemap resource 0x125 (HD ccrpad rec 879)
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h);
@@ -4661,7 +4801,7 @@ struct HdMenuMode : Screen {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
             for (int i = 0; i < N && hit < 0; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) hit = i; }   // inclusive rects, first match
             if (hit < 0) return; int before = sel; sel = hit;
-            if (before == hit) act(a, hit); else a.playSfx(0); }
+            if (before == hit || ccrIsTouchMouse(e)) act(a, hit); else a.playSfx(0); }
         else if (SDL_Keycode k = menuKey(e)) { if (k == SDLK_DOWN) { sel = (sel + 1) % N; a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + N - 1) % N; a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
     void act(App& a, int i) {
         if (locked(a, i)) { a.playSfx(3); return; }
@@ -4673,7 +4813,7 @@ struct HdMenuMode : Screen {
         else if (phase == 0x10) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
     const char* next() override { if (!leave) return nullptr; leave = false; static const char* to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen]; }   // MenuScreen::process: item 2 opens screen 0xb, ChallengeSelectScreen
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,0,0,0,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,28,28,29,30,31,32,33,34,35,34,34,36,37,38,39};   // tilemap resource 0x124 (HD ccrpad rec 878)
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.mnBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         descKey = desc[sel];
@@ -4693,6 +4833,10 @@ struct HdMenuMode : Screen {
 // Dreamcast Help Menu (Flycast frame 2000, mode 6): title bar, prompt, nine entries and the controls strip from disc art; the red arrow is a triangle at the selected entry.
 
 struct DcHelpMode : Screen {
+    bool onBackButton(App& a) override {
+        act(a, 2);
+        return true;
+    }
     struct Quad { int frame; float x, y, w, h; };
     int sel = 0, page = -1, first = 0, last = 0; bool leave = false; std::vector<std::vector<Quad>> pages; std::vector<int> pageEntry;   // pages of every Help entry (dc_help_pages.bin, layouts read from Flycast frames)
     static bool available(App& a) { return a.dcHelp.tex && a.dcHelp.fr.size() == 4; }
@@ -4727,11 +4871,33 @@ struct DcHelpMode : Screen {
             case SDL_CONTROLLER_BUTTON_DPAD_UP: if (page < 0) { sel = (sel + 8) % 9; a.playSfx(0); } break;
             case SDL_CONTROLLER_BUTTON_DPAD_DOWN: if (page < 0) { sel = (sel + 1) % 9; a.playSfx(0); } break;
             case SDL_CONTROLLER_BUTTON_A: act(a, 0); break; case SDL_CONTROLLER_BUTTON_B: act(a, 2); break; case SDL_CONTROLLER_BUTTON_X: act(a, 3); break; default: break; }
+        } else if (e.type == SDL_MOUSEMOTION && page < 0 && !ccrIsTouchMouse(e)) {
+            float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.motion.x, e.motion.y, &lx, &ly);
+            if (lx >= 220 && lx < 580 && ly >= 156 && ly < 156 + 9 * 29) {
+                const int row = std::clamp((int)((ly - 156) / 29), 0, 8);
+                if (row != sel) { sel = row; a.playSfx(0); }
+            }
+        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            if (page < 0) {
+                if (lx >= 220 && lx < 590 && ly >= 154 && ly < 154 + 9 * 29) {
+                    sel = std::clamp((int)((ly - 154) / 29), 0, 8);
+                    act(a, 0);
+                } else if (lx >= 0 && lx < 176 && ly >= 352 && ly < 404) act(a, 0);
+                else if (lx >= 0 && lx < 176 && ly >= 404 && ly < 476) act(a, 2);
+            } else {
+                if (ly >= 390 && ly <= 472 && lx >= 64 && lx <= 624) {
+                    if (lx < 235) act(a, 0);
+                    else if (lx < 395) act(a, 2);
+                    else act(a, 3);
+                } else if (lx >= 320) act(a, 0);
+                else act(a, 2);
+            }
         }
     }
     const char* next() override { return std::exchange(leave, false) ? "MENU" : nullptr; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderClear(a.ren);
         if (page >= 0 && page < (int)pages.size()) {
             const Sheet& pg = a.dcHelpPages; SDL_Rect clip{0, 0, 640, 480}; SDL_RenderSetClipRect(a.ren, &clip);
@@ -4749,6 +4915,10 @@ struct DcHelpMode : Screen {
 // Dreamcast Options menu (mode 11, Flycast frame 2300): background, Menu button, six entries in the BIOS font (12 px per character, white) and the red arrow. The settings pages behind
 // each entry are not built yet: Enter returns to Mode Select.
 struct DcOptionsMode : Screen {
+    bool onBackButton(App& a) override {
+        back(a);
+        return true;
+    }
     int sel = 0; bool leave = false;
     int page = -1, langRow = 1;   // page: -1 = the menu, 0 = General Settings, 2 = Records, 3 = Language (Flycast Options frames 2250, 2450, 3050); 1 and 4 are not built yet
     // General Settings state (Flycast frame 2450): Character, Sound output, Jump Pack, Music test, SE test, Return to Initial Settings. The SE test selects one of the original dispatcher cues 0..127.
@@ -4886,6 +5056,8 @@ struct DcOptionsMode : Screen {
             page = -1; recordPad = -1; recordLeft = recordRight = false;
         } else leave = true;
     }
+    bool portDragging = false, portDragged = false;
+    float portDragY = 0.0f;
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             switch (e.key.keysym.sym) {
@@ -4910,12 +5082,98 @@ struct DcOptionsMode : Screen {
             case SDL_CONTROLLER_BUTTON_DPAD_UP: move(a, -1); break; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(a, 1); break;
             case SDL_CONTROLLER_BUTTON_DPAD_LEFT: adjust(a, -1); break; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: adjust(a, 1); break;
             case SDL_CONTROLLER_BUTTON_A: accept(a); break; case SDL_CONTROLLER_BUTTON_B: back(a); break; default: break; }
+        } else if (page == kPortPage && portDragging && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONUP)) {
+            float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480);
+            ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
+                                      e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &lx, &ly);
+            if (e.type == SDL_MOUSEMOTION) {
+                const float dy = ly - portDragY;
+                if (std::fabs(dy) >= (float)kPortPitch) {
+                    const int steps = (int)(dy / kPortPitch);
+                    portRow = std::clamp(portRow - steps, 0, App::PortRowCount - 1);
+                    portDragY += steps * kPortPitch;
+                    portDragged = true;
+                    a.playSfx(0);
+                }
+            } else if (e.button.button == SDL_BUTTON_LEFT) {
+                portDragging = false;
+                if (!portDragged && portCapture < 0 && lx >= 24 && lx < 616 && ly >= kPortTop && ly < kPortTop + kPortVisible * kPortPitch) {
+                    const int idx = portFirst() + (int)((ly - kPortTop) / kPortPitch);
+                    if (idx >= 0 && idx < App::PortRowCount) {
+                        portRow = idx;
+                        portChange(a, 1);
+                    }
+                }
+                portDragged = false;
+            }
+        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            if (page == 2) {
+                if (ly >= 365 && ly < 420 && lx >= 4 && lx < 270) back(a);
+                else if (ly < 365) back(a);
+                return;
+            }
+            if (ly >= 396 && ly <= 474 && lx >= 140 && lx <= 448) {
+                if (lx < 284) accept(a);
+                else back(a);
+                return;
+            }
+            if (page == -1) {
+                for (int i = 0; i < kMenuRows; ++i) {
+                    if (lx >= 24 && lx < 616 && ly >= kRows[i] - 16 && ly < kRows[i] + 16) {
+                        sel = i;
+                        openRow(a);
+                        return;
+                    }
+                }
+            } else if (page == 0) {
+                if (lx >= 24 && lx < 616 && ly >= 332 && ly < 376) { genRow = 5; accept(a); return; }
+                for (int r = 0; r < 5; ++r) {
+                    if (lx >= 24 && lx < 624 && ly >= 143 + 32 * r && ly < 175 + 32 * r) {
+                        genRow = r;
+                        if (r >= 3) {
+                            if (lx >= 230 && lx < 274) adjust(a, -1);
+                            else if (lx >= 325 && lx < 420) adjust(a, 1);
+                            else accept(a);
+                        } else {
+                            adjust(a, (lx >= 230 && lx < 274) ? -1 : 1);
+                        }
+                        return;
+                    }
+                }
+            } else if (page == 1) {
+                if (lx >= 24 && lx < 616 && ly >= 300 && ly < 344) { bRow = 4; accept(a); return; }
+                for (int r = 0; r < 4; ++r) {
+                    if (lx >= 24 && lx < 624 && ly >= 143 + 32 * r && ly < 175 + 32 * r) {
+                        bRow = r;
+                        adjust(a, (lx >= 236 && lx < 284) ? -1 : 1);
+                        return;
+                    }
+                }
+            } else if (page == 3) {
+                for (int i = 0; i < 5; ++i) {
+                    if (lx >= 24 && lx < 360 && ly >= 145 + 32 * i && ly < 177 + 32 * i) {
+                        langRow = i;
+                        accept(a);
+                        return;
+                    }
+                }
+            } else if (page == kPortPage) {
+                if (portCapture >= 0) { portCapture = -1; a.playSfx(0); return; }
+                if (lx >= 556 && lx < 636 && ly >= 140 && ly < 190) { portRow = std::max(0, portRow - kPortVisible); a.playSfx(0); return; }
+                if (lx >= 556 && lx < 636 && ly >= 280 && ly < 330) { portRow = std::min((int)App::PortRowCount - 1, portRow + kPortVisible); a.playSfx(0); return; }
+                if (lx >= 24 && lx < 556 && ly >= kPortTop && ly < kPortTop + kPortVisible * kPortPitch) {
+                    portDragging = true;
+                    portDragged = false;
+                    portDragY = ly;
+                }
+            }
         }
     }
     const char* next() override { return std::exchange(leave, false) ? "MENU" : nullptr; }
     void draw(App& a, float) override {
         if (const char* os = getenv("CCR_OPTIONS_SUB")) if (page == -1) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); if (pg == 3) { page = kPortPage; portRow = row; } }   // headless captures: 3 = this port's settings page, row selected (as on the mobile page)
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         const Sheet& sh = a.dcOptions;
         { const SDL_Rect& r = sh.fr[0]; const SDL_Rect src{r.x, r.y, 640, 480}, dst{0, 0, 640, 480}; SDL_RenderCopy(a.ren, sh.tex, &src, &dst); }
@@ -5019,6 +5277,8 @@ struct DcOptionsMode : Screen {
                 if (i == App::PortRemap && portCapture >= 0) { static const char* const dirs[4] = {"down", "left", "up", "right"}; label = std::string("Press pad button for arrow ") + dirs[portCapture]; }
                 drawText(a, label, 80, kPortTop + kPortPitch * (i - first));
             }
+            if (first > 0) drawText(a, "<UP", 580, kPortTop);
+            if (first + kPortVisible < App::PortRowCount) drawText(a, "DN>", 580, kPortTop + kPortPitch * (kPortVisible - 1));
             const int cy = kPortTop + kPortPitch * (portRow - first) + 12;
             SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
             for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
@@ -5106,16 +5366,22 @@ struct DcModeSelect : Screen {
         } else if (e.type == SDL_MOUSEMOTION ||
                    (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) {
             SDL_RenderSetLogicalSize(a.ren, 640, 480);
-            SDL_RenderSetViewport(a.ren, nullptr);
             float px, py;
             ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                                       e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &px, &py);
+            bool hitRow = false;
             for (int i = 0; i < kCount; ++i) {
-                if (px >= x[i] && px < x[i] + 197 && py >= y[i] && py < y[i] + 36) {
-                    select(a, i);
+                const int lx0 = std::min(x[i], labelX[i]) - 12;
+                const int lx1 = std::max(x[i] + 220, labelX[i] + 220);
+                if (px >= lx0 && px < lx1 && py >= y[i] - 2 && py < y[i] + 38) {
+                    if (e.type != SDL_MOUSEMOTION || !ccrIsTouchMouse(e)) select(a, i, true);
                     if (e.type == SDL_MOUSEBUTTONDOWN) confirm(a);
+                    hitRow = true;
                     break;
                 }
+            }
+            if (!hitRow && e.type == SDL_MOUSEBUTTONDOWN && px >= 4 && px < 184 && py >= 404 && py < 466) {
+                confirm(a);
             }
         }
     }
@@ -5128,7 +5394,6 @@ struct DcModeSelect : Screen {
 
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_RenderSetViewport(a.ren, nullptr);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
         SDL_RenderClear(a.ren);
         auto draw = [&](int index, int left, int top) {
@@ -5219,18 +5484,32 @@ struct MenuMode : Screen {
 // |dx| > |dy| -> east (release right of the origin) or west, otherwise south (release below) or north; no movement = no arrow (puzzle: the tap deletes an arrow already on the cell).
 // The port measures the distance in window pixels and uses the scale 1.0 (unverified).
 struct DragGesture {
-    bool on = false; int cx = -1, cy = -1; float x0 = 0, y0 = 0; int wx0 = 0, wy0 = 0;
+    bool on = false, touch = false; int cx = -1, cy = -1; float x0 = 0, y0 = 0; int wx0 = 0, wy0 = 0;
     bool begin(App& a, const SDL_Event& e, FieldLayout field = {}) {
         SDL_RenderSetLogicalSize(a.ren, GW, GH);
         ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x0, &y0);
         cx = static_cast<int>(std::floor((x0 - field.left) / field.cell));
         cy = static_cast<int>(std::floor((y0 - field.top) / field.cell));
         on = cx >= 0 && cx < kCols && cy >= 0 && cy < kRows;
+        touch = ccrIsTouchMouse(e);
         wx0 = e.button.x; wy0 = e.button.y;
         return on;
     }
     // returns the direction (0 south, 1 west, 2 north, 3 east) or -1 for a tap
-    int end(App& a, const SDL_Event& e) { on = false; float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); float dx = lx - x0, dy = ly - y0; float wdx = (float)(e.button.x - wx0), wdy = (float)(e.button.y - wy0); if (wdx * wdx + wdy * wdy <= 0.25f) return -1; if (std::fabs(dy) < std::fabs(dx)) return dx > 0 ? 3 : 1; return dy > 0 ? 0 : 2; }
+    int end(App& a, const SDL_Event& e) {
+        on = false;
+        float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+        const float dx = lx - x0, dy = ly - y0;
+        if (touch) {
+            if (dx * dx + dy * dy <= 14.0f * 14.0f) return -1;
+        } else {
+            const float wdx = (float)(e.button.x - wx0), wdy = (float)(e.button.y - wy0);
+            if (wdx * wdx + wdy * wdy <= 0.25f) return -1;
+        }
+        if (std::fabs(dy) < std::fabs(dx)) return dx > 0 ? 3 : 1;
+        return dy > 0 ? 0 : 2;
+    }
 };
 
 static int arrowKey(SDL_Keycode key) {
@@ -5249,10 +5528,14 @@ struct MouseAim {
     FieldLayout field;
     void update(App& app, int windowX, int windowY, FieldLayout layout = {}) {
         field = layout;
-        if (!app.headless) SDL_GetMouseState(&windowX, &windowY);
         SDL_RenderSetLogicalSize(app.ren, GW, GH);
         ccrWindowToLogical(app.ren, windowX, windowY, &x, &y);
         inside = x >= field.left && y >= field.top && x < field.x(kCols) && y < field.y(kRows);
+    }
+    void updateFromMouseState(App& app, FieldLayout layout = {}) {
+        int wx = 0, wy = 0;
+        if (!app.headless) SDL_GetMouseState(&wx, &wy);
+        update(app, wx, wy, layout);
     }
     int cellX() const { return static_cast<int>((x - field.left) / field.cell); }
     int cellY() const { return static_cast<int>((y - field.top) / field.cell); }
@@ -5362,7 +5645,7 @@ struct PuzzleMode : Screen {
     static constexpr int kFailureHoldFrames = 120;
     MouseAim aim;
     CursorTrail cursorTrail;
-    bool mouseCursor = false;
+    bool mouseCursor = false, touchInput = false;
     int failureFrames = 0;
     int clearFrames = 0;
     bool clearSaved = false;
@@ -5518,7 +5801,24 @@ struct PuzzleMode : Screen {
     int used(int d) const { int n = 0; for (auto& a : sim.arrows) if (a.live && a.dir == d) n++; return n; }
     int arrowCount() const { int n = 0; for (const auto& arrow : sim.arrows) n += arrow.live; return n; }
     ~PuzzleMode() override { if (pad) SDL_GameControllerClose(pad); if (gApp) gApp->stopSong(); }
+    bool onBackButton(App& a) override {
+        if (state == 2) {
+            if (!resultReady()) return true;
+            if (staffRoll) { staffRoll = false; rollNext = true; }
+            else back = true;
+            return true;
+        }
+        if (state == 3) return true;
+        if (paused) {
+            if (dreamcastPuzzleControls(a)) a.playSfx(2);
+            paused = false; pconf = false; pauseQuit = false; pauseState.resume();
+            return true;
+        }
+        openPause(a);
+        return true;
+    }
     void event(App& a, const SDL_Event& e) override {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
         if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
             drag.on = false;
@@ -5528,7 +5828,7 @@ struct PuzzleMode : Screen {
         }
         if (state == 2) {
             if (!resultReady()) return;
-            if (staffRoll) { const bool accept = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) || (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)); if (accept) { staffRoll = false; rollNext = true; } return; }   // pressed mask 0x0e (A, B, Start) at 0x8c02c15e queues mode 17
+            if (staffRoll) { const bool accept = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) || (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)) || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT); if (accept) { staffRoll = false; rollNext = true; } return; }   // pressed mask 0x0e (A, B, Start) at 0x8c02c15e queues mode 17
             if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 if (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN) nextPuzzle();
                 else if (e.key.keysym.sym == SDLK_ESCAPE) back = true;
@@ -5540,11 +5840,13 @@ struct PuzzleMode : Screen {
                                                 : e.cbutton.button == SDL_CONTROLLER_BUTTON_Y)) nextPuzzle(); // DC result handler 0x8c02c306: Start/A next, B back; Y is ignored
                 else if (e.cbutton.button == SDL_CONTROLLER_BUTTON_B) back = true;
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+                if (!a.dcPuzzleResult.tex || a.dcPuzzleResult.fr.size() != 20) { nextPuzzle(); return; }
                 float x, y; SDL_RenderSetLogicalSize(a.ren, 640, 480);
                 ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
                 SDL_RenderSetLogicalSize(a.ren, GW, GH);
-                if (x >= 32 && x < 288 && y >= 382 && y < 414) nextPuzzle();
-                else if (x >= 32 && x < 288 && y >= 414 && y < 446) back = true;
+                if (x >= 8 && x < 288 && y >= 366 && y < 415) nextPuzzle();
+                else if (x >= 8 && x < 288 && y >= 415 && y < 470) back = true;
+                else if (y >= 64 && y < 260) nextPuzzle();
             }
             return;
         }
@@ -5558,7 +5860,14 @@ struct PuzzleMode : Screen {
             padAim.targetX = padAim.targetY = -1;
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                           e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a));
-            mouseCursor = true;
+            if (ccrIsTouchMouse(e)) {
+                touchInput = true;
+                mouseCursor = false;
+                if (e.type == SDL_MOUSEBUTTONUP) aim.inside = false;
+            } else {
+                touchInput = false;
+                mouseCursor = true;
+            }
         } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) aim.inside = false;
         if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
             if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || k == SDLK_SPACE || paused)) return;   // Dreamcast Start/Go/Dash and pause handlers consume newly pressed bits
@@ -5570,7 +5879,7 @@ struct PuzzleMode : Screen {
                 return;
             }
             if (k == SDLK_RETURN && !tutIntro() && tut.pressNext()) { a.playSfx(2); return; }
-            if (!a.headless && arrowKey(k) >= 0) aim.update(a, 0, 0, pf(a));
+            if (!a.headless && arrowKey(k) >= 0) aim.updateFromMouseState(a, pf(a));
             if (!e.key.repeat && (k == SDLK_q || k == SDLK_BACKSPACE)) { if (dreamcastPuzzleControls(a)) undoLastArrow(a); else mobileCancel(a); return; }
             if (k == SDLK_SPACE) { if (state == 0) { if (startRun() && dreamcastPuzzleControls(a)) a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } else if (state == 2) { cur = (cur + 1) % (int)stages.list.size(); reset(); } }   /* DC Go cue 2 at 0x8c02bd04; a cleared stage leads to the next one */
             else if (k == SDLK_p) {
@@ -5586,6 +5895,7 @@ struct PuzzleMode : Screen {
             } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && tutorialNextHit(a, e)) {}   // handleInput 0x13050: Input rect 12
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && hudButton(a, e)) {}   // HD 1.0 PuzzleGameScreen::handleInput: rect 3 Start (flag 1), rect 4 Cancel (flag 2)
+        else if (e.type == SDL_MOUSEBUTTONDOWN && state == 0 && e.button.button == SDL_BUTTON_LEFT && !paused && skipDcIntro()) {}
         else if (e.type == SDL_MOUSEBUTTONDOWN && state == 0 && e.button.button == SDL_BUTTON_LEFT) drag.begin(a, e, pf(a));
         else if (e.type == SDL_MOUSEBUTTONUP && state == 0 && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); putArrowAt(a, cx, cy, d); }   // a tap (d = -1) deletes the arrow on the cell
         else if (e.type == SDL_CONTROLLERDEVICEADDED && !pad) pad = SDL_GameControllerOpen(e.cdevice.which);
@@ -5609,6 +5919,7 @@ struct PuzzleMode : Screen {
                 else if (b == SDL_CONTROLLER_BUTTON_B && !dreamcastPuzzleControls(a)) back = true; // DC pause ignores B (mask 0x0c at 0x8c01a364)
                 return;
             }
+            touchInput = false;
             mouseCursor = false;
             { const PadMap& pm = gApp->padMap; int d = -1; for (int k = 0; k < 4; k++) if (b == pm.arrow[k]) d = k; if (d >= 0) { if (state == 0) putArrowAt(a, curX, curY, d); }
             else if (b == pm.pause) {
@@ -5665,17 +5976,23 @@ struct PuzzleMode : Screen {
         };
         if (paused) {
             if (dreamcastPuzzleControls(a)) {
-                if (lx >= 230.0f && lx < 435.0f && ly >= 328.0f && ly < 379.0f) {
-                    paused = false; pconf = false; pauseState.resume(); a.playSfx(2); }
-                else if (lx >= 640.0f && lx < 845.0f && ly >= 328.0f && ly < 379.0f) {
-                    a.playSfx(2); paused = false; back = true; }
+                if (lx >= 195.0f && lx < 475.0f && ly >= 305.0f && ly < 435.0f) {
+                    paused = false; pconf = false; pauseQuit = false; pauseState.resume(); a.playSfx(2); }
+                else if (lx >= 550.0f && lx < 855.0f && ly >= 305.0f && ly < 435.0f) {
+                    a.playSfx(2); paused = false; pauseQuit = false; back = true; }
                 return true;
             }
-            if (phone ? handset(33, 148, 204, 215) : in(128, 313, 403, 413)) { if (!pconf) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; pauseState.resume(); } }
-            if (phone ? handset(265, 148, 440, 215) : in(590, 314, 881, 414)) { if (!pconf) { a.playSfx(2); paused = false; back = true; } else { pconf = false; a.playSfx(0); } }
+            const bool directTap = ccrIsTouchMouse(e);
+            if (phone ? handset(33, 148, 204, 215) : in(128, 313, 403, 413)) { if (!pconf && !directTap) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; pauseState.resume(); } }
+            if (phone ? handset(265, 148, 440, 215) : in(590, 314, 881, 414)) { if (!pconf || directTap) { a.playSfx(2); paused = false; back = true; } else { pconf = false; a.playSfx(0); } }
             return true; }
         if (state == 3) return true;   // Failure ignores HUD actions; controller Start pause is handled by the event path.
-        if (phone ? handset(0, 295, 60, 320) : ipadPauseAvailable(a) && in(10, 669, 173, 711)) {
+        const bool dcControls = dreamcastPuzzleControls(a);
+        if (dcControls && in(0, 440, 212, 768)) {
+            openPause(a);
+            return true;
+        }
+        if (phone ? handset(0, 295, 60, 320) : (!dcControls && ipadPauseAvailable(a) && in(10, 669, 173, 711))) {
             paused = true;
             pauseState.freeze = true;
             drag.on = false;
@@ -5684,7 +6001,6 @@ struct PuzzleMode : Screen {
             return true;
         }
         const bool phoneHud = phonePuzzleHudAvailable(a);
-        const bool dcControls = dreamcastPuzzleControls(a);
         auto inRect = [&](const SDL_Rect& r) { return in(r.x, r.y, r.x + r.w, r.y + r.h); };
         if (dcControls ? inRect(dcStartRect) : phoneHud ? handset(0, 0, 56, 40) : in(18, 88, 160, 190)) { if (state == 0) { if (!startRun()) return true; dash = false; a.playSfx(2); } else if (running && !dash) { dash = true; a.playSfx(0xc); } return true; }   // PuzzleLoop: placing -> start (sound 2); running -> Dash (sound 0xc, two simulation steps per frame)
         if (dcControls ? inRect(dcCancelRect) : phoneHud ? handset(0, 39, 56, 84) : in(21, 229, 159, 275)) { if (state == 0 && dcControls) undoLastArrow(a); else mobileCancel(a); return true; }
@@ -5712,14 +6028,14 @@ struct PuzzleMode : Screen {
         if (state == 0) {
             const bool introHold = dcIntroTimerActive();   // Flycast: LEFT pressed during the intro changes nothing in RAM at frame 2560 (no cursor move)
             padAim.tick(introHold ? nullptr : pad, introHold ? 0u : kb.held);
-            if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) mouseCursor = false;
+            if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) { mouseCursor = false; touchInput = false; }
             curX = padAim.cellX();
             curY = padAim.cellY();
         }
         // PuzzleLoop 0x8c02c376 repeats its task-server cycle under Dash; trail task 0x8c014054 ages once per pass.
         for (int pass = 0; pass < (dash ? 2 : 1); ++pass)
             cursorTrail.tick(mouseCursor ? aim.x : padAim.logicalX(1.0f, pf(a)), mouseCursor ? aim.y : padAim.logicalY(1.0f, pf(a)),
-                             state == 0 && (!mouseCursor || aim.inside), mouseCursor);
+                             state == 0 && !touchInput && (!mouseCursor || aim.inside), mouseCursor);
         for (size_t i = 0; i < sim.ents.size() && i < prev.size(); i++) prev[i] = {sim.ents[i].x, sim.ents[i].z};
         if (state == 3) {
             if (failureFrames > kFailureHoldFrames) {
@@ -5850,8 +6166,12 @@ struct PuzzleMode : Screen {
     }
     // Input rect 12 (0x12c36: addButtonRect(12, AppData[0] * 0.5 = 512, layout +0x498 = 460), size = layout +8 / +0xc (200 x 40) x layout +0x10 (1.7)): (342, 426)-(682, 494); a press on it calls Tutorial::pressNext (sound 2 on accept).
     bool tutorialNextHit(App& a, const SDL_Event& e) {
-        if (!tut.enabled) return false; float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
-        if (lx < 342.0f || lx > 682.0f || ly < 426.0f || ly > 494.0f) return false;
+        if (!tut.enabled) return false;
+        if (tutIntro() && tutTicks > 8) { tutTicks = 0x77; return true; }
+        float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+        const bool inBtn = lx >= 336.0f && lx <= 740.0f && ly >= 412.0f && ly <= 516.0f;
+        const bool inBox = ccrIsTouchMouse(e) && tut.text >= 0 && tut.mode == 0 && lx >= 210.0f && lx <= 875.0f && ly >= 40.0f && ly <= 516.0f;
+        if (!inBtn && !inBox) return false;
         if (tut.pressNext()) a.playSfx(2); return true; }
     // PuzzleGameScreen::drawTutorialDialog (0x3d6ec): drawFrame(6, 542, 180, 650, 280), the tail image 0x9c frame 8 at (840, 390), then the wrapped text (width 620, scale 1.0) centred on y = 180 in black.
     // Unverified: the tail's scale/alpha/flags (the decompile hides the register arguments), the "Next" button (text 0x1b0, drawButton) is not drawn, and the original's gate `*DAT_000137ac != 0` is not traced.
@@ -5868,7 +6188,7 @@ struct PuzzleMode : Screen {
     void draw(App& a, float alpha) override {
         dcPanelDrawn = false;
         const bool hasBoardTasks = failureFrames <= kFailureHoldFrames;
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH);
         // iPad clear colour is blue 0.1 (26); the Dreamcast frame's untextured background plane is (0,0,8) in every captured Puzzle result frame.
         const bool dcBackdrop = dreamcastPuzzleControls(a) && a.useModels3d();
         SDL_SetRenderDrawColor(a.ren, 0, 0, dcBackdrop ? 8 : 26, 255);
@@ -5886,7 +6206,7 @@ struct PuzzleMode : Screen {
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         const int aimX = mouseCursor ? aim.cellX() : curX, aimY = mouseCursor ? aim.cellY() : curY;
         const int cursorTicks = dreamcastPuzzleControls(a) ? cursorTaskPasses : cticks;
-        const bool showCursor = state == 0 && (!mouseCursor || aim.inside) && !dcIntroTimerActive();
+        const bool showCursor = state == 0 && !touchInput && (!mouseCursor || aim.inside) && !dcIntroTimerActive();
         if (hasBoardTasks) {
             if (showCursor && ((dreamcastPuzzleControls(a) && !mouseCursor) || (sim.coll[aimY][aimX] & 0xF00))) a.queueBracket(aimX, aimY, 0, cursorTicks, dreamcastPuzzleControls(a) && (sim.coll[aimY][aimX] & 0xF00), -53);   /* pulse origin: two flyhost runs with the moves 40 frames apart give the same phase (270 deg at RAM clock 1919 = port tick 293), i.e. the counter starts 53 ticks into the stage (mod 64), not on a move */   // Flycast Puzzle 01 and 02: the pad cursor's corner bracket; on a rocket it is dimmed like Battle's (flyhost frame 2485 on the column-5 rocket: vertex colour c0717171)
             const int set = gApp ? gApp->stageSet : 0;
@@ -5906,7 +6226,7 @@ struct PuzzleMode : Screen {
             else if (dreamcastPuzzleControls(a)) { const float fraction = paused ? 1.0f : alpha; a.drawDcBattlePadCursor(padAim.logicalX(fraction, pf(a)), padAim.logicalY(fraction, pf(a)), 0, cursorTicks); }   // same corner-anchored pad cursor as Battle; source cursor task advances on each Puzzle task pass
             else padAim.draw(a, 0, cticks, paused ? 1.0f : alpha, pf(a));
         }
-        SDL_RenderSetViewport(a.ren, nullptr);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
+        ccrResetLogicalViewport(a.ren);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
         const bool intro = dcLeft && dcIntroActive();
         if (dcLeft && !intro) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = cur % 25 + 1;
@@ -6039,7 +6359,7 @@ struct PuzzleMode : Screen {
             a.drawFrame5(512, 50, 320);
             if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
             if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint(); }
-        SDL_RenderSetViewport(a.ren, nullptr);
+        ccrResetLogicalViewport(a.ren);
     }
 };
 
@@ -6047,7 +6367,7 @@ struct PuzzleMode : Screen {
 struct ChallengeMode : Screen {
     std::array<DcRocketLid, kCols * kRows> launchLids{}; int launchAge_ = -1;   // clear sequence of the solo puzzle types: the rocket launches during Success (210 frames) like Puzzle's 211-frame clear
     PuzzleAudioRequests challengeAudio; float domePulse = 1.0f, domePulsePrev = 1.0f;   // solo Challenge shares Puzzle's rocket task 0x8c01c380 (dome pulse) and its mouse/cat arrival cues 6 and 7
-    Stages stages; int cur = 0; ChallengeGame game; ChallengeBattleGame bgame; bool battle = false; MouseAim aim; bool mouseCursor = false, back = false, nextStageRequested = false, finalChallengeComplete = false, chaoRollQueued = false, rollNext = false; int lastDir = 0, cticks = 0, musicTicks_ = 0; bool challengeMusicStarted_ = false, introCuePending_ = false, saved_ = false, newBest = false; int bestSeconds = 0;
+    Stages stages; int cur = 0; ChallengeGame game; ChallengeBattleGame bgame; bool battle = false; MouseAim aim; DragGesture drag; bool mouseCursor = false, touchInput = false, pauseQuit = false, back = false, nextStageRequested = false, finalChallengeComplete = false, chaoRollQueued = false, rollNext = false; int lastDir = 0, cticks = 0, musicTicks_ = 0; bool challengeMusicStarted_ = false, introCuePending_ = false, saved_ = false, newBest = false; int bestSeconds = 0;
     std::vector<std::pair<float, float>> prev;
     SDL_GameController* controller = nullptr;
     std::function<void(int)> sfx;
@@ -6103,23 +6423,26 @@ struct ChallengeMode : Screen {
     bool failureInputOpen() const { return failurePanelShown() && phaseCounter() > 0x3c; }
     int sparkle() const { return (cticks / 10) % 12; }   // Render::process: the 0x9f frame steps every 166,666.67 microseconds (10 frames at 60 Hz) through 12
     static bool inButton(App& a, float lx, float ly, float cx, float cy) { const float hw = a.layF(8) * a.layF(0x10) * 0.5f, hh = a.layF(0xc) * a.layF(0x10) * 0.5f; return lx >= cx - hw && lx < cx + hw && ly >= cy - hh && ly < cy + hh; }   // Input::addButtonRect: layout +8 x +0xc scaled by +0x10, centred
-    void pickResult(App& a, int idx) {   // handleInput phase 5: a tap selects (sound 0); a tap on the selected button confirms (sound 2): Next (flag 4) or Stage Select (flag 2)
-        if (idx != resultChoice) { resultChoice = idx; a.playSfx(0); return; }
+    void pickResult(App& a, int idx, bool direct = false) {   // handleInput phase 5: a tap selects (sound 0); a tap on the selected button confirms (sound 2): Next (flag 4) or Stage Select (flag 2)
+        if (idx != resultChoice && !direct) { resultChoice = idx; a.playSfx(0); return; }
+        resultChoice = idx;
         a.playSfx(2);
         if (idx == 0) nextStageRequested = true; else { a.nextStage = cur; fromStageSelect = true; back = true; }
     }
-    void pickFailure(App& a, int idx) {   // handleInput phase 6: Try again (flag 8) or Stage Select (flag 2)
-        if (idx != failureChoice) { failureChoice = idx; a.playSfx(0); return; }
+    void pickFailure(App& a, int idx, bool direct = false) {   // handleInput phase 6: Try again (flag 8) or Stage Select (flag 2)
+        if (idx != failureChoice && !direct) { failureChoice = idx; a.playSfx(0); return; }
+        failureChoice = idx;
         finishFailure(a);
     }
     bool ipadEvent(App& a, const SDL_Event& e) {
         const int ph = phase();
         float lx = 0, ly = 0; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
+        const bool direct = click && ccrIsTouchMouse(e);
         if (click) { SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); }
         const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
         const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
         if (ph == ChallengeGame::Result) {
-            if (click) { if (inButton(a, lx, ly, a.layF(0x718), a.layF(0x71c))) pickResult(a, 0); else if (inButton(a, lx, ly, a.layF(0x720), a.layF(0x724))) pickResult(a, 1); }
+            if (click) { if (inButton(a, lx, ly, a.layF(0x718), a.layF(0x71c))) pickResult(a, 0, direct); else if (inButton(a, lx, ly, a.layF(0x720), a.layF(0x724))) pickResult(a, 1, direct); }
             else if (move) pickResult(a, resultChoice ^ 1);
             else if (ok) { resultChoice = std::clamp(resultChoice, 0, 1); pickResult(a, resultChoice); }
             else if (key && k == SDLK_ESCAPE) { a.playSfx(2); a.nextStage = cur; fromStageSelect = true; back = true; }
@@ -6127,7 +6450,7 @@ struct ChallengeMode : Screen {
         }
         if (ph == ChallengeGame::Failure) {
             if (!failureInputOpen()) return click || key;
-            if (click) { if (inButton(a, lx, ly, a.layF(0x6cc), a.layF(0x6d0))) pickFailure(a, 0); else if (inButton(a, lx, ly, a.layF(0x6d4), a.layF(0x6d8))) pickFailure(a, 1); }
+            if (click) { if (inButton(a, lx, ly, a.layF(0x6cc), a.layF(0x6d0))) pickFailure(a, 0, direct); else if (inButton(a, lx, ly, a.layF(0x6d4), a.layF(0x6d8))) pickFailure(a, 1, direct); }
             else if (move) pickFailure(a, failureChoice ^ 1);
             else if (ok) { failureChoice = std::clamp(failureChoice, 0, 1); finishFailure(a); }
             else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
@@ -6136,24 +6459,25 @@ struct ChallengeMode : Screen {
         if (paused && (click || key)) {   // pause rects 1 (124, 314)-(392, 412) and 2 (614, 320)-(878, 414) (layout +0x63c..+0x658), as Puzzle's
             auto in = [&](int o) { return lx >= a.layF(o) && lx < a.layF(o + 8) && ly >= a.layF(o + 4) && ly < a.layF(o + 12); };
             const bool first = (click && in(0x63c)) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = (click && in(0x64c)) || (key && k == SDLK_ESCAPE);
-            if (first) { if (!pconf) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
-            else if (second) { if (!pconf) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
+            if (first) { if (!pconf && !direct) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
+            else if (second) { if (!pconf || direct) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
             return true;
         }
         if (click && ph == ChallengeGame::Play && lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)) {   // rect 0: the pause button (image 0x68 frame 5); setData(0xb) and sound 4
-            paused = true; pconf = false; a.playSfx(4); return true; }
+            drag.on = false; paused = true; pconf = false; a.playSfx(4); return true; }
         return false;
     }
     bool phoneEvent(App& a, const SDL_Event& e) {   // ChallengeGameScreen::handleInput (Android 0x2f5cc) with the rects process 0x302e8 registers from dataPhone (inclusive): 0 pause (0,275)-(60,320), 1 Resume (33,148)-(204,215), 2 Quit (265,148)-(440,215); buttons 200 x 40 centred: 0xe/0xf failure (240,200)/(240,245), 0x10/0x11 clear (240,246)/(240,291)
         const int ph = phase();
         float x = -1, y = -1; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
+        const bool direct = click && ccrIsTouchMouse(e);
         if (click) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); x = (lx - kPhoneX) / 2; y = (ly - kPhoneY) / 2; }
         const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
         const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
         auto rect = [&](float x0, float y0, float x1, float y1) { return click && x >= x0 && x <= x1 && y >= y0 && y <= y1; };
         auto button = [&](float cx, float cy) { return rect(cx - 100, cy - 20, cx + 100, cy + 20); };
         if (ph == ChallengeGame::Result) {
-            if (button(240, 246)) pickResult(a, 0); else if (button(240, 291)) pickResult(a, 1);
+            if (button(240, 246)) pickResult(a, 0, direct); else if (button(240, 291)) pickResult(a, 1, direct);
             else if (move) pickResult(a, resultChoice ^ 1);
             else if (ok) { resultChoice = std::clamp(resultChoice, 0, 1); pickResult(a, resultChoice); }
             else if (key && k == SDLK_ESCAPE) { a.playSfx(2); a.nextStage = cur; fromStageSelect = true; back = true; }
@@ -6161,7 +6485,7 @@ struct ChallengeMode : Screen {
         }
         if (ph == ChallengeGame::Failure) {
             if (!failureInputOpen()) return click || key;
-            if (button(240, 200)) pickFailure(a, 0); else if (button(240, 245)) pickFailure(a, 1);
+            if (button(240, 200)) pickFailure(a, 0, direct); else if (button(240, 245)) pickFailure(a, 1, direct);
             else if (move) pickFailure(a, failureChoice ^ 1);
             else if (ok) { failureChoice = std::clamp(failureChoice, 0, 1); finishFailure(a); }
             else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
@@ -6169,11 +6493,11 @@ struct ChallengeMode : Screen {
         }
         if (paused && (click || key)) {
             const bool first = rect(33, 148, 204, 215) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE);
-            if (first) { if (!pconf) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
-            else if (second) { if (!pconf) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
+            if (first) { if (!pconf && !direct) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
+            else if (second) { if (!pconf || direct) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
             return true;
         }
-        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { paused = true; pconf = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
+        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { drag.on = false; paused = true; pconf = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
         return false;
     }
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
@@ -6224,19 +6548,49 @@ struct ChallengeMode : Screen {
     }
     void playCue(App& a, int cue) { if (sfx) sfx(cue); else a.playSfx(cue); }
     int music() override { return challengeMusicStarted_ ? 8 : -2; }   // ChallengeLoop calls BGM_Play(0xc) after 0x78 (120) loop ticks
+    void placeCell(App& a, int cx, int cy, int dir) {
+        if (paused || phase() != ChallengeGame::Play || cx < 0 || cx >= kCols || cy < 0 || cy >= kRows || dir < 0) return;
+        lastDir = dir;
+        if (battle) bgame.placeArrow(cx, cy, dir);
+        else playCue(a, game.placeArrow(cx, cy, dir) ? 1 : 0x13);
+    }
     void place(App& a, int dir) {
         if (paused || phase() != ChallengeGame::Play || !aim.inside) return;
-        lastDir = dir;
-        if (battle) {
-            bgame.placeArrow(aim.cellX(), aim.cellY(), dir);   // BattleGame's source-routed sound hook emits accept/reject cues.
-        } else {
-            playCue(a, game.placeArrow(aim.cellX(), aim.cellY(), dir) ? 1 : 0x13);
-        }
+        placeCell(a, aim.cellX(), aim.cellY(), dir);
     }
     void confirmResult(App& a) {
         if (a.dcLook && finalChallengeComplete) rollNext = true;
         else if (a.dcLook && cur == 24) { a.nextStage = cur; fromStageSelect = true; back = true; }
         else nextStageRequested = true;
+    }
+    bool onBackButton(App& a) override {
+        if (ipadHold > 0) return true;
+        if (!supportedNow()) { back = true; return true; }
+        const int ph = phase();
+        if (ph == ChallengeGame::Result) {
+            a.playSfx(2);
+            if (chaoRollQueued) rollNext = true;
+            else { a.nextStage = cur; fromStageSelect = true; back = true; }
+            return true;
+        }
+        if (ph == ChallengeGame::Failure) {
+            if (!failureInputOpen()) return true;
+            failureChoice = 1;
+            finishFailure(a);
+            return true;
+        }
+        if (paused) {
+            paused = false; pconf = false; pauseQuit = false;
+            if (a.dcLook) playCue(a, 2); else a.playSfx(2);
+            return true;
+        }
+        if (ph == ChallengeGame::Play) {
+            drag.on = false; paused = true; pconf = false; pauseQuit = false;
+            if (a.dcLook) playCue(a, 4); else a.playSfx(4);
+            return true;
+        }
+        if (ph == ChallengeGame::Intro) { skipIntro(a); return true; }
+        return true;
     }
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_CONTROLLERDEVICEADDED) { openController(e.cdevice.which); return; }
@@ -6270,11 +6624,11 @@ struct ChallengeMode : Screen {
                 SDL_RenderSetLogicalSize(a.ren, 640, 480);
                 float x, y;
                 ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
-                if (x >= 32 && x < 200 && y >= 382 && y < 446) {
-                    if (y < 414) confirmResult(a);
-                    else if (chaoRollQueued) rollNext = true;
+                if (x >= 8 && x < 260 && y >= 368 && y < 415) confirmResult(a);
+                else if (x >= 8 && x < 260 && y >= 415 && y < 472) {
+                    if (chaoRollQueued) rollNext = true;
                     else { a.nextStage = cur; fromStageSelect = true; back = true; }
-                }
+                } else if (x >= 50 && x < 590 && y >= 115 && y < 375) confirmResult(a);
             }
             return;
         }
@@ -6293,18 +6647,53 @@ struct ChallengeMode : Screen {
                 SDL_RenderSetLogicalSize(a.ren, 640, 480);
                 float x, y;
                 ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
-                if (x >= 256 && x < 453 && y >= 256 && y < 336) {
-                    failureChoice = y >= 300 ? 1 : 0;
+                if (x >= 200 && x < 496 && y >= 246 && y < 350) {
+                    failureChoice = y >= 298 ? 1 : 0;
                     finishFailure(a);
+                } else if (x >= 4 && x < 220 && y >= 372 && y < 464) {
+                    if (y < 414) { failureChoice ^= 1; a.playSfx(0); }
+                    else finishFailure(a);
+                }
+            }
+            return;
+        }
+        if (paused && dcLayout(a)) {
+            if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+                float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+                if (lx >= 195.0f && lx < 475.0f && ly >= 355.0f && ly < 485.0f) {
+                    paused = false; pauseQuit = false; playCue(a, 2);
+                } else if (lx >= 550.0f && lx < 855.0f && ly >= 355.0f && ly < 485.0f) {
+                    playCue(a, 2); paused = false; pauseQuit = false; if (fromStageSelect) a.nextStage = cur; back = true;
+                }
+                return;
+            }
+            if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+                const SDL_Keycode k = e.key.keysym.sym;
+                if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); return; }
+                if (k == SDLK_RETURN || k == SDLK_SPACE || k == SDLK_p) {
+                    playCue(a, 2); paused = false;
+                    if (pauseQuit && k != SDLK_p) { if (fromStageSelect) a.nextStage = cur; back = true; }
+                    pauseQuit = false; return;
+                }
+            }
+            if (e.type == SDL_CONTROLLERBUTTONDOWN && controller &&
+                SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == e.cbutton.which) {
+                const int b = e.cbutton.button;
+                if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); return; }
+                if (b == SDL_CONTROLLER_BUTTON_A || b == a.padMap.pause) {
+                    playCue(a, 2); paused = false;
+                    if (pauseQuit && b == SDL_CONTROLLER_BUTTON_A) { if (fromStageSelect) a.nextStage = cur; back = true; }
+                    pauseQuit = false; return;
                 }
             }
             return;
         }
         if (e.type == SDL_CONTROLLERBUTTONDOWN && controller &&
             SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(controller)) == e.cbutton.which) {
+            touchInput = false;
             mouseCursor = false;
             const int button = e.cbutton.button;
-            if (button == a.padMap.pause && phase() == ChallengeGame::Play) { paused = !paused; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }   // the shared pause helper 0x8c01a174 requests cue 4 on the press (Puzzle-verified); resume requests cue 2
+            if (button == a.padMap.pause && phase() == ChallengeGame::Play) { drag.on = false; paused = !paused; pauseQuit = false; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }   // the shared pause helper 0x8c01a174 requests cue 4 on the press (Puzzle-verified); resume requests cue 2
             if (paused) return;
             if (phase() == ChallengeGame::Intro &&
                 (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause)) { skipIntro(a); return; }
@@ -6321,25 +6710,40 @@ struct ChallengeMode : Screen {
             }
             return;
         }
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
-        if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN) { aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a)); mouseCursor = true; }
+        if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, pf(a));
+            if (ccrIsTouchMouse(e)) { touchInput = true; mouseCursor = false; if (e.type == SDL_MOUSEBUTTONUP) aim.inside = false; }
+            else { touchInput = false; mouseCursor = true; }
+        }
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             if (phase() == ChallengeGame::Intro) skipIntro(a);                                 // flag 1: a tap skips the intro
             else if (phase() == ChallengeGame::Failure) { begin(cur); a.playSfx(2); }                   // flag 8: restart the stage
             else if (phase() == ChallengeGame::Result) nextStageRequested = true;
             else if (!supportedNow()) back = true;
-            else place(a, lastDir);
+            else if (phase() == ChallengeGame::Play) {
+                if (dcLayout(a) && aim.x >= 0 && aim.x < 185 && aim.y >= 60 && aim.y < 235) {
+                    drag.on = false; paused = true; pauseQuit = false; playCue(a, 4);
+                } else {
+                    drag.begin(a, e, pf(a));
+                }
+            }
+        } else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) {
+            const int cx = drag.cx, cy = drag.cy, d = drag.end(a, e);
+            if (d >= 0) placeCell(a, cx, cy, d);
+            else if (!ccrIsTouchMouse(e)) placeCell(a, cx, cy, lastDir);
         }
         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             const SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_p && supportedNow() && phase() == ChallengeGame::Play) { paused = !paused; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }
+            if (k == SDLK_p && supportedNow() && phase() == ChallengeGame::Play) { paused = !paused; pauseQuit = false; if (a.dcLook) playCue(a, paused ? 4 : 2); return; }
             if (paused) return;
             if (k == SDLK_ESCAPE) { if (fromStageSelect) a.nextStage = cur; back = true; return; }      // flag 2: quit
             if (phase() == ChallengeGame::Intro && (k == SDLK_RETURN || k == SDLK_SPACE)) skipIntro(a);
             else if (phase() == ChallengeGame::Failure && (k == SDLK_RETURN || k == SDLK_r)) { begin(cur); a.playSfx(2); }
             else if (phase() == ChallengeGame::Result && (k == SDLK_RETURN || k == SDLK_SPACE)) nextStageRequested = true;
             else if (arrowKey(k) >= 0) {
-                if (!a.headless) aim.update(a, 0, 0, pf(a));
+                if (!a.headless) aim.updateFromMouseState(a, pf(a));
                 if (mouseCursor && aim.inside) place(a, arrowKey(k));   // mouse steering: every key places at the pointer, as before
                 else if ((k == SDLK_w || k == SDLK_a || k == SDLK_s || k == SDLK_d) && phase() == ChallengeGame::Play) {   // keyboard cursor: arrows move it (KeyCursor), WASD place on its cell
                     mouseCursor = false;
@@ -6365,7 +6769,7 @@ struct ChallengeMode : Screen {
         if (paused) return;
         if (!challengeMusicStarted_ && ++musicTicks_ >= 120) challengeMusicStarted_ = true;
         ++cticks;
-        if (phase() == ChallengeGame::Play) { padAim.tick(controller, kb.held); if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) mouseCursor = false; }
+        if (phase() == ChallengeGame::Play) { padAim.tick(controller, kb.held); if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) { mouseCursor = false; touchInput = false; } }
         Sim& sm = simRef();
         prev.resize(sm.ents.size());
         for (size_t i = 0; i < sm.ents.size(); i++) prev[i] = {sm.ents[i].x, sm.ents[i].z};
@@ -6559,12 +6963,12 @@ struct ChallengeMode : Screen {
         }
     }
     void draw(App& a, float alpha) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH);
         if (ipadHold > 0) { SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); return; }
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
-        { const bool fc = supportedNow() && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
+        { const bool fc = supportedNow() && !touchInput && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
         const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
@@ -6574,7 +6978,7 @@ struct ChallengeMode : Screen {
         a.mousePoseOverride = -1;
         drawDcFailureFocus(a);
         if (fieldDepth) a.models3d.endDepthScene();
-        const bool fieldCursor = supportedNow() && phase() <= ChallengeGame::Play;
+        const bool fieldCursor = supportedNow() && !touchInput && phase() <= ChallengeGame::Play;
         if (fieldCursor && mouseCursor && aim.inside)
             a.mouseCursorAt(aim.x, aim.y, 0, cticks, field.scale());
         else if (fieldCursor && dc) {
@@ -6582,7 +6986,7 @@ struct ChallengeMode : Screen {
             a.drawDcBattlePadCursor(x, y, 0, cticks + 2);   // Flycast A1 shots 2570-2593 (local/chbr): the pointer area has period 16, minimum at frame 2580 = tick 282, while the port's minimum is at tick 284
             // (the bracket was queued before the board is drawn)
         }
-        SDL_RenderSetViewport(a.ren, nullptr);
+        ccrResetLogicalViewport(a.ren);
         std::string line;
         const int ph = phase(), pf = battle ? bgame.phaseFrame : game.phaseFrame, pt = battle ? bgame.playTick : game.playTick;
         const char* why = battle ? bgame.failReason : game.failReason;
@@ -6618,7 +7022,7 @@ struct ChallengeMode : Screen {
         else if (ph == ChallengeGame::Success || ph == ChallengeGame::Result) line = ph == ChallengeGame::Result ? "CLEAR!  " + std::to_string(clearSec) + " SEC  BEST " + std::to_string(bestSeconds) + (newBest ? " NEW" : "") + "  CLICK FOR NEXT" : "CLEAR!";
         else line = std::string("MISS: ") + (why ? why : "") + "   CLICK RETRY  ESC QUIT";
         if (paused && dc && a.dcPause.tex) {   // Flycast Challenge A1 pause frame: the Puzzle overlay 32 pixels lower, a "Player 1" plate at y 400 and the stage type's title on the plate sheet at (184, 104)
-            a.drawDcPause(32.0f, 400.0f);
+            a.drawDcPause(32.0f, 400.0f, pauseQuit);
             static const int titleOfType[6] = {1, 2, 0, 3, 4, 5};   // type 0 Get mice (verified on A1); the rest follow the rules: 2 cats eat mice = Lunch time, 3 = 100 mice, 4 = Cat soccer, 5 = Final battle, 1 = Run away (by elimination)
             const int title = titleOfType[std::clamp(battle ? bgame.type : game.type, 0, 5)];
             if (title >= 0 && a.dcPuzzlePlate.tex) {
@@ -6696,12 +7100,16 @@ struct ChallengeSelectMode : Screen {
             }
         } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             SDL_RenderSetLogicalSize(a.ren, 640, 480);
-            SDL_RenderSetViewport(a.ren, nullptr);
             float x, y;
             ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
-            if (x >= 240 && x < 344 && y >= 406 && y < 448) destination = "MENU_CHALLENGE";
+            if (y >= 396 && y < 464 && x >= 128 && x < 360) {
+                if (x >= 236) { a.playSfx(3); destination = "MENU_CHALLENGE"; }
+                else confirm(a);
+                return;
+            }
+            if (x >= 356 && x < 624 && y >= 236 && y < 438) { confirm(a); return; }
             for (int i = 0; i < kStages; ++i) {
-                if (x < capsuleX(i) || x >= capsuleX(i) + 44 || y < capsuleY(i) || y >= capsuleY(i) + 28) continue;
+                if (x < capsuleX(i) - 4 || x >= capsuleX(i) + 48 || y < capsuleY(i) - 3 || y >= capsuleY(i) + 31) continue;
                 if (i == kFinal && !finalUnlocked()) { a.playSfx(0x13); break; }
                 if (selected == i) confirm(a);
                 else choose(a, i);
@@ -6759,7 +7167,6 @@ struct ChallengeSelectMode : Screen {
     }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_RenderSetViewport(a.ren, nullptr);
         SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255);
         SDL_RenderClear(a.ren);
         image(a, Background, 0, 0);
@@ -6875,7 +7282,7 @@ struct HdChallengeSelectMode : Screen {
         }
     }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); preview(a);
+        preview(a); SDL_RenderSetLogicalSize(a.ren, GW, GH);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); render(a);
     }
     void start(App& a, int stage) { a.playSfx(2); chosen = stage; leaveBack = false; timer = 0; phase = 0x2a; }
@@ -7041,8 +7448,10 @@ struct DcNetLobbyMode : Screen {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
             for (int i = 0; i < 5; ++i) {
                 const int ry = 152 + i * 44;
-                if (lx >= 136 && lx < 504 && ly >= ry && ly < ry + 34) {
-                    if (sel == i) activate(a); else { sel = i; a.playSfx(0); }
+                if (lx >= 120 && lx < 520 && ly >= ry - 4 && ly < ry + 38) {
+                    if (i == 3 && (sel == 3 || ccrIsTouchMouse(e)) && lx < 260) { sel = 3; stage = (stage + 24) % 25; a.playSfx(1); }
+                    else if (sel == i || ccrIsTouchMouse(e)) { sel = i; activate(a); }
+                    else { sel = i; a.playSfx(0); }
                     break;
                 }
             }
@@ -7073,7 +7482,7 @@ struct DcNetLobbyMode : Screen {
         piece(9, x + w - 2, y + h - 2, 1, 1); piece(4, x, y + h - 2, w / 8, 1); piece(10, x - 6, y + h - 2, 1, 1); piece(5, x - 6, y, 1, h / 8);
     }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 24, 34, 72, 255); SDL_RenderClear(a.ren);
         if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty())
             SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
@@ -7167,19 +7576,47 @@ struct DcBattleSetupMode : Screen {
                 if (cpuPopup) {
                     static const int py[6] = {230, 254, 278, 302, 334, 366};
                     bool hit = false;
-                    if (lx >= plate[col] - 2 && lx < plate[col] + 110) {
-                        for (int i = 0; i < 6; ++i) if (ly >= py[i] && ly < py[i] + 24) { cpuPopupCursor = i; act(a, 0); hit = true; break; }
+                    if (lx >= plate[col] - 8 && lx < plate[col] + 118) {
+                        for (int i = 0; i < 6; ++i) if (ly >= py[i] - 2 && ly < py[i] + 26) { cpuPopupCursor = i; act(a, 0); hit = true; break; }
                     }
                     if (!hit) { cpuPopup = false; a.playSfx(3); }
                     return;
                 }
+                if (ly >= 394 && ly <= 470) {
+                    if (lx >= 180 && lx < 298) act(a, 0);
+                    else if (lx >= 298 && lx < 472) act(a, 1);
+                    else if (lx >= 472 && lx <= 636) act(a, 2);
+                    return;
+                }
+                if (lx >= 340 && lx < 620 && ly >= 36 && ly < 88) { act(a, 1); return; }
                 for (int c = 0; c < 4; ++c) {
-                    if (lx < x0[c] || lx >= x0[c] + 128) continue;
-                    const int r = ly >= 136 && ly < 168 ? 0 : ly >= 195 && ly < 227 ? 1 : ly >= 231 && ly < 263 ? 2 : ly >= kHcapY && ly < kHcapY + 32 ? 3 : -1;
+                    if (lx < x0[c] - 6 || lx >= x0[c] + 134) continue;
+                    const int r = ly >= 128 && ly < 182 ? 0 : ly >= 188 && ly < 231 ? 1 : ly >= 231 && ly < 274 ? 2 : ly >= kHcapY - 4 && ly < kHcapY + 40 ? 3 : -1;
                     if (r >= 0) { col = c; row = r; act(a, 0); }
                 }
             } else {
-                for (int i = 0; i < 25; ++i) { const int x = 36 + 54 * (i % 5), y = 115 + 34 * (i / 5); if (lx >= x && lx < x + 64 && ly >= y && ly < y + 32) { if (stage == i) act(a, 0); else { stage = i; a.playSfx(1); } } }
+                if (ly >= 402 && ly <= 470 && lx >= 128 && lx <= 360) {
+                    if (lx >= 238) { a.playSfx(3); act(a, 2); }
+                    else act(a, 1);
+                    return;
+                }
+                if (ly >= 294 && ly < 350 && lx >= 8 && lx < 336) {
+                    if (lx < 110) { act(a, 3); a.playSfx(0); }
+                    else { act(a, 4); a.playSfx(0); }
+                    return;
+                }
+                if (ly >= 366 && ly < 402 && lx >= 8 && lx < 350) {
+                    act(a, lx < 180 ? 3 : 4); a.playSfx(0);
+                    return;
+                }
+                if (lx >= 356 && lx < 624 && ly >= 236 && ly < 438) { act(a, 1); return; }
+                for (int i = 0; i < 25; ++i) {
+                    const int x = 36 + 54 * (i % 5), y = 115 + 34 * (i / 5);
+                    if (lx >= x - 4 && lx < x + 48 && ly >= y - 2 && ly < y + 32) {
+                        if (stage == i) act(a, 0); else { stage = i; a.playSfx(1); }
+                        break;
+                    }
+                }
             }
             return;
         } else return;
@@ -7202,7 +7639,7 @@ struct DcBattleSetupMode : Screen {
     int chosenStage(uint32_t seed) const { return stage == 24 ? (int)(seed % 24u) : stage; }
     static constexpr int kHcapY = 280;   // port row under the CPU type: the handicap (text on the type plate, BIOS font)
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         const Sheet& sh = a.dcBattleSetup;
         auto put = [&](int f, int x, int y) { const SDL_Rect& r = sh.fr[f]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
@@ -7272,7 +7709,13 @@ struct DcBattleSetupMode : Screen {
 struct GbaCharEditMode : Screen {
     ccr::GbaCharSlot slot;
     int cx = 0, cy = 0, dir = 0, color = 1;
-    bool leave = false;
+    bool leave = false, painting = false;
+    bool onBackButton(App& a) override {
+        saveSlot(a);
+        leave = true;
+        a.playSfx(3);
+        return true;
+    }
     bool saveSlot(App& a, const std::string& customPath = {}) const {
         if (a.testRun && customPath.empty()) return true;
         const std::string path = customPath.empty() ? a.saveDir + "/gba_char_slot0.bin" : customPath;
@@ -7330,12 +7773,49 @@ struct GbaCharEditMode : Screen {
             case SDL_CONTROLLER_BUTTON_B: leave = true; a.playSfx(3); break;
             default: break;
             }
+        } else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
+            painting = false;
+        } else if ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) ||
+                   (e.type == SDL_MOUSEMOTION && painting)) {
+            SDL_RenderSetLogicalSize(a.ren, 640, 480);
+            float lx = 0, ly = 0;
+            ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
+                               e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &lx, &ly);
+            constexpr int cell = 20, ox = 40, oy = 68;
+            if (lx >= ox && lx < ox + ccr::GbaCharSlot::kSize * cell &&
+                ly >= oy && ly < oy + ccr::GbaCharSlot::kSize * cell) {
+                const int nx = std::clamp(((int)lx - ox) / cell, 0, ccr::GbaCharSlot::kSize - 1);
+                const int ny = std::clamp(((int)ly - oy) / cell, 0, ccr::GbaCharSlot::kSize - 1);
+                const bool changed = e.type == SDL_MOUSEBUTTONDOWN || nx != cx || ny != cy;
+                cx = nx; cy = ny;
+                if (color == 0) slot.erase(dir, cx, cy);
+                else slot.paint(dir, cx, cy, (uint8_t)color);
+                if (e.type == SDL_MOUSEBUTTONDOWN) painting = true;
+                if (changed) a.playSfx(1);
+            } else if (e.type == SDL_MOUSEBUTTONDOWN) {
+                if (lx >= 340.0f && ly >= 8.0f && ly < 56.0f) {
+                    dir = (dir + 1) % ccr::GbaCharSlot::kFrames;
+                    a.playSfx(0);
+                } else if (ly >= 398.0f && ly < 436.0f) {
+                    for (int i = 1; i < 16; ++i) {
+                        const float sx = 40.0f + (i - 1) * 26.0f;
+                        if (lx >= sx - 2.0f && lx < sx + 24.0f) {
+                            color = i;
+                            a.playSfx(0);
+                            return;
+                        }
+                    }
+                    if (lx >= 430.0f && lx < 482.0f) { color = 0; a.playSfx(0); }
+                    else if (lx >= 488.0f && lx < 556.0f) { saveSlot(a); a.playSfx(2); }
+                    else if (lx >= 560.0f && lx < 632.0f) { saveSlot(a); leave = true; a.playSfx(3); }
+                }
+            }
         }
     }
     void tick(App&) override {}
     const char* next() override { return leave ? (leave = false, "MENU") : nullptr; }
     void draw(App& a, float) override {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 20, 26, 44, 255); SDL_RenderClear(a.ren);
         static const char* dirNames[4] = {"Down", "Left", "Up", "Right"};
         a.text("GBA CHARACTER EDIT", 32, 20, 22, 255);
@@ -7371,12 +7851,30 @@ struct GbaCharEditMode : Screen {
             SDL_RenderFillRect(a.ren, &sw);
             if (i == color) { SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderDrawRect(a.ren, &sw); }
         }
-        a.text("Arrows: Move  Enter: Paint  Bksp: Erase  Q/E: Color  Esc: Exit", 40, 444, 13, 200);
+        auto btn = [&](int x, const char* label, bool active) {
+            const SDL_Rect r{x, 406, x == 430 ? 48 : 62, 22};
+            SDL_SetRenderDrawColor(a.ren, 42, 48, 70, 255); SDL_RenderFillRect(a.ren, &r);
+            SDL_SetRenderDrawColor(a.ren, active ? 255 : 140, active ? 255 : 150, active ? 255 : 180, 255); SDL_RenderDrawRect(a.ren, &r);
+            a.text(label, x + 6, 410, 13, 240);
+        };
+        btn(430, "CLR", color == 0);
+        btn(490, "SAVE", false);
+        btn(560, "EXIT", false);
+        a.text("Arrows/Tap: Paint  Tab/Frame: Dir  F5/Save  Esc/Exit", 40, 444, 13, 200);
     }
 };
 
 struct StageSelectMode : Screen {
     Stages stages; int cur = 0, page = 0; bool go = false, back = false; static constexpr int COLS = 5, ROWS = 4, PER = COLS * ROWS;
+    bool onBackButton(App& a) override {
+        if (!dc() && orig()) {
+            if (phase == 0x21) { a.playSfx(3); chosen = 27; leaveBack = true; timer = 0; phase = 0x22; }
+            return true;
+        }
+        back = true;
+        a.playSfx(3);
+        return true;
+    }
     bool dc() const { return gApp && gApp->stageSet == 0 && gApp->dcLook && gApp->dcPuzzleSelect.tex && stages.list.size() >= 100; }
     void dcGroup(App& a, int delta) {
         int group = cur / 25 + delta;
@@ -7406,21 +7904,22 @@ struct StageSelectMode : Screen {
         } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             SDL_RenderSetLogicalSize(a.ren, 640, 480); float x, y;
             ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
-            if (y >= 300 && y < 340) { if (x >= 16 && x < 60) dcGroup(a, -1); else if (x >= 272 && x < 316) dcGroup(a, 1); }
+            if (y >= 292 && y < 348) { if (x >= 4 && x < 96) { dcGroup(a, -1); return; } else if (x >= 240 && x < 344) { dcGroup(a, 1); return; } }
             for (int i = 0; i < 25; ++i) {
                 const int cx = 36 + 54 * (i % 5), cy = 115 + 34 * (i / 5);
-                if (x >= cx && x < cx + 44 && y >= cy && y < cy + 28) {
+                if (x >= cx - 4 && x < cx + 48 && y >= cy - 3 && y < cy + 31) {
                     if (cur % 25 == i) go = true; else { cur = cur / 25 * 25 + i; a.playSfx(0); }
-                    break;
+                    return;
                 }
             }
-            if (x >= 16 && x < 344 && y >= 406 && y < 448) {
-                if (x >= 240) back = true; else if (x >= 136) go = true;
+            if (x >= 356 && x < 624 && y >= 168 && y < 438) { go = true; return; }
+            if (x >= 16 && x < 364 && y >= 394 && y < 466) {
+                if (x >= 238) back = true; else if (x >= 120) go = true;
             }
         }
     }
     void dcDraw(App& a) {
-        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderClear(a.ren);
         const Sheet& sh = a.dcPuzzleSelect;
         auto part = [&](int frame, int x, int y) {
@@ -7514,7 +8013,9 @@ struct StageSelectMode : Screen {
         else if (phase == 0x22) { timer += 16384.0; if (timer >= 500000.0) { timer = 500000.0; leave = true; } }
     }
     void origDraw(App& a) {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); if (!a.uiLog) preview(a); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+        if (!a.uiLog) preview(a);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tilemap resource 0x126 (HD ccrpad rec 880): 8 x 6 tiles of 128 px
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.ssBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         a.rtexBox(a.ssHdr, 0, 208, 50);   // slot 0x454 frame a20 (0 = Puzzle)
@@ -7531,8 +8032,8 @@ struct StageSelectMode : Screen {
     }
     void event(App& a, const SDL_Event& e) override {
         if (dc()) { dcEvent(a, e); return; }
-        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_TAB && gApp) {
-            if (orig() && phase != 0x21) return;
+        auto cycleSet = [&]() {
+            if (!gApp || (orig() && phase != 0x21)) return;
             for (int offset = 1; offset < kStageSets; ++offset) {
                 const int set = (gApp->stageSet + offset) % kStageSets;
                 Stages candidate;
@@ -7545,10 +8046,41 @@ struct StageSelectMode : Screen {
                 timer = 0;
                 break;
             }
+        };
+        if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_TAB && gApp) {
+            cycleSet();
             return;
         }
         if (orig()) { origEvent(a, e); return; }
-        if (e.type != SDL_KEYDOWN) return; int n = (int)stages.list.size(); SDL_Keycode k = e.key.keysym.sym;
+        int n = (int)stages.list.size();
+        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && n > 0) {
+            SDL_RenderSetLogicalSize(a.ren, W, H);
+            float lx = 0, ly = 0;
+            ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            const int cw = 140, ch = 78, x0 = (W - COLS * cw) / 2, y0 = 80;
+            if (ly < 72.0f) {
+                if (lx < W * 0.65f) cycleSet();
+                else { cur = (cur + PER < n) ? cur + PER : 0; page = cur / PER; }
+                return;
+            }
+            for (int i = 0; i < PER; ++i) {
+                const int idx = page * PER + i;
+                if (idx >= n) break;
+                const int rx = x0 + (i % COLS) * cw, ry = y0 + (i / COLS) * ch;
+                if (lx >= rx && lx < rx + cw && ly >= ry && ly < ry + ch) {
+                    if (cur == idx) go = true;
+                    else { cur = idx; a.playSfx(0); }
+                    return;
+                }
+            }
+            if (ly >= H - 68.0f) {
+                if (lx < W / 3.0f) { cur = std::max(0, cur - PER); page = cur / PER; }
+                else if (lx < W * 2.0f / 3.0f) cycleSet();
+                else back = true;
+            }
+            return;
+        }
+        if (e.type != SDL_KEYDOWN) return; SDL_Keycode k = e.key.keysym.sym;
         if (k == SDLK_RIGHT) cur = (cur + 1) % n; else if (k == SDLK_LEFT) cur = (cur + n - 1) % n;
         else if (k == SDLK_DOWN) cur = std::min(n - 1, cur + COLS); else if (k == SDLK_UP) cur = std::max(0, cur - COLS);
         else if (k == SDLK_PAGEDOWN) cur = std::min(n - 1, cur + PER); else if (k == SDLK_PAGEUP) cur = std::max(0, cur - PER);
@@ -7577,7 +8109,13 @@ struct StageSelectMode : Screen {
 // ---------------------------------------------------------------- battle
 struct BattleMode : Screen {
     MouseAim aim;
-    bool mouseCursor = false;
+    bool mouseCursor = false, touchInput = false;
+    bool onBackButton(App& a) override {
+        if (mode >= 4) { tapped = true; return true; }
+        if (mode == 2) { togglePause(a); return true; }
+        back = true;
+        return true;
+    }
     PadAim padAim[4]{{37.5f, 37.5f}, {142.5f, 37.5f}, {37.5f, 97.5f}, {142.5f, 97.5f}}; KeyCursor kb;
     std::array<CursorTrail, 4> cursorTrails;
     std::array<SDL_FPoint, 4> playerTagStart;
@@ -7815,11 +8353,15 @@ struct BattleMode : Screen {
         return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
     }
     void event(App& a, const SDL_Event& e) override {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
+        if (e.type == SDL_CONTROLLERBUTTONDOWN) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
+            const bool isTouch = ccrIsTouchMouse(e);
+            if (isTouch) { touchInput = true; mouseCursor = false; }
             aim.update(a, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                           e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, field);
-            mouseCursor = true;
+            if (!isTouch) mouseCursor = true;
         } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_LEAVE) aim.inside = false;
         if (e.type == SDL_CONTROLLERDEVICEADDED) {
             const auto id = SDL_JoystickGetDeviceInstanceID(e.cdevice.which);
@@ -7877,7 +8419,7 @@ struct BattleMode : Screen {
             else if (k == SDLK_RETURN || k == SDLK_SPACE) acceptPause(a);
         }
         else if (e.type == SDL_KEYDOWN && arrowKey(e.key.keysym.sym) >= 0) {
-            if (!a.headless) aim.update(a, 0, 0, field);
+            if (!a.headless) aim.updateFromMouseState(a, field);
             keyPlayer(e.key);
         }
         else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
@@ -7886,8 +8428,33 @@ struct BattleMode : Screen {
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); restart(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); restart(); } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             tapped = true;
+            float lx = 0, ly = 0;
+            SDL_RenderSetLogicalSize(a.ren, GW, GH);
+            ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            if (paused) {
+                if (dcProjection) {
+                    if (lx >= 195.0f && lx < 475.0f && ly >= 200.0f && ly < 345.0f) { pauseQuit = false; acceptPause(a); }
+                    else if (lx >= 550.0f && lx < 855.0f && ly >= 200.0f && ly < 345.0f) { pauseQuit = true; acceptPause(a); }
+                } else if (a.hdPause.tex) {
+                    const bool directTap = ccrIsTouchMouse(e);
+                    if (lx >= 128.0f && lx < 403.0f && ly >= 313.0f && ly < 413.0f) {
+                        if (pauseQuit && !directTap) { pauseQuit = false; a.playSfx(0); }
+                        else { paused = false; pauseQuit = false; a.playSfx(2); }
+                    } else if (lx >= 590.0f && lx < 881.0f && ly >= 314.0f && ly < 414.0f) {
+                        if (!pauseQuit && !directTap) { pauseQuit = true; a.playSfx(0); }
+                        else { paused = false; pauseQuit = false; a.playSfx(2); back = true; }
+                    }
+                }
+                return;
+            }
+            if (!splitScreen && mode == 2 &&
+                (dcProjection ? (lx >= 0.0f && lx < 185.0f && ly >= 40.0f && ly < 210.0f)
+                              : (lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f))) {
+                drag.on = false;
+                togglePause(a);
+                return;
+            }
             if (splitScreen && !dcProjection) {
-                float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
                 dragPlayer = lx >= GW * 0.5f ? 1 : 0;
                 FieldLayout paneField = field;
                 paneField.left = (dragPlayer * GW * 0.5f) + field.left * 0.5f;
@@ -7936,7 +8503,7 @@ struct BattleMode : Screen {
                 if (gbaControlBlocksCursor(a.settings.controlMethod, aOrBHeld)) continue;
                 auto& pointer = padAim[p];
                 pointer.tick(pads[p], p == 0 ? kb.held : 0);
-                if (p == 0 && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) mouseCursor = false;
+                if (p == 0 && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) { mouseCursor = false; touchInput = false; }
                 curX[p] = pointer.cellX();
                 curY[p] = pointer.cellY();
             }
@@ -7949,7 +8516,8 @@ struct BattleMode : Screen {
             const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
             const float x = cpuCursor ? field.x(cx + 0.5f) : mouse ? aim.x : padAim[p].logicalX(1.0f, field);
             const float y = cpuCursor ? field.y(cy + 0.5f) : mouse ? aim.y : padAim[p].logicalY(1.0f, field);
-            cursorTrails[p].tick(x, y, cpuCursor || (lv[p] < 0 && (!mouse || aim.inside)), mouse);
+            const bool vis = !(p == 0 && touchInput && !cpuCursor) && (cpuCursor || (lv[p] < 0 && (!mouse || aim.inside)));
+            cursorTrails[p].tick(x, y, vis, mouse);
         }
         for (auto& bn : banners) bn.tick++; banners.erase(std::remove_if(banners.begin(), banners.end(), [](const Banner& bn) { return bn.tick >= bn.life; }), banners.end());   // SmpTskDelete when the counter reaches the lifetime
         if (intro < 120) { intro++; if (dcProjection && dcBattleCursorIntroPass(intro)) ++cursorTaskPasses; if (intro == 1) banners.push_back({1, roundNo, 0, 75}); if (intro == 90) banners.push_back({0, 6, 0, 45}); for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; return; }
@@ -8023,13 +8591,12 @@ struct BattleMode : Screen {
         int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
         const int panes = (splitScreen && !dcProjection) ? 2 : 1;
         for (int paneIdx = 0; paneIdx < panes; ++paneIdx) {
             if (panes == 2) {
                 const SDL_Rect vp{paneIdx * (GW / 2), GH / 4, GW / 2, GH / 2};
-                SDL_RenderSetViewport(a.ren, &vp);
-                SDL_RenderSetScale(a.ren, 0.5f, 0.5f);
+                ccrSetLogicalSubViewport(a.ren, GW, GH, vp, 0.5f);
             }
         a.stars.draw(a);
         if (dcProjection) if (const Model3D* sky = a.models3d.find("sky")) {
@@ -8053,6 +8620,7 @@ struct BattleMode : Screen {
         auto brackets = [&] { for (int p = 0; p < 4; ++p) {
             if (panes == 2 && p != paneIdx) continue;
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
+            if (!cpuCursor && p == 0 && touchInput) continue;
             const bool mouse = p == 0 && mouseCursor && !cpuCursor;
             if ((lv[p] >= 0 && !cpuCursor) || (mouse && !aim.inside)) continue;
             const auto [cpuX, cpuY] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
@@ -8106,6 +8674,7 @@ struct BattleMode : Screen {
         for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             if (lv[p] >= 0 && !cpuCursor) continue;
+            if (!cpuCursor && p == 0 && touchInput) continue;
             if (!cpuCursor && p == 0 && mouseCursor) {
                 if (aim.inside) a.mouseCursorAt(aim.x, aim.y, p, cursorTicks, field.scale());
             } else if (dcProjection) {
@@ -8119,7 +8688,7 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p)
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
-        if (!dcHud && !dcResult) { SDL_RenderSetViewport(a.ren, nullptr);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
+        if (!dcHud && !dcResult) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
           int mm = seconds / 60, ss = seconds % 60;
           const float y = 84.0f; float x = 78.0f; const float step = 14.0f;
@@ -8134,7 +8703,7 @@ struct BattleMode : Screen {
               const int frames[] = {mm % 10, 10, ss / 10, ss % 10};
               for (int i = 0; i < 4; ++i) a.blit(a.timefont, frames[i], 65.0f + i * 19.0f, y, scale);
           } }
-        SDL_RenderSetViewport(a.ren, nullptr); if (!a.dcLook) for (auto& bn : banners) { if (bn.kind == 1) a.roundPanel(bn.mode, bn.tick); else a.battleCount(bn.mode, bn.tick); }
+        if (panes == 1) ccrResetLogicalViewport(a.ren); if (!a.dcLook) for (auto& bn : banners) { if (bn.kind == 1) a.roundPanel(bn.mode, bn.tick); else a.battleCount(bn.mode, bn.tick); }
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
@@ -8158,7 +8727,7 @@ struct BattleMode : Screen {
         }
         if (mode >= 4) { int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int reach = 0; if (!(gTime & 0x20) && !matchOver) for (int p = 0; p < 4; p++) if (wins[p] == winPoint) reach |= 1 << p;   // PM_DispReach: blinks with the global time, none when the match is over
             if (dcResult) {
-                SDL_RenderSetViewport(a.ren, nullptr);
+                if (panes == 1) ccrResetLogicalViewport(a.ren);
                 const int ts[2] = {game.score.team[0], game.score.team[1]};
                 if (mode == 4 || sub5 < 3) {   // the match-over phase that counts up to Congratulations no longer draws the panels (0x8c028280)
                 a.drawDcBattleResult(game.teamMode, game.teamMode ? ts : sc, wins, roundWinner, drawFlag != 0, winPoint, game.teamMode ? reach & 3 : reach, !rockets_.empty());
@@ -8173,7 +8742,7 @@ struct BattleMode : Screen {
             for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
             if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990 (the congratulation rockets, CongraRocketCons, are not ported)
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
-        SDL_RenderSetViewport(a.ren, nullptr);
+        if (panes == 1) ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {
             if (game.teamMode && a.dcPauseTeam.tex) {   // Team Battle: four quads at y 352 (Flycast team pause frame): 256 x 128 at x 16 and 320, 64 x 128 at x 272 and 576
                 static const int srcX[4] = {0, 256, 320, 576}, srcW[4] = {256, 64, 256, 64}, dstX[4] = {16, 272, 320, 576};
@@ -8199,12 +8768,20 @@ struct BattleMode : Screen {
             a.drawDcPause(-60.0f, 270.0f, pauseQuit);
             if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
-        else if (paused) a.drawGameplayPadHint();
+        else if (paused) {
+            if (a.hdPause.tex) {
+                SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
+                SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0);
+                SDL_Rect all{0, 0, GW, GH};
+                SDL_RenderFillRect(a.ren, &all);
+                a.drawIpadPauseBanner(!pauseQuit);
+            }
+            a.drawGameplayPadHint();
+        }
         if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", 24, 16, 28, 255);
         }
         if (panes == 2) {
-            SDL_RenderSetScale(a.ren, 1.0f, 1.0f);
-            SDL_RenderSetViewport(a.ren, nullptr);
+            SDL_RenderSetLogicalSize(a.ren, GW, GH);
             SDL_SetRenderDrawColor(a.ren, 220, 220, 240, 255);
             const SDL_Rect div{GW / 2 - 1, GH / 4, 2, GH / 2};
             SDL_RenderFillRect(a.ren, &div);
@@ -8269,7 +8846,7 @@ struct DcAttractMode : BattleMode {
         BattleMode::draw(a, alpha);
         // FUN_8c015160: counter & 0x18, at (176,220), UV ends 255/256.
         if (exitTick < 0 && ((record + 1) & 0x18) && a.dcStartup.fr.size() >= 8) {
-            SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+            SDL_RenderSetLogicalSize(a.ren, 640, 480);
             const SDL_Rect& r = a.dcStartup.fr[7];
             const float u0 = (float)r.x / a.dcStartup.w, v0 = (float)r.y / a.dcStartup.h;
             const float u1 = (r.x + r.w * (255.0f / 256.0f)) / a.dcStartup.w;
@@ -8281,7 +8858,7 @@ struct DcAttractMode : BattleMode {
             SDL_RenderGeometry(a.ren, a.dcStartup.tex, v, 4, indices, 6);
         }
         if (exitTick > 0) {
-            SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+            SDL_RenderSetLogicalSize(a.ren, 640, 480);
             SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
             SDL_SetRenderDrawColor(a.ren, 0, 0, 0, static_cast<Uint8>(std::lround(std::min(exitTick,11) * (255.0f / 11.0f))));
             SDL_RenderFillRect(a.ren, nullptr);
@@ -8964,6 +9541,15 @@ int main(int argc, char** argv) {
                 if (sw > 0 && sh > 0) SDL_RenderSetLogicalSize(app.ren, sw, sh);
             }
             if (e.type == SDL_QUIT) app.quit = true;
+            else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_AC_BACK) {
+                if (!e.key.repeat) {
+                    if (!mode->onBackButton(app)) {
+                        e.key.keysym.sym = SDLK_ESCAPE;
+                        mode->event(app, e);
+                    }
+                    if (const char* nx = mode->next()) { enter(nx); acc = 0; }
+                }
+            }
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_F11) { Uint32 f = SDL_GetWindowFlags(app.win); SDL_SetWindowFullscreen(app.win, (f & SDL_WINDOW_FULLSCREEN_DESKTOP) ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP); }
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_v) { app.vsync = !app.vsync; SDL_RenderSetVSync(app.ren, app.vsync); }
             else {
@@ -8994,7 +9580,12 @@ int main(int argc, char** argv) {
             mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
         app.flushVibration();
         app.pumpMusic(mode->music());
-        { const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
+        { int prevLw = 0, prevLh = 0; SDL_RenderGetLogicalSize(app.ren, &prevLw, &prevLh);
+          SDL_RenderSetLogicalSize(app.ren, 0, 0);
+          SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255);
+          SDL_RenderClear(app.ren);
+          if (prevLw > 0 && prevLh > 0) SDL_RenderSetLogicalSize(app.ren, prevLw, prevLh);
+          const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
           // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is
           // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are
           // untouched, and CCR_3D_SCALE=<n> pins the cap and turns this off.
