@@ -1203,6 +1203,18 @@ int main(int argc, char** argv) {
         check(allTracksPlay,
               "confirm plays all Dreamcast Music Test selections (CD tracks 4-18)");
         app.stopSong();
+        check(app.curTrack == -1 && !app.music.active,
+              "stopSong clears active track and playback state");
+        app.playSong(0);
+        app.pumpMusic(-2);
+        check(app.curTrack == 0 && app.music.active,
+              "pumpMusic(-2) preserves active Dreamcast CD track across screens");
+        app.fadeSong(1);
+        check(app.music.fadeTotal > 0 && app.music.fadeLeft == app.music.fadeTotal,
+              "fadeSong arms linear fade-out on active track");
+        app.pumpMusic(-1);
+        check(app.curTrack == -1 && !app.music.active,
+              "pumpMusic(-1) stops active Dreamcast CD track");
         SDL_CloseAudioDevice(app.adev);
         app.adev = 0;
         for (int i = 0; i < 15; ++i) app.songs[i] = std::move(savedSongs[i]);
