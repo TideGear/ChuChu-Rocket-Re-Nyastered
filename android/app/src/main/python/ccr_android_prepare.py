@@ -1,5 +1,6 @@
 import io
 import os
+import pkgutil
 import runpy
 import subprocess
 import sys
@@ -36,7 +37,17 @@ def _inproc_exec(cmd, stdout=None, stderr=None):
         sys.stdout, sys.stderr = old_out, old_err
 
 
+def _unpack_data_files():
+    """The setup scripts open their data files (image ids, fonts, Help layout) beside __file__. Chaquopy keeps those inside the APK and does not unpack them for scripts found through sys.path, so write them out."""
+    for name in pkgutil.get_data("ccr_tools", "setup_files.txt").decode().split():
+        if not name.endswith(".py"):
+            target = HERE / name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(pkgutil.get_data("ccr_tools", name))
+
+
 def run(game_dir: str, cache_dir: str) -> int:
+    _unpack_data_files()
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
 

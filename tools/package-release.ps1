@@ -34,22 +34,13 @@ try {
     if (-not $license.Success) { throw 'stb_vorbis MIT license text was not found' }
     Set-Content -LiteralPath (Join-Path $stage 'licenses/stb_vorbis.txt') -Value $license.Value -Encoding utf8
 
-    $extractors = @(
-        'bhunpack', 'dc_models', 'dc_objects', 'export_android_ui', 'export_battle',
-        'export_dc_bios_font', 'export_dc_models', 'export_dc_solutions', 'export_dc_ui', 'export_dlc_stages', 'export_hd_geometry',
-        'export_hd_images', 'export_hd_locale', 'export_pad_ui', 'export_sprites',
-        'export_strings', 'export_testdata', 'export_tilemaps', 'extract_all',
-        'extract_android', 'extract_ios_locale', 'extract_packs', 'gba_stages', 'gdi_extract',
-        'macho', 'prs', 'pvr2png', 'stage_registry', 'textures', 'thin',
-        # sound effects rendered at setup from the disc's own driver and bank (dc_sfx_render and everything it imports)
-        'aica_pcm', 'arm7_interp', 'dc_sfx_render', 'dc_sound_channels', 'dc_sound_clock', 'dc_sound_controls', 'dc_sound_gate', 'dc_sound_pitch', 'dc_sound_sequence', 'dc_sound_timing', 'dc_sound_voices', 'mlt_extract', 'mlt_sequences'
-    )
-    $tools = @('prepare.ps1', 'setup-python.ps1', 'windows-download.ps1', 'hd_image_ids.txt')
-    $tools += $extractors | ForEach-Object { "$_.py" }
+    # setup_files.txt lists every script and data file setup uses, for all platforms (tools/test_setup_files.py checks it).
+    $tools = @('prepare.ps1', 'setup-python.ps1', 'windows-download.ps1') + @(Get-Content -LiteralPath (Join-Path $PSScriptRoot 'setup_files.txt') | Where-Object { $_ })
     foreach ($file in $tools) {
-        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination (Join-Path $stage 'tools')
+        $target = Join-Path (Join-Path $stage 'tools') $file
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $target
     }
-    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'fonts') -Destination (Join-Path $stage 'tools/fonts') -Recurse
     $pendingZip = Join-Path $temp "$name.zip"
     # Entries use '/' (zip spec); Windows PowerShell 5.1's Compress-Archive writes '\', which other unzip tools warn about or mis-extract.
     Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem

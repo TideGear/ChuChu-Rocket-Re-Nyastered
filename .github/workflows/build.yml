@@ -59,14 +59,14 @@ jobs:
           ./build/userdata_test
           ./build/padmap_test
           ./build/vms_test /nonexistent
+      - name: Check that the packages carry every file setup uses
+        run: python3 tools/test_setup_files.py
       - name: Package
         run: |
           name=ChuChuRocketReNyastered-${GITHUB_REF_NAME}-${{ matrix.label }}
           mkdir -p "pkg/$name/tools" "pkg/$name/licenses"
           cp build/ccr README.md recomplauncher.json "pkg/$name/"
-          for f in prepare bhunpack dc_models dc_objects export_android_ui export_battle export_dc_bios_font export_dc_models export_dc_solutions export_dc_ui export_dlc_stages export_hd_geometry export_hd_images export_hd_locale export_pad_ui export_sprites export_strings export_testdata export_tilemaps extract_all extract_android extract_ios_locale extract_packs gba_stages gdi_extract macho pvr2png stage_registry textures thin prs aica_pcm arm7_interp dc_sfx_render dc_sound_channels dc_sound_clock dc_sound_controls dc_sound_gate dc_sound_pitch dc_sound_sequence dc_sound_timing dc_sound_voices mlt_extract mlt_sequences; do cp "tools/$f.py" "pkg/$name/tools/"; done
-          cp -R tools/fonts "pkg/$name/tools/fonts"
-          cp tools/hd_image_ids.txt "pkg/$name/tools/"
+          while IFS= read -r f; do mkdir -p "pkg/$name/tools/$(dirname "$f")"; cp "tools/$f" "pkg/$name/tools/$f"; done < tools/setup_files.txt
           cp build/_deps/sdl2-src/LICENSE.txt "pkg/$name/licenses/SDL2.txt"
           tar -czf "$name.tar.gz" -C pkg "$name"
           echo "ARCHIVE=$name.tar.gz" >> "$GITHUB_ENV"
@@ -109,12 +109,9 @@ jobs:
           fi
       - name: Stage Python extractors for Chaquopy
         run: |
-          mkdir -p android/app/src/main/python/ccr_tools/fonts
-          for f in prepare bhunpack dc_models dc_objects export_android_ui export_battle export_dc_bios_font export_dc_models export_dc_solutions export_dc_ui export_dlc_stages export_hd_geometry export_hd_images export_hd_locale export_pad_ui export_sprites export_strings export_testdata export_tilemaps extract_all extract_android extract_ios_locale extract_packs gba_stages gdi_extract macho prs pvr2png stage_registry textures thin aica_pcm arm7_interp dc_sfx_render dc_sound_channels dc_sound_clock dc_sound_controls dc_sound_gate dc_sound_pitch dc_sound_sequence dc_sound_timing dc_sound_voices mlt_extract mlt_sequences; do
-            cp "tools/$f.py" android/app/src/main/python/ccr_tools/
-          done
-          cp -R tools/fonts/* android/app/src/main/python/ccr_tools/fonts/
-          cp tools/hd_image_ids.txt android/app/src/main/python/ccr_tools/
+          out=android/app/src/main/python/ccr_tools
+          while IFS= read -r f; do mkdir -p "$out/$(dirname "$f")"; cp "tools/$f" "$out/$f"; done < tools/setup_files.txt
+          cp tools/setup_files.txt "$out/"
           touch android/app/src/main/python/ccr_tools/__init__.py
       - name: Build the test APK
         working-directory: android
