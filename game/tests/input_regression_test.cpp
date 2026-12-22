@@ -416,7 +416,13 @@ int main(int argc, char** argv) {
               app.voices[0].d == &app.sfx[0] && app.voices[1].d == &app.sfx[0] && app.voices[2].d == &app.sfx[2],
               "Dreamcast Mode Select navigation requests cue 0 and A confirms with cue 2");
 
-        DcModeSelect unavailableMenu; unavailableMenu.selected = 6;
+        DcModeSelect netMenu; netMenu.selected = 6;
+        app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; netMenu.event(app, pad);
+        const char* netNext = netMenu.next();
+        check(netNext && std::string(netNext) == "DC_NET_LOBBY" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+              "Dreamcast Mode Select Network row routes to DC_NET_LOBBY with cue 2");
+
+        DcModeSelect unavailableMenu; unavailableMenu.selected = 7;
         app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; unavailableMenu.event(app, pad);
         check(unavailableMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "Dreamcast Mode Select unavailable rows still request original confirm cue 2");
@@ -426,7 +432,7 @@ int main(int argc, char** argv) {
         heldKeyMenu.event(app, heldKey); heldKey.key.repeat = 1; heldKeyMenu.event(app, heldKey);
         check(heldKeyMenu.selected == 2 && app.voices.size() == 1 && app.voices[0].d == &app.sfx[0],
               "Dreamcast Mode Select ignores repeated keyboard navigation events");
-        DcModeSelect heldConfirmMenu; heldConfirmMenu.selected = 6;
+        DcModeSelect heldConfirmMenu; heldConfirmMenu.selected = 7;
         app.voices.clear(); heldKey.key.repeat = 0; heldKey.key.keysym.sym = SDLK_RETURN; heldConfirmMenu.event(app, heldKey);
         heldKey.key.repeat = 1; heldConfirmMenu.event(app, heldKey);
         check(heldConfirmMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
@@ -3405,6 +3411,20 @@ int main(int argc, char** argv) {
                     if (ar.live && ar.owner == 1 && ar.x == 4 && ar.y == 4) hasP1 = true;
                 }
                 check(hasP0 && hasP1, "BattleMode splitScreen routes left/right pane touch/mouse independently to P1 and P2");
+
+                DcNetLobbyMode dcHost, dcJoin;
+                dcHost.stage = 1; dcHost.team = 1;
+                const uint16_t dPort = dcHost.startHost("127.0.0.1", 0);
+                check(dPort != 0, "DcNetLobbyMode startHost binds UDP socket");
+                const uint16_t dJPort = dcJoin.startJoin("127.0.0.1", dPort, "127.0.0.1", 0);
+                check(dJPort != 0, "DcNetLobbyMode startJoin binds UDP socket");
+                for (int i = 0; i < 60 && !(dcHost.netReady && dcJoin.netReady); ++i) {
+                    dcHost.tick(app);
+                    dcJoin.tick(app);
+                }
+                check(dcHost.netReady && dcJoin.netReady &&
+                      dcHost.netSeed == dcJoin.netSeed && dcHost.netStage == 1 && dcJoin.netTeam == 1,
+                      "DcNetLobbyMode Host/Join UDP handshake syncs seed, stage, and team");
             }
 
             DcEditMode ex;

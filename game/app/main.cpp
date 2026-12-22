@@ -5054,7 +5054,7 @@ struct DcModeSelect : Screen {
     static constexpr int cursorFrame(unsigned counter) { return (counter / 4) % 12; } // 0x8c023460 shifts the counter right twice, then takes % 12.
     static int nextCursorFrame(App& a) { return cursorFrame(++a.dcModeSelectCursorDraws); }
     static constexpr const char* destinations[kCount] = {
-        "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", nullptr, nullptr, "OPTIONS"
+        "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", "DC_NET_LOBBY", nullptr, "OPTIONS"
     };
     int selected = 1;
     unsigned idleTicks = 0;
@@ -6913,6 +6913,204 @@ struct HdChallengeSelectMode : Screen {
 
 static bool hdChallengeSelectOk(App& a) { return HdChallengeSelectMode::ok(a); }
 
+struct DcNetLobbyMode : Screen {
+    enum class NetRole { None, Host, Join };
+    int sel = 0, stage = 0, team = 0, netHelloTick = 0;
+    NetRole netRole = NetRole::None;
+    std::unique_ptr<ccr::UdpSocket> netSock;
+    ccr::UdpAddr netPeer{};
+    uint32_t netSeed = 1;
+    uint8_t netStage = 0, netTeam = 0;
+    bool netReady = false, leave = false;
+    const char* destination = nullptr;
+
+    static bool available(const App& a) { return a.dcLook; }
+    int music() override { return 5; }
+    const char* next() override {
+        if (leave) { leave = false; return "MENU"; }
+        return std::exchange(destination, nullptr);
+    }
+    static uint16_t defaultNetPort() {
+        const char* p = getenv("CCR_NET_PORT");
+        return p && atoi(p) > 0 ? (uint16_t)atoi(p) : 19784;
+    }
+    uint16_t startHost(const char* bindIp = "0.0.0.0", uint16_t port = 0) {
+        netSock = std::make_unique<ccr::UdpSocket>();
+        const uint16_t bound = netSock->open(bindIp, port ? port : defaultNetPort());
+        if (!bound) { netSock.reset(); netRole = NetRole::None; return 0; }
+        netRole = NetRole::Host;
+        netReady = false;
+        netSeed = (uint32_t)SDL_GetTicks() | 1u;
+        netStage = (uint8_t)stage;
+        netTeam = (uint8_t)team;
+        return bound;
+    }
+    uint16_t startJoin(const char* hostIp = nullptr, uint16_t hostPort = 0,
+                       const char* bindIp = "0.0.0.0", uint16_t localPort = 0) {
+        netSock = std::make_unique<ccr::UdpSocket>();
+        const uint16_t bound = netSock->open(bindIp, localPort);
+        if (!bound) { netSock.reset(); netRole = NetRole::None; return 0; }
+        const char* targetIp = hostIp ? hostIp : (getenv("CCR_NET_HOST") ? getenv("CCR_NET_HOST") : "127.0.0.1");
+        const uint16_t targetPort = hostPort ? hostPort : defaultNetPort();
+        netPeer = ccr::makeAddr(targetIp, targetPort);
+        netRole = NetRole::Join;
+        netReady = false;
+        netHelloTick = 0;
+        const std::vector<uint8_t> hello{'C','C','R','L','O','B','B','Y','_','H','E','L','L','O'};
+        netSock->send(netPeer, hello);
+        return bound;
+    }
+    void pollNetLobby() {
+        if (netRole == NetRole::None || !netSock || netReady) return;
+        std::vector<uint8_t> pkt;
+        ccr::UdpAddr from{};
+        if (netRole == NetRole::Host) {
+            while (netSock->recv(pkt, &from)) {
+                if (pkt.size() >= 14 && std::memcmp(pkt.data(), "CCRLOBBY_HELLO", 14) == 0) {
+                    netPeer = from;
+                    std::vector<uint8_t> start{'C','C','R','L','O','B','B','Y','_','S','T','A','R','T',
+                        (uint8_t)(netSeed & 0xff), (uint8_t)((netSeed >> 8) & 0xff),
+                        (uint8_t)((netSeed >> 16) & 0xff), (uint8_t)((netSeed >> 24) & 0xff),
+                        netStage, netTeam, 0};
+                    netSock->send(netPeer, start);
+                    netReady = true;
+                    destination = "DC_NET_BATTLE_MATCH";
+                    break;
+                }
+            }
+        } else if (netRole == NetRole::Join) {
+            if (++netHelloTick % 10 == 0) {
+                const std::vector<uint8_t> hello{'C','C','R','L','O','B','B','Y','_','H','E','L','L','O'};
+                netSock->send(netPeer, hello);
+            }
+            while (netSock->recv(pkt, &from)) {
+                if (pkt.size() >= 21 && std::memcmp(pkt.data(), "CCRLOBBY_START", 14) == 0) {
+                    netSeed = (uint32_t)pkt[14] | ((uint32_t)pkt[15] << 8) | ((uint32_t)pkt[16] << 16) | ((uint32_t)pkt[17] << 24);
+                    netStage = pkt[18];
+                    netTeam = pkt[19];
+                    netPeer = from;
+                    netReady = true;
+                    destination = "DC_NET_BATTLE_MATCH";
+                    break;
+                }
+            }
+        }
+    }
+    void tick(App&) override { pollNetLobby(); }
+    void activate(App& a) {
+        if (sel == 0) a.playSfx(startHost() ? 2 : 0x13);
+        else if (sel == 1) a.playSfx(startJoin() ? 2 : 0x13);
+        else if (sel == 2) { team = !team; a.playSfx(1); }
+        else if (sel == 3) { stage = (stage + 1) % 25; a.playSfx(1); }
+        else { a.playSfx(3); leave = true; }
+    }
+    void event(App& a, const SDL_Event& e) override {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+            switch (e.key.keysym.sym) {
+            case SDLK_UP: case SDLK_w: sel = (sel + 4) % 5; a.playSfx(0); break;
+            case SDLK_DOWN: case SDLK_s: sel = (sel + 1) % 5; a.playSfx(0); break;
+            case SDLK_LEFT: case SDLK_a:
+                if (sel == 2) { team = !team; a.playSfx(0); }
+                else if (sel == 3) { stage = (stage + 24) % 25; a.playSfx(0); }
+                break;
+            case SDLK_RIGHT: case SDLK_d:
+                if (sel == 2) { team = !team; a.playSfx(0); }
+                else if (sel == 3) { stage = (stage + 1) % 25; a.playSfx(0); }
+                break;
+            case SDLK_RETURN: case SDLK_SPACE: activate(a); break;
+            case SDLK_ESCAPE: a.playSfx(3); leave = true; break;
+            default: break;
+            }
+        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+            switch (e.cbutton.button) {
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: sel = (sel + 4) % 5; a.playSfx(0); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: sel = (sel + 1) % 5; a.playSfx(0); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
+                if (sel == 2) { team = !team; a.playSfx(0); }
+                else if (sel == 3) { stage = (stage + 24) % 25; a.playSfx(0); }
+                break;
+            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
+                if (sel == 2) { team = !team; a.playSfx(0); }
+                else if (sel == 3) { stage = (stage + 1) % 25; a.playSfx(0); }
+                break;
+            case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: activate(a); break;
+            case SDL_CONTROLLER_BUTTON_B: a.playSfx(3); leave = true; break;
+            default: break;
+            }
+        } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
+            float lx, ly; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+            for (int i = 0; i < 5; ++i) {
+                const int ry = 152 + i * 44;
+                if (lx >= 136 && lx < 504 && ly >= ry && ly < ry + 34) {
+                    if (sel == i) activate(a); else { sel = i; a.playSfx(0); }
+                    break;
+                }
+            }
+        }
+    }
+    void drawBios(App& a, const std::string& s, int x, int y, Uint8 r = 255, Uint8 g = 255, Uint8 b = 255) const {
+        if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) {
+            SDL_SetTextureColorMod(a.dcBiosAnsi.tex, r, g, b);
+            for (unsigned char c : s) {
+                if (c > 0x20 && c <= 0x7e) { const SDL_Rect d{x, y, 10, 20}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); }
+                x += 10;
+            }
+            SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
+            return;
+        }
+        SDL_SetRenderDrawColor(a.ren, r, g, b, 255);
+        int pen = x;
+        for (unsigned char c : s) {
+            if (const uint8_t* glyph = font57(c)) for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col)
+                if ((glyph[row] >> (4 - col)) & 1) { const SDL_Rect d{pen + col * 2, y + 3 + row * 2, 2, 2}; SDL_RenderFillRect(a.ren, &d); }
+            pen += 10;
+        }
+    }
+    void drawWindowFrame(App& a, float x, float y, float w, float h) const {
+        const Sheet& f = a.dcEditorFiles; if (!f.tex || f.fr.size() < 11) return;
+        auto piece = [&](int k, float px, float py, float sx, float sy) { const SDL_FRect d{px, py, 8 * sx, 8 * sy}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[k], &d); };
+        piece(7, x - 6, y - 6, 1, 1); piece(3, x, y - 6, w / 8, 1); piece(8, x + w - 2, y - 6, 1, 1); piece(6, x + w - 2, y, 1, h / 8);
+        piece(9, x + w - 2, y + h - 2, 1, 1); piece(4, x, y + h - 2, w / 8, 1); piece(10, x - 6, y + h - 2, 1, 1); piece(5, x - 6, y, 1, h / 8);
+    }
+    void draw(App& a, float) override {
+        SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_RenderSetViewport(a.ren, nullptr);
+        SDL_SetRenderDrawColor(a.ren, 24, 34, 72, 255); SDL_RenderClear(a.ren);
+        if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty())
+            SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
+        drawWindowFrame(a, 96, 64, 448, 352);
+        SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255);
+        const SDL_Rect panel{96, 64, 448, 352}; SDL_RenderFillRect(a.ren, &panel);
+        drawBios(a, "NETWORK BATTLE [PORT UI]", 190, 88, 255, 220, 80);
+        char stBuf[32];
+        if (stage == 24) snprintf(stBuf, sizeof stBuf, "Stage: Random (?)");
+        else snprintf(stBuf, sizeof stBuf, "Stage: %02d", stage + 1);
+        const std::string rows[5] = {
+            netRole == NetRole::Host ? "Host Battle (Waiting...)" : "Host Battle (UDP)",
+            netRole == NetRole::Join ? "Join Battle (Connecting...)" : "Join Battle (UDP)",
+            std::string("Mode: ") + (team ? "Team Battle" : "4P Battle"),
+            stBuf,
+            "Return to Mode Select"
+        };
+        for (int i = 0; i < 5; ++i) {
+            const int ry = 152 + i * 44;
+            if (i == sel) {
+                SDL_SetRenderDrawColor(a.ren, 8, 128, 8, 255);
+                const SDL_Rect hl{128, ry, 384, 34};
+                SDL_RenderFillRect(a.ren, &hl);
+            }
+            drawBios(a, rows[i], 156, ry + 7, i == sel ? 255 : 230, i == sel ? 255 : 230, i == sel ? 255 : 230);
+            if (i == sel && a.dcCursors.tex && !a.dcCursors.fr.empty()) {
+                const SDL_Rect cd{118, ry + 1, 32, 32};
+                SDL_RenderCopy(a.ren, a.dcCursors.tex, &a.dcCursors.fr[0], &cd);
+            }
+        }
+        char info[64];
+        snprintf(info, sizeof info, "UDP Lockstep  Port %u  Host %s", (unsigned)defaultNetPort(),
+                 getenv("CCR_NET_HOST") ? getenv("CCR_NET_HOST") : "127.0.0.1");
+        drawBios(a, info, 136, 382, 180, 210, 255);
+    }
+};
+
 struct DcBattleSetupMode : Screen {
     int phase = 0, col = 0, row = 0, stage = 0, points = 3, ticks = 0; bool team = false; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0};
     bool cpuPopup = false; int cpuPopupCursor = 0;
@@ -8371,6 +8569,21 @@ int main(int argc, char** argv) {
         else if (name == "GBA_CHAR_EDIT") { mode = std::make_unique<GbaCharEditMode>(); }
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
         else if ((name == "BATTLE" || name == "TEAM_BATTLE") && DcBattleSetupMode::available(app)) { auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; } mode = std::move(m); }
+        else if (name == "DC_NET_LOBBY" && DcNetLobbyMode::available(app)) mode = std::make_unique<DcNetLobbyMode>();
+        else if (name == "DC_NET_BATTLE_MATCH") {
+            auto& lobby = static_cast<DcNetLobbyMode&>(*mode);
+            auto battle = std::make_unique<BattleMode>();
+            battle->lv[0] = -1; battle->lv[1] = -1; battle->lv[2] = 0; battle->lv[3] = 0;
+            battle->game.dreamcastRng = true;
+            battle->netActive = true;
+            battle->netSock = std::move(lobby.netSock);
+            battle->netPeer = lobby.netPeer;
+            battle->netLockstep.start(lobby.netRole == DcNetLobbyMode::NetRole::Host ? 0 : 1, 2, 6);
+            const int chosen = lobby.netStage == 24 ? (int)(lobby.netSeed % 24u) : (int)lobby.netStage;
+            if (!battle->load(app.root, chosen, lobby.netSeed, nullptr, lobby.netTeam ? 1 : -1)) { puts("cannot load battle stages"); return false; }
+            for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { SDL_Event event{}; event.type = SDL_CONTROLLERDEVICEADDED; event.cdevice.which = i; battle->event(app, event); }
+            mode = std::move(battle);
+        }
         else if (name == "DC_BATTLE_MATCH") {
             const auto& setup = static_cast<const DcBattleSetupMode&>(*mode);
             auto battle = std::make_unique<BattleMode>();
