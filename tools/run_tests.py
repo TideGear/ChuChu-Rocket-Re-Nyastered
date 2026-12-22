@@ -32,11 +32,13 @@ def main():
         print('No test executables matched' + (f' --only {only}' if only else ''))
         return 2
     build_dir = os.path.join(ROOT, 'build', 'game-zig')
+    pinned = sorted(glob.glob(os.path.join(ROOT, 'local', 'tools', 'windows', 'ninja-*', 'ninja.exe')))   # the copy build.cmd uses: another version cannot read its log and calls everything stale
+    ninja = pinned[-1] if pinned else 'ninja'
     for exe in exes:
         name = os.path.splitext(os.path.basename(exe))[0]
         t0 = time.time()
         try:   # ninja's own dependency check: a dry run with work to do means the binary is older than its sources
-            dry = subprocess.run(['ninja', '-n', '-C', build_dir, name], capture_output=True, text=True, timeout=60)
+            dry = subprocess.run([ninja, '-n', '-C', build_dir, name], capture_output=True, text=True, timeout=60)
             stale = dry.returncode == 0 and 'no work to do' not in dry.stdout
         except (OSError, subprocess.TimeoutExpired):
             stale = False

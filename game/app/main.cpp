@@ -186,7 +186,8 @@ static void drawBitmapFallbackText(SDL_Renderer* renderer, const char* text, int
     }
 }
 
-struct Sheet { SDL_Texture* tex = nullptr; int w = 0, h = 0; std::vector<SDL_Rect> fr; std::vector<SDL_Point> off; std::vector<float> fit; std::vector<SDL_Point> box; std::vector<SDL_Point> sz; };   // sz = frame record shorts 0, 1 (the size the panel calls use), box = shorts 2, 3   // box = frame record shorts 2, 3 (the draw box BHLib_RenderTexture callers use, minus 2)   // fit: per-frame scale to the original iPad (HD 1.0) frame width   // off = the frame record's draw offset (xoff, yoff) from the anchor, in sheet pixels
+struct Sheet { SDL_Texture* tex = nullptr; int w = 0, h = 0; std::vector<SDL_Rect> fr; std::vector<SDL_Point> off; std::vector<float> fit; std::vector<SDL_Point> box; std::vector<SDL_Point> sz;
+    SDL_Texture* inner = nullptr; std::vector<SDL_Rect> in, whole; std::vector<SDL_Point> empty; };   // sz = frame record shorts 0, 1 (the size the panel calls use), box = shorts 2, 3   // box = frame record shorts 2, 3 (the draw box BHLib_RenderTexture callers use, minus 2)   // fit: per-frame scale to the original iPad (HD 1.0) frame width   // off = the frame record's draw offset (xoff, yoff) from the anchor, in sheet pixels
 
 static constexpr int kMobilePuzzleSource = 5;
 struct Stages { struct E { Stage st; std::array<uint8_t, 4> stock{}; char title[33]; int src, idx; }; std::vector<E> list; };
@@ -915,6 +916,50 @@ struct App {
         freeSheet(dcCursorTrail); loadSheet(dir + "dc_cursor_trail", dcCursorTrail);
         freeSheet(dcBattleHud); loadSheet(dir + "dc_battle_hud", dcBattleHud);
     }
+    // Mobile frames carry a one-pixel transparent border. Drawn 1:1 it does nothing, but when the 1024x768 screen is scaled to the display the sampler blends it into every
+    // tile edge (thin lines across tiled backgrounds, speech bubbles, name frames and the arrow tray). `inner` holds copies with their edge texels repeated one pixel outward:
+    // `in` = each frame without its border (rtex draws just that), `whole` = each frame without those of its four edge lines that are empty, for draws of the whole frame;
+    // `empty` = how many lines `whole` leaves out on the left and at the top.
+    void loadInnerFrames(Sheet& s, const std::vector<uint8_t>& px) {
+        const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0; std::vector<SDL_Rect> src, cells; std::vector<SDL_Point> lead;
+        for (const SDL_Rect& r : s.fr) {
+            if (r.w < 0 || r.h < 0 || r.w > atlasW || r.x < 0 || r.y < 0 || r.x + r.w > s.w || r.y + r.h > s.h) return;
+            if (r.w <= 2 || r.h <= 2) { src.push_back({r.x, r.y, 0, 0}); src.push_back(r); lead.push_back({0, 0}); continue; }   // unused 1 x 1 slots (image 0x68): no inner part, and no reason to leave the other frames unrepaired
+            auto blank = [&](int x, int y, int w, int h) { for (int j = y; j < y + h; ++j) for (int i = x; i < x + w; ++i) if (px[((size_t)j * s.w + i) * 4 + 3]) return 0; return 1; };
+            const int left = blank(r.x, r.y, 1, r.h), top = blank(r.x, r.y, r.w, 1), right = blank(r.x + r.w - 1, r.y, 1, r.h), bottom = blank(r.x, r.y + r.h - 1, r.w, 1);
+            src.push_back({r.x + 1, r.y + 1, r.w - 2, r.h - 2}); src.push_back({r.x + left, r.y + top, r.w - left - right, r.h - top - bottom}); lead.push_back({left, top});
+        }
+        for (const SDL_Rect& r : src) {
+            if (r.w + 2 > atlasW) return;
+            if (cx + r.w + 2 > atlasW) { cx = 0; cy += rowH; rowH = 0; }
+            cells.push_back({cx + 1, cy + 1, r.w, r.h}); cx += r.w + 2; rowH = std::max(rowH, r.h + 2);
+        }
+        const int atlasH = cy + rowH; if (cells.empty() || atlasH > 4096) return;
+        std::vector<uint8_t> out((size_t)atlasW * atlasH * 4, 0);
+        for (size_t i = 0; i < cells.size(); ++i) if (src[i].w > 0 && src[i].h > 0) for (int y = -1; y <= src[i].h; ++y) for (int x = -1; x <= src[i].w; ++x)
+            memcpy(&out[((size_t)(cells[i].y + y) * atlasW + cells[i].x + x) * 4], &px[((size_t)(src[i].y + std::clamp(y, 0, src[i].h - 1)) * s.w + src[i].x + std::clamp(x, 0, src[i].w - 1)) * 4], 4);
+        s.inner = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, atlasW, atlasH); if (!s.inner) return;
+        SDL_UpdateTexture(s.inner, nullptr, out.data(), atlasW * 4);
+        for (size_t i = 0; i < cells.size(); i += 2) { s.in.push_back(cells[i]); s.whole.push_back(cells[i + 1]); }
+        s.empty.swap(lead);
+    }
+    void copyInnerRect(Sheet& s, const SDL_Rect& from, const SDL_Rect& dst, SDL_RendererFlip flip) {
+        Uint8 r, g, bl, al; SDL_BlendMode mode; SDL_GetTextureColorMod(s.tex, &r, &g, &bl); SDL_GetTextureAlphaMod(s.tex, &al); SDL_GetTextureBlendMode(s.tex, &mode);
+        SDL_SetTextureColorMod(s.inner, r, g, bl); SDL_SetTextureAlphaMod(s.inner, al); SDL_SetTextureBlendMode(s.inner, mode);
+        SDL_RenderCopyEx(ren, s.inner, &from, &dst, 0.0, nullptr, flip);
+    }
+    // Draws the frame without its border into dst; false when there is no such copy or the size is not 1:1 (the caller then draws the plain way).
+    bool copyInner(Sheet& s, int frame, const SDL_Rect& dst) {
+        if (!s.inner || frame < 0 || frame >= (int)s.in.size() || dst.w != s.in[frame].w || dst.h != s.in[frame].h) return false;
+        copyInnerRect(s, s.in[frame], dst, SDL_FLIP_NONE); return true;
+    }
+    // The same for a draw of the whole frame, border included, into dst.
+    bool copyWhole(Sheet& s, int frame, const SDL_Rect& dst, SDL_RendererFlip flip = SDL_FLIP_NONE) {
+        if (!s.inner || frame < 0 || frame >= (int)s.whole.size() || dst.w != s.fr[frame].w || dst.h != s.fr[frame].h) return false;
+        const SDL_Rect& w = s.whole[frame]; const SDL_Point& e = s.empty[frame]; if (w.w <= 0 || w.h <= 0) return true;
+        const int left = flip & SDL_FLIP_HORIZONTAL ? dst.w - w.w - e.x : e.x, top = flip & SDL_FLIP_VERTICAL ? dst.h - w.h - e.y : e.y;
+        copyInnerRect(s, w, {dst.x + left, dst.y + top, w.w, w.h}, flip); return true;
+    }
     bool loadSheet(const std::string& base, Sheet& s, bool anchorRect = false) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
@@ -927,7 +972,13 @@ struct App {
         for (uint32_t i = 0; i < n; i++) { const float* e = &fl[i * 9];
             if (anchorRect) { int16_t r[4]; memcpy(r, &e[7], 8); s.fr.push_back({r[0] + 1, r[2] + 1, std::max(0, r[1] - r[0] - 2), std::max(0, r[3] - r[2] - 2)}); }
             else s.fr.push_back({(int)std::lround(e[0] * s.w), (int)std::lround(e[1] * s.h), (int)std::lround((e[2] - e[0]) * s.w), (int)std::lround((e[3] - e[1]) * s.h)});
-            int16_t v[10]; memcpy(v, &e[4], 20); s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back(anchorRect && v[0] ? SDL_Point{v[0] - 2, v[1] - 2} : SDL_Point{v[0], v[1]}); }   // anchorRect: the size shorts as the game holds them (-2)
+            int16_t v[10]; memcpy(v, &e[4], 20);
+            if (!anchorRect && base.find("/hd_") != std::string::npos && v[7] - v[6] == v[0] && v[9] - v[8] == v[1]) {   // HD sheets hold the exact pixel rectangle too; the original uses it, and the rounded float UVs miss it by a pixel on some tiles
+                const SDL_Rect exact{v[6], v[8], v[0], v[1]}; SDL_Rect& r = s.fr.back();
+                if (exact.w > 0 && exact.h > 0 && std::abs(exact.x - r.x) <= 2 && std::abs(exact.y - r.y) <= 2 && std::abs(exact.w - r.w) <= 2 && std::abs(exact.h - r.h) <= 2) r = exact;
+            }
+            s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back(anchorRect && v[0] ? SDL_Point{v[0] - 2, v[1] - 2} : SDL_Point{v[0], v[1]}); }   // anchorRect: the size shorts as the game holds them (-2)
+        if (!anchorRect && base.find("/dc_") == std::string::npos) loadInnerFrames(s, px);
         // Atlas bleed: frames sit edge to edge in the sheet, and when the 640x480 screen is scaled to the window the sampler reads the texel row/column just outside a
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
@@ -935,7 +986,7 @@ struct App {
         if (n > 1 && !getenv("CCR_NO_ATLAS_PAD") && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {
             const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0, atlasH = 0; std::vector<SDL_Point> cells;
             for (const SDL_Rect& r : s.fr) {
-                if (r.w <= 0 || r.h <= 0 || r.w + 2 > atlasW) { cells.clear(); break; }
+                if (r.w < 0 || r.h < 0 || r.w + 2 > atlasW) { cells.clear(); break; }   // an empty frame (an unused slot) draws nothing and only keeps its place
                 if (cx + r.w + 2 > atlasW) { cx = 0; cy += rowH; rowH = 0; }
                 cells.push_back({cx, cy}); cx += r.w + 2; rowH = std::max(rowH, r.h + 2); atlasH = cy + rowH;
             }
@@ -943,7 +994,7 @@ struct App {
                 std::vector<uint8_t> out((size_t)atlasW * atlasH * 4, 0);
                 for (size_t i = 0; i < s.fr.size(); ++i) {
                     const SDL_Rect r = s.fr[i];
-                    for (int y = -1; y <= r.h; ++y) for (int x = -1; x <= r.w; ++x) {
+                    if (r.w > 0 && r.h > 0) for (int y = -1; y <= r.h; ++y) for (int x = -1; x <= r.w; ++x) {
                         const int sx = std::clamp(r.x + std::clamp(x, 0, r.w - 1), 0, s.w - 1), sy = std::clamp(r.y + std::clamp(y, 0, r.h - 1), 0, s.h - 1);
                         memcpy(&out[((size_t)(cells[i].y + 1 + y) * atlasW + (cells[i].x + 1 + x)) * 4], &px[((size_t)sy * s.w + sx) * 4], 4);
                     }
@@ -1268,6 +1319,7 @@ struct App {
         SDL_Rect fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame];
         SDL_Rect dst{(int)std::lround(ax + of.x * scale), (int)std::lround(ay + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)};
         if (cropTL) { fr.x += 1; fr.y += 1; fr.w -= 1; fr.h -= 2; dst.x += 1; dst.y += 1; dst.w -= 1; dst.h -= 2; }   // buildPlayfield copies a tile without its first column and first and last row
+        if (!cropTL && angle == 0.0 && copyWhole(sh, frame, dst)) return;
         SDL_Point c{(int)std::lround(-of.x * scale), (int)std::lround(-of.y * scale)};
         SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, angle, angle != 0.0 ? &c : nullptr, SDL_FLIP_NONE);
     }
@@ -1436,7 +1488,7 @@ struct App {
     // Language packs (Latin languages of HD 1.0; locale index of the original: 0 en, 1 fr, 2 it, 3 de, 4 es, 5 ja = no pack in this build): language-pack sheets and the text table (tools/export_hd_locale.py)
     int lang = 0, musicVol = 75, sfxVol = 100; std::string retDir;   // AppData +0x54 / +0x58 (initializeOptionsData: 0x4b and 100), 0..255
     static const char* langDir(int l) { static const char* n[6] = {"en", "fr", "it", "de", "es", "ja"}; return n[l < 0 || l > 5 ? 0 : l]; }
-    void freeSheet(Sheet& s) { if (s.tex) SDL_DestroyTexture(s.tex); s = Sheet(); }
+    void freeSheet(Sheet& s) { if (s.tex) SDL_DestroyTexture(s.tex); if (s.inner) SDL_DestroyTexture(s.inner); s = Sheet(); }
     bool dcLangAvailable(int l) { FILE* f = fopen((retDir + "dc_loc_" + langDir(l) + "/dc_pause.tex.bin").c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
     bool langAvailable(int l) { if (l == 0 || dcLangAvailable(l)) return true; FILE* f = fopen((retDir + "loc_" + langDir(l) + "/hd_text.tsv").c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
     void loadLocale(const std::string& ret) {
@@ -1485,7 +1537,7 @@ struct App {
     void logRT(float x, float y, int w, int h) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d", x, y, w, h); uiLog->push_back(t); }
     void fillRect(int x, int y, int w, int h, int r, int g, int bl, int al) { if (uiLog) { char t[100]; snprintf(t, sizeof t, "FR %d %d %d %d", x, y, w, h); uiLog->push_back(t); return; } SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, r, g, bl, al); SDL_Rect q{x, y, w, h}; SDL_RenderFillRect(ren, &q); }
     void imgQuad(Sheet& sh, int frame, float x, float y, int w, int h, int alpha = 255) { if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); SDL_SetTextureAlphaMod(sh.tex, 255); }   // imgSheet frames: BHLib_RenderTexture maps the whole inset rect (SetTextureAnchor UVs) onto the quad
-    void rtex(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; s.x += 1; s.y += 1; s.w = w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // the 1 px ring around each frame is padding: the call's size (frame box - 2) is the inner area
+    void rtex(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; s.x += 1; s.y += 1; s.w = w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; if (!copyInner(sh, frame, d)) SDL_RenderCopy(ren, sh.tex, &s, &d); }   // the 1 px ring around each frame is padding: the call's size (frame box - 2) is the inner area
     void rtexRaw(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); }   // frames without the 1 px ring (exact sheets)
     void rtexScaled(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; if (s.w <= 0 || s.h <= 0) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // full source frame, independently sized destination for layouts with non-native aspect ratios
     void rtexBox(Sheet& sh, int frame, float x, float y) { if (frame >= 0 && frame < (int)sh.box.size()) rtex(sh, frame, x, y, sh.box[frame].x - 2, sh.box[frame].y - 2); }   // the common call: size = frame box shorts - 2
@@ -1511,7 +1563,8 @@ struct App {
         const int offsetX = (flags & 2) ? -of.x - size.x : of.x;
         SDL_Rect dst{static_cast<int>(x + offsetX * scale), static_cast<int>(y + of.y * scale),
                      static_cast<int>(std::lround(size.x * scale)), static_cast<int>(std::lround(size.y * scale))};
-        SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh.tex, 255); }
+        const auto flip = (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0));
+        SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); if (!copyWhole(sh, frame, dst, flip)) SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, flip); SDL_SetTextureAlphaMod(sh.tex, 255); }
     void drawBubbleBorderJoin(int x, int y, int alpha) {
         if (bubbleLog) return;
         // The mirrored notch and the next bottom tile meet at their transparent
