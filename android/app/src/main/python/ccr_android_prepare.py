@@ -27,7 +27,7 @@ def _inproc_exec(cmd, stdout=None, stderr=None):
             sys.stderr = stderr
         code = 0
         try:
-            runpy.run_path(script, run_name="__main__")
+            runpy.run_module(Path(script).stem, run_name="__main__")
         except SystemExit as e:
             code = e.code if isinstance(e.code, int) else (0 if e.code is None else 1)
         return code, buf.getvalue()
