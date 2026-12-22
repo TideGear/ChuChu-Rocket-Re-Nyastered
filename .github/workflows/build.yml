@@ -115,15 +115,12 @@ jobs:
       - uses: mymindstorm/setup-emsdk@v14
         with:
           version: '3.1.64'
-      - name: Install Pillow for web icon generation
-        run: python3 -m pip install pillow
       - name: Configure and build WebAssembly PWA
         run: |
           emcmake cmake -S game -B build-web -DRN_WEB_APP=ON -DCMAKE_BUILD_TYPE=Release
           cmake --build build-web --target ccr
           mkdir -p web-pwa
           cp build-web/ccr.html build-web/ccr.js build-web/ccr.wasm game/web/manifest.webmanifest game/web/sw.js web-pwa/
-          python3 tools/make_web_icons.py web-pwa
       - uses: actions/upload-artifact@v4
         with:
           name: ccr-web-pwa
