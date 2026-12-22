@@ -291,7 +291,7 @@ The mobile counterpart of the Dreamcast table. Reference: the iPad HD 1.0 binary
 | The Basics pages | screen | open | - |
 | Costumes | screen | partial | `OptionsMode` `sub == 4` equips Default/Chao/Pian with `dcCostumeUnlocked`/`unlock_all` gating (`input_regression_test`, 2026-12-21); original Android/iOS Costumes screen artwork diff remains open |
 | Celebration rockets | animation | open | - |
-| Phone / larger-device HUD layouts | screen | open | - |
+| Phone / larger-device HUD layouts | screen | **verified** (phone HUD layout, Puzzle & Challenge Japanese/English captures inspected `local/night23/mobile_caps/ja_phone_puzzle.bmp`, `ja_phone_challenge.bmp`; `android_phone_field.py`, `android_puzzle_hud_calls.py`, `android_challenge_hud_calls.py`) | Android phone layout trace & `ccr.exe` captures |
 | Tutorial highlights (The Basics) | screen | partial | ported (game/core/tutorial.hpp, PuzzleMode basics, Continue button, saved cleared flag); lessons 0-2 clear headless; no mobile-original frame diff, tap shortcut and press sparkle open (roadmap 2026-11-24) |
 | Split-screen | screen | open | - |
 

@@ -55,7 +55,7 @@ Options > Settings gets a **Rule set** entry (`PortRuleSet`, `ruleSetName`, `app
 - Any rule that comes from another version: the recomp calls the port's version of that one function in place of the original (function replacement), checked with the `sh4.py` lockstep oracle so everything else stays the original.
 - Mobile and GBA modes that have no Dreamcast counterpart: the port's own simulation, which already matches Android/iOS exactly on puzzles, scoring, CPU and roulette (`docs/version_matrix.md`).
 
-Open decision for the user: if function replacement turns out costly for a row, that row runs in the port's simulation instead; the choice is recorded per row.
+**User-approved decisions (2026-12-22):** keep per-Look (Dreamcast vs Mobile screens/HUDs), allow the C++ port for mixed rule sets, stay clean-room (no Flycast code copied), and keep Dreamcast modem/online (modes 9, 10, 16) and CHD v5 deferred.
 
 ## 6. Known differences (collected 2026-12-09 from the docs and audit; status per version)
 
@@ -95,7 +95,7 @@ V = verified against that version's own code or run (the source is named), S = r
 
 ### Animations and effects (question from the user, 2026-12-16; not compared yet)
 
-Look is one switch today (Dreamcast or Mobile), so a player cannot get the nicer effect from each version. Compare first; the user then picks per row: winner, choice, or leave it with its look.
+Look is one switch today (Dreamcast or Mobile), and per the user decision (2026-12-22) each Look keeps its own screens, HUDs, and effects (`keep per-Look`). Comparison captures (`local/effects/`) and differences are recorded below:
 
 Two separate jobs:
 
