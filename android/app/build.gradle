@@ -1,5 +1,6 @@
 plugins {
     id("com.android.application")
+    id("com.chaquo.python")
 }
 
 android {
@@ -37,6 +38,18 @@ android {
     externalNativeBuild {
         cmake {
             path = file("../../game/CMakeLists.txt")
+        }
+    }
+}
+
+chaquopy {
+    defaultConfig {
+        version = "3.11"
+        if (System.getenv("CI") != null) {
+            buildPython("python3")
+        }
+        pip {
+            install("pillow")
         }
     }
 }
