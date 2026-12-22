@@ -36,7 +36,7 @@ android {
 
     externalNativeBuild {
         cmake {
-            path = file("../game/CMakeLists.txt")
+            path = file("../../game/CMakeLists.txt")
         }
     }
 }
