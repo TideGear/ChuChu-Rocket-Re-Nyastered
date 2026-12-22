@@ -35,7 +35,8 @@ $log = Join-Path $Cache "setup.log"
 Write-Host "Extracting assets from your files (this can take several minutes). Log: $log"
 & {
     $ErrorActionPreference = 'Continue'
-    & $python.Exe @prefix (Join-Path $PSScriptRoot 'extract_all.py') --game-files $GameFiles --cache $Cache *> $log
+    & $python.Exe @prefix (Join-Path $PSScriptRoot 'extract_all.py') --game-files $GameFiles --cache $Cache 2>&1 | Write-SetupLog $log | ForEach-Object { Write-Progress -Activity 'Extracting from your game files' -Status $_.Text -PercentComplete ([int](100 * $_.Done)) }
+    Write-Progress -Activity 'Extracting from your game files' -Completed
 }
 if ($LASTEXITCODE -ne 0) { Get-Content $log -Tail 20; throw "Extraction failed" }
 Write-Host "Extraction finished. Manifest: $Cache\manifest.json"

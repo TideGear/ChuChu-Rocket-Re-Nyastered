@@ -3,15 +3,20 @@ package com.renyastered.ccr;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
+import android.view.View;
+import android.view.WindowManager;
 import android.widget.Button;
 import android.widget.LinearLayout;
+import android.widget.ProgressBar;
 import android.widget.TextView;
 import com.chaquo.python.PyObject;
 import com.chaquo.python.Python;
@@ -21,9 +26,13 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class SetupActivity extends Activity {
     private static final int REQ_PICK_FILES = 1001;
@@ -31,6 +40,16 @@ public class SetupActivity extends Activity {
     private TextView statusView;
     private Button folderButton;
     private Button pickButton;
+    private LinearLayout buttons;
+    private LinearLayout working;
+    private ProgressBar bar;
+    private TextView timeView;
+
+    // What setup is doing, written by the import thread and shown by showWork() twice a second.
+    private volatile boolean busy = false;
+    private volatile String stepText = "";
+    private volatile float stepDone = 0;
+    private long startedAt;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -56,7 +75,7 @@ public class SetupActivity extends Activity {
         desc.setPadding(0, 24, 0, 32);
         root.addView(desc);
 
-        LinearLayout buttons = new LinearLayout(this);
+        buttons = new LinearLayout(this);
         buttons.setOrientation(LinearLayout.HORIZONTAL);
         buttons.setGravity(Gravity.CENTER);
 
@@ -80,7 +99,62 @@ public class SetupActivity extends Activity {
         statusView.setPadding(0, 28, 0, 0);
         root.addView(statusView);
 
+        // Shown while setup works: a spinner, a bar with the percentage and the time so far.
+        working = new LinearLayout(this);
+        working.setOrientation(LinearLayout.VERTICAL);
+        working.setGravity(Gravity.CENTER);
+        working.setPadding(0, 24, 0, 0);
+        ColorStateList yellow = ColorStateList.valueOf(Color.parseColor("#FFD84D"));
+        float dp = getResources().getDisplayMetrics().density;
+        bar = new ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        bar.setProgressTintList(yellow);
+        working.addView(bar, new LinearLayout.LayoutParams((int) (420 * dp), (int) (20 * dp)));
+        LinearLayout timeRow = new LinearLayout(this);
+        timeRow.setGravity(Gravity.CENTER);
+        ProgressBar spinner = new ProgressBar(this);
+        spinner.setIndeterminateTintList(yellow);
+        timeRow.addView(spinner, new LinearLayout.LayoutParams((int) (24 * dp), (int) (24 * dp)));
+        timeView = new TextView(this);
+        timeView.setTextColor(Color.parseColor("#CFD6FF"));
+        timeView.setTextSize(14);
+        timeView.setPadding((int) (12 * dp), 0, 0, 0);
+        timeRow.addView(timeView);
+        working.addView(timeRow);
+        working.setVisibility(View.GONE);
+        root.addView(working);
+
         setContentView(root);
+    }
+
+    private void startWork() {
+        busy = true;
+        stepDone = 0;
+        startedAt = SystemClock.elapsedRealtime();
+        buttons.setVisibility(View.GONE);
+        working.setVisibility(View.VISIBLE);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        showWork();
+    }
+
+    private void showWork() {
+        if (!busy) return;
+        long s = (SystemClock.elapsedRealtime() - startedAt) / 1000;
+        statusView.setText(stepText);
+        bar.setProgress((int) (stepDone * 1000));
+        timeView.setText(String.format(Locale.US, "%d%%  ·  %d:%02d so far  ·  keep this screen open", (int) (stepDone * 100), s / 60, s % 60));
+        bar.postDelayed(this::showWork, 500);
+    }
+
+    private void endWork(String message) {
+        busy = false;
+        working.setVisibility(View.GONE);
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        statusView.setText(message);
+    }
+
+    private void showPickers() {
+        buttons.setVisibility(View.VISIBLE);
     }
 
     private void openFolderPicker() {
@@ -145,9 +219,8 @@ public class SetupActivity extends Activity {
         }
         if (uris.isEmpty()) return;
 
-        folderButton.setEnabled(false);
-        pickButton.setEnabled(false);
-        statusView.setText("Copying " + uris.size() + " selected file(s)...");
+        stepText = "Copying " + uris.size() + " selected file(s)";
+        startWork();
         new Thread(() -> runImport(uris, names)).start();
     }
 
@@ -191,6 +264,53 @@ public class SetupActivity extends Activity {
         return sb.toString();
     }
 
+    private void startGame() {
+        startActivity(new Intent(this, CcrActivity.class));
+        finish();
+    }
+
+    private String linesStarting(File logFile, String prefix) {
+        StringBuilder sb = new StringBuilder();
+        try (BufferedReader br = new BufferedReader(new FileReader(logFile))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.startsWith(prefix)) sb.append(sb.length() > 0 ? "\n" : "").append(line.substring(prefix.length()));
+            }
+        } catch (Throwable ignored) {}
+        return sb.toString();
+    }
+
+    private static final float COPY_SHARE = 0.03f;   // the part of the bar for copying the files, before setup itself starts
+    private static final Pattern STEP = Pattern.compile("(?m)^step (\\d\\.\\d+) (.+?) \\(\\d+:\\d\\d\\)$");
+
+    // tools/extract_all.py adds a "step <0..1> <text> (<time>)" line to the log for each step and every few seconds in between. Reads only what was added since the last look.
+    private void followSteps(File logFile) {
+        long at = 0;
+        byte[] buf = new byte[1 << 16];
+        while (busy) {
+            try (RandomAccessFile f = new RandomAccessFile(logFile, "r")) {
+                f.seek(at);
+                int n;
+                while ((n = f.read(buf)) > 0) {
+                    int end = n;
+                    while (end > 0 && buf[end - 1] != '\n') end--;
+                    if (end == 0) {   // no complete line yet
+                        if (n < buf.length) break;
+                        end = n;
+                    }
+                    Matcher m = STEP.matcher(new String(buf, 0, end, StandardCharsets.UTF_8));
+                    while (m.find()) {
+                        stepDone = COPY_SHARE + (1 - COPY_SHARE) * Float.parseFloat(m.group(1));
+                        stepText = m.group(2);
+                    }
+                    at += end;
+                    f.seek(at);
+                }
+            } catch (Throwable ignored) {}   // not written yet
+            SystemClock.sleep(500);
+        }
+    }
+
     private void runImport(List<Uri> uris, List<String> names) {
         File base = getExternalFilesDir(null);
         if (base == null) base = getFilesDir();
@@ -204,8 +324,8 @@ public class SetupActivity extends Activity {
             for (int i = 0; i < uris.size(); i++) {
                 Uri uri = uris.get(i);
                 String name = names.get(i);
-                final String msg = "Copying " + name + " (" + (i + 1) + "/" + uris.size() + ")...";
-                runOnUiThread(() -> statusView.setText(msg));
+                stepText = "Copying " + name + " (" + (i + 1) + " of " + uris.size() + ")";
+                stepDone = COPY_SHARE * i / uris.size();
                 File outFile = new File(tmpDir, name);
                 try (InputStream in = getContentResolver().openInputStream(uri);
                      FileOutputStream out = new FileOutputStream(outFile)) {
@@ -216,52 +336,50 @@ public class SetupActivity extends Activity {
                 }
             }
 
-            runOnUiThread(() -> statusView.setText("Extracting assets on device (this can take 2-4 minutes)..."));
+            stepText = "Starting setup";
+            stepDone = COPY_SHARE;
+            logFile.delete();   // follow only this run's steps
             if (!Python.isStarted()) {
                 Python.start(new AndroidPlatform(this));
             }
-
-            AtomicBoolean running = new AtomicBoolean(true);
-            Thread poller = new Thread(() -> {
-                while (running.get()) {
-                    try { Thread.sleep(750); } catch (InterruptedException ignored) {}
-                    if (!running.get()) break;
-                    String tail = tailLog(logFile, 2);
-                    if (!tail.isEmpty()) {
-                        runOnUiThread(() -> statusView.setText("Extracting assets on device...\n" + tail));
-                    }
-                }
-            });
-            poller.start();
+            Thread follower = new Thread(() -> followSteps(logFile));
+            follower.start();
 
             Python py = Python.getInstance();
             PyObject mod = py.getModule("ccr_android_prepare");
             PyObject res = mod.callAttr("run", tmpDir.getAbsolutePath(), base.getAbsolutePath());
             int code = res.toInt();
-            running.set(false);
+            busy = false;
             deleteTree(tmpDir);
 
             if (code == 0 && CcrActivity.hasAssets(base)) {
+                final String problems = linesStarting(logFile, "Input could not be used: ");
                 runOnUiThread(() -> {
-                    statusView.setText("Extraction complete! Launching game...");
-                    startActivity(new Intent(this, CcrActivity.class));
-                    finish();
+                    if (problems.isEmpty()) {
+                        endWork("Setup is complete. Starting the game...");
+                        startGame();
+                        return;
+                    }
+                    endWork("Setup is complete, but some files could not be used:\n" + problems);
+                    folderButton.setText("Start Game");
+                    folderButton.setOnClickListener(v -> startGame());
+                    pickButton.setVisibility(View.GONE);
+                    showPickers();
                 });
             } else {
                 final String details = tailLog(logFile, 4);
                 runOnUiThread(() -> {
-                    folderButton.setEnabled(true);
-                    pickButton.setEnabled(true);
-                    statusView.setText("Extraction failed:\n" + (details.isEmpty() ? ("code " + code) : details));
+                    endWork("Setup did not finish:\n" + (details.isEmpty() ? ("code " + code) : details));
+                    showPickers();
                 });
             }
         } catch (Throwable t) {
+            busy = false;
             deleteTree(tmpDir);
             final String err = t.toString();
             runOnUiThread(() -> {
-                folderButton.setEnabled(true);
-                pickButton.setEnabled(true);
-                statusView.setText("Import error: " + err);
+                endWork("Setup did not finish: " + err);
+                showPickers();
             });
         }
     }

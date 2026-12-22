@@ -54,3 +54,14 @@ function Get-SetupPython($Tools, [switch]$NoDownload) {
         }
     }
 }
+
+# Sends extract_all.py's output to the log and passes on its "step <0..1> <text>" lines (repeated every few seconds while it works) as objects with Done and Text.
+function Write-SetupLog([string]$Log) {
+    begin { $writer = New-Object IO.StreamWriter($Log, $false, (New-Object Text.UTF8Encoding($false))); $writer.AutoFlush = $true }
+    process {
+        $line = [string]$_
+        $writer.WriteLine($line)
+        if ($line -match '^step (\d\.\d+) (.+)$') { [pscustomobject]@{ Done = [double]::Parse($Matches[1], [cultureinfo]::InvariantCulture); Text = $Matches[2] } }
+    }
+    end { $writer.Dispose() }
+}

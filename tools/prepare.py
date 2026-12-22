@@ -5,7 +5,7 @@ usage: prepare.py --game-files <folder, ZIP archive, disc descriptor, or one fil
 --download-python: when Pillow is missing, create a private virtual environment in the data folder and install Pillow into it (needs python3-venv and internet).
 Prints "progress <0..1> <text>" lines; exits 0 when the cache holds playable stage data, 1 otherwise.
 Needs Python 3.10+ and Pillow (python3 -m pip install pillow, or your distribution's python3-pil / python-pillow package)."""
-import argparse, json, os, shutil, subprocess, sys, uuid
+import argparse, json, os, shutil, subprocess, sys, threading, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -22,6 +22,18 @@ def say(text):
         try:
             with open(_LOG, 'a', encoding='utf8') as f: f.write(str(text) + '\n')
         except OSError: pass
+
+def follow(log, out, stop):
+    """Pass on the "step" lines extract_all.py adds to the log while it runs (its own progress, repeated every few seconds) as "progress" lines."""
+    with open(log, encoding='utf8', errors='replace') as f:
+        f.seek(0, 2); part = ''
+        while True:
+            last = stop.wait(0.5)
+            part += f.read()
+            lines = part.split('\n'); part = lines.pop()
+            steps = [line.split(' ', 2) for line in lines if line.startswith('step ')]
+            if steps: out.write('progress %.3f %s\n' % (0.15 + 0.8 * float(steps[-1][1]), steps[-1][2])); out.flush()
+            if last: return
 
 def main():
     ap = argparse.ArgumentParser()
@@ -70,8 +82,10 @@ def main():
         staging.mkdir()
         say('progress 0.15 Extracting from your game files (this can take several minutes)')
         log = cache / 'setup.log'
-        with open(log, 'a') as lf:
+        with open(log, 'a', encoding='utf8') as lf:
+            stop = threading.Event(); watcher = threading.Thread(target=follow, args=(log, sys.stdout, stop), daemon=True); watcher.start()
             code = subprocess.call([sys.executable, str(HERE / 'extract_all.py'), '--game-files', str(game), '--cache', str(staging), '--exclude-cache', str(cache)], stdout=lf, stderr=subprocess.STDOUT)
+            stop.set(); watcher.join(5)
         if code != 0:
             say('Extraction failed. See %s' % log); say('\n'.join(log.read_text(errors='replace').splitlines()[-10:])); return 1
         say('progress 0.95 Checking what can be played')

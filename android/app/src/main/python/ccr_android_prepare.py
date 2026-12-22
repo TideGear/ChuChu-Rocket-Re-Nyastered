@@ -4,6 +4,7 @@ import pkgutil
 import runpy
 import subprocess
 import sys
+import warnings
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent / "ccr_tools"
@@ -48,6 +49,7 @@ def _unpack_data_files():
 
 def run(game_dir: str, cache_dir: str) -> int:
     _unpack_data_files()
+    warnings.simplefilter("ignore", ResourceWarning)   # Chaquopy turns these on; thousands of them buried the setup log
     if str(HERE) not in sys.path:
         sys.path.insert(0, str(HERE))
 

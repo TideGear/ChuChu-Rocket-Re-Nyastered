@@ -35,7 +35,7 @@ try {
     $log = Join-Path $Cache "setup.log"
     & {
         $ErrorActionPreference = 'Continue'
-        & $python.Exe @prefix (Join-Path $PSScriptRoot 'extract_all.py') --game-files $GameFiles --cache $staging --exclude-cache $Cache *> $log
+        & $python.Exe @prefix (Join-Path $PSScriptRoot 'extract_all.py') --game-files $GameFiles --cache $staging --exclude-cache $Cache 2>&1 | Write-SetupLog $log | ForEach-Object { Write-Output ("progress {0} {1}" -f (0.15 + 0.8 * $_.Done).ToString('0.000', [cultureinfo]::InvariantCulture), $_.Text) }
     }
     if ($LASTEXITCODE -ne 0) { Write-Output "Extraction failed. See $log"; Get-Content $log -Tail 10; exit 1 }
     Write-Output "progress 0.95 Checking what can be played"

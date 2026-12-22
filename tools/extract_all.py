@@ -5,12 +5,54 @@ usage: py -3.12 tools/extract_all.py --game-files "<folder with original files>"
 Everything written to --cache is derived from the user's files and must never be committed or shared.
 Writes <cache>/manifest.json: input files with SHA-256, and what was extracted from each.
 """
-import argparse, glob, hashlib, json, os, plistlib, re, shutil, struct, subprocess, sys, tempfile, time, wave, zipfile
+import argparse, glob, hashlib, json, os, plistlib, re, shutil, struct, subprocess, sys, tempfile, threading, time, wave, zipfile
 from pathlib import Path
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 PY = [sys.executable]
+
+
+class Progress:
+    """Prints "step <0..1> <what is happening> (<time so far>)", at every new step and again every few seconds while a step is still running, so that setup never looks stuck.
+    prepare.py, prepare.ps1, setup-wizard.ps1 and the Android setup screen show these lines; everything else this script prints is only for the log."""
+    # Seconds each step takes on the computer it was measured on; only the proportions matter.
+    WEIGHTS = {'find': 3, 'ios': 10, 'android': 25, 'gba': 1, 'dlc': 0, 'stages': 3,
+               'disc': 2, 'textures': 43, 'screens': 24, 'language': 28, 'models': 2, 'music': 2, 'sounds': 150}
+    DISC = ('disc', 'textures', 'screens', 'language', 'language', 'language', 'language', 'models', 'music', 'sounds')
+
+    def __init__(self):
+        self.out, self.lock, self.quit = sys.stdout, threading.Lock(), threading.Event()   # self.out: on Android sys.stdout is swapped while a tool runs inside this process
+        self.start, self.done, self.weight, self.part, self.total, self.text = time.monotonic(), 0.0, 0.0, 0.0, 100.0, ''   # part: how much of the running step is done, where it can tell
+
+    def plan(self, kinds):
+        self.total = sum(self.WEIGHTS[k] for k in ('find', 'stages')) + sum(sum(self.WEIGHTS[p] for p in self.DISC) if k == 'dreamcast' else self.WEIGHTS.get(k, 0) for k in kinds)
+
+    def step(self, key, text):
+        with self.lock:
+            self.done += self.weight; self.weight, self.part, self.text = self.WEIGHTS[key], 0.0, text
+        self.show()
+
+    def show(self):
+        with self.lock:
+            t = int(time.monotonic() - self.start)
+            try: self.out.write('step %.3f %s (%d:%02d)\n' % (min((self.done + self.weight * self.part) / self.total, 0.99), self.text, t // 60, t % 60)); self.out.flush()
+            except (OSError, ValueError): pass   # the log was closed: nothing left to tell
+
+    def run(self):
+        while not self.quit.wait(3): self.show()
+
+
+PROGRESS = None   # set by main(); the functions below can also be used on their own
+
+
+def step(key, text):
+    if PROGRESS: PROGRESS.step(key, text)
+
+
+def count_sounds(done=[0]):
+    done[0] += 1
+    if PROGRESS: PROGRESS.part = min(done[0] / 227, 1.0)   # 128 sounds, and 99 again with the Japanese disc's instruments
 
 
 def sha256(path, chunk=1 << 22):
@@ -238,13 +280,16 @@ def publish_dc_asset_version(assets, entry):
 
 def do_dreamcast(src, work, assets, entry):
     d = Path(src)
+    step('disc', 'Reading the Dreamcast disc')
     tracks, files = refresh_dreamcast_files(d, work, assets)
     entry['extracted_file_count'] = sum(len(f) for _, _, f in os.walk(files))
     png = os.path.join(assets, 'dreamcast', 'png')
+    step('textures', 'Converting the Dreamcast pictures')
     if not os.path.isdir(png):
         run_tool('pvr2png.py', files, png)
     entry['png'] = len(glob.glob(os.path.join(png, '*.png')))
     prs_out = os.path.join(assets, 'dreamcast', 'prs')                  # every ENGLISH/*.PRS = PRS-compressed PVM texture archive (UI screens, model textures)
+    step('screens', 'Unpacking the Dreamcast screens')
     if not os.path.isdir(prs_out):
         import prs as _prs
         for f in sorted(glob.glob(os.path.join(files, 'ENGLISH', '*.PRS'))): _prs.main(f, prs_out)
@@ -255,6 +300,7 @@ def do_dreamcast(src, work, assets, entry):
     # The other disc languages: each folder holds the same 54 PRS archives and loose PVRs with that language's text; the app loads ret_all/dc_loc_<xx> for its language
     # (Italian has no folder and keeps English).
     for folder, code in (('FRENCH', 'fr'), ('GERMAN', 'de'), ('SPANISH', 'es'), ('JAPANIESE', 'ja')):
+        step('language', 'Unpacking the %s Dreamcast screens' % {'fr': 'French', 'de': 'German', 'es': 'Spanish', 'ja': 'Japanese'}[code])
         if not os.path.isdir(os.path.join(files, folder)): continue
         lang_prs = os.path.join(assets, 'dreamcast', 'prs_' + code)
         if not os.path.isdir(lang_prs):
@@ -264,6 +310,7 @@ def do_dreamcast(src, work, assets, entry):
         run_tool('export_dc_ui.py', os.path.join(assets, 'dreamcast', 'prs_png_' + code),
                  os.path.join(assets, 'ret_all', 'dc_loc_' + code), png, folder)
     models = os.path.join(assets, 'dreamcast', 'models')
+    step('models', 'Building the 3D models')
     if not os.path.isdir(models):
         import dc_models
         dc_models.main(os.path.join(files, '1ST_READ.BIN'), models)
@@ -279,6 +326,7 @@ def do_dreamcast(src, work, assets, entry):
         entry['model_pack'] = True
     except Exception as error:
         entry['model_pack_error'] = str(error)
+    step('music', 'Copying the Dreamcast music')
     # CD audio tracks 04..18 (raw 16-bit stereo 44.1 kHz) -> WAV
     audio = os.path.join(assets, 'dreamcast', 'audio'); os.makedirs(audio, exist_ok=True)
     wavs = []
@@ -319,6 +367,7 @@ def do_dreamcast(src, work, assets, entry):
                         w.writeframes(b)
             wavs.append(os.path.basename(out))
     entry['audio_tracks'] = wavs
+    step('sounds', 'Rendering the Dreamcast sound effects')
     # sound effects: the disc's own driver and sound bank rendered to one WAV per cue (tools/dc_sfx_render.py, docs/audio.md)
     sfx = os.path.join(assets, 'dreamcast', 'sfx')
     drv, mlt = os.path.join(files, 'ENGLISH', 'MANATEE.DRV'), os.path.join(files, 'ENGLISH', 'CHU2_SE.MLT')
@@ -326,7 +375,7 @@ def do_dreamcast(src, work, assets, entry):
         try:
             import dc_sfx_render
             if not os.path.exists(os.path.join(sfx, 'cues.json')):
-                manifest = dc_sfx_render.export_all(open(drv, 'rb').read(), open(mlt, 'rb').read(), sfx, log=lambda info: None)
+                manifest = dc_sfx_render.export_all(open(drv, 'rb').read(), open(mlt, 'rb').read(), sfx, log=lambda info: count_sounds())
                 entry['sfx_cues'] = sum(1 for m in manifest.values() if 'frames' in m)
                 entry['sfx_unsupported'] = [int(k) for k, m in manifest.items() if 'unsupported' in m]
             # The Japanese Dreamcast bank keeps the same sequence events but uses different bank-1 instruments/samples.
@@ -337,7 +386,7 @@ def do_dreamcast(src, work, assets, entry):
             if os.path.exists(ja_drv) and os.path.exists(ja_mlt) and not os.path.exists(ja_manifest):
                 cues = [24, *range(29, 128)]
                 manifest = dc_sfx_render.export_all(open(ja_drv, 'rb').read(), open(ja_mlt, 'rb').read(),
-                                                    os.path.join(sfx, 'ja'), cues=cues, log=lambda info: None)
+                                                    os.path.join(sfx, 'ja'), cues=cues, log=lambda info: count_sounds())
                 entry['sfx_ja_cues'] = sum(1 for m in manifest.values() if 'frames' in m)
         except Exception as error:
             entry['sfx_error'] = str(error)
@@ -511,6 +560,14 @@ def input_entry(kind, path, label):
 
 
 def main():
+    global PROGRESS
+    PROGRESS = Progress()
+    threading.Thread(target=PROGRESS.run, daemon=True).start()
+    try: extract()
+    finally: PROGRESS.quit.set(); PROGRESS = None
+
+
+def extract():
     ap = argparse.ArgumentParser()
     ap.add_argument('--game-files', required=True)
     ap.add_argument('--cache', required=True)
@@ -522,7 +579,12 @@ def main():
     clear_derived_stage_packs(assets)
     manifest = {'created': time.strftime('%Y-%m-%d %H:%M:%S'), 'game_files': os.path.abspath(gf), 'inputs': []}   # game_files: lets the game offer to refresh an out-of-date cache from the same originals
     actions = {'ios': do_ios, 'android': do_apk, 'gba': do_gba, 'dreamcast': do_dreamcast}
-    for kind, path, label in discover(Path(gf), work, exclude=(a.exclude_cache or Path(cache)).resolve()):
+    step('find', 'Looking through your game files')
+    found = list(discover(Path(gf), work, exclude=(a.exclude_cache or Path(cache)).resolve()))
+    PROGRESS.plan([kind for kind, _, _ in found])
+    names = {'ios': 'Unpacking the iPhone and iPad game', 'android': 'Unpacking the Android game', 'gba': 'Unpacking the Game Boy Advance game', 'dlc': 'Copying the downloadable extras'}
+    for kind, path, label in found:
+        if kind in names: step(kind, names[kind])
         if kind == 'error':
             manifest['inputs'].append({'kind': 'zip', 'file': label[0], 'error': label[1]})
             continue
@@ -545,6 +607,7 @@ def main():
             entry['error'] = str(e)
             print('   ERROR:', e, flush=True)
         manifest['inputs'].append(entry)
+    step('stages', 'Putting the stages together')
     from export_sprites import export_base
     for layout, pack, version in (('retina_112', 'ccrret', '1.1.2'),
                                   ('retina_11', 'ccrret', '1.1'),
