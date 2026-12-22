@@ -9,7 +9,7 @@
     <application
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
-        android:label="ChuChu Rocket! Re-Nyastered"
+        android:label="${appLabel}"
         android:theme="@android:style/Theme.NoTitleBar.Fullscreen">
         <!-- SDL_getenv asks Java for the manifest's metadata again on every call until it finds some; without an entry that costs about 4% of each frame. -->
         <meta-data android:name="SDL_ENV.SDL_ACCELEROMETER_AS_JOYSTICK" android:value="0" />

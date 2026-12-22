@@ -3,6 +3,12 @@ plugins {
     id("com.chaquo.python")
 }
 
+// Releases take their version from the tag (CCR_VERSION=v2026.12.23) and are signed with the project's private key, which only CI and its owner have.
+// The debug key in this folder is public: it signs test builds, which install next to the release under their own application id.
+def ccrVersion = (System.getenv("CCR_VERSION") ?: "").replaceFirst("^v", "")
+def ccrDate = ccrVersion ==~ /\d{4}\.\d{1,2}\.\d{1,2}/ ? ccrVersion.split("\\.").collect { it as int } : null
+def releaseKey = System.getenv("CCR_KEYSTORE")
+
 android {
     namespace = "com.renyastered.ccr"
     compileSdk = 34
@@ -11,8 +17,9 @@ android {
         applicationId = "com.renyastered.ccr"
         minSdk = 24
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = ccrDate ? ((ccrDate[0] * 100 + ccrDate[1]) * 100 + ccrDate[2]) * 10 : 1
+        versionName = ccrDate ? ccrVersion : "dev"
+        manifestPlaceholders = [appLabel: "ChuChu Rocket! Re-Nyastered"]
         ndk {
             abiFilters "arm64-v8a"
         }
@@ -31,13 +38,24 @@ android {
             keyAlias "androiddebugkey"
             keyPassword "android"
         }
+        if (releaseKey) {
+            release {
+                storeFile file(releaseKey)
+                storeType "PKCS12"
+                storePassword System.getenv("CCR_KEYSTORE_PASSWORD")
+                keyAlias "chuchu-release"
+                keyPassword System.getenv("CCR_KEYSTORE_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
-            // The published APK is this debug-signed variant. Its native code must still be optimised: the 3D layers are rasterised on the CPU,
-            // and Gradle's default for a debug variant (CMAKE_BUILD_TYPE=Debug) compiles them at -O0.
+            applicationIdSuffix ".debug"
+            versionNameSuffix "-debug"
+            manifestPlaceholders = [appLabel: "ChuChu Rocket! (test build)"]
+            // Test builds are played too, so their native code must be optimised: Gradle's default for a debug variant (CMAKE_BUILD_TYPE=Debug) compiles them at -O0.
             externalNativeBuild {
                 cmake {
                     arguments "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
@@ -46,6 +64,12 @@ android {
         }
         release {
             minifyEnabled false
+            if (releaseKey) signingConfig signingConfigs.release
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+                }
+            }
         }
     }
 
