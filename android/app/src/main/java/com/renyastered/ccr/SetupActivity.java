@@ -7,6 +7,7 @@ import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
+import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.view.Gravity;
 import android.widget.Button;
@@ -26,7 +27,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 public class SetupActivity extends Activity {
     private static final int REQ_PICK_FILES = 1001;
+    private static final int REQ_PICK_FOLDER = 1002;
     private TextView statusView;
+    private Button folderButton;
     private Button pickButton;
 
     @Override
@@ -46,17 +49,28 @@ public class SetupActivity extends Activity {
         root.addView(title);
 
         TextView desc = new TextView(this);
-        desc.setText("Select your own ChuChu Rocket! files (CUE/BIN or GDI ZIP, Android APK, iOS IPA, or GBA ROM).\nNote: CHD disc images are not supported — use a CUE/BIN or GDI ZIP.");
+        desc.setText("Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
         desc.setGravity(Gravity.CENTER);
         desc.setPadding(0, 24, 0, 32);
         root.addView(desc);
 
+        LinearLayout buttons = new LinearLayout(this);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        buttons.setGravity(Gravity.CENTER);
+
+        folderButton = new Button(this);
+        folderButton.setText("Select Game Folder");
+        folderButton.setOnClickListener(v -> openFolderPicker());
+        buttons.addView(folderButton);
+
         pickButton = new Button(this);
-        pickButton.setText("Select Original Game Files");
+        pickButton.setText("Select Files");
         pickButton.setOnClickListener(v -> openPicker());
-        root.addView(pickButton);
+        buttons.addView(pickButton);
+
+        root.addView(buttons);
 
         statusView = new TextView(this);
         statusView.setText("Waiting for game files...");
@@ -69,6 +83,11 @@ public class SetupActivity extends Activity {
         setContentView(root);
     }
 
+    private void openFolderPicker() {
+        Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT_TREE);
+        startActivityForResult(intent, REQ_PICK_FOLDER);
+    }
+
     private void openPicker() {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
@@ -77,26 +96,59 @@ public class SetupActivity extends Activity {
         startActivityForResult(intent, REQ_PICK_FILES);
     }
 
+    private void collectTreeFiles(Uri treeUri, String docId, List<Uri> outUris, List<String> outNames) {
+        Uri childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId);
+        try (Cursor c = getContentResolver().query(childrenUri, new String[]{
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE
+        }, null, null, null)) {
+            if (c == null) return;
+            while (c.moveToNext()) {
+                String childId = c.getString(0);
+                String name = c.getString(1);
+                String mime = c.getString(2);
+                if (DocumentsContract.Document.MIME_TYPE_DIR.equals(mime)) {
+                    collectTreeFiles(treeUri, childId, outUris, outNames);
+                } else {
+                    outUris.add(DocumentsContract.buildDocumentUriUsingTree(treeUri, childId));
+                    outNames.add(name != null ? new File(name).getName() : ("file_" + outUris.size()));
+                }
+            }
+        } catch (Throwable ignored) {}
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
-        if (requestCode != REQ_PICK_FILES || resultCode != RESULT_OK || data == null) {
-            return;
-        }
-        List<Uri> uris = new ArrayList<>();
-        ClipData clip = data.getClipData();
-        if (clip != null) {
-            for (int i = 0; i < clip.getItemCount(); i++) {
-                uris.add(clip.getItemAt(i).getUri());
+        if (resultCode != RESULT_OK || data == null) return;
+
+        final List<Uri> uris = new ArrayList<>();
+        final List<String> names = new ArrayList<>();
+        if (requestCode == REQ_PICK_FOLDER && data.getData() != null) {
+            Uri treeUri = data.getData();
+            String rootId = DocumentsContract.getTreeDocumentId(treeUri);
+            collectTreeFiles(treeUri, rootId, uris, names);
+        } else if (requestCode == REQ_PICK_FILES) {
+            ClipData clip = data.getClipData();
+            if (clip != null) {
+                for (int i = 0; i < clip.getItemCount(); i++) {
+                    Uri u = clip.getItemAt(i).getUri();
+                    uris.add(u);
+                    names.add(queryFileName(u, i));
+                }
+            } else if (data.getData() != null) {
+                Uri u = data.getData();
+                uris.add(u);
+                names.add(queryFileName(u, 0));
             }
-        } else if (data.getData() != null) {
-            uris.add(data.getData());
         }
         if (uris.isEmpty()) return;
 
+        folderButton.setEnabled(false);
         pickButton.setEnabled(false);
-        statusView.setText("Copying selected files...");
-        new Thread(() -> runImport(uris)).start();
+        statusView.setText("Copying " + uris.size() + " selected file(s)...");
+        new Thread(() -> runImport(uris, names)).start();
     }
 
     private String queryFileName(Uri uri, int index) {
@@ -139,7 +191,7 @@ public class SetupActivity extends Activity {
         return sb.toString();
     }
 
-    private void runImport(List<Uri> uris) {
+    private void runImport(List<Uri> uris, List<String> names) {
         File base = getExternalFilesDir(null);
         if (base == null) base = getFilesDir();
         File tmpDir = new File(base, "import_tmp");
@@ -151,7 +203,7 @@ public class SetupActivity extends Activity {
             byte[] buf = new byte[65536];
             for (int i = 0; i < uris.size(); i++) {
                 Uri uri = uris.get(i);
-                String name = queryFileName(uri, i);
+                String name = names.get(i);
                 final String msg = "Copying " + name + " (" + (i + 1) + "/" + uris.size() + ")...";
                 runOnUiThread(() -> statusView.setText(msg));
                 File outFile = new File(tmpDir, name);
@@ -198,6 +250,7 @@ public class SetupActivity extends Activity {
             } else {
                 final String details = tailLog(logFile, 4);
                 runOnUiThread(() -> {
+                    folderButton.setEnabled(true);
                     pickButton.setEnabled(true);
                     statusView.setText("Extraction failed:\n" + (details.isEmpty() ? ("code " + code) : details));
                 });
@@ -206,6 +259,7 @@ public class SetupActivity extends Activity {
             deleteTree(tmpDir);
             final String err = t.toString();
             runOnUiThread(() -> {
+                folderButton.setEnabled(true);
                 pickButton.setEnabled(true);
                 statusView.setText("Import error: " + err);
             });
