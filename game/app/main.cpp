@@ -957,6 +957,7 @@ struct App {
         if (headless) { if (!gpu) ccrSetEnv("SDL_VIDEODRIVER", "dummy", 1); ccrSetEnv("SDL_AUDIODRIVER", "dummy", 1); if (!gpu) SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software"); }   // never take the user's screen/audio
 #ifdef __ANDROID__
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+        SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
 #endif
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) { printf("SDL: %s\n", SDL_GetError()); return false; }
         int winW = GW, winH = GH; if (const char* sz = getenv("CCR_SIZE")) { int a = 0, b = 0; if (sscanf(sz, "%dx%d", &a, &b) == 2 && a > 0 && b > 0) { winW = a; winH = b; } }
@@ -1234,7 +1235,7 @@ struct App {
     // The Dreamcast holes and generators use separate meshes over the same floor.
     // Floor vertex intensity 0.8 (Flycast frame 2390, state 0x253e10) goes through ta_vtx.cpp:730: satint = int(0.8 * 256) = 204 and the colour is 255 * 204 / 256 = 203 in integers, not 0.8 * 255 = 204.
     static constexpr float kFloorVertexColour = 203.0f / 255.0f;
-    bool board3d(int floorColor, int wallColor, FieldLayout field) {
+    bool board3d(int floorColor, int wallColor, FieldLayout field, ModelPack::CachedLayer* capture = nullptr) {
         if (!useModels3d()) return false;
         const Model3D* floorM = models3d.find("floor"); const Model3D* wallM = models3d.find("wall"); if (!floorM || !wallM) return false;
         const int dcFloor = wallColor == 0 ? 0 : floorColor;   // Dreamcast Battle and Team Battle boards all use yuka01 (purple and tan), read from the 25 stage-select previews of the real game; other modes keep the mobile rule until their Dreamcast frames are checked
@@ -1258,10 +1259,10 @@ struct App {
                 floorTris.push_back(t);
             }
         }
-        models3d.softRender(ren, floorTris);
+        models3d.softRender(ren, floorTris, capture);
         return true;
     }
-    void walls3d(const Stage& st, int wallColor, FieldLayout field) {
+    void walls3d(const Stage& st, int wallColor, FieldLayout field, ModelPack::CachedLayer* capture = nullptr) {
         const Model3D* wallM = models3d.find("wall"); if (!wallM) return;
         const float k = field.cell / 15.0f; const int mat = 35 + std::max(0, std::min(2, wallColor));
         // The game submits the pieces in this order (top row of horizontal pieces, then that row's vertical pieces, then the next row) and they share one depth buffer: render them together.
@@ -1271,10 +1272,26 @@ struct App {
             if (r == kRows) break;
             for (int c = 0; c <= kCols; ++c) if (st.vw[r * (kCols + 1) + c] || c == 0 || c == kCols) models3d.appendDcPiece(*wallM, mat, {field.x(c), field.y(r + 0.5f)}, field.camera, k, -90.0f, all, field.cameraDistance);
         }
-        models3d.softRender(ren, all);
+        models3d.softRender(ren, all, capture);
+    }
+    // The floor, pads and walls only change when the stage, layout or raster scale does, so their rasterised layers are kept between frames. The key covers every input.
+    uint64_t boardKey(const Stage& st, int floorColor, int wallColor, const FieldLayout& field) {
+        ModelPack::Hash h;
+        int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
+        h.add(st.tiles); h.add(st.hw); h.add(st.vw); h.add(field); h.add(floorColor); h.add(wallColor);
+        h.add(ow); h.add(oh); h.add(lw); h.add(lh); h.add(models3d.effectiveScale(ren)); h.add(models3d.sceneWidth); h.add(models3d.sceneHeight);
+        return h.value;
     }
     void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}) {
-        const bool three = board3d(floorColor, wallColor, field);
+        // Not cached: render targets and clipped draws, and a depth scene that something else has already drawn into (its depth is not the board's alone).
+        const bool cacheable = useModels3d() && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
+        auto& cache = models3d.boardCache;
+        const uint64_t key = cacheable ? boardKey(st, floorColor, wallColor, field) : 0;
+        const bool hit = cacheable && cache.valid && cache.key == key;
+        if (cacheable && !hit) cache.clear();
+        if (hit) cache.floor.draw(ren);
+        const bool three = hit || board3d(floorColor, wallColor, field, cacheable ? &cache.floor : nullptr);
+        size_t padIndex = 0;
         struct Flush { App& a; FieldLayout f; ~Flush() { a.flushBrackets(f); } } flushOnExit{*this, field};   // 2D boards: brackets after everything, as before
         const Model3D* hole = three ? models3d.find("hole_out") : nullptr;
         const Model3D* generator = three ? models3d.find("hole_in") : nullptr;
@@ -1286,9 +1303,12 @@ struct App {
             const bool isGenerator = t >= 5 && t <= 8;
             const Model3D* mesh = t == T_Hole ? hole : isGenerator ? generator : nullptr;
             if (mesh) {
+                if (hit) { cache.pads[padIndex++].draw(ren); continue; }
                 pad.clear();
                 models3d.appendDcPiece(*mesh, -1, {ax, ay}, field.camera, pixelsPerUnit, 0.0f, pad, field.cameraDistance);
-                models3d.softRender(ren, pad);
+                // One draw per pad: outside a depth scene each pad covers the floor and its neighbours in draw order (merging them exposes the hole rims).
+                if (cacheable) cache.pads.emplace_back();
+                models3d.softRender(ren, pad, cacheable ? &cache.pads.back() : nullptr);
                 continue;
             }
             if (t == T_Hole) { blit(atlas, 7, ax, ay, field.scale()); continue; }
@@ -1306,7 +1326,16 @@ struct App {
             if (t >= 1 && t <= 4) { if (!(three && dcLook)) blit(atlas, 6, ax, ay, field.scale()); }   // mobile rocket pad; the Dreamcast look draws only the 3D dome
             else if (isGenerator) blit(atlas, ring[(c >> 2) + 3 * (r / 3)], ax, ay, field.scale());
         }
-        if (three) { flushBrackets(field); walls3d(st, wallColor, field); return; }   // walls3d applies the wall plane itself (it was applied twice before)
+        if (three) {
+            flushBrackets(field);
+            if (hit) cache.walls.draw(ren); else walls3d(st, wallColor, field, cacheable ? &cache.walls : nullptr);   // walls3d applies the wall plane itself (it was applied twice before)
+            if (hit) { if (models3d.sceneWidth > 0) models3d.restoreDepthScene(cache.depth); }
+            else if (cacheable) {
+                if (models3d.sceneWidth > 0) cache.depth = models3d.sceneDepth;
+                cache.key = key; cache.valid = cache.complete();
+            }
+            return;
+        }
         // HD 1.0 createPlayfield draws horizontal and vertical edge rows in
         // alternation. Keep its wall footprint and use the higher-resolution art.
         auto wall = [&](int frame, int x, int y, int w, int h) {
@@ -6197,7 +6226,7 @@ struct PuzzleMode : Screen {
         if (dcBackdrop) if (const Model3D* sky = a.models3d.find("sky")) {   // background sky task 0x8c01f272 / 0x8c01f2a0 (audit.md Puzzle task inventory): angles +8 / +16 / +8 per pass since the task's creation, which the Puzzle table's phases 0/1 (0x8c02baf2 / 0x8c02bba0) do when the stage loads; the Hard 05 run reads 266 passes at the frame matching tick 200, so the stage load is 66 passes before the port's tick 0
             static const int skyOff = getenv("CCR_SKY_OFFSET") ? atoi(getenv("CCR_SKY_OFFSET")) : 0; const int n = skyPasses + skyOff; const int ang[3] = {8 * n, 16 * n, 8 * n};
             const FieldLayout field = pf(a);
-            a.models3d.drawDcSky(a.ren, *sky, {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)}, {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f);
+            a.models3d.drawDcSky(a.ren, *sky, {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)}, {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f, ModelPack::fastSky());
         }
         // The real opaque TA list shares depth across floor, walls and
         // rockets. Keep it across their separate software draw calls.
@@ -8603,7 +8632,7 @@ struct BattleMode : Screen {
             const int ang[3] = {8 * skyPasses, 16 * skyPasses, 8 * skyPasses};
             a.models3d.drawDcSky(a.ren, *sky,
                 {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)},
-                {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f);
+                {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f, ModelPack::fastSky());
         }
         const bool dcHud = mode < 4 && a.useDcBattleHud() && (!game.teamMode || a.dcBattleHud.fr.size() >= 41);
         const bool dcPlayerOverlays = dcHud && a.dcBattleHud.fr.size() >= 39;
@@ -8889,6 +8918,20 @@ static void adaptRasterScale(ModelPack& pack, double& smoothed, double sampleMs,
     if (pinned) return;
     if (smoothed > 14.0 && pack.lastOutputScale > 1.25f) pack.scaleCap = std::max(1.2f, std::min(pack.scaleCap, pack.lastOutputScale) * 0.94f);
     else if (smoothed < 9.0 && pack.scaleCap < 100.0f) pack.scaleCap = pack.scaleCap * 1.03f >= pack.lastOutputScale ? 100.0f : pack.scaleCap * 1.03f;
+}
+
+// Adds one display frame to the 60 Hz tick accumulator. On a display running at the tick rate, timer jitter alone would give 0 or 2 ticks on some frames (visible stutter),
+// so such a frame counts as exactly one tick. The difference is kept in `debt` and repaid as a whole tick, so the game speed stays exact on 59.94 Hz or 57 Hz displays too.
+static void paceFrame(double& acc, double& debt, double frameDt, double dt, bool vsync) {
+    if (vsync && std::fabs(frameDt - dt) < 0.0025) {
+        debt += acc + frameDt - dt; acc = dt;
+        if (debt >= dt) { acc += dt; debt -= dt; }
+        else if (debt <= -dt) { acc = 0; debt += dt; }
+    } else {
+        acc += frameDt + debt; debt = 0;
+        if (acc < 0) { debt = acc; acc = 0; }
+    }
+    if (acc > 0.25) acc = 0.25;
 }
 
 int main(int argc, char** argv) {
@@ -9507,6 +9550,7 @@ int main(int argc, char** argv) {
             if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
             for (auto& ck : clicks) if (ck[0] == i && ck[1] < 0) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); }   // x < 0: a Return key press
             for (auto& ck : clicks) if (ck[0] == i && ck[1] >= 0) for (int ty : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) { SDL_Event e{}; e.type = ty; e.button.button = SDL_BUTTON_LEFT; e.button.x = ty == SDL_MOUSEBUTTONUP ? ck[3] : ck[1]; e.button.y = ty == SDL_MOUSEBUTTONUP ? ck[4] : ck[2]; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); } mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
+        app.models3d.beginFrame();
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
         mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit();
@@ -9518,14 +9562,14 @@ int main(int argc, char** argv) {
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
         for (int f = 0; f < frames; f++) {
             a2 += 1.0 / hz; while (a2 >= dt) { mode->tick(app); ++app.globalTime; a2 -= dt; ticks++; }
-            Uint64 d0 = SDL_GetPerformanceCounter(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
+            Uint64 d0 = SDL_GetPerformanceCounter(); app.models3d.beginFrame(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
         printf("output %dx%d simulated %.0f Hz: %d frames, %ld sim ticks (%.3f s simulated, %.1f ticks/s), draw %.2f ms/frame (%s renderer)\n", ow, oh, hz, frames, ticks, frames / hz, ticks / (frames / hz), drawMs / frames, getenv("CCR_GPU") ? "GPU" : "software");
         if (const char* out = getenv("CCR_OUT")) { SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
         (void)sec; mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
     }
-    Uint64 last = SDL_GetPerformanceCounter();
+    Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0;
     std::function<void()> frame = [&]() {
         SDL_Event e;
         // SDL rewrites mouse event positions into the renderer's logical coordinates (using the logical size set when the events were pumped, i.e. after the last draw), so the
@@ -9573,9 +9617,12 @@ int main(int argc, char** argv) {
                 }
                 mode->event(app, e); if (const char* nx = mode->next()) { enter(nx); acc = 0; } }
         }
-        Uint64 now = SDL_GetPerformanceCounter(); acc += (double)(now - last) / (double)SDL_GetPerformanceFrequency(); last = now; if (acc > 0.25) acc = 0.25;
+        Uint64 now = SDL_GetPerformanceCounter();
+        double frameDt = (double)(now - last) / (double)SDL_GetPerformanceFrequency();
+        last = now;
+        paceFrame(acc, paceDebt, frameDt, dt, app.vsync);
         while (acc >= dt) { bool a1 = false, a2 = false;   // controller-only quit: hold the two quit buttons on any pad
-            for (int i = 0; i < SDL_NumJoysticks(); i++) if (SDL_IsGameController(i)) if (SDL_GameController* c = SDL_GameControllerFromInstanceID(SDL_JoystickGetDeviceInstanceID(i))) { if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitA) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitB)) a1 = a2 = true; }
+            for (SDL_GameController* c : openControllers.devices) { if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitA) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitB)) a1 = a2 = true; }
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }
             mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
         app.flushVibration();
@@ -9585,6 +9632,7 @@ int main(int argc, char** argv) {
           SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255);
           SDL_RenderClear(app.ren);
           if (prevLw > 0 && prevLh > 0) SDL_RenderSetLogicalSize(app.ren, prevLw, prevLh);
+          app.models3d.beginFrame();
           const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
           // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is
           // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are

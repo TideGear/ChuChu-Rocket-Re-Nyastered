@@ -1837,6 +1837,25 @@ int main(int argc, char** argv) {
             for (int i = 0; i < 80; ++i) adaptRasterScale(pinned, smoothed, 30.0, true);
             check(pinned.scaleCap == 1.5f, "a pinned cap is left alone");
         }
+        {   // frame pacing: one tick per frame on a jittery 60 Hz display, and exactly 60 ticks per second at every display rate
+            const double step = 1.0 / 60.0;
+            auto run = [&](double hz, double jitterMs, int frames, int& worst) {
+                double acc = 0, debt = 0; int ticks = 0; worst = 0;
+                for (int i = 0; i < frames; ++i) {
+                    const double wobble = jitterMs / 1000.0 * ((i & 1) ? 1 : -1);
+                    paceFrame(acc, debt, 1.0 / hz + wobble, step, true);
+                    int n = 0; while (acc >= step) { acc -= step; ++n; }
+                    ticks += n; worst = std::max(worst, std::abs(n - 1));
+                }
+                return ticks;
+            };
+            int worst = 0;
+            check(std::abs(run(60.0, 1.5, 3600, worst) - 3600) <= 1 && worst == 0, "a jittery 60 Hz display gets exactly one tick per frame");
+            for (double hz : {30.0, 50.0, 57.0, 59.94, 65.0, 75.0, 90.0, 120.0, 144.0}) {
+                const int frames = (int)(hz * 60);
+                check(std::abs(run(hz, 0.5, frames, worst) - frames * 60.0 / hz) <= 2.0, "the game speed is 60 ticks per second at every display rate");
+            }
+        }
         {   // dome pulse (0x8c01cbc8 adds 0.2 per arrival, cap 1.5; 0x8c01c380 takes 0.05 per pass, floor 1): the same rise and fall on every arrival
             PuzzleMode pulse;
             check(pulse.load(app.root, 0), "dome pulse Puzzle load");

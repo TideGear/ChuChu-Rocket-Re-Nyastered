@@ -36,6 +36,13 @@ android {
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            // The published APK is this debug-signed variant. Its native code must still be optimised: the 3D layers are rasterised on the CPU,
+            // and Gradle's default for a debug variant (CMAKE_BUILD_TYPE=Debug) compiles them at -O0.
+            externalNativeBuild {
+                cmake {
+                    arguments "-DCMAKE_BUILD_TYPE=RelWithDebInfo"
+                }
+            }
         }
         release {
             minifyEnabled false

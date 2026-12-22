@@ -37,12 +37,107 @@ struct ModelPack {
     // Raster scale cap (pixels per logical pixel), pinned by CCR_3D_SCALE for benchmarks. A cap below the output scale draws the scene smaller and upscales it; that path
     // is lowered by the frame loop only while the CPU side of drawing runs over budget (3840x2160 took 42 ms; capped at 1.4 it takes 17).
     mutable float scaleCap = 100.0f, lastOutputScale = 1.0f;   // lastOutputScale: the scale the last draw would use uncapped
+    // Phones render the 3D layers at no more than this many pixels per logical pixel (a 3120x1440 screen would ask for 1.875) and smooth them up; desktop is not limited.
+#ifdef __ANDROID__
+    static constexpr float kScaleCeiling = 1.25f;
+#else
+    static constexpr float kScaleCeiling = 100.0f;
+#endif
     mutable int sceneWidth = 0, sceneHeight = 0;
-    void beginDepthScene(SDL_Renderer* ren) const {
-        SDL_GetRendererOutputSize(ren, &sceneWidth, &sceneHeight);
-        sceneDepth.assign((size_t)sceneWidth * sceneHeight, -1.0f);
+    mutable bool sceneDepthDirty = false;
+
+    struct CachedLayer {
+        SDL_Texture* tex = nullptr;
+        SDL_Rect src{};
+        SDL_FRect dst{};
+        bool upscaled = false, complete = true;   // complete: replaying this layer reproduces the draw (false when it had an additive part or its texture failed)
+        void clear() {
+            if (tex) { SDL_DestroyTexture(tex); tex = nullptr; }
+            src = {}; dst = {}; upscaled = false; complete = true;
+        }
+        void draw(SDL_Renderer* ren) const {
+            if (!tex) return;
+            SDL_SetTextureScaleMode(tex, upscaled ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+            if (upscaled) {
+                SDL_SetTextureBlendMode(tex, SDL_ComposeCustomBlendMode(
+                    SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD,
+                    SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD));
+            } else {
+                SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+            }
+            SDL_RenderCopyF(ren, tex, &src, &dst);
+        }
+    };
+    struct BoardCache {
+        uint64_t key = 0;
+        bool valid = false;
+        CachedLayer floor, walls;
+        std::vector<CachedLayer> pads;   // holes and generators, in draw order
+        std::vector<float> depth;        // the scene depth after the board, when it was drawn inside a depth scene
+        bool complete() const { for (const auto& p : pads) if (!p.complete) return false; return floor.complete && walls.complete; }
+        void clear() { floor.clear(); walls.clear(); for (auto& p : pads) p.clear(); pads.clear(); depth.clear(); valid = false; }
+    };
+    struct Hash {   // FNV-1a over plain values (floats and integers without padding)
+        uint64_t value = 14695981039346656037ull;
+        template <class T> void add(const T& v) { const auto* b = reinterpret_cast<const uint8_t*>(&v); for (size_t i = 0; i < sizeof v; ++i) { value ^= b[i]; value *= 1099511628211ull; } }
+    };
+    mutable BoardCache boardCache;
+    struct SkyCache {
+        uint64_t key = 0;
+        bool valid = false;
+        CachedLayer layer;
+        void clear() { layer.clear(); valid = false; }
+    };
+    mutable SkyCache skyCache;
+    struct StreamSlot { SDL_Texture* tex = nullptr; int w = 0, h = 0; };
+    mutable std::vector<StreamSlot> streamPool;
+    mutable size_t streamUsed = 0;
+
+    void beginFrame() const { streamUsed = 0; }
+    SDL_Texture* acquireStreamTex(SDL_Renderer* ren, int W, int H) const {
+        const int allocW = std::max(64, (W + 63) & ~63);
+        const int allocH = std::max(64, (H + 63) & ~63);
+        if (streamUsed >= 256) streamUsed = 0;
+        for (size_t j = streamUsed; j < streamPool.size(); ++j) {
+            const auto& s = streamPool[j];
+            if (s.tex && s.w >= W && s.h >= H && s.w <= allocW * 2 && s.h <= allocH * 2) {
+                if (j != streamUsed) std::swap(streamPool[streamUsed], streamPool[j]);
+                return streamPool[streamUsed++].tex;
+            }
+        }
+        SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, allocW, allocH);
+        if (!tex) return nullptr;
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+        streamPool.insert(streamPool.begin() + (ptrdiff_t)streamUsed, StreamSlot{tex, allocW, allocH});
+        return streamPool[streamUsed++].tex;
     }
-    void endDepthScene() const { sceneWidth = sceneHeight = 0; }
+    float effectiveScale(SDL_Renderer* ren, float maxScale = 100.0f) const {
+        int ow = 0, oh = 0, lw = 0, lh = 0;
+        SDL_GetRendererOutputSize(ren, &ow, &oh);
+        SDL_RenderGetLogicalSize(ren, &lw, &lh);
+        if (!lw || !lh) { lw = ow; lh = oh; }
+        if (lw <= 0 || lh <= 0) return 1.0f;
+        const float outputScale = std::max(0.25f, std::min(ow / (float)lw, oh / (float)lh));
+        return std::max(0.25f, std::min({outputScale, scaleCap, kScaleCeiling, maxScale}));
+    }
+    void beginDepthScene(SDL_Renderer* ren) const {
+        int ow = 0, oh = 0, lw = 0, lh = 0;
+        SDL_GetRendererOutputSize(ren, &ow, &oh);
+        SDL_RenderGetLogicalSize(ren, &lw, &lh);
+        if (!lw || !lh) { lw = ow; lh = oh; }
+        const float sc = effectiveScale(ren);
+        sceneWidth = std::max(1, (int)std::ceil(lw * sc) + 2);
+        sceneHeight = std::max(1, (int)std::ceil(lh * sc) + 2);
+        sceneDepthDirty = true;
+    }
+    void ensureDepthScene() const {
+        if (sceneWidth > 0 && sceneDepthDirty) {
+            sceneDepth.assign((size_t)sceneWidth * sceneHeight, -1.0f);
+            sceneDepthDirty = false;
+        }
+    }
+    void restoreDepthScene(const std::vector<float>& snap) const { sceneDepth = snap; sceneDepthDirty = false; }
+    void endDepthScene() const { sceneWidth = sceneHeight = 0; sceneDepthDirty = false; }
     ModelPack() = default;
     ModelPack(const ModelPack&) = delete;
     ModelPack& operator=(const ModelPack&) = delete;
@@ -50,7 +145,11 @@ struct ModelPack {
     void clear() {
         for (auto* texture : textures) SDL_DestroyTexture(texture);
         textures.clear();
-        models.clear(); cpuPixels.clear(); cpuSize.clear();
+        for (auto& s : streamPool) if (s.tex) SDL_DestroyTexture(s.tex);
+        streamPool.clear(); streamUsed = 0;
+        boardCache.clear();
+        skyCache.clear();
+        models.clear(); cpuPixels.clear(); cpuSize.clear(); mipCache.clear();
     }
     // Replaces the pixels the software rasteriser reads (the battle roulette drum).
     void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); }
@@ -202,30 +301,46 @@ public:
         softRender(ren, projected);
     }
 
+    // log2 for x >= 1 to about 0.01, enough to pick a mip level without a library call per pixel.
+    static inline float fastLog2Min1(float x) {
+        uint32_t bits = 0;
+        std::memcpy(&bits, &x, 4);
+        const int exp = (int)((bits >> 23) & 255) - 127;
+        bits = (bits & 0x7fffffu) | 0x3f800000u;
+        float m = 1.0f;
+        std::memcpy(&m, &bits, 4);
+        return (float)exp + ((-0.34484843f * m + 2.02466578f) * m - 1.67487759f);
+    }
     // Software rasteriser with the PowerVR's per-pixel behaviour (the SDL geometry renderer has no depth buffer, and a painter's order cannot reproduce the real overlaps, such as a wall's end
     // caps, or a mouse's foot meeting its body): depth test on the interpolated 1/w (greater is nearer, later wins ties), perspective-correct texture coordinates, bilinear filtering with
     // clamping (the real tsp words say bilinear and clamp), per-vertex intensity multiplied with the texture and saturated at 255 (intensities above 1.0 are real), and a second pass for the
     // translucent list (depth-tested against the opaque pixels, no depth write, source-alpha blend). Rendered at the output resolution into a small buffer covering the triangles.
-    void softRender(SDL_Renderer* ren, const std::vector<SoftTri>& tris) const {
+    void softRender(SDL_Renderer* ren, const std::vector<SoftTri>& tris, CachedLayer* capture = nullptr, float maxScale = 100.0f) const {
+        if (capture) capture->clear();
         if (tris.empty()) return;
+        ensureDepthScene();
         int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
         if (!lw || !lh) { lw = ow; lh = oh; }
         const float outputScale = std::max(0.25f, std::min(ow / (float)lw, oh / (float)lh));
-        const float sc = std::max(0.25f, std::min(outputScale, scaleCap));
-        lastOutputScale = outputScale;
+        const float sc = std::max(0.25f, std::min({outputScale, scaleCap, kScaleCeiling, maxScale}));
+        if (maxScale >= 99.0f) lastOutputScale = outputScale;
         const bool upscaled = sc < outputScale - 1e-3f;
         float minx = 1e9f, miny = 1e9f, maxx = -1e9f, maxy = -1e9f;
         for (const auto& t : tris) for (int k = 0; k < 3; ++k) { minx = std::min(minx, t.p[k].x); maxx = std::max(maxx, t.p[k].x); miny = std::min(miny, t.p[k].y); maxy = std::max(maxy, t.p[k].y); }
         minx = std::max(minx, 0.0f); miny = std::max(miny, 0.0f); maxx = std::min(maxx, (float)lw); maxy = std::min(maxy, (float)lh);   // only the screen is rendered: geometry that surrounds the eye (the sky sphere) projects far past it
         if (!(maxx > minx) || !(maxy > miny)) return;
-        const int x0 = (int)std::floor(minx * sc) - 1, y0 = (int)std::floor(miny * sc) - 1, W = (int)std::ceil(maxx * sc) + 1 - x0, H = (int)std::ceil(maxy * sc) + 1 - y0;
+        int x0 = (int)std::floor(minx * sc) - 1, y0 = (int)std::floor(miny * sc) - 1, x1 = (int)std::ceil(maxx * sc) + 1, y1 = (int)std::ceil(maxy * sc) + 1;
+        const bool useSceneDepth = maxScale >= 99.0f && sceneWidth > 0;
+        // The one-pixel margin leaves the scene when geometry touches the screen edge; those pixels are off screen, and every remaining one must share the scene depth.
+        if (useSceneDepth) { x0 = std::max(x0, 0); y0 = std::max(y0, 0); x1 = std::min(x1, sceneWidth); y1 = std::min(y1, sceneHeight); }
+        const int W = x1 - x0, H = y1 - y0;
         if (W <= 0 || H <= 0 || W > 4096 || H > 4096) return;
         static std::vector<uint32_t> color, added; static std::vector<float> depth;
         // The three work buffers are sized here and cleared band by band inside the workers (clearing 18 MB serially cost more than rasterising a band).
         // `added` is only touched by additive and translucent triangles, and the local depth only when the draw reaches outside the shared scene depth.
         bool hasAdditive = false, needAdded = false;
         for (const auto& t : tris) if (t.additive || t.translucent) { needAdded = true; break; }
-        const bool needDepth = !(sceneWidth > 0 && x0 >= 0 && y0 >= 0 && x0 + W <= sceneWidth && y0 + H <= sceneHeight);
+        const bool needDepth = !useSceneDepth;
         const size_t cells = (size_t)W * H;
         if (color.size() < cells) color.resize(cells);
         if (needAdded && added.size() < cells) added.resize(cells);
@@ -246,25 +361,42 @@ public:
             return &chain[std::min(level, (int)chain.size() - 1)];
         };
         using MipChain = std::vector<std::pair<SDL_Point, std::vector<uint8_t>>>;
-        auto sampleLevel = [&](const MipChain& chain, int level, float u, float v, bool wrap, float out[4]) {   // the chain is built beforehand; the per-pixel map lookup is gone
-            const auto* lv = &chain[(size_t)std::min(level, (int)chain.size() - 1)]; const int tw = lv->first.x, th = lv->first.y; const uint8_t* px = lv->second.data();
-            const float fx = u * tw - 0.5f, fy = v * th - 0.5f; const int ix = (int)std::floor(fx), iy = (int)std::floor(fy); const float ax = fx - ix, ay = fy - iy;
-            int xs[2] = {ix, ix + 1}, ys[2] = {iy, iy + 1};   // texel taps resolved once, not once per channel (same arithmetic per channel, so the output is unchanged)
-            for (int k = 0; k < 2; ++k) { if (wrap) { xs[k] = ((xs[k] % tw) + tw) % tw; ys[k] = ((ys[k] % th) + th) % th; } else { xs[k] = std::max(0, std::min(tw - 1, xs[k])); ys[k] = std::max(0, std::min(th - 1, ys[k])); } }
-            const uint8_t* p00 = px + ((size_t)ys[0] * tw + xs[0]) * 4; const uint8_t* p10 = px + ((size_t)ys[0] * tw + xs[1]) * 4;
-            const uint8_t* p01 = px + ((size_t)ys[1] * tw + xs[0]) * 4; const uint8_t* p11 = px + ((size_t)ys[1] * tw + xs[1]) * 4;
-            for (int c = 0; c < 4; ++c) out[c] = ((float)p00[c] * (1 - ax) + (float)p10[c] * ax) * (1 - ay) + ((float)p01[c] * (1 - ax) + (float)p11[c] * ax) * ay;
+        auto sampleBilinear = [](const uint8_t* px, int tw, int th, float u, float v, bool wrap, float out[4]) {
+            const float fx = u * tw - 0.5f, fy = v * th - 0.5f;
+            int ix = (int)fx; if (fx < (float)ix) --ix;
+            int iy = (int)fy; if (fy < (float)iy) --iy;
+            const float ax = fx - ix, ay = fy - iy;
+            int x0s = ix, x1s = ix + 1, y0s = iy, y1s = iy + 1;
+            if (wrap) {
+                if ((tw & (tw - 1)) == 0) { x0s &= tw - 1; x1s &= tw - 1; }
+                else { x0s = ((x0s % tw) + tw) % tw; x1s = ((x1s % tw) + tw) % tw; }
+                if ((th & (th - 1)) == 0) { y0s &= th - 1; y1s &= th - 1; }
+                else { y0s = ((y0s % th) + th) % th; y1s = ((y1s % th) + th) % th; }
+            } else {
+                x0s = x0s < 0 ? 0 : (x0s >= tw ? tw - 1 : x0s);
+                x1s = x1s < 0 ? 0 : (x1s >= tw ? tw - 1 : x1s);
+                y0s = y0s < 0 ? 0 : (y0s >= th ? th - 1 : y0s);
+                y1s = y1s < 0 ? 0 : (y1s >= th ? th - 1 : y1s);
+            }
+            const uint8_t* row0 = px + (size_t)y0s * tw * 4;
+            const uint8_t* row1 = px + (size_t)y1s * tw * 4;
+            const uint8_t* p00 = row0 + x0s * 4; const uint8_t* p10 = row0 + x1s * 4;
+            const uint8_t* p01 = row1 + x0s * 4; const uint8_t* p11 = row1 + x1s * 4;
+            const float omx = 1.0f - ax, omy = 1.0f - ay;
+            const float w00 = omx * omy, w10 = ax * omy, w01 = omx * ay, w11 = ax * ay;
+            out[0] = p00[0] * w00 + p10[0] * w10 + p01[0] * w01 + p11[0] * w11;
+            out[1] = p00[1] * w00 + p10[1] * w10 + p01[1] * w01 + p11[1] * w11;
+            out[2] = p00[2] * w00 + p10[2] * w10 + p01[2] * w01 + p11[2] * w11;
+            out[3] = p00[3] * w00 + p10[3] * w10 + p01[3] * w01 + p11[3] * w11;
+        };
+        auto sampleLevel = [&](const MipChain& chain, int level, float u, float v, bool wrap, float out[4]) {
+            const auto* lv = &chain[(size_t)std::min(level, (int)chain.size() - 1)];
+            sampleBilinear(lv->second.data(), lv->first.x, lv->first.y, u, v, wrap, out);
         };
         auto sample = [&](int tex, float u, float v, bool wrap, float out[4]) {
             if (tex == -2) { out[0] = out[1] = out[2] = 255; out[3] = 255; return; }   // untextured strip: white, lit by the vertex intensity
             if (tex < 0 || tex >= (int)cpuPixels.size()) { out[0] = out[1] = out[2] = 0; out[3] = 255; return; }
-            const int tw = cpuSize[tex].x, th = cpuSize[tex].y; const uint8_t* px = cpuPixels[tex].data();
-            const float fx = u * tw - 0.5f, fy = v * th - 0.5f; const int ix = (int)std::floor(fx), iy = (int)std::floor(fy); const float ax = fx - ix, ay = fy - iy;
-            int xs[2] = {ix, ix + 1}, ys[2] = {iy, iy + 1};   // texel taps resolved once, not once per channel (same arithmetic per channel, so the output is unchanged)
-            for (int k = 0; k < 2; ++k) { if (wrap) { xs[k] = ((xs[k] % tw) + tw) % tw; ys[k] = ((ys[k] % th) + th) % th; } else { xs[k] = std::max(0, std::min(tw - 1, xs[k])); ys[k] = std::max(0, std::min(th - 1, ys[k])); } }
-            const uint8_t* p00 = px + ((size_t)ys[0] * tw + xs[0]) * 4; const uint8_t* p10 = px + ((size_t)ys[0] * tw + xs[1]) * 4;
-            const uint8_t* p01 = px + ((size_t)ys[1] * tw + xs[0]) * 4; const uint8_t* p11 = px + ((size_t)ys[1] * tw + xs[1]) * 4;
-            for (int c = 0; c < 4; ++c) out[c] = ((float)p00[c] * (1 - ax) + (float)p10[c] * ax) * (1 - ay) + ((float)p01[c] * (1 - ax) + (float)p11[c] * ax) * ay;
+            sampleBilinear(cpuPixels[tex].data(), cpuSize[tex].x, cpuSize[tex].y, u, v, wrap, out);
         };
         // Rasterise in horizontal bands on worker threads. Every band runs the complete triangle list in the same order over its own rows, and a
         // pixel belongs to exactly one band, so the output is bit-identical to a single pass (no shared writes: colour, additive and depth are
@@ -272,10 +404,10 @@ public:
         // 2026-12-01: Puzzle ran at about 6 fps at 1920x1080 when this was one thread).
         for (const auto& t : tris) if (t.mip && t.tex >= 0 && t.tex < (int)cpuPixels.size()) mipLevel(t.tex, 64);
         auto renderBand = [&](int bandStart, int bandEnd, bool& bandAdditive) {
-        { const size_t from = (size_t)bandStart * W, to = (size_t)bandEnd * W;
-          std::fill(color.begin() + from, color.begin() + to, 0u);
-          if (needAdded) std::fill(added.begin() + from, added.begin() + to, 0u);
-          if (needDepth) std::fill(depth.begin() + from, depth.begin() + to, -1.0f); }
+        const size_t from = (size_t)bandStart * W, to = (size_t)bandEnd * W;
+        std::fill(color.begin() + from, color.begin() + to, 0u);
+        if (needAdded) std::fill(added.begin() + from, added.begin() + to, 0u);
+        if (needDepth) std::fill(depth.begin() + from, depth.begin() + to, -1.0f);
         for (int pass = 0; pass < 2; ++pass) {
             for (const auto& t : tris) {
                 if (t.translucent != (pass == 1)) continue;
@@ -285,63 +417,116 @@ public:
                 if (std::fabs(det) < 1e-6f) continue;
                 const int bx0 = std::max(0, (int)std::floor(std::min({X[0], X[1], X[2]}))), bx1 = std::min(W - 1, (int)std::ceil(std::max({X[0], X[1], X[2]})));
                 const int by0 = std::max(bandStart, (int)std::floor(std::min({Y[0], Y[1], Y[2]}))), by1 = std::min(bandEnd - 1, (int)std::ceil(std::max({Y[0], Y[1], Y[2]})));
-                for (int y = by0; y <= by1; ++y) for (int x = bx0; x <= bx1; ++x) {
-                    const float px = x + 0.5f, py = y + 0.5f;
-                    const float b1 = ((px - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (py - Y[0])) / det, b2 = ((X[1] - X[0]) * (py - Y[0]) - (px - X[0]) * (Y[1] - Y[0])) / det, b0 = 1.0f - b1 - b2;
-                    if (b0 < -1e-4f || b1 < -1e-4f || b2 < -1e-4f) continue;
-                    const float iw = b0 * t.iw[0] + b1 * t.iw[1] + b2 * t.iw[2]; if (iw <= 0) continue;
-                    const int screenX = x + x0, screenY = y + y0;
-                    float& zb = screenX >= 0 && screenX < sceneWidth && screenY >= 0 && screenY < sceneHeight
-                        ? sceneDepth[(size_t)screenY * sceneWidth + screenX] : depth[(size_t)y * W + x];
-                    if (iw < zb - 2e-7f) continue;                                   // nearer (greater 1/w) wins; equal depth (within float noise): the later polygon wins
-                    const float w0 = b0 * t.iw[0], w1 = b1 * t.iw[1], w2 = b2 * t.iw[2], ws = w0 + w1 + w2;
-                    const float u = (w0 * t.u[0] + w1 * t.u[1] + w2 * t.u[2]) / ws, v = (w0 * t.v[0] + w1 * t.v[1] + w2 * t.v[2]) / ws;
-                    const float lum = b0 * t.light[0] + b1 * t.light[1] + b2 * t.light[2];
-                    float c[4];
-                    if (t.mip && t.tex >= 0 && t.tex < (int)cpuPixels.size()) {
-                        auto uvAt = [&](float qx, float qy, float& ou, float& ov) {
-                            const float c1 = ((qx - X[0]) * (Y[2] - Y[0]) - (X[2] - X[0]) * (qy - Y[0])) / det, c2 = ((X[1] - X[0]) * (qy - Y[0]) - (qx - X[0]) * (Y[1] - Y[0])) / det, c0 = 1.0f - c1 - c2;
-                            const float q0 = c0 * t.iw[0], q1 = c1 * t.iw[1], q2 = c2 * t.iw[2], qs = q0 + q1 + q2;
-                            ou = (q0 * t.u[0] + q1 * t.u[1] + q2 * t.u[2]) / qs; ov = (q0 * t.v[0] + q1 * t.v[1] + q2 * t.v[2]) / qs; };
-                        float ux, vx, uy, vy; uvAt(px + 1.0f, py, ux, vx); uvAt(px, py + 1.0f, uy, vy);
-                        const float tw = (float)cpuSize[t.tex].x, th = (float)cpuSize[t.tex].y;
-                        const float fx = std::hypot((ux - u) * tw, (vx - v) * th), fy = std::hypot((uy - u) * tw, (vy - v) * th);
-                        const int level = std::max(0, (int)std::floor(std::log2(std::max(1.0f, std::max(fx, fy))) + 0.5f));
-                        sampleLevel(*mipChain, level, u, v, t.wrap, c);
-                    } else sample(t.tex, u, v, t.wrap, c);
-                    uint32_t& dst = color[(size_t)y * W + x];
-                    float lr = lum, lg = lum, lb = lum;
-                    if (t.rgb) { lr = b0 * t.lightRGB[0][0] + b1 * t.lightRGB[1][0] + b2 * t.lightRGB[2][0]; lg = b0 * t.lightRGB[0][1] + b1 * t.lightRGB[1][1] + b2 * t.lightRGB[2][1]; lb = b0 * t.lightRGB[0][2] + b1 * t.lightRGB[1][2] + b2 * t.lightRGB[2][2]; }
-                    const float r = std::min(255.0f, c[0] * lr), g = std::min(255.0f, c[1] * lg), bl = std::min(255.0f, c[2] * lb);
-                    if (t.additive) {
-                        uint32_t& d = added[(size_t)y * W + x];
-                        const auto rr = (uint32_t)std::min(255.0f, (d & 255) + r + 0.5f);
-                        const auto gg = (uint32_t)std::min(255.0f, (d >> 8 & 255) + g + 0.5f);
-                        const auto bb = (uint32_t)std::min(255.0f, (d >> 16 & 255) + bl + 0.5f);
-                        d = rr | gg << 8 | bb << 16 | 0xff000000u; bandAdditive = true;
+                if (bx0 > bx1 || by0 > by1) continue;
+                const float invDet = 1.0f / det;
+                const float db1_dx = (Y[2] - Y[0]) * invDet, db1_dy = (X[0] - X[2]) * invDet;
+                const float db2_dx = (Y[0] - Y[1]) * invDet, db2_dy = (X[1] - X[0]) * invDet;
+                const float db0_dx = -(db1_dx + db2_dx);
+                const float iu0 = t.iw[0] * t.u[0], iu1 = t.iw[1] * t.u[1], iu2 = t.iw[2] * t.u[2];
+                const float iv0 = t.iw[0] * t.v[0], iv1 = t.iw[1] * t.v[1], iv2 = t.iw[2] * t.v[2];
+                const float diw_dx = (t.iw[1] - t.iw[0]) * db1_dx + (t.iw[2] - t.iw[0]) * db2_dx;
+                const float diw_dy = (t.iw[1] - t.iw[0]) * db1_dy + (t.iw[2] - t.iw[0]) * db2_dy;
+                const float diu_dx = (iu1 - iu0) * db1_dx + (iu2 - iu0) * db2_dx;
+                const float diu_dy = (iu1 - iu0) * db1_dy + (iu2 - iu0) * db2_dy;
+                const float div_dx = (iv1 - iv0) * db1_dx + (iv2 - iv0) * db2_dx;
+                const float div_dy = (iv1 - iv0) * db1_dy + (iv2 - iv0) * db2_dy;
+                const float mipTw = mipChain ? (float)cpuSize[t.tex].x : 0.0f;
+                const float mipTh = mipChain ? (float)cpuSize[t.tex].y : 0.0f;
+                const float pxBase = bx0 + 0.5f - X[0];
+                const int maxDx = bx1 - bx0;
+                auto clipSpan = [](float v0, float step, int& lo, int& hi) {
+                    if (step > 1e-12f) {
+                        const float need = (-1e-4f - v0) / step;
+                        if (need > (float)(hi + 1)) { lo = hi + 1; return; }
+                        if (need > 1.0f) lo = std::max(lo, (int)std::floor(need) - 1);
+                    } else if (step < -1e-12f) {
+                        const float need = (-1e-4f - v0) / step;
+                        if (need < -1.0f) { lo = hi + 1; return; }
+                        if (need < (float)hi) hi = std::min(hi, (int)std::ceil(need) + 1);
+                    } else if (v0 < -1e-4f) {
+                        lo = hi + 1;
                     }
-                    else if (!t.translucent) { dst = (uint32_t)(r + 0.5f) | (uint32_t)(g + 0.5f) << 8 | (uint32_t)(bl + 0.5f) << 16 | 0xFF000000u; zb = iw; }
-                    else {
-                        const float a = c[3] / 255.0f; const float dr = (float)(dst & 255), dg = (float)(dst >> 8 & 255), db = (float)(dst >> 16 & 255), da = (float)(dst >> 24) / 255.0f;
-                        const float oa = a + da * (1 - a); const float orr = oa > 0 ? (r * a + dr * da * (1 - a)) / oa : 0, og = oa > 0 ? (g * a + dg * da * (1 - a)) / oa : 0, ob = oa > 0 ? (bl * a + db * da * (1 - a)) / oa : 0;
-                        // A later source-alpha sprite also covers previously
-                        // accumulated additive light (flame before smoke).
-                        uint32_t& ad = added[(size_t)y * W + x];
-                        ad = (uint32_t)((ad & 255) * (1 - a) + 0.5f) |
-                             (uint32_t)((ad >> 8 & 255) * (1 - a) + 0.5f) << 8 |
-                             (uint32_t)((ad >> 16 & 255) * (1 - a) + 0.5f) << 16 | (ad & 0xff000000u);
-                        dst = (uint32_t)(orr + 0.5f) | (uint32_t)(og + 0.5f) << 8 | (uint32_t)(ob + 0.5f) << 16 | (uint32_t)(oa * 255.0f + 0.5f) << 24;
-                        if (t.depthWrite) zb = iw; // ISP.ZWriteDis=0 can also occur in the translucent list
+                };
+                for (int y = by0; y <= by1; ++y) {
+                    const float pyOff = (y + 0.5f) - Y[0];
+                    const float b1_0 = pxBase * db1_dx + pyOff * db1_dy;
+                    const float b2_0 = pyOff * db2_dy + pxBase * db2_dx;
+                    const float b0_0 = 1.0f - b1_0 - b2_0;
+                    int dx0 = 0, dx1 = maxDx;
+                    clipSpan(b1_0, db1_dx, dx0, dx1);
+                    if (dx0 <= dx1) clipSpan(b2_0, db2_dx, dx0, dx1);
+                    if (dx0 <= dx1) clipSpan(b0_0, db0_dx, dx0, dx1);
+                    if (dx0 > dx1) continue;
+                    const int xEnd = bx0 + dx1;
+                    float* zbRow = useSceneDepth ? &sceneDepth[(size_t)(y + y0) * sceneWidth + x0] : &depth[(size_t)y * W];
+                    uint32_t* colorRow = &color[(size_t)y * W];
+                    uint32_t* addedRow = needAdded ? &added[(size_t)y * W] : nullptr;
+                    for (int x = bx0 + dx0; x <= xEnd; ++x) {
+                        const float dxf = (float)(x - bx0);
+                        const float b1 = b1_0 + dxf * db1_dx, b2 = b2_0 + dxf * db2_dx, b0 = 1.0f - b1 - b2;
+                        if (b0 < -1e-4f || b1 < -1e-4f || b2 < -1e-4f) continue;
+                        const float iw = b0 * t.iw[0] + b1 * t.iw[1] + b2 * t.iw[2]; if (iw <= 0) continue;
+                        float& zb = zbRow[x];
+                        if (iw < zb - 2e-7f) continue;   // nearer (greater 1/w) wins; equal depth (within float noise): the later polygon wins
+                        const float invW = 1.0f / iw;
+                        const float iu = b0 * iu0 + b1 * iu1 + b2 * iu2;
+                        const float iv = b0 * iv0 + b1 * iv1 + b2 * iv2;
+                        const float u = iu * invW, v = iv * invW;
+                        const float lum = b0 * t.light[0] + b1 * t.light[1] + b2 * t.light[2];
+                        float c[4];
+                        if (mipChain) {
+                            const float iwX = iw + diw_dx, iwY = iw + diw_dy;
+                            const float invWx = iwX > 1e-9f ? 1.0f / iwX : invW;
+                            const float invWy = iwY > 1e-9f ? 1.0f / iwY : invW;
+                            const float dux = ((iu + diu_dx) * invWx - u) * mipTw, dvx = ((iv + div_dx) * invWx - v) * mipTh;
+                            const float duy = ((iu + diu_dy) * invWy - u) * mipTw, dvy = ((iv + div_dy) * invWy - v) * mipTh;
+                            const float m2 = std::max(1.0f, std::max(dux * dux + dvx * dvx, duy * duy + dvy * dvy));
+                            const int level = std::max(0, (int)(0.5f * fastLog2Min1(m2) + 0.5f));
+                            sampleLevel(*mipChain, level, u, v, t.wrap, c);
+                        } else sample(t.tex, u, v, t.wrap, c);
+                        uint32_t& dst = colorRow[x];
+                        float lr = lum, lg = lum, lb = lum;
+                        if (t.rgb) { lr = b0 * t.lightRGB[0][0] + b1 * t.lightRGB[1][0] + b2 * t.lightRGB[2][0]; lg = b0 * t.lightRGB[0][1] + b1 * t.lightRGB[1][1] + b2 * t.lightRGB[2][1]; lb = b0 * t.lightRGB[0][2] + b1 * t.lightRGB[1][2] + b2 * t.lightRGB[2][2]; }
+                        const float r = std::min(255.0f, c[0] * lr), g = std::min(255.0f, c[1] * lg), bl = std::min(255.0f, c[2] * lb);
+                        if (t.additive) {
+                            uint32_t& d = addedRow[x];
+                            const auto rr = (uint32_t)std::min(255.0f, (d & 255) + r + 0.5f);
+                            const auto gg = (uint32_t)std::min(255.0f, (d >> 8 & 255) + g + 0.5f);
+                            const auto bb = (uint32_t)std::min(255.0f, (d >> 16 & 255) + bl + 0.5f);
+                            d = rr | gg << 8 | bb << 16 | 0xff000000u; bandAdditive = true;
+                        }
+                        else if (!t.translucent) { dst = (uint32_t)(r + 0.5f) | (uint32_t)(g + 0.5f) << 8 | (uint32_t)(bl + 0.5f) << 16 | 0xFF000000u; zb = iw; }
+                        else {
+                            const float a = c[3] / 255.0f; const float dr = (float)(dst & 255), dg = (float)(dst >> 8 & 255), db = (float)(dst >> 16 & 255), da = (float)(dst >> 24) / 255.0f;
+                            const float oa = a + da * (1 - a); const float orr = oa > 0 ? (r * a + dr * da * (1 - a)) / oa : 0, og = oa > 0 ? (g * a + dg * da * (1 - a)) / oa : 0, ob = oa > 0 ? (bl * a + db * da * (1 - a)) / oa : 0;
+                            // A later source-alpha sprite also covers previously
+                            // accumulated additive light (flame before smoke).
+                            uint32_t& ad = addedRow[x];
+                            ad = (uint32_t)((ad & 255) * (1 - a) + 0.5f) |
+                                 (uint32_t)((ad >> 8 & 255) * (1 - a) + 0.5f) << 8 |
+                                 (uint32_t)((ad >> 16 & 255) * (1 - a) + 0.5f) << 16 | (ad & 0xff000000u);
+                            dst = (uint32_t)(orr + 0.5f) | (uint32_t)(og + 0.5f) << 8 | (uint32_t)(ob + 0.5f) << 16 | (uint32_t)(oa * 255.0f + 0.5f) << 24;
+                            if (t.depthWrite) zb = iw; // ISP.ZWriteDis=0 can also occur in the translucent list
+                        }
                     }
                 }
+            }
+        }
+        if (upscaled) {
+            for (size_t ci = from; ci < to; ++ci) {
+                uint32_t& c = color[ci];
+                const uint32_t al = c >> 24;
+                if (al > 0 && al < 255)
+                    c = (((c & 255) * al + 127) / 255) | ((((c >> 8) & 255) * al + 127) / 255) << 8 | ((((c >> 16) & 255) * al + 127) / 255) << 16 | al << 24;
             }
         }
         };
         {
             // A persistent worker pool pulls thin strips of rows from a shared counter, so a strip crowded with triangles does not leave the other threads idle
             // (equal-sized bands left the sky/floor draws waiting on their busiest band). Each strip is still rendered in full triangle order.
-            const bool parallel = (long long)W * H >= 4000;
-            const int strips = parallel ? std::max(1, std::min(H / 6, 128)) : 1;
+            // Small draws (single characters) stay on this thread: waking the pool costs more than rasterising them.
+            const bool parallel = (long long)W * H >= 48000;
+            const int strips = parallel ? std::max(1, std::min(H / 8, 128)) : 1;
             std::array<char, 128> additive{};   // strips is capped at 128; keep per-render flags on the stack instead of allocating per character
             auto runStrip = [&](int k) { bool add = false; renderBand((int)((long long)H * k / strips), (int)((long long)H * (k + 1) / strips), add); additive[(size_t)k] = add; };
             if (!parallel) runStrip(0);
@@ -372,26 +557,40 @@ public:
             }
             for (int k = 0; k < strips; ++k) hasAdditive = hasAdditive || additive[(size_t)k];
         }
-        static SDL_Texture* buffer = nullptr; static int bw = 0, bh = 0;
-        if (!buffer || bw < W || bh < H) {
-            if (buffer) SDL_DestroyTexture(buffer);
-            bw = std::max(bw, std::max(W, 128)); bh = std::max(bh, std::max(H, 128));
-            buffer = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STREAMING, bw, bh);
-            if (!buffer) { bw = bh = 0; return; }
-            SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
+        const SDL_Rect src{0, 0, W, H};
+        const SDL_FRect dst{x0 / sc, y0 / sc, W / sc, H / sc};
+        if (capture) capture->complete = false;
+        if (capture && !hasAdditive) {
+            capture->tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, W, H);
+            if (!capture->tex) return;
+            SDL_UpdateTexture(capture->tex, &src, color.data(), W * 4);
+            capture->src = src;
+            capture->dst = dst;
+            capture->upscaled = upscaled;
+            capture->complete = true;
+            capture->draw(ren);
+            return;
         }
+        SDL_Texture* buffer = acquireStreamTex(ren, W, H);
+        if (!buffer) return;
         // Nearest keeps the exact pixels when drawn 1:1; an upscaled (capped) scene is smoothed, with premultiplied colour so transparent edges do not darken.
         SDL_SetTextureScaleMode(buffer, upscaled ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
         if (upscaled) {
-            for (size_t ci = 0; ci < cells; ++ci) { uint32_t& c = color[ci]; const uint32_t al = c >> 24; if (al != 255) c = (((c & 255) * al + 127) / 255) | ((((c >> 8) & 255) * al + 127) / 255) << 8 | ((((c >> 16) & 255) * al + 127) / 255) << 16 | al << 24; }
             SDL_SetTextureBlendMode(buffer, SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD));
+        } else {
+            SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
         }
-        const SDL_Rect src{0, 0, W, H}; SDL_UpdateTexture(buffer, &src, color.data(), W * 4);
-        const SDL_FRect dst{x0 / sc, y0 / sc, W / sc, H / sc}; SDL_RenderCopyF(ren, buffer, &src, &dst);
+        SDL_UpdateTexture(buffer, &src, color.data(), W * 4);
+        SDL_RenderCopyF(ren, buffer, &src, &dst);
         if (upscaled) SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
         if (hasAdditive) {
-            SDL_UpdateTexture(buffer, &src, added.data(), W * 4); SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_ADD);
-            SDL_RenderCopyF(ren, buffer, &src, &dst); SDL_SetTextureBlendMode(buffer, SDL_BLENDMODE_BLEND);
+            SDL_Texture* addBuf = acquireStreamTex(ren, W, H);
+            if (addBuf) {
+                SDL_SetTextureScaleMode(addBuf, upscaled ? SDL_ScaleModeLinear : SDL_ScaleModeNearest);
+                SDL_UpdateTexture(addBuf, &src, added.data(), W * 4);
+                SDL_SetTextureBlendMode(addBuf, SDL_BLENDMODE_ADD);
+                SDL_RenderCopyF(ren, addBuf, &src, &dst);
+            }
         }
     }
 
@@ -494,10 +693,29 @@ public:
         softRender(ren, out);
     }
 
+    // The sky turns every tick and covers the screen, so phones draw it at a reduced scale. CCR_FAST_SKY=0/1 overrides this for benchmarks and captures.
+    static bool fastSky() {
+        static const char* force = getenv("CCR_FAST_SKY");
+        if (force) return atoi(force) != 0;
+#ifdef __ANDROID__
+        return true;
+#else
+        return false;
+#endif
+    }
     // Background sky (draw 0x8c01f2a0): njTranslate(centre), njRotateXYZ(ang) (X, then Y, then Z, the order measured for node angles in
     // tools/export_dc_models.py), njScale(scale), drawn with the Puzzle view (straight down from height 218). The sphere surrounds the eye,
     // so triangles are clipped at the eye plane. Lit like a chunk model, 0.3 + 0.8 max(0, -n.L) (this sign matches Flycast's margin brightness, Normal 03 right 6.7 vs 7.0). Rotation X, then Y, then Z: projecting the export with the real view puts every vertex on the stream's (Hard 05 sky strip at 0x26a310, angles 0x850/0x10a0/0x850: 0.0 px mean). Mipmapped (tex word 0x880a6800 bit 31): softRender now samples box-filtered levels for these triangles, which gives Flycast's dim specks. 
-    void drawDcSky(SDL_Renderer* ren, const Model3D& m, SDL_FPoint planePos, SDL_FPoint camera, float pixelsPerUnit, const int ang[3], float scale) const {
+    void drawDcSky(SDL_Renderer* ren, const Model3D& m, SDL_FPoint planePos, SDL_FPoint camera, float pixelsPerUnit, const int ang[3], float scale, bool allowHalfRes = false) const {
+        const float maxSc = allowHalfRes ? 0.85f : 100.0f;   // still above the Dreamcast's own 640x480 (0.625)
+        const bool canCache = SDL_GetRenderTarget(ren) == nullptr && sceneWidth == 0;
+        Hash h;
+        if (canCache) {
+            int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
+            for (int i = 0; i < 3; ++i) h.add(ang[i] & 0xffff);
+            h.add(planePos); h.add(camera); h.add(pixelsPerUnit); h.add(scale); h.add(ow); h.add(oh); h.add(lw); h.add(lh); h.add(effectiveScale(ren, maxSc));
+            if (skyCache.valid && skyCache.key == h.value) { skyCache.layer.draw(ren); return; }
+        }
         const float kNear = 1.0f;
         const float ox = (planePos.x - camera.x) / pixelsPerUnit, oz = (planePos.y - camera.y) / pixelsPerUnit;
         float c[3], s[3]; for (int i = 0; i < 3; ++i) { const float t = ang[i] * 6.283185307f / 65536.0f; c[i] = cosf(t); s[i] = sinf(t); }
@@ -529,7 +747,13 @@ public:
                 out.push_back(o);
             }
         }
-        softRender(ren, out);
+        if (canCache) {
+            softRender(ren, out, &skyCache.layer, maxSc);
+            skyCache.key = h.value;
+            skyCache.valid = skyCache.layer.complete;
+        } else {
+            softRender(ren, out, nullptr, maxSc);
+        }
     }
 
     // 0x8c056d00 marker quad: an unlit white-vertex plane of half size h centred on `centre`, drawn as a screen-aligned square of `size` pixels (the field camera looks straight down at it).
