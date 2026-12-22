@@ -3,7 +3,12 @@
 // Simulation: fixed 60 Hz (verified against the original); drawing is interpolated and resolution independent (logical 768x640 scaled to the window).
 // Env: CCR_SIZE=3840x2160 CCR_FULLSCREEN=1 CCR_VSYNC=0 CCR_FILTER=nearest|linear CCR_MINUTES=1..3; CCR_SHOT=<bmp> CCR_TICKS=n renders headlessly (dummy video/audio, software renderer). CCR_KEYS_UP at CCR_KEYUP_TICK releases scripted keys.
 #define SDL_MAIN_HANDLED
+#ifdef __ANDROID__
+#include <sys/system_properties.h>
+#endif
 #include <SDL.h>
+#include <ctime>
+#include <optional>
 #include "../core/battle.hpp"
 #include "../core/tutorial.hpp"
 #include "../core/dc_cursor.hpp"
@@ -969,6 +974,7 @@ struct App {
 #ifdef __EMSCRIPTEN__
         wf = 0;   // browser: fixed canvas of the logical size; the page's CSS scales it (a resizable SDL window would take its size from the CSS box)
 #endif
+        if (GlRaster::wanted() && (!headless || gpu)) SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
         win = SDL_CreateWindow("ChuChu Rocket! Re-Nyastered", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, winW, winH, wf);
         vsync = !(getenv("CCR_VSYNC") && atoi(getenv("CCR_VSYNC")) == 0);
         ren = SDL_CreateRenderer(win, -1, headless ? (gpu ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : (SDL_RENDERER_ACCELERATED | (vsync ? SDL_RENDERER_PRESENTVSYNC : 0)));
@@ -1053,6 +1059,7 @@ struct App {
     }
     // Options "Sound" row: drop every decoded song and cue, then load them again from the newly chosen source (music restarts on the next screen request).
     void reloadSounds() {
+        finishSongLoad(); pendingSong = -1;
         if (adev) SDL_LockAudioDevice(adev);
         voices.clear(); music.stop(); curTrack = -1;
         for (Song& sg : songs) sg = Song{};
@@ -1159,10 +1166,14 @@ struct App {
         if (id >= 117 && id <= 124) playRouletteVoice(id);
         else playSfx(id);
     }
-    void loadSong(int n) {
-        Song& sg = songs[n]; if (sg.tried) return; sg.tried = true; namespace fs = std::filesystem; std::error_code ec;
+    void loadSong(int n) { if (!songs[n].tried) songs[n] = decodeSong(root, mobileSound, n); }
+    // Reads and decodes one song. Touches nothing but its arguments, so it can run on the loader thread.
+    static Song decodeSong(const std::string& root, bool mobileSound, int n) {
+        Song sg; sg.tried = true; namespace fs = std::filesystem; std::error_code ec;
         char nm[16]; snprintf(nm, sizeof nm, "M%02d.ogg", n); std::vector<int16_t> mobile; int mobileFrames = 0;
-        for (const char* platform : {"ios", "android"}) {
+        char wp[512]; snprintf(wp, sizeof wp, "%s/dreamcast/audio/track%02d.wav", root.c_str(), n + 4);
+        // Decoding a whole Ogg takes hundreds of ms on a phone; do it only when it will be played (preferred, or no CD track).
+        auto decodeMobile = [&] { for (const char* platform : {"ios", "android"}) {
             for (auto& e : fs::directory_iterator(root + "/" + platform, ec)) {
                 const auto path = (e.path() / "audio_song" / nm).string();
                 if (!fs::exists(path)) continue;
@@ -1176,8 +1187,9 @@ struct App {
                 break;
             }
             if (mobileFrames > 0) break;
-        }
-        char wp[512]; snprintf(wp, sizeof wp, "%s/dreamcast/audio/track%02d.wav", root.c_str(), n + 4); SDL_AudioSpec sp; Uint8* buf; Uint32 len;
+        } };
+        if (mobileSound) decodeMobile();
+        SDL_AudioSpec sp; Uint8* buf; Uint32 len;
         if (!(mobileSound && !mobile.empty()) && SDL_LoadWAV(wp, &sp, &buf, &len)) {   // sound_source = mobile skips the CD track when the mobile song exists                                  // best source: the lossless Dreamcast CD track
             // The extracted WAV retains its 2 s pre-gap; playback starts at index 1 here. Whole-track loop flags below remain provisional:
             // the third word of FUN_8c012350's queue record is a priority, not an established repeat count (docs/audio.md).
@@ -1188,15 +1200,46 @@ struct App {
                 for (size_t i = 0; i + 1 < sg.pcm.size(); i += 2) std::swap(sg.pcm[i], sg.pcm[i + 1]);
                 sg.loopEnd = sg.pcm.size(); sg.loop = !(n == 7 || n == 12 || n == 13 || n == 14); }
             SDL_FreeWAV(buf); }
+        if (sg.pcm.empty() && mobile.empty() && !mobileSound) decodeMobile();
         if (sg.pcm.empty() && !mobile.empty()) { sg.pcm = mobile; sg.loopStart = 0; sg.loopEnd = sg.pcm.size(); }   // fallback: the mobile Ogg
         if (n == 14 && sg.loopStart == 0) sg.loop = false;   // song 14 is a 5 s jingle (the mobile fallback)
+        return sg;
+    }
+    // Live play loads songs on a thread so a music change never stalls a frame; the song starts on the first frame after it is ready. Headless runs load in place.
+    struct SongLoader { SDL_Thread* thread = nullptr; SDL_atomic_t ready{}; int index = -1; bool mobile = false; std::string root; Song result; } songLoader;
+    int pendingSong = -1;   // the song to start once it is loaded
+    bool loadSongsInBackground() const {
+#ifdef __EMSCRIPTEN__
+        return false;
+#else
+        return !headless;
+#endif
+    }
+    static int songLoaderMain(void* p) { auto* l = static_cast<SongLoader*>(p); l->result = decodeSong(l->root, l->mobile, l->index); SDL_AtomicSet(&l->ready, 1); return 0; }
+    void finishSongLoad() {   // waits for a running load
+        if (!songLoader.thread) return;
+        SDL_WaitThread(songLoader.thread, nullptr); songLoader.thread = nullptr;
+        if (!songs[songLoader.index].tried) songs[songLoader.index] = std::move(songLoader.result);
+        songLoader.result = Song{};
+    }
+    void serviceSongLoad() {
+        if (songLoader.thread && SDL_AtomicGet(&songLoader.ready)) finishSongLoad();
+        if (pendingSong < 0) return;
+        if (songs[pendingSong].tried) { playSong(pendingSong); return; }
+        if (songLoader.thread) return;   // an earlier request is still loading; the pending one follows it
+        songLoader.index = pendingSong; songLoader.mobile = mobileSound; songLoader.root = root; SDL_AtomicSet(&songLoader.ready, 0);
+        songLoader.thread = SDL_CreateThread(songLoaderMain, "songLoad", &songLoader);
+        if (!songLoader.thread) playSong(pendingSong, false);
     }
     // AppData::playSong(song): switch to a song (restarts only when it is a different one)
-    void playSong(int n) { if (!adev || n < 0 || n > 14) return; if (n == curTrack && music.active) return; loadSong(n); if (songs[n].pcm.empty()) return;
+    void playSong(int n) { playSong(n, loadSongsInBackground()); }
+    void playSong(int n, bool background) { if (!adev || n < 0 || n > 14) return; if (n == curTrack && music.active) { pendingSong = -1; return; }
+        if (background && !songs[n].tried) { if (pendingSong != n) { pendingSong = n; serviceSongLoad(); } return; }
+        pendingSong = -1; loadSong(n); if (songs[n].pcm.empty()) return;
         SDL_LockAudioDevice(adev); curTrack = n; music.start(songs[n].loopStart, songs[n].loopEnd, songs[n].loop); SDL_UnlockAudioDevice(adev); }
-    void fadeSong(int ticks = 30) { if (!adev) return; SDL_LockAudioDevice(adev); music.startFade(ticks * 44100 / 60); if (!music.active) curTrack = -1; SDL_UnlockAudioDevice(adev); }
-    void stopSong() { if (!adev) return; SDL_LockAudioDevice(adev); music.stop(); curTrack = -1; SDL_UnlockAudioDevice(adev); }
-    void pumpMusic(int song) { if (song == -2) return; if (song >= 0) playSong(song); else stopSong(); }
+    void fadeSong(int ticks = 30) { pendingSong = -1; if (!adev) return; SDL_LockAudioDevice(adev); music.startFade(ticks * 44100 / 60); if (!music.active) curTrack = -1; SDL_UnlockAudioDevice(adev); }
+    void stopSong() { pendingSong = -1; if (!adev) return; SDL_LockAudioDevice(adev); music.stop(); curTrack = -1; SDL_UnlockAudioDevice(adev); }
+    void pumpMusic(int song) { serviceSongLoad(); if (song == -2) return; if (song >= 0) playSong(song); else stopSong(); }
     // --- drawing helpers ---
     void number(int v, int x, int y, int hgt) {
         if (!digits.tex || digits.fr.size() < 10) { text(std::to_string(v), x, y, hgt); return; }
@@ -1289,7 +1332,7 @@ struct App {
         const uint64_t key = cacheable ? boardKey(st, floorColor, wallColor, field) : 0;
         const bool hit = cacheable && cache.valid && cache.key == key;
         if (cacheable && !hit) cache.clear();
-        if (hit) cache.floor.draw(ren);
+        if (hit) models3d.replay(ren, cache.floor);
         const bool three = hit || board3d(floorColor, wallColor, field, cacheable ? &cache.floor : nullptr);
         size_t padIndex = 0;
         struct Flush { App& a; FieldLayout f; ~Flush() { a.flushBrackets(f); } } flushOnExit{*this, field};   // 2D boards: brackets after everything, as before
@@ -1303,7 +1346,7 @@ struct App {
             const bool isGenerator = t >= 5 && t <= 8;
             const Model3D* mesh = t == T_Hole ? hole : isGenerator ? generator : nullptr;
             if (mesh) {
-                if (hit) { cache.pads[padIndex++].draw(ren); continue; }
+                if (hit) { models3d.replay(ren, cache.pads[padIndex++]); continue; }
                 pad.clear();
                 models3d.appendDcPiece(*mesh, -1, {ax, ay}, field.camera, pixelsPerUnit, 0.0f, pad, field.cameraDistance);
                 // One draw per pad: outside a depth scene each pad covers the floor and its neighbours in draw order (merging them exposes the hole rims).
@@ -1311,6 +1354,7 @@ struct App {
                 models3d.softRender(ren, pad, cacheable ? &cache.pads.back() : nullptr);
                 continue;
             }
+            if (!three || (t && !dcLook)) models3d.flushBatch(ren);   // 2D pieces follow
             if (t == T_Hole) { blit(atlas, 7, ax, ay, field.scale()); continue; }
             if (!three) {
                 const int tile = 8 + floorColor * 2 + ((c ^ r) & 1);
@@ -1328,10 +1372,11 @@ struct App {
         }
         if (three) {
             flushBrackets(field);
-            if (hit) cache.walls.draw(ren); else walls3d(st, wallColor, field, cacheable ? &cache.walls : nullptr);   // walls3d applies the wall plane itself (it was applied twice before)
-            if (hit) { if (models3d.sceneWidth > 0) models3d.restoreDepthScene(cache.depth); }
+            if (hit) models3d.replay(ren, cache.walls); else walls3d(st, wallColor, field, cacheable ? &cache.walls : nullptr);   // walls3d applies the wall plane itself (it was applied twice before)
+            const bool cpuDepth = models3d.sceneWidth > 0 && !models3d.gpu.usable(ren);   // the GPU path writes its depth again with every replay
+            if (hit) { if (cpuDepth) models3d.restoreDepthScene(cache.depth); }
             else if (cacheable) {
-                if (models3d.sceneWidth > 0) cache.depth = models3d.sceneDepth;
+                if (cpuDepth) cache.depth = models3d.sceneDepth;
                 cache.key = key; cache.valid = cache.complete();
             }
             return;
@@ -1368,6 +1413,7 @@ struct App {
             }
         }
         const float tileScale = dcLook && dcArrows.tex && dcArrows.fr.size() == 4 ? 13.5f / 15.0f : 1.0f;
+        models3d.flushBatch(ren);
         arrowIcon(field.x(x + 0.5f), field.y(y + 0.5f), dir, owner, (hits ? 0.7f : 1.0f) * tileScale * field.scale());
     }
     void arrowIcon(float cx, float cy, int dir, int owner, float sc) {
@@ -2240,6 +2286,7 @@ struct App {
     // 0x80 + trunc(16 * sin((task+32) >> 2)), task+32 = (player << 14) + 0x1000 per pass (update 0x8c0145ee); otherwise opaque white. Flycast 3100: 0x80/0x86/0x8b/0x8e for players 0-3.
     void flushBrackets(FieldLayout field) {
         auto q = std::move(queuedBrackets); queuedBrackets.clear();
+        if (!q.empty()) models3d.flushBatch(ren);
         for (const auto& b : q) {
             SDL_Texture* t = useDcCursors() && dcCursorBracket.tex ? dcCursorBracket.tex : nullptr;
             if (b.dim && t) {
@@ -2372,6 +2419,17 @@ struct App {
             }
         return true;
     }
+    // The session's random stream for battles. Dreamcast: the Title set-up 0x8c0264d2 calls srand(day + hour * 0x10 + minute * 0x100 + second * 0x1000); mobile: BHLib_SeedRNG(CFAbsoluteTimeGetCurrent())
+    // at launch. Neither seeds again for a match or a round. Not live in headless runs and with a seed on the command line: those stay repeatable.
+    struct BattleRandom {
+        bool live = false; ccr::Rng dreamcast, mobile;
+        void title() {
+            const time_t now = time(nullptr); const tm* t = localtime(&now);
+            if (t) dreamcast.seedDreamcast((uint32_t)(t->tm_mday + t->tm_hour * 0x10 + t->tm_min * 0x100 + t->tm_sec * 0x1000));
+            if (!live) mobile.seedWith((uint32_t)(now - 978307200));   // CFAbsoluteTime counts from 2001-01-01
+            live = true;
+        }
+    } battleRandom;
     int mousePoseOverride = -1;   // a mode's own pose clock (Puzzle: 0x8c019b0c stores global clock & 7, reset by 0x8c016cc0 at stage setup, frozen while paused)
     void drawFieldObjects(const Sim& sim, std::vector<std::pair<float, float>>& prev,
                           float alpha, const float* puku = nullptr, FieldLayout field = {},
@@ -2444,6 +2502,7 @@ struct App {
                                              ghost.age * 0.17675f, ghostScale);
                     continue;
                 }
+                models3d.flushBatch(ren);
                 drawImage(ghost.image(), ghost.age & 7, x, z, ghost.flags(), ghost.scale() * field.scale(), 255);
                 if (headless && getenv("CCR_MOUSE_GHOST_LIVE_TRACE"))
                     printf("mouse ghost %d %.3f %.3f\n", ghost.age, x, z);
@@ -2465,6 +2524,7 @@ struct App {
                         continue;
                     }
                 }
+                models3d.flushBatch(ren);
                 blit(rk[i], 0, x, z, (puku ? puku[i] : 1.0f) * 0.8f * field.scale());
                 continue;
             }
@@ -2495,6 +2555,7 @@ struct App {
             if (!hasGbaCustom && !hasDlcSkin && useModels3d() && !holeFall && !en.rocketIn && en.catWalkScale < 0.0f &&
                 draw3dCharacter(en, i, ang, x, z, entityMouseFrame, field.cell, bodyScale, drawHeight, alpha)) continue;
             if (hideCharacters) continue;
+            models3d.flushBatch(ren);   // everything below is a 2D sprite
             if (hasGbaCustom) {
                 const float gbaScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
                 if (gbaScale <= 0.0f) continue;
@@ -4418,8 +4479,8 @@ struct BattleSetupMode : Screen {
     int stateTicks = 0;
     const char* destination = nullptr;
 
-    static constexpr int kHcapY = 400;   // port row in the empty lower part of each player pane
-    static constexpr int kHostX = 244, kJoinX = 395, kNetY = 436, kNetW = 140, kNetH = 29;
+    static constexpr int kHcapX = 234, kHcapY = 400, kHcapW = 103, kHcapH = 31;   // port row in the empty lower part of each player pane: the Human / Computer plate, 151 per player
+    static constexpr SDL_Rect kHostRect{84, 560, 306, 60}, kJoinRect{634, 560, 306, 60};   // the original Host / Join buttons (items 8 and 9)
     enum class NetRole { None, Host, Join };
     NetRole netRole = NetRole::None;
     std::unique_ptr<ccr::UdpSocket> netSock;
@@ -4513,18 +4574,14 @@ struct BattleSetupMode : Screen {
         ccrWindowToLogical(app.ren, event.button.x, event.button.y, &x, &y);
         if (x < 0 || x > GW || y < 0 || y > GH) return;
         if (frame.pane == 0) {
+            // The original buttons open the phone's wireless session (d18, never set here), so the port gives them its UDP one.
+            const SDL_Point at{static_cast<int>(x), static_cast<int>(y)};
+            if (SDL_PointInRect(&at, &kHostRect)) { app.playSfx(startHost() ? 2 : 0x13); return; }
+            if (SDL_PointInRect(&at, &kJoinRect)) { app.playSfx(startJoin() ? 2 : 0x13); return; }
             if (players.controls.d58 == -1) {
-                if (x >= kHostX && x < kHostX + kNetW && y >= kNetY && y < kNetY + kNetH) {
-                    app.playSfx(startHost() ? 2 : 0x13);
-                    return;
-                }
-                if (x >= kJoinX && x < kJoinX + kNetW && y >= kNetY && y < kNetY + kNetH) {
-                    app.playSfx(startJoin() ? 2 : 0x13);
-                    return;
-                }
                 for (int p = 0; p < 4; ++p) {   // port row: the GBA handicap (0x08003466), humans only; tap cycles 0-5
-                    const int hx = 244 + 151 * p;
-                    if (x >= hx && x < hx + 104 && y >= kHcapY && y < kHcapY + 29) { int& h = app.settings.handicap[p]; h = (h + 1) % 6; app.saveSettings(); app.playSfx(1); return; }
+                    const int hx = kHcapX + 151 * p;
+                    if (x >= hx && x < hx + kHcapW && y >= kHcapY && y < kHcapY + kHcapH) { int& h = app.settings.handicap[p]; h = (h + 1) % 6; app.saveSettings(); app.playSfx(1); return; }
                 }
             }
             players.touch(static_cast<int>(x), static_cast<int>(y), 0);
@@ -4572,27 +4629,37 @@ struct BattleSetupMode : Screen {
         frame.state = 0x26; frame.fade = 0.0f; app.playSfx(3); return true;
     }
 
+    // One handicap button: the purple Human frame, cut out of the player's own pane (image 35) along its outline, with the white plate (image 36 frame 2) on it.
+    void drawHandicap(App& app, int q) {
+        Sheet* panes = app.imgSheet(35); Sheet* labels = app.imgSheet(36);
+        if (!panes || !labels || static_cast<int>(panes->sz.size()) <= q || labels->sz.size() < 3 || app.hdFont.box.size() <= 91) return;
+        int paneX = 213; for (int i = 0; i < q; ++i) paneX += panes->sz[i].x + 5;
+        static constexpr float outline[8][2] = {{224, 214}, {343, 214}, {346, 217}, {351, 250}, {348, 254}, {227, 254}, {225, 250}, {221, 218}};   // screen pixels of player 1's frame
+        const float sag = q == 3 ? 1.0f : 0.0f;   // player 4's art sits one pixel lower
+        const SDL_Rect& fr = panes->fr[q]; const SDL_Point& size = panes->sz[q];
+        SDL_Vertex v[8];
+        for (int i = 0; i < 8; ++i) {
+            const float px = outline[i][0] + 151.0f * q, py = outline[i][1] + sag;
+            v[i].position = {px, py + (kHcapY - 219)};
+            v[i].color = {255, 255, 255, 255};
+            v[i].tex_coord = {(fr.x + (px - paneX) * fr.w / size.x) / panes->w, (fr.y + (py - 178) * fr.h / size.y) / panes->h};
+        }
+        static constexpr int fan[18] = {0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 5, 0, 5, 6, 0, 6, 7};
+        SDL_RenderGeometry(app.ren, panes->tex, v, 8, fan, 18);
+        const int x = kHcapX + 151 * q;
+        app.imgQuad(*labels, 2, x, kHcapY, labels->sz[2].x, labels->sz[2].y);
+        app.printString("Handicap " + std::to_string(app.settings.handicap[q]), x + kHcapW / 2, kHcapY + (kHcapH - app.hdFont.box[91].y * 0.55f) * 0.5f, 0, 0, 0, 255, 0.55f, 0, false);
+    }
+
     void draw(App& app, float) override {
         SDL_RenderSetLogicalSize(app.ren, GW, GH);
         frame.draw(app, [&](int pane) {
             if (pane == 0) {
                 const auto& p = players.controls;
                 const int human[] = {1, !p.d3c, !p.d40, !p.d44};
-                PlayersPane::drawPad(app, human, players.levels.data(), p.d58, -1, nullptr);
-                for (int q = 0; q < 4; ++q) {   // handicap plates (the level plate, image 36 frame 1), hidden under an open level list
-                    if (p.d58 == q && q != 0) continue;
-                    Sheet* lab = app.imgSheet(36); if (!lab || lab->sz.size() < 2) break;
-                    const int hx = 244 + 151 * q; app.imgQuad(*lab, 1, hx, kHcapY, lab->sz[1].x, lab->sz[1].y);
-                    app.printString("Handicap " + std::to_string(app.settings.handicap[q]), hx + 52.0f, kHcapY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
-                }
-                if (p.d58 == -1) {
-                    if (Sheet* lab = app.imgSheet(36)) if (lab->sz.size() >= 2) {
-                        app.imgQuad(*lab, 1, kHostX, kNetY, kNetW, kNetH);
-                        app.printString(netRole == NetRole::Host ? "Hosting UDP" : "Host UDP", kHostX + kNetW * 0.5f, kNetY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
-                        app.imgQuad(*lab, 1, kJoinX, kNetY, kNetW, kNetH);
-                        app.printString(netRole == NetRole::Join ? "Joining UDP" : "Join UDP", kJoinX + kNetW * 0.5f, kNetY + 7.0f, 0, 0, 0, 255, 0.5f, 0, false);
-                    }
-                }
+                PlayersPane::drawPad(app, human, players.levels.data(), p.d58, netRole == NetRole::Host ? 8 : netRole == NetRole::Join ? 9 : -1, nullptr);
+                for (int q = 0; q < 4; ++q)   // hidden under an open level list
+                    if (q == 0 || p.d58 != q) drawHandicap(app, q);
             } else {
                 SettingsPaneItems::drawPadStageGrid(app, settings.stage, nullptr);
                 SettingsPaneItems::drawPadRules(app, settings.rules, [&](const SDL_Rect& rect) {
@@ -6179,6 +6246,7 @@ struct PuzzleMode : Screen {
                 return;
             }
         }
+        a.models3d.flushBatch(a.ren);
         const FieldLayout field = pf(a);
         const float x = field.x(entity.x / kCell), y = field.y(entity.z / kCell);
         const int opacity[] = {200, 120, 60};
@@ -6233,6 +6301,7 @@ struct PuzzleMode : Screen {
         const bool prelaunch = state == 1 && dreamcastPuzzleControls(a) && willClearNextFrame();
         const bool fieldDepth = dreamcastPuzzleControls(a) && a.useModels3d();
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
+        std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         const int aimX = mouseCursor ? aim.cellX() : curX, aimY = mouseCursor ? aim.cellY() : curY;
         const int cursorTicks = dreamcastPuzzleControls(a) ? cursorTaskPasses : cticks;
         const bool showCursor = state == 0 && !touchInput && (!mouseCursor || aim.inside) && !dcIntroTimerActive();
@@ -6248,6 +6317,7 @@ struct PuzzleMode : Screen {
                                             state == 2 ? clearFrames * (dash ? 2 : 1) : -1, nullptr, state == 2 || prelaunch ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (running ? alpha : 1.0f));   // after the clear the launch tasks (0x8c01b8a0 / 0x8c01b9a0) draw the domes without the pulse (launch ages 1-3 lose 0.4-1.3 with it)
         a.mousePoseOverride = -1;
         drawFailureFocus(a, true);   // inside the depth scene: the ring (height 8) hides the lower part of a dome and the dome's top shows through it (Flycast Normal 08 frame 2440, local/hole)
+        batch.reset();
         if (fieldDepth) a.models3d.endDepthScene();
         if (showCursor) {
             cursorTrail.draw(a, 0, pf(a).cell, dreamcastPuzzleControls(a));
@@ -7000,12 +7070,14 @@ struct ChallengeMode : Screen {
         { const bool fc = supportedNow() && !touchInput && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
         const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
+        std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
         for (auto& ar : simRef().arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
         a.mousePoseOverride = dc ? mousePose : -1;
         { const int* partners = dc ? rocketPartnerLids(battle && bgame.game.teamMode) : nullptr; const bool launching = dc && !battle && launchAge_ >= 0; a.drawFieldObjects(simRef(), prev, phase() == ChallengeGame::Play && !paused ? alpha : 1.0f, nullptr, field, dc, 0, launching ? &launchLids : nullptr, launching ? launchAge_ : -1, partners, battle || launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * (phase() == ChallengeGame::Play ? alpha : 1.0f)); }   // Solo Challenge A1 pairs its blue goal dome with red; Team Battle challenge stages pair both players on each team (docs/layers.md)
         a.mousePoseOverride = -1;
         drawDcFailureFocus(a);
+        batch.reset();
         if (fieldDepth) a.models3d.endDepthScene();
         const bool fieldCursor = supportedNow() && !touchInput && phase() <= ChallengeGame::Play;
         if (fieldCursor && mouseCursor && aim.inside)
@@ -7666,7 +7738,7 @@ struct DcBattleSetupMode : Screen {
     void tick(App&) override { ++ticks; }
     const char* next() override { if (leave) { leave = false; return "MENU"; } return std::exchange(destination, nullptr); }
     int chosenStage(uint32_t seed) const { return stage == 24 ? (int)(seed % 24u) : stage; }
-    static constexpr int kHcapY = 280;   // port row under the CPU type: the handicap (text on the type plate, BIOS font)
+    static constexpr int kHcapY = 280;   // port row under the CPU type: the handicap (the Human/Computer button plate, which has a full border; BIOS font)
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         const Sheet& sh = a.dcBattleSetup;
@@ -7679,9 +7751,13 @@ struct DcBattleSetupMode : Screen {
             for (int c = 0; c < 4; ++c) { put(human[c] ? 11 : 10, x0[c], 136); put(human[c] ? 10 : 11, x0[c], 195); }
             put(6, 348, 48);
             for (int c = 0; c < 4; ++c) { put(9, plate[c], 231); put(12 + type[c], text[c], 231); put(7, hx[c], 142); put(8, cx[c], 202); }
+            static const int kFrameX[4] = {29, 180, 331, 482};
             for (int c = 0; c < 4; ++c) {   // handicap 0-5 (applies to human players)
-                put(9, plate[c], kHcapY);
-                if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) { char s[16]; snprintf(s, sizeof s, "Handicap %d", a.settings.handicap[c]); int x = plate[c] + 8;
+                // A complete button: the background art holds the purple frame around each column's Human plate, so that area is drawn again here with the plate on top.
+                // The level tab (9) hangs from the Computer plate and has no top edge of its own.
+                const SDL_Rect& page = sh.fr[0]; const SDL_Rect src{page.x + kFrameX[c], page.y + 130, 131, 44}, dst{kFrameX[c], 130 + kHcapY - 136, 131, 44};
+                SDL_RenderCopy(a.ren, sh.tex, &src, &dst); put(10, x0[c], kHcapY);
+                if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) { char s[16]; snprintf(s, sizeof s, "Handicap %d", a.settings.handicap[c]); int x = x0[c] + 11;
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
                     for (const char* q = s; *q; ++q) { const unsigned char ch = (unsigned char)*q; if (ch > 0x20 && ch <= 0x7e) { const SDL_Rect d{x, kHcapY + 7, 8, 18}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[ch - 0x20], &d); } x += 8; }
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); }
@@ -8208,6 +8284,7 @@ struct BattleMode : Screen {
     }
     std::vector<SDL_GameController*> unassignedPads;
     ~BattleMode() override {
+        if (started && !netActive && !fixedSeed && game.gen && gApp && gApp->battleRandom.live) sessionStream() = game.gen->rng();
         if (gApp) gApp->stopSong();
         for (auto* pad : pads) if (pad) SDL_GameControllerClose(pad);
         for (auto* pad : unassignedPads) SDL_GameControllerClose(pad);
@@ -8343,6 +8420,9 @@ struct BattleMode : Screen {
         adoptConnectedPads();
         restart(); return true;
     }
+    bool fixedSeed = false;   // the attract demo: recorded input for one seed
+    bool started = false;   // a round has been played: the next one goes on with its random stream
+    ccr::Rng& sessionStream() const { return game.dreamcastRng ? gApp->battleRandom.dreamcast : gApp->battleRandom.mobile; }
     void restart() {
         paused = false; pauseQuit = false; quitToStages = false;
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
@@ -8351,6 +8431,12 @@ struct BattleMode : Screen {
         cursorTrails = {};
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
+        const bool nextRoundOfMatch = started;
+        if (nextRoundOfMatch) seed = seed * 1103515245u + 12345u;
+        if (netActive) game.stream.reset();   // both sides derive each round's seed
+        else if (nextRoundOfMatch) game.stream = game.gen->rng();
+        else if (!fixedSeed && gApp && gApp->battleRandom.live) game.stream = sessionStream();
+        started = true;
         game.start(stages.list[cur].st, seed);
         if (game.dreamcastRng && game.sfx) game.sfx(5);   // FUN_8c027a6c queues ChuSECall(5) during Battle task setup at 0x8c027ada.
         if (dcProjection) {
@@ -8658,6 +8744,7 @@ struct BattleMode : Screen {
             if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
         } };
         if (!night && !blindShared) brackets();
+        std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
         for (auto& ar : game.sim.arrows) if (ar.live) {
             if (a.headless && getenv("CCR_ENT_TRACE")) printf("arrow cell %d %d dir %d owner %d hits %d ttl %d\n", ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl);
@@ -8667,7 +8754,7 @@ struct BattleMode : Screen {
         { static const int kTeam[4] = {2, 3, 0, 1}; 
           auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
           auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so neighbours leave no seam
-              const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
+              const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; a.models3d.flushBatch(a.ren); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
           a.hideCharacters = blindSolo && game.blindfolded(human);
           if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
               objects(1);
@@ -8688,6 +8775,7 @@ struct BattleMode : Screen {
               for (int p = 0; p < 4; ++p) if (game.blindfolded(p)) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
+        batch.reset();
         a.mousePoseOverride = -1;
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
@@ -8829,6 +8917,7 @@ struct DcAttractMode : BattleMode {
         if (!demo.load((a.root + "/dreamcast/files/ENGLISH/KEY_STAGE000.BIN").c_str())) return false;
         for (int& level : lv) level = -1;
         game.dreamcastRng = true;
+        fixedSeed = true;
         if (!load(a.root, 0, 0xdead0cabu, nullptr, 0)) return false;
         a.resetEntityAnim();
         game.gbaRoulette = false; // a recorded Dreamcast battle
@@ -8933,6 +9022,42 @@ static void paceFrame(double& acc, double& debt, double frameDt, double dt, bool
     }
     if (acc > 0.25) acc = 0.25;
 }
+
+// Opt-in frame-time trace for performance work: CCR_PERF=1, or on a phone `adb shell setprop debug.ccr.perf 1` before starting the app (read with `adb logcat -s SDL/APP`).
+// `cpu` is the frame thread's own processor time, so 16.7 ms minus cpu is its headroom at 60 fps. `wall` also contains waiting: with vsync a phone's driver often waits for the
+// display inside the first draw call of the next frame instead of in Present.
+struct FrameTrace {
+    enum Phase { Events, Ticks, Music, Draw, Present, Count };
+    bool on = false; double phase[Count] = {}; std::vector<double> work, intervals; Uint64 mark = 0; double cpuMark = 0; std::string screen;
+    FrameTrace() {
+        on = getenv("CCR_PERF") != nullptr;
+#ifdef __ANDROID__
+        char v[PROP_VALUE_MAX] = {}; if (__system_property_get("debug.ccr.perf", v) > 0 && v[0] == '1') on = true;
+#endif
+    }
+    static double ms(Uint64 a, Uint64 b) { return 1000.0 * (double)(b - a) / (double)SDL_GetPerformanceFrequency(); }
+    static double cpuMs() {
+#if defined(__ANDROID__) || defined(__linux__) || defined(__APPLE__)
+        timespec t{}; clock_gettime(CLOCK_THREAD_CPUTIME_ID, &t); return t.tv_sec * 1000.0 + t.tv_nsec / 1e6;
+#else
+        return ms(0, SDL_GetPerformanceCounter());
+#endif
+    }
+    void begin() { if (on) { cpuMark = cpuMs(); mark = SDL_GetPerformanceCounter(); for (double& p : phase) p = 0; } }
+    void lap(Phase p) { if (on) { const Uint64 t = SDL_GetPerformanceCounter(); phase[p] += ms(mark, t); mark = t; } }
+    void end(double interval, float scale) {
+        if (!on) return;
+        const double w = cpuMs() - cpuMark, late = interval * 1000.0;
+        work.push_back(w); intervals.push_back(interval * 1000.0);
+        if (w > 10.0 || late > 25.0) SDL_Log("perf SLOW %s cpu %.1f ms, last interval %.1f; wall: events %.1f ticks %.1f music %.1f draw %.1f present %.1f", screen.c_str(), w, late, phase[Events], phase[Ticks], phase[Music], phase[Draw], phase[Present]);
+        if (work.size() < 120) return;
+        double sum = 0, isum = 0; for (double x : work) sum += x; for (double x : intervals) isum += x;
+        const size_t lateFrames = (size_t)std::count_if(intervals.begin(), intervals.end(), [](double x) { return x > 20.0; });
+        std::sort(work.begin(), work.end());
+        SDL_Log("perf %s fps %.1f late %d/120 cpu avg %.2f p95 %.2f max %.2f ms scale %.2f", screen.c_str(), 1000.0 * intervals.size() / isum, (int)lateFrames, sum / work.size(), work[114], work.back(), scale);
+        work.clear(); intervals.clear();
+    }
+};
 
 int main(int argc, char** argv) {
 #ifdef _WIN32
@@ -9151,7 +9276,13 @@ int main(int argc, char** argv) {
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }
     std::unique_ptr<Screen> mode;
+    FrameTrace trace;
+    const bool randomBattles = !app.headless && argc <= 3 + shift;
+    if (randomBattles) app.battleRandom.title();
+    const auto battleSeed = [&] { return app.battleRandom.live ? app.battleRandom.mobile.u32() : seed; };
     auto enter = [&](const std::string& name) -> bool {
+        trace.screen = name;
+        if (randomBattles && (name == "STARTUP" || name == "TITLE" || name == "DC_TITLE")) app.battleRandom.title();
         app.log.write(2, ("screen " + name).c_str());
         if (name == "DC_DEMO") {
             auto demo = std::make_unique<DcAttractMode>();
@@ -9209,7 +9340,8 @@ int main(int argc, char** argv) {
             auto battle = std::make_unique<BattleMode>();
             for (int i = 0; i < 4; ++i) battle->lv[i] = setup.level(i);
             battle->game.dreamcastRng = true;   // before load: start() seeds the generator's stream
-            if (!battle->load(app.root, setup.chosenStage(seed), seed, nullptr, setup.team ? 1 : -1)) { puts("cannot load battle stages"); return false; }
+            const uint32_t pick = app.battleRandom.live ? (uint32_t)(app.battleRandom.dreamcast.next() * 24.0f) : seed;   // stage "?": the original's own draw is not traced
+            if (!battle->load(app.root, setup.chosenStage(pick), battleSeed(), nullptr, setup.team ? 1 : -1)) { puts("cannot load battle stages"); return false; }
             battle->winPoint = setup.points - 1;
             for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { SDL_Event event{}; event.type = SDL_CONTROLLERDEVICEADDED; event.cdevice.which = i; battle->event(app, event); }
             mode = std::move(battle);
@@ -9231,7 +9363,8 @@ int main(int argc, char** argv) {
                     const int cpu[] = {0, p.d3c, p.d40, p.d44};
                     for (int i = 0; i < 4; ++i) battle->lv[i] = cpu[i] ? setup.players.levels[i] : -1;
                     battle->splitScreen = setup.settings.rules.split;
-                    if (!battle->load(app.root, setup.settings.stage, seed, &setup.settings.rules, setup.frame.team)) return false;
+                    const uint32_t matchSeed = battleSeed();
+                    if (!battle->load(app.root, app.battleRandom.live && setup.settings.stage == 24 ? (int)(matchSeed % 24u) : setup.settings.stage, matchSeed, &setup.settings.rules, setup.frame.team)) return false;
                 }
                 if (app.headless && getenv("CCR_BATTLE_SETUP_TRACE")) {
                     printf("battle %d %d %d %d %a %a %d %d %d %d\n", battle->cur, battle->game.teamMode,
@@ -9240,7 +9373,7 @@ int main(int argc, char** argv) {
                 }
             } else {
                 memcpy(battle->lv, lv, sizeof lv);
-                if (!battle->load(app.root, stageNo, seed, nullptr, name == "TEAM_BATTLE" ? 1 : -1)) { puts("cannot load battle stages"); return false; }
+                if (!battle->load(app.root, stageNo, battleSeed(), nullptr, name == "TEAM_BATTLE" ? 1 : -1)) { puts("cannot load battle stages"); return false; }
             }
             for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) {
                 SDL_Event event{};
@@ -9569,8 +9702,10 @@ int main(int argc, char** argv) {
         if (const char* out = getenv("CCR_OUT")) { SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
         (void)sec; mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
     }
+    if (app.useModels3d()) app.models3d.warm(app.ren);   // load the 3D pack and its GPU textures during startup, not on the first frame of the first 3D screen
     Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0;
     std::function<void()> frame = [&]() {
+        trace.begin();
         SDL_Event e;
         // SDL rewrites mouse event positions into the renderer's logical coordinates (using the logical size set when the events were pumped, i.e. after the last draw), so the
         // handlers' own window-to-logical conversion ran twice: Puzzle Stage Select at 640x480 in a 1024x768 window picked the cell at 0.625 of the click (user log 2026-11-19).
@@ -9617,6 +9752,7 @@ int main(int argc, char** argv) {
                 }
                 mode->event(app, e); if (const char* nx = mode->next()) { enter(nx); acc = 0; } }
         }
+        trace.lap(FrameTrace::Events);
         Uint64 now = SDL_GetPerformanceCounter();
         double frameDt = (double)(now - last) / (double)SDL_GetPerformanceFrequency();
         last = now;
@@ -9626,7 +9762,9 @@ int main(int argc, char** argv) {
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }
             mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
         app.flushVibration();
+        trace.lap(FrameTrace::Ticks);
         app.pumpMusic(mode->music());
+        trace.lap(FrameTrace::Music);
         { int prevLw = 0, prevLh = 0; SDL_RenderGetLogicalSize(app.ren, &prevLw, &prevLh);
           SDL_RenderSetLogicalSize(app.ren, 0, 0);
           SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255);
@@ -9637,16 +9775,20 @@ int main(int argc, char** argv) {
           // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is
           // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are
           // untouched, and CCR_3D_SCALE=<n> pins the cap and turns this off.
+          // The GPU path has no raster scale to adapt.
           static const char* pinned = getenv("CCR_3D_SCALE"); static double drawMs = 0;
-          adaptRasterScale(app.models3d, drawMs, 1000.0 * (SDL_GetPerformanceCounter() - drawStart) / SDL_GetPerformanceFrequency(), pinned != nullptr); }
+          adaptRasterScale(app.models3d, drawMs, 1000.0 * (SDL_GetPerformanceCounter() - drawStart) / SDL_GetPerformanceFrequency(), pinned != nullptr || app.models3d.gpu.usable(app.ren)); }
+        trace.lap(FrameTrace::Draw);
         SDL_RenderPresent(app.ren);
+        trace.lap(FrameTrace::Present);
+        trace.end(frameDt, app.models3d.gpu.usable(app.ren) ? 0.0f : app.models3d.effectiveScale(app.ren));   // scale 0: drawn by the GPU at full resolution
     };
 #ifdef __EMSCRIPTEN__
     emscripten_set_main_loop_arg([](void* f) { (*(std::function<void()>*)f)(); }, &frame, 0, 1);   // browser drives the frames (requestAnimationFrame); never returns
 #else
     while (!app.quit) frame();
 #endif
-    app.log.write(1, "session end"); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
+    app.log.write(1, "session end"); app.finishSongLoad(); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
 }
 #ifdef __ANDROID__
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv) { return main(argc, argv); }

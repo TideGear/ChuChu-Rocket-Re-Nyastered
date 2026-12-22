@@ -11,6 +11,7 @@
 #include "cpu.hpp"
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <cstdlib>
 #include <cstdio>
 #include <functional>
@@ -125,6 +126,8 @@ public:
     bool pairLag = false; bool inCpu_ = false; bool arrowLatency = true; std::vector<std::pair<int,int>> pendRefresh_;   // verification: the arrow task registers its collision flag one tick after the placement call (Challenge)
     bool decFromFree = false;   // the generator counters drop when the mouse task is destroyed (one tick after the collision event), not at the event
     bool decDump = false; int forceOutcome = -1; int decLag = 2;   // verification: ticks between a mouse's collision event and the generator counter change
+    // The generator to go on with instead of a fresh one from the seed: the originals seed once (Dreamcast on the Title, mobile at launch) and run one stream through every match and round.
+    std::optional<Rng> stream;
     void start(const Stage& st, uint32_t seed) {
         for (float& q : puku) q = 1.0f;
         sim.battle = true; sim.dreamcastMouseHop = dreamcastRng; sim.trace = debug; sim.load(st);
@@ -138,6 +141,7 @@ public:
         gen = std::make_unique<Generator>(cells, seed, generatorParams);
         if (gbaField) gen->spawnLag = 0;   // the GBA counts a mouse at its spawn (0x08002878), not a frame later
         if (dreamcastRng) gen->rng().seedDreamcast(seed);
+        if (stream) gen->rng() = *stream;
         sim.rnd = [this]() { return gen->rng().next(); };
         // RL_StartRoulette4Manager consumes the first 128 draws, before gameplay.
         if (rouletteManager) roulette.reset(new Roulette(gen->rng()));

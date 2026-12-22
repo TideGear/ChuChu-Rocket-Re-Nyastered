@@ -15,10 +15,34 @@
 #include <functional>
 #include <utility>
 #include <map>
+#include "gl_raster.hpp"
 struct Model3D {
     struct V { float x, y, z, u, v, nx, ny, nz; };
     struct Tri { uint8_t mat; V v[3]; bool alphaStrip = false; bool envMap = false; bool untextured = false; };   // alphaStrip: the Ninja strip chunk's use-alpha flag (0x08), exported in the material byte's top bit
     std::string name; std::vector<Tri> tris; std::vector<uint32_t> matTex; std::vector<std::vector<float>> frames; bool hasStripAlpha = false; std::vector<std::array<uint8_t, 8>> colours;   /* CCM4: per triangle material diffuse then ambient (B, G, R, A) */   // animation poses: 18 floats per triangle (3 x position xyz + normal xyz)
+    // Corners that are the same in every pose and on the same kind of surface are transformed once: shared[index[3 * triangle + k]] is the corner (3 * triangle + k) to read.
+    std::vector<uint32_t> shared, index;
+    void shareCorners() {
+        const size_t count = tris.size() * 3; shared.clear(); index.assign(count, 0);
+        const auto surface = [&](size_t t) { return (uint64_t)(tris[t].envMap ? 1 : 0) | (tris[t].mat == 10 ? 2u : 0u); };
+        const auto same = [&](uint32_t a, uint32_t b) {
+            if (surface(a / 3) != surface(b / 3) || memcmp(&tris[a / 3].v[a % 3], &tris[b / 3].v[b % 3], sizeof(V)) != 0) return false;
+            if (a / 3 < colours.size() && b / 3 < colours.size() && colours[a / 3] != colours[b / 3]) return false;
+            for (const auto& f : frames) if (memcmp(&f[a * 6], &f[b * 6], 24) != 0) return false;
+            return true;
+        };
+        size_t slots = 16; while (slots < count * 2) slots *= 2;
+        std::vector<uint32_t> table(slots, UINT32_MAX);
+        for (uint32_t c = 0; c < count; ++c) {
+            uint32_t words[8]; memcpy(words, &tris[c / 3].v[c % 3], 32);
+            uint64_t h = 1469598103934665603ull + surface(c / 3); for (uint32_t w : words) h = (h ^ w) * 1099511628211ull;
+            for (const auto& f : frames) { memcpy(words, &f[c * 6], 24); for (int i = 0; i < 6; ++i) h = (h ^ words[i]) * 1099511628211ull; }
+            size_t at = (h ^ (h >> 32)) & (slots - 1);
+            while (table[at] != UINT32_MAX && !same(shared[table[at]], c)) at = (at + 1) & (slots - 1);
+            if (table[at] == UINT32_MAX) { table[at] = (uint32_t)shared.size(); shared.push_back(c); }
+            index[c] = table[at];
+        }
+    }
 };
 // Lighting: the Dreamcast chunk models carry vertex normals (chunk type 41) and a material with diffuse 0xffffffff and ambient 0x7f7f7fff; the colour of a vertex is
 // ambient + diffuse * max(0, N.L) with N turned to view space. L, ambient and diffuse are set from the fit against the mobile art (docs/dreamcast_models.md) or CCR_LIGHT=lx,ly,lz,amb,diff.
@@ -46,14 +70,17 @@ struct ModelPack {
     mutable int sceneWidth = 0, sceneHeight = 0;
     mutable bool sceneDepthDirty = false;
 
+    struct SoftTri;
+    mutable GlRaster gpu;   // draws the triangles instead of softRender where it is available
     struct CachedLayer {
+        std::vector<SoftTri> tris;   // GPU: the triangles themselves
         SDL_Texture* tex = nullptr;
         SDL_Rect src{};
         SDL_FRect dst{};
         bool upscaled = false, complete = true;   // complete: replaying this layer reproduces the draw (false when it had an additive part or its texture failed)
         void clear() {
             if (tex) { SDL_DestroyTexture(tex); tex = nullptr; }
-            src = {}; dst = {}; upscaled = false; complete = true;
+            src = {}; dst = {}; upscaled = false; complete = true; tris.clear();
         }
         void draw(SDL_Renderer* ren) const {
             if (!tex) return;
@@ -93,7 +120,8 @@ struct ModelPack {
     mutable std::vector<StreamSlot> streamPool;
     mutable size_t streamUsed = 0;
 
-    void beginFrame() const { streamUsed = 0; }
+    void beginFrame() const { streamUsed = 0; gpu.beginFrame(); }
+    void replay(SDL_Renderer* ren, const CachedLayer& layer) const { if (!layer.tris.empty()) softRender(ren, layer.tris); else layer.draw(ren); }
     SDL_Texture* acquireStreamTex(SDL_Renderer* ren, int W, int H) const {
         const int allocW = std::max(64, (W + 63) & ~63);
         const int allocH = std::max(64, (H + 63) & ~63);
@@ -137,7 +165,29 @@ struct ModelPack {
         }
     }
     void restoreDepthScene(const std::vector<float>& snap) const { sceneDepth = snap; sceneDepthDirty = false; }
-    void endDepthScene() const { sceneWidth = sceneHeight = 0; sceneDepthDirty = false; }
+    // Collects the GPU draws of a whole field (see GlRaster::beginBatch). flushBatch goes before anything SDL draws itself inside it.
+    struct Batch {
+        const ModelPack& pack; SDL_Renderer* ren;
+        Batch(const ModelPack& p, SDL_Renderer* r) : pack(p), ren(r) { pack.gpu.beginBatch(); }
+        ~Batch() { pack.gpu.endBatch(ren); }
+        Batch(const Batch&) = delete; Batch& operator=(const Batch&) = delete;
+    };
+    // Uploads every texture and compiles the shader with one triangle each outside the screen, so the first 3D screen does not stop for it.
+    void warm(SDL_Renderer* ren) const {
+        if (!gpu.usable(ren)) return;
+        std::vector<SoftTri> tris;
+        const auto add = [&](int tex, bool wrap, bool translucent, bool mip = false) {
+            SoftTri t{}; t.tex = tex; t.wrap = wrap; t.translucent = translucent; t.mip = mip;
+            for (int k = 0; k < 3; ++k) { t.p[k] = {-40.0f - (float)(k == 1) * 8, -40.0f - (float)(k == 2) * 8}; t.iw[k] = 0.01f; }
+            tris.push_back(t);
+        };
+        for (int i = -2; i < (int)cpuPixels.size(); ++i) add(i, false, (i & 1) != 0);
+        if (const Model3D* floor = find("floor")) for (uint32_t tex : floor->matTex) add((int)tex, true, false);   // the floor repeats its texture
+        if (const Model3D* sky = find("sky")) for (uint32_t tex : sky->matTex) add((int)tex, false, false, true);   // the sky uses mip levels
+        softRender(ren, tris);
+    }
+    void flushBatch(SDL_Renderer* ren) const { gpu.flush(ren); }
+    void endDepthScene() const { sceneWidth = sceneHeight = 0; sceneDepthDirty = false; gpu.endScene(); }
     ModelPack() = default;
     ModelPack(const ModelPack&) = delete;
     ModelPack& operator=(const ModelPack&) = delete;
@@ -149,16 +199,18 @@ struct ModelPack {
         streamPool.clear(); streamUsed = 0;
         boardCache.clear();
         skyCache.clear();
+        gpu.clear();
         models.clear(); cpuPixels.clear(); cpuSize.clear(); mipCache.clear();
     }
     // Replaces the pixels the software rasteriser reads (the battle roulette drum).
-    void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); }
+    void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); gpu.dropTexture(index); }
     const Model3D* find(const std::string& n) const { for (const auto& m : models) if (m.name == n) return &m; return nullptr; }
     bool load(SDL_Renderer* ren, const std::string& path) {
         ModelPack loaded;
         if (!loaded.read(ren, path)) return false;
         textures.swap(loaded.textures);
         models.swap(loaded.models); cpuPixels.swap(loaded.cpuPixels); cpuSize.swap(loaded.cpuSize);
+        gpu.clear(); mipCache.clear(); boardCache.clear(); skyCache.clear();   // they hold the previous pack's textures
         return true;
     }
 private:
@@ -194,7 +246,7 @@ private:
             m.frames.resize(nf);
             for (auto& fr : m.frames) { fr.resize((size_t)ntri * 18); if (!rd(fr.data(), fr.size() * 4)) return false; }
             if (ccm4) { uint32_t nc; if (!rd(&nc, 4) || (nc && (nc != ntri || nc > remaining() / 8))) return false; m.colours.resize(nc); for (auto& c : m.colours) if (!rd(c.data(), 8)) return false; }
-            models.push_back(std::move(m));
+            m.shareCorners(); models.push_back(std::move(m));
         }
         return true;
     }
@@ -318,6 +370,7 @@ public:
     void softRender(SDL_Renderer* ren, const std::vector<SoftTri>& tris, CachedLayer* capture = nullptr, float maxScale = 100.0f) const {
         if (capture) capture->clear();
         if (tris.empty()) return;
+        if (gpu.usable(ren)) { gpu.draw(ren, tris, sceneWidth > 0, cpuPixels, cpuSize); if (capture) capture->tris = tris; return; }
         ensureDepthScene();
         int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
         if (!lw || !lh) { lw = ow; lh = oh; }
@@ -647,46 +700,61 @@ public:
         const float ox = (planePos.x - camera.x) / pixelsPerUnit, oz = (planePos.y - camera.y) / pixelsPerUnit + translateZ;
         const std::vector<float>* a = (frame >= 0 && !m.frames.empty()) ? &m.frames[frame % (int)m.frames.size()] : nullptr;
         const std::vector<float>* b = (frame >= 0 && !m.frames.empty() && blend > 0.0f) ? &m.frames[(frame + 1) % (int)m.frames.size()] : nullptr;
-        // Characters are drawn one at a time, but repeatedly allocating a triangle vector for every live entity
-        // adds churn on crowded boards. Rendering is synchronous on this thread, so reuse its scratch storage.
-        static thread_local std::vector<SoftTri> out;
-        out.clear();
-        if (out.capacity() < m.tris.size()) out.reserve(m.tris.size());
-        for (size_t ti = 0; ti < m.tris.size(); ++ti) {
-            const auto& tri = m.tris[ti]; SoftTri o{}; const size_t mat = (texRemap && tri.mat < 10) ? (size_t)texRemap[tri.mat] : (size_t)tri.mat; o.tex = tri.untextured ? -2 : (mat < m.matTex.size()) ? (int)m.matTex[mat] : -1; o.translucent = (m.hasStripAlpha && (m.name.rfind("chao", 0) == 0 || m.name.rfind("pian", 0) == 0)) ? tri.alphaStrip : ((translucentMaterials >> (tri.mat & 31)) & 1u);   /* costumes: per strip (strips without use-alpha are opaque even on alpha textures: the Pian's white piece); the cat and mice keep their verified material masks (the cat's second-list blend is not the strip flag) */
-            o.depthWrite = translucentDepthWrite;
-            for (int k = 0; k < 3; ++k) {
-                float vx = tri.v[k].x, vy = tri.v[k].y, vz = tri.v[k].z, nx = tri.v[k].nx, ny = tri.v[k].ny, nz = tri.v[k].nz;
-                if (a) {
-                    const float* pa = &(*a)[ti * 18 + k * 6];
-                    vx = pa[0]; vy = pa[1]; vz = pa[2]; nx = pa[3]; ny = pa[4]; nz = pa[5];
-                    if (b) { const float* pb = &(*b)[ti * 18 + k * 6]; const float f = blend; vx += (pb[0] - vx) * f; vy += (pb[1] - vy) * f; vz += (pb[2] - vz) * f; nx += (pb[3] - nx) * f; ny += (pb[4] - ny) * f; nz += (pb[5] - nz) * f; }
-                }
-                vx *= modelScale; vy *= modelScale; vz *= modelScale;                              // Scale (the ghost task shrinks its model at the end of its life)
-                if (rollDeg != 0.0f) { // 0x8c011120 appends RotateZ after RotateY: apply it first to model vertices and normals
-                    const float x = vx * cr - vy * sr; vy = vx * sr + vy * cr; vx = x;
-                    const float n = nx * cr - ny * sr; ny = nx * sr + ny * cr; nx = n;
-                }
-                const float x1 = vx * cy + vz * sy, z1 = -vx * sy + vz * cy;                 // RotateY(yaw)
-                const float y2 = vy * ct - z1 * st + height, z2 = vy * st + z1 * ct;         // RotateX(-45), then the task position's height
+        const bool costume = m.name.rfind("chao", 0) == 0 || m.name.rfind("pian", 0) == 0;
+        const auto surface = [&](size_t ti) {
+            const auto& tri = m.tris[ti]; GlRaster::Material s{}; const size_t mat = (texRemap && tri.mat < 10) ? (size_t)texRemap[tri.mat] : (size_t)tri.mat; s.tex = tri.untextured ? -2 : (mat < m.matTex.size()) ? (int)m.matTex[mat] : -1; s.translucent = (m.hasStripAlpha && costume) ? tri.alphaStrip : ((translucentMaterials >> (tri.mat & 31)) & 1u);   /* costumes: per strip (strips without use-alpha are opaque even on alpha textures: the Pian's white piece); the cat and mice keep their verified material masks (the cat's second-list blend is not the strip flag) */
+            s.depthWrite = translucentDepthWrite;
+            return s;
+        };
+        // Each shared corner once; then the GPU gets corners and indices, the software rasteriser whole triangles. Rendering is synchronous on this thread, so the scratch storage is reused.
+        static thread_local std::vector<GlRaster::Corner> corners;
+        corners.resize(m.shared.size());
+        for (size_t ci = 0; ci < corners.size(); ++ci) {
+            const size_t ti = m.shared[ci] / 3; const int k = (int)(m.shared[ci] % 3); const auto& tri = m.tris[ti]; auto& o = corners[ci];
+            float vx = tri.v[k].x, vy = tri.v[k].y, vz = tri.v[k].z, nx = tri.v[k].nx, ny = tri.v[k].ny, nz = tri.v[k].nz;
+            if (a) {
+                const float* pa = &(*a)[ti * 18 + k * 6];
+                vx = pa[0]; vy = pa[1]; vz = pa[2]; nx = pa[3]; ny = pa[4]; nz = pa[5];
+                if (b) { const float* pb = &(*b)[ti * 18 + k * 6]; const float f = blend; vx += (pb[0] - vx) * f; vy += (pb[1] - vy) * f; vz += (pb[2] - vz) * f; nx += (pb[3] - nx) * f; ny += (pb[4] - ny) * f; nz += (pb[5] - nz) * f; }
+            }
+            vx *= modelScale; vy *= modelScale; vz *= modelScale;                              // Scale (the ghost task shrinks its model at the end of its life)
+            if (rollDeg != 0.0f) { // 0x8c011120 appends RotateZ after RotateY: apply it first to model vertices and normals
+                const float x = vx * cr - vy * sr; vy = vx * sr + vy * cr; vx = x;
+                const float n = nx * cr - ny * sr; ny = nx * sr + ny * cr; nx = n;
+            }
+            const float x1 = vx * cy + vz * sy, z1 = -vx * sy + vz * cy;                 // RotateY(yaw)
+            const float y2 = vy * ct - z1 * st + height, z2 = vy * st + z1 * ct;         // RotateX(-45), then the task position's height
 
-                const float n1x = nx * cy + nz * sy, n1z = -nx * sy + nz * cy;
-                const float n2x = n1x, n2y = ny * ct - n1z * st, n2z = ny * st + n1z * ct;
-                const float depth = 218.0f - y2, scale = pixelsPerUnit * 218.0f / depth;
-                o.light[k] = std::min(1.0f, 0.3f + std::max(0.0f, (light[0] * n2x + light[1] * n2y + light[2] * n2z) * modelScale)) * (tri.mat == 10 ? run10Diffuse : 1.0f);   // a uniform njScale also scales the normals the Dreamcast lights with (as for the rocket dome)   // material slot 10 = the mouse's cream run with chunk diffuse b2b2b2 (0xb2 / 255)   // the stream's intensities reach 1.08 (mice), but the packed vertex intensity saturates at 1.0 before the texture multiply: unsaturated looked too white against the real frame
-                if (ti < m.colours.size() && (m.name.rfind("chao", 0) == 0 || m.name.rfind("pian", 0) == 0)) {   // costume material colours: channel = min(1, 0.3 + diffuse term) * material diffuse (face colour)
-                    const auto& mc = m.colours[ti]; const float dterm = std::max(0.0f, (light[0] * n2x + light[1] * n2y + light[2] * n2z) * modelScale);
-                    for (int ch = 0; ch < 3; ++ch) { const int bi = 2 - ch; o.lightRGB[k][ch] = (mc[7] == 0 ? 0.912f : std::min(1.0f, 0.3f + dterm)) * mc[bi] / 255.0f; }   /* mc[7] == 0: the strip's ignore-light flag (0x01): a constant intensity, 0.912 on every vertex of that Pian strip in Flycast s202390.state (origin of the value not traced) */   // the material diffuse is the PowerVR face colour (Flycast s102390.state: header face (1, 0, 0.498, 1) for the Chao's ff7f00ff chunk) and multiplies the whole vertex intensity; the ambient chunks do not reach the hardware
-                    o.rgb = true;
-                }
-                if (constRGB) { o.light[k] = 1.0f; for (int ch = 0; ch < 3; ++ch) o.lightRGB[k][ch] = constRGB[ch]; o.rgb = true; }
-                o.p[k] = {camera.x + (ox + x1) * scale, camera.y + (oz + z2) * scale}; o.iw[k] = 1.0f / depth;
-                float mu = tri.v[k].u, mv = tri.v[k].v;
-                if (tri.envMap) {   // Ninja strip flag 0x40 (environment map, strips without UVs: the golden mouse's body): UV from the view-space normal
-                    mu = 0.5f + 0.5f * n2x; mv = 0.5f - 0.5f * n2y;   // the usual Ninja mapping; the four sign variants all leave the body ~15% brighter than Flycast (open)
-                }
-                const SDL_FPoint uv = uvMode == 1 ? SDL_FPoint{1.0f - mv, mu} : SDL_FPoint{mu, mv};
-                o.u[k] = uv.x; o.v[k] = uv.y;
+            const float n1x = nx * cy + nz * sy, n1z = -nx * sy + nz * cy;
+            const float n2x = n1x, n2y = ny * ct - n1z * st, n2z = ny * st + n1z * ct;
+            const float depth = 218.0f - y2, scale = pixelsPerUnit * 218.0f / depth;
+            o.light[0] = o.light[1] = o.light[2] = std::min(1.0f, 0.3f + std::max(0.0f, (light[0] * n2x + light[1] * n2y + light[2] * n2z) * modelScale)) * (tri.mat == 10 ? run10Diffuse : 1.0f);   // a uniform njScale also scales the normals the Dreamcast lights with (as for the rocket dome)   // material slot 10 = the mouse's cream run with chunk diffuse b2b2b2 (0xb2 / 255)   // the stream's intensities reach 1.08 (mice), but the packed vertex intensity saturates at 1.0 before the texture multiply: unsaturated looked too white against the real frame
+            if (costume && ti < m.colours.size()) {   // costume material colours: channel = min(1, 0.3 + diffuse term) * material diffuse (face colour)
+                const auto& mc = m.colours[ti]; const float dterm = std::max(0.0f, (light[0] * n2x + light[1] * n2y + light[2] * n2z) * modelScale);
+                for (int ch = 0; ch < 3; ++ch) { const int bi = 2 - ch; o.light[ch] = (mc[7] == 0 ? 0.912f : std::min(1.0f, 0.3f + dterm)) * mc[bi] / 255.0f; }   /* mc[7] == 0: the strip's ignore-light flag (0x01): a constant intensity, 0.912 on every vertex of that Pian strip in Flycast s202390.state (origin of the value not traced) */   // the material diffuse is the PowerVR face colour (Flycast s102390.state: header face (1, 0, 0.498, 1) for the Chao's ff7f00ff chunk) and multiplies the whole vertex intensity; the ambient chunks do not reach the hardware
+            }
+            if (constRGB) { for (int ch = 0; ch < 3; ++ch) o.light[ch] = constRGB[ch]; }
+            o.p = {camera.x + (ox + x1) * scale, camera.y + (oz + z2) * scale}; o.iw = 1.0f / depth;
+            float mu = tri.v[k].u, mv = tri.v[k].v;
+            if (tri.envMap) {   // Ninja strip flag 0x40 (environment map, strips without UVs: the golden mouse's body): UV from the view-space normal
+                mu = 0.5f + 0.5f * n2x; mv = 0.5f - 0.5f * n2y;   // the usual Ninja mapping; the four sign variants all leave the body ~15% brighter than Flycast (open)
+            }
+            const SDL_FPoint uv = uvMode == 1 ? SDL_FPoint{1.0f - mv, mu} : SDL_FPoint{mu, mv};
+            o.u = uv.x; o.v = uv.y;
+        }
+        if (gpu.usable(ren) && std::all_of(corners.begin(), corners.end(), [](const GlRaster::Corner& c) { return c.iw > 0; })) {
+            gpu.drawIndexed(ren, corners, m.index, surface, sceneWidth > 0, cpuPixels, cpuSize);
+            return;
+        }
+        static thread_local std::vector<SoftTri> out;
+        out.clear(); out.reserve(m.tris.size());
+        for (size_t ti = 0; ti < m.tris.size(); ++ti) {
+            const GlRaster::Material s = surface(ti); SoftTri o{}; o.tex = s.tex; o.translucent = s.translucent; o.depthWrite = s.depthWrite;
+            o.rgb = constRGB || (costume && ti < m.colours.size());
+            for (int k = 0; k < 3; ++k) {
+                const auto& c = corners[m.index[ti * 3 + k]];
+                o.p[k] = c.p; o.iw[k] = c.iw; o.u[k] = c.u; o.v[k] = c.v; o.light[k] = c.light[0];
+                if (o.rgb) for (int ch = 0; ch < 3; ++ch) o.lightRGB[k][ch] = c.light[ch];
             }
             out.push_back(o);
         }
@@ -708,7 +776,7 @@ public:
     // so triangles are clipped at the eye plane. Lit like a chunk model, 0.3 + 0.8 max(0, -n.L) (this sign matches Flycast's margin brightness, Normal 03 right 6.7 vs 7.0). Rotation X, then Y, then Z: projecting the export with the real view puts every vertex on the stream's (Hard 05 sky strip at 0x26a310, angles 0x850/0x10a0/0x850: 0.0 px mean). Mipmapped (tex word 0x880a6800 bit 31): softRender now samples box-filtered levels for these triangles, which gives Flycast's dim specks. 
     void drawDcSky(SDL_Renderer* ren, const Model3D& m, SDL_FPoint planePos, SDL_FPoint camera, float pixelsPerUnit, const int ang[3], float scale, bool allowHalfRes = false) const {
         const float maxSc = allowHalfRes ? 0.85f : 100.0f;   // still above the Dreamcast's own 640x480 (0.625)
-        const bool canCache = SDL_GetRenderTarget(ren) == nullptr && sceneWidth == 0;
+        const bool canCache = SDL_GetRenderTarget(ren) == nullptr && sceneWidth == 0 && !gpu.usable(ren);
         Hash h;
         if (canCache) {
             int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);

@@ -3218,6 +3218,36 @@ int main(int argc, char** argv) {
             check(splitTeam.destination && std::string(splitTeam.destination) == "BATTLE_MATCH",
                   "BattleSetupMode split=true launches Team BATTLE_MATCH");
         }
+        {   // battles draw from the session's stream: no match or round repeats another, unless the seed is fixed
+            const auto spawns = [](BattleMode& b) { ccr::Rng r = b.game.gen->rng(); std::vector<float> v; for (int i = 0; i < 8; ++i) v.push_back(r.next()); return v; };
+            const auto saved = app.battleRandom;
+            for (bool dreamcast : {true, false}) {
+                app.battleRandom.live = false;
+                std::vector<float> fixed;
+                for (int run = 0; run < 2; ++run) {
+                    BattleMode b; b.game.dreamcastRng = dreamcast;
+                    check(b.load(app.root, 0, 1), "battle with a fixed seed loads");
+                    if (run == 0) fixed = spawns(b); else check(spawns(b) == fixed, "a fixed seed repeats its battle");
+                }
+                app.battleRandom.title();
+                std::vector<std::vector<float>> seen;
+                for (int match = 0; match < 2; ++match) {
+                    BattleMode b; b.game.dreamcastRng = dreamcast;
+                    check(b.load(app.root, 0, 1), "battle from the session stream loads");
+                    seen.push_back(spawns(b));
+                    b.nextRound(); seen.push_back(spawns(b));
+                }
+                bool distinct = std::find(seen.begin(), seen.end(), fixed) == seen.end();
+                for (size_t i = 0; i < seen.size(); ++i) for (size_t j = 0; j < i; ++j) distinct = distinct && seen[i] != seen[j];
+                check(distinct, dreamcast ? "Dreamcast matches and rounds never repeat the random stream" : "mobile matches and rounds never repeat the random stream");
+            }
+            DcAttractMode demo;
+            if (demo.loadDemo(app)) {
+                BattleMode plain; app.battleRandom.live = false; for (int& level : plain.lv) level = -1; plain.game.dreamcastRng = true;
+                check(plain.load(app.root, 0, 0xdead0cabu, nullptr, 0) && spawns(demo) == spawns(plain), "the attract demo keeps its recorded seed");
+            }
+            app.battleRandom = saved;
+        }
         {
             const std::string savedMethod = app.settings.controlMethod;
             const PadMap savedPad = app.padMap;
