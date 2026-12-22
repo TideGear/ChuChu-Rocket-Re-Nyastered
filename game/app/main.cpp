@@ -9009,3 +9009,6 @@ int main(int argc, char** argv) {
 #endif
     app.log.write(1, "session end"); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
 }
+#ifdef __ANDROID__
+extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv) { return main(argc, argv); }
+#endif
