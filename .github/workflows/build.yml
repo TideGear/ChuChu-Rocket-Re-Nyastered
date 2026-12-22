@@ -102,11 +102,11 @@ jobs:
           fi
       - name: Build Android APK
         working-directory: android
-        run: gradle assembleRelease
+        run: gradle assembleDebug
       - uses: actions/upload-artifact@v4
         with:
           name: ccr-android-arm64
-          path: android/app/build/outputs/apk/release/*.apk
+          path: android/app/build/outputs/apk/debug/*.apk
   web-pwa:
     timeout-minutes: 20
     runs-on: ubuntu-22.04
