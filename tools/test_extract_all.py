@@ -112,5 +112,20 @@ class DreamcastCacheTest(unittest.TestCase):
             self.assertEqual(marker.read_text(encoding='ascii'), '23')
 
 
+class FrameTableTest(unittest.TestCase):
+    def test_original_frame_records_are_copied_byte_for_byte(self):
+        """Offsets -95 / -128..-65 look like a signalling NaN when a record is read as floats."""
+        import struct
+        from PIL import Image
+        import export_android_ui
+        record = struct.pack('<4f10h', 0, 0, 1, 1, 386, 191, 386, 191, -193, -95, 0, 0, 0, 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            pack = pathlib.Path(tmp, 'libccrjni', 'en'); pack.mkdir(parents=True)
+            (pack / '0093.bin').write_bytes(struct.pack('<I', 1) + record)
+            with mock.patch('builtins.print'):
+                export_android_ui.write_atlas(tmp, tmp, 'en', 89, 93, 'pause_title', Image.new('RGBA', (2, 2)))
+            self.assertEqual(pathlib.Path(tmp, 'pause_title.frames.bin').read_bytes()[4:], record)
+
+
 if __name__ == '__main__':
     unittest.main()

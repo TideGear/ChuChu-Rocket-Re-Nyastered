@@ -11,7 +11,7 @@ def write_sheet(out, name, im, frames):
     with open(os.path.join(out, name + '.frames.bin'), 'wb') as f:
         f.write(struct.pack('<I', len(frames)))
         for fr in frames:
-            f.write(struct.pack('<9f', *fr))
+            f.write(fr if isinstance(fr, bytes) else struct.pack('<9f', *fr))  # original records are kept as bytes: read as floats, an offset of -128..-65 forms a signalling NaN whose copy moves it by 64
 
 def find(root, rec):
     m = glob.glob(os.path.join(root, 'main_png', '*_rec%04d_*.png' % rec))
@@ -22,7 +22,7 @@ def write_atlas(root, out, pack, record, frame_record, name, image):
     count, = struct.unpack_from('<I', data)
     if not count or len(data) != 4 + 36 * count:
         raise ValueError(f'Unexpected frame table for Android {pack}/{record:04d}')
-    frames = [struct.unpack_from('<9f', data, 4 + 36 * i) for i in range(count)]
+    frames = [data[4 + 36 * i:40 + 36 * i] for i in range(count)]
     write_sheet(out, name, image, frames)
     print(name, pack, record, count, 'frames')
 

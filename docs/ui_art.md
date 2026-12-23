@@ -190,3 +190,8 @@ Android 1.15 phone Challenge under `CCR_LANG=ja` uses `BHLib_CreateFont` (Ghidra
 
 Frame sizes of the 175 iOS 1.1.2 images in `ccrret` against their HD 1.0 partners in `ccrpad` (`local/perf_continue/content/packs.py`; partners guessed from frame count and shape, so only equal sizes are evidence): both fonts, the logos, the cat and mouse sheets of the common characters, cursors, digits, panels 0x73 and most small pieces are the same size in both. Arrows are larger in `ccrret` (72 against 66). Some alternative-costume mouse sheets are up to 1.27 times larger in `ccrpad`. The phone's own full-screen pieces (backgrounds 916 wide, result panels) are drawn for 960 x 640.
 So the phone layout uses `ccrret` with the phone's Retina layout values and does not need iPad pieces.
+
+Correction (2026-12-23): neither pack is best throughout. Each picture takes the sharpest source, compared by eye as well as by size, and the layout decides position and size only; a source with other proportions or cropping is not used.
+
+Phone layout (2026-12-23): `CCR_LAYOUT=phone` selects it while screens are still missing (there is no player setting yet). Done: Title, Menu, Puzzle, Stage Challenge. The two play screens use their own 960x640 canvas (`App::playCanvas`), so 480x320 fills the display. Phone Puzzle (Android 1.15 `renderPuzzleHudiPhone`, run with `tools/oracle/android_puzzle_hud_calls.py`): 0x73 frame 5 at (29, 308), "stage" 0x67 frame 1 at (30, 257), number 0x91 at (20, 285) and (44, 285) at 0.7; the stage name appears on the pause screen only, at (240, 50).
+Original frame records are copied as bytes: read as floats, a vertical offset of -128..-65 is a signalling NaN and moved by 64 (it put the phone PAUSED picture 64 px low).

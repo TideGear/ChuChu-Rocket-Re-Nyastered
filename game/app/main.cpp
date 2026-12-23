@@ -432,6 +432,10 @@ struct App {
     // Presentation (settings.ini "presentation", CCR_PRESENTATION overrides): dcLook = the Dreamcast screens, menus, HUDs, cursors and 3D field; otherwise the mobile ones.
     // Resolved once at start by resolvePresentation(): "auto" takes the Dreamcast look whenever its art was extracted, and either choice falls back to the other when its own art is missing.
     bool dcLook = false, mobileArt = false, dcArt = false;
+    // The mobile games have two layouts: phone (480x320, Android 1.15 and iOS 1.1.2) and tablet (1024x768, HD 1.0). Only some screens have the phone one here, so it is chosen by CCR_LAYOUT=phone until every screen does.
+    bool phoneLayout() const { static const bool want = [] { const char* e = getenv("CCR_LAYOUT"); return e && !strcmp(e, "phone"); }(); return want && !dcLook; }
+    bool titlePad() const { return padOk && !(phoneLayout() && tbg.tex && tprompt.tex && trocket.tex && tlogo.tex); }
+    bool menuPad() const { return padOk && !(phoneLayout() && menuOk); }
     bool vibrationPending = false; OpenControllers* pads = nullptr;   // mobile vibration: an event sets the flag when settings.vibration is on; flushVibration() rumbles the pads once per tick
     void requestVibration() { if (settings.vibration) vibrationPending = true; }
     void flushVibration();
@@ -2277,9 +2281,10 @@ struct App {
         hdDrawButton(layF(0x720), layF(0x724), hdString(0x1a7), sel == 1, sparkle);   // Stage Select
     }
     // ---- Android phone layout (480 x 320 at 2x, centred; values traced from Android 1.15 with tools/oracle/android_challenge_panel_calls.py)
-    static constexpr int kPhX = (GW - 960) / 2, kPhY = (GH - 640) / 2;
+    static constexpr int kPhX = 0, kPhY = 0, kPhW = 960, kPhH = 640;   // the phone play screens have a canvas of their own (playCanvas), so 480x320 fills the display instead of sitting inside the tablet's 1024x768
     // Android 1.15 Core::settingsInit (0x2bd08), AR_ArrowDraw2D (0x289e4).
-    static constexpr FieldLayout phoneField{kPhX + 2 * 61.0f, kPhY + 2 * 4.0f, 2 * 35.0f};
+    static constexpr FieldLayout phoneField{kPhX + 2 * 61.0f, kPhY + 2 * 4.0f, 2 * 35.0f, 1.0f, {kPhW / 2.0f, kPhH / 2.0f}};
+    static void playCanvas(SDL_Renderer* ren, const FieldLayout& field) { const bool phone = field.cell == phoneField.cell; SDL_RenderSetLogicalSize(ren, phone ? kPhW : GW, phone ? kPhH : GH); }
     void phImg(int id, int frame, float x, float y, float scale = 1.0f, int alpha = 255) {
         Sheet* sh = phoneImg(id); if (!sh || !sh->tex) return;
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); blit(*sh, frame, kPhX + 2.0f * x, kPhY + 2.0f * y, 2.0f * scale); SDL_SetTextureAlphaMod(sh->tex, 255);
@@ -3115,7 +3120,7 @@ struct TitleMode : Screen {
     const char* next() override { if (leave) { leave = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         // Two layouts of the original (docs/ui_art.md): the iPad-class layout (1024x768: tile-map background, orbit centre (453,316) radius 174, logo (208,208), prompt (368,504)) with the largest art, or the phone layout (480x320).
-        const bool pad = a.padOk; const int LW = pad ? 1024 : 480, LH = pad ? 768 : 320; const double ocx = pad ? 453 : 196, ocy = pad ? 316 : 110, orad = pad ? 174 : 130; const int px = pad ? 368 : 132, py = pad ? 504 : 251;
+        const bool pad = a.titlePad(); const int LW = pad ? 1024 : 480, LH = pad ? 768 : 320; const double ocx = pad ? 453 : 196, ocy = pad ? 316 : 110, orad = pad ? 174 : 130; const int px = pad ? 368 : 132, py = pad ? 504 : 251;
         SDL_RenderSetLogicalSize(a.ren, LW, LH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         Sheet& bg = pad ? a.pbg : a.tbg; SDL_Rect bs{0, 0, LW, LH}; SDL_RenderCopy(a.ren, bg.tex, nullptr, &bs);
         double ang = (angle + (state == 0xC ? alpha : 0.0)); const double rad = 0.0174533; Sheet& rk = pad ? a.procket : a.trocket; const SDL_Rect& rf = rk.fr[0];
@@ -5810,7 +5815,7 @@ struct MenuMode : Screen {
     static constexpr int pbx[N] = {35, 75, 115, 155, 195}, pby[N] = {50, 100, 150, 200, 250}, ibx[N] = {184, 264, 344, 424, 504}, iby[N] = {173, 263, 353, 443, 533};
     int music() override { return 0; }
     bool bare(const App& a) const { return !a.menuOk && !a.padOk; }
-    void geom(App& a, int i, int& x, int& y, int& w, int& h) { if (a.padOk) { const SDL_Rect& f = a.pbtn.fr[0]; x = ibx[i]; y = iby[i]; w = f.w; h = f.h; } else { const SDL_Rect& f = a.mbtn.fr[0]; x = pbx[i]; y = pby[i]; w = f.w; h = f.h; } }
+    void geom(App& a, int i, int& x, int& y, int& w, int& h) { if (a.menuPad()) { const SDL_Rect& f = a.pbtn.fr[0]; x = ibx[i]; y = iby[i]; w = f.w; h = f.h; } else { const SDL_Rect& f = a.mbtn.fr[0]; x = pbx[i]; y = pby[i]; w = f.w; h = f.h; } }
     void event(App& a, const SDL_Event& e) override {
         if (bare(a)) {
             if (e.type == SDL_KEYDOWN) {
@@ -5832,7 +5837,7 @@ struct MenuMode : Screen {
             if (k == SDLK_DOWN) sel = (sel + 1) % N; else if (k == SDLK_UP) sel = (sel + N - 1) % N; else if (k == SDLK_RETURN || k == SDLK_SPACE) choose(a); else if (k == SDLK_ESCAPE) back = true; }
         else if (e.type == SDL_MOUSEMOTION || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) {
             int mx = e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x, my = e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y;
-            SDL_RenderSetLogicalSize(a.ren, a.padOk ? 1024 : 480, a.padOk ? 768 : 320); float lx, ly; ccrWindowToLogical(a.ren, mx, my, &lx, &ly); SDL_RenderSetLogicalSize(a.ren, W, H);
+            SDL_RenderSetLogicalSize(a.ren, a.menuPad() ? 1024 : 480, a.menuPad() ? 768 : 320); float lx, ly; ccrWindowToLogical(a.ren, mx, my, &lx, &ly); SDL_RenderSetLogicalSize(a.ren, W, H);
             for (int i = 0; i < N; i++) { int x, y, w, h; geom(a, i, x, y, w, h); if (lx >= x && lx < x + w && ly >= y && ly < y + h) { sel = i; if (e.type == SDL_MOUSEBUTTONDOWN) choose(a); } } }
     }
     void choose(App& a) {
@@ -5857,7 +5862,7 @@ struct MenuMode : Screen {
             a.text("BATTLE", 370, 390, 36);
             return;
         }
-        const bool pad = a.padOk; const int LW = pad ? 1024 : 480, LH = pad ? 768 : 320;
+        const bool pad = a.menuPad(); const int LW = pad ? 1024 : 480, LH = pad ? 768 : 320;
         SDL_RenderSetLogicalSize(a.ren, LW, LH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         SDL_Rect bs{0, 0, LW, LH}; SDL_RenderCopy(a.ren, (pad ? a.pmbg : a.mbg).tex, nullptr, &bs);
         { Sheet& dc = pad ? a.pdeco : a.mdeco; SDL_Rect dd{pad ? 208 : 11, pad ? 50 : 3, dc.w, dc.h}; SDL_RenderCopy(a.ren, dc.tex, nullptr, &dd); }   // two-cat decoration
@@ -5917,7 +5922,7 @@ struct MouseAim {
     FieldLayout field;
     void update(App& app, int windowX, int windowY, FieldLayout layout = {}) {
         field = layout;
-        SDL_RenderSetLogicalSize(app.ren, GW, GH);
+        App::playCanvas(app.ren, field);
         ccrWindowToLogical(app.ren, windowX, windowY, &x, &y);
         inside = x >= field.left && y >= field.top && x < field.x(kCols) && y < field.y(kRows);
     }
@@ -6232,7 +6237,7 @@ struct PuzzleMode : Screen {
                 if (!a.dcPuzzleResult.tex || a.dcPuzzleResult.fr.size() != 20) { nextPuzzle(); return; }
                 float x, y; SDL_RenderSetLogicalSize(a.ren, 640, 480);
                 ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
-                SDL_RenderSetLogicalSize(a.ren, GW, GH);
+                App::playCanvas(a.ren, pf(a));
                 if (x >= 8 && x < 288 && y >= 366 && y < 415) nextPuzzle();
                 else if (x >= 8 && x < 288 && y >= 415 && y < 470) back = true;
                 else if (y >= 64 && y < 260) nextPuzzle();
@@ -6339,15 +6344,15 @@ struct PuzzleMode : Screen {
         return a.hdHud68.fr.size() > 5 && a.hdPause.fr.size() > 3 && a.hdFont.tex;
     }
     bool phonePauseAvailable(App& a) const {
-        return !ipadPauseAvailable(a) && a.phonePauseButton.fr.size() > 5 &&
+        return (a.phoneLayout() || !ipadPauseAvailable(a)) && a.phonePauseButton.fr.size() > 5 &&
                !a.phonePauseTitle.fr.empty() && a.phonePausePanel.fr.size() > 2 &&
                !a.str(217).empty() && !a.str(218).empty();
     }
     bool phonePuzzleHudAvailable(const App& a) const {
-        return !a.dcLook && a.hdPhud.fr.empty() && !a.phonePuzzleHud.fr.empty();
+        return !a.dcLook && (a.phoneLayout() || a.hdPhud.fr.empty()) && !a.phonePuzzleHud.fr.empty();
     }
     // Fit the 480 × 320 handset UI at integer scale on the shared gameplay canvas.
-    static constexpr int phoneX = (GW - 960) / 2, phoneY = (GH - 640) / 2;
+    static constexpr int phoneX = App::kPhX, phoneY = App::kPhY;
     // Real draw list (Flycast frame 2390, 640 x 480): R/L panels use 128 x 128 quads at (5, 32) and (5, 160); Cancel art occupies only the top 73 texture rows.
     static constexpr SDL_Rect dcStartRect{8, 51, 202, 206};   // one extra row overlaps the L panel: the sheet's last row is half transparent and the bilinear edge left a navy hairline between the panels
     static constexpr SDL_Rect dcCancelRect{8, 256, 202, 117};
@@ -6356,7 +6361,7 @@ struct PuzzleMode : Screen {
     }
     void drawPhonePause(App& a) const { a.phPauseBanner(pconf); }
     bool hudButton(App& a, const SDL_Event& e) {
-        float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+        float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         auto in = [&](float x0, float y0, float x1, float y1) { return lx >= x0 && lx < x1 && ly >= y0 && ly < y1; };
         const bool phone = phonePauseAvailable(a);
         auto handset = [&](int x0, int y0, int x1, int y1) {
@@ -6405,6 +6410,8 @@ struct PuzzleMode : Screen {
     bool dcPauseOverlayVisible() const { return paused && dcPauseAge >= kDcPauseOverlayAge; }
     void tick(App& a) override {
         if (paused) ++dcPauseAge; else dcPauseAge = 0;
+        static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1;
+        if (pauseAt >= 0 && cticks == pauseAt) paused = true;
         if (paused && pauseState.freeze) return;   // The pause controller skips task passes (`0x8c018546`); keep even the presentation background frozen.
         puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once per outer game-loop pass, including result holds.
         a.stars.tick(false);
@@ -6510,7 +6517,7 @@ struct PuzzleMode : Screen {
             const SDL_FRect dst{200, 30, (float)src.w, (float)src.h};
             SDL_RenderCopyF(a.ren, a.dcPuzzleSaved.tex, &src, &dst);
         }
-        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        App::playCanvas(a.ren, pf(a));
     }
     int failureFocusTarget() const {
         if (sim.lastKilledMouse >= 0) return sim.lastKilledMouse;
@@ -6558,7 +6565,7 @@ struct PuzzleMode : Screen {
     bool tutorialNextHit(App& a, const SDL_Event& e) {
         if (!tut.enabled) return false;
         if (tutIntro() && tutTicks > 8) { tutTicks = 0x77; return true; }
-        float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+        float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         const bool inBtn = lx >= 336.0f && lx <= 740.0f && ly >= 412.0f && ly <= 516.0f;
         const bool inBox = ccrIsTouchMouse(e) && tut.text >= 0 && tut.mode == 0 && lx >= 210.0f && lx <= 875.0f && ly >= 40.0f && ly <= 516.0f;
         if (!inBtn && !inBox) return false;
@@ -6578,7 +6585,7 @@ struct PuzzleMode : Screen {
     void draw(App& a, float alpha) override {
         dcPanelDrawn = false;
         const bool hasBoardTasks = failureFrames <= kFailureHoldFrames;
-        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        App::playCanvas(a.ren, pf(a));
         // iPad clear colour is blue 0.1 (26); the Dreamcast frame's untextured background plane is (0,0,8) in every captured Puzzle result frame.
         const bool dcBackdrop = dreamcastPuzzleControls(a) && a.useModels3d();
         SDL_SetRenderDrawColor(a.ren, 0, 0, dcBackdrop ? 8 : 26, 255);
@@ -6626,7 +6633,7 @@ struct PuzzleMode : Screen {
                 const float g = 64.0f * 255.0f / 256.0f, x0 = (n / 10) * 64.0f, x1 = (n % 10) * 64.0f; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
                 a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x0, 0.0f, x0 + g, g, dst0f); a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x1, 0.0f, x1 + g, g, dst1f);
             } else { a.blit(a.hdStageNum, n / 10, 102.0f, 641.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 150.0f, 641.0f, 1.3f); } }
-        else if (!dcLeft)
+        else if (!dcLeft && !phonePuzzleHudAvailable(a))
         { int n = cur % 25 + 1; a.blit(a.hdPhud, 1, 90.0f, 520.0f, 1.3f); a.blit(a.hdStageNum, n / 10, 70.0f, 584.0f, 1.3f); a.blit(a.hdStageNum, n % 10, 120.0f, 584.0f, 1.3f); }   // renderPuzzleHudiPad: "stage" label (0x5c frame 1) at (90, 520) and the number (image 0x84, (stage mod 25) + 1, tens at (70, 584), ones at (120, 584)), all at scale 1.3; the stage-name frame and text are not drawn yet
         if (phonePuzzleHudAvailable(a)) {
             // Android renderPuzzleHudLeft subtracts the caller's 4px inset from (30, 40).
@@ -6634,11 +6641,13 @@ struct PuzzleMode : Screen {
             // renderPuzzleHudiPhone (Android 0x5f95c): arrow slot panel frames 2, 3 (three times, 32 apart) and 4 at x 29 from y 101, then each
             // remaining arrow direction in AR_GetArrowdataPuzzle order east, west, north, south: image 0x5f frame 0 at (24, y) scale 0.8 rotated
             // 4/12/0/8 sixteenths, count text at (48, y) scale 0.6, y from 112 in steps of 36. tools/oracle/android_puzzle_hud_calls.py records these calls.
-            // Not drawn yet: the name frame (0x73 frame 5 at 29,308) and the "stage" label and number shown while puzzlestage_endflag is 1.
+            // The plate at the panel's foot is 0x73 frame 5 at (29, 308); the "stage" label (0x67 frame 1 at 30, 257) and number (0x91 at 20 and 44, 285, scale 0.7) show while puzzlestage_endflag is 1.
+            a.phImg(0x73, 5, 29, 308);
             auto phoneHudAt = [&](int frame, float y) { a.blit(a.phonePuzzleHud, frame, phoneX + 2 * 29.0f, phoneY + 2 * y, 2.0f); };
             phoneHudAt(2, 101.0f);
             for (int k = 0; k < 3; k++) phoneHudAt(3, 133.0f + 32.0f * k);
             phoneHudAt(4, 229.0f);
+            if (!tutIntro()) { const int n = cur % 25 + 1; a.blit(a.phonePuzzleHud, 1, phoneX + 2 * 30.0f, phoneY + 2 * 257.0f, 2.0f); a.phImg(0x91, n / 10, 20, 285, 0.7f); a.phImg(0x91, n % 10, 44, 285, 0.7f); }
             { static const int ord[4] = {3, 1, 2, 0}; float y = 112.0f;
               for (int k = 0; k < 4; k++) { const int d = ord[k], left = stock[d] - used(d); if (left <= 0) continue;
                   a.arrowIcon(phoneX + 2 * 24.0f, phoneY + 2 * y, d, 0, 0.8f);
@@ -6702,18 +6711,19 @@ struct PuzzleMode : Screen {
                 a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, plateDst); a.copyTexels(a.dcPuzzleLabels.tex, a.dcPuzzleLabels.w, a.dcPuzzleLabels.h, (float)labelSrc.x, (float)labelSrc.y, labelSrc.x + 256.0f * 255.0f / 256.0f, labelSrc.y + 32.0f * 255.0f / 256.0f, labelDst);
             }
         }
-        if (labelRow < 0) a.drawFrame5(90, 410, 180);
+        const bool plates = !phonePuzzleHudAvailable(a);   // the phone layout names the stage on its pause screen only
+        if (labelRow < 0 && plates) a.drawFrame5(90, 410, 180);
         const bool dcBubble = dcLeft && a.dcPuzzlePlate.tex;   // the hint bubble reuses the plate texture at x 316-828, y 365.2-416.4 of 640 x 480 (the full 512 x 64 texture, so rows 0-43 span 35 px); the text is a separate 512 x 256 sprite at (336, 370)
         const float bubbleX = intro ? 249.0f : 336.0f, bubbleY = intro ? 338.0f : 370.0f;   // intro: plate at (229, 329) 512 x 64 1:1, text at (249, 338)
         if (dcBubble && intro) { const SDL_FRect bubble{229.0f * 1.6f, 329.0f * 1.6f, 512.0f * 1.6f, 44.0f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }
         else if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
-        else a.drawFrame5(720, 650, 440);   // name frames (renderPuzzleHudiPad: drawFrame(5, 90, 410, 180) for the level name, drawFrame(5, 720, 650, 440) for the stage name); the text itself (printString, original font) is not drawn yet
-        if (otherSet) {
+        else if (plates) a.drawFrame5(720, 650, 440);   // name frames (renderPuzzleHudiPad: drawFrame(5, 90, 410, 180) for the level name, drawFrame(5, 720, 650, 440) for the stage name); the text itself (printString, original font) is not drawn yet
+        if (otherSet && plates) {
             if (labelRow < 0) a.printString(groupName, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
             const std::string title = stageTitle(stages.list[cur]);
             if (dcBubble) a.drawTitle(title, bubbleX * 1.6f, (bubbleY + 12.0f) * 1.6f, (intro ? 380.0f : 296.0f) * 1.6f, 24.0f * 1.6f, 2, 1, {32, 32, 64, 255}); else a.drawTitle(title, 720.0f, 650.0f, 410.0f, 1.0f, 0, 0, {0, 0, 0, 255});
         }
-        if (!(gApp && gApp->stageSet != 0) && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); the y offset +10 applies only when AppData+0x664 == 5 (UTF-16 language branch). Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
+        if (plates && !(gApp && gApp->stageSet != 0) && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); the y offset +10 applies only when AppData+0x664 == 5 (UTF-16 language branch). Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
             const std::string* lv = a.hdString(0x1ab + (cur / 25 <= 3 ? cur / 25 : 0)); if (lv && labelRow < 0) a.printString(*lv, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
             std::string hint; if (discNames) { hint = a.dcTitles.size() == 100 && dcBubble ? a.dcTitles[cur] : stages.list[cur].title; while (!hint.empty() && (hint.back() == ' ' || hint.back() == '\0')) hint.pop_back(); if (dcBubble) { std::string ascii = stages.list[cur].title; while (!ascii.empty() && (ascii.back() == ' ' || ascii.back() == '\0')) ascii.pop_back(); hint = a.dcTitleForUi(hint, ascii); } } else if (const std::string* hs = a.hdString(0x1e8 + cur)) hint = *hs;
             const bool biosHint = dcBubble && a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95 && !hint.empty();
@@ -6765,6 +6775,10 @@ struct PuzzleMode : Screen {
             SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all);
             if (phonePause) {
                 drawPhonePause(a);
+                a.phFrame(5, 240, 50, 320, 0, 255);   // PuzzleGameScreen::render 0x4d3ec: the stage's name, black at 0.82 (0x4d978)
+                const std::string* nm = !otherSet && cur < 100 ? a.hdString(0x1e8 + cur) : nullptr; const std::string name = nm ? *nm : stageTitle(stages.list[cur]);
+                if (nm) a.printString(name, 480.0f, 100.0f, 0, 0, 0, 255, 1.0f, 0, true);
+                else a.drawTitle(name, 480.0f, 100.0f, 580.0f, 1.0f, 0, 0, {0, 0, 0, 255});
                 return;
             }
             a.drawIpadPauseBanner(pconf);
@@ -6799,9 +6813,9 @@ struct ChallengeMode : Screen {
     int ipadHold = 0;   // ChallengeGameScreen state 0x39 (process 0x38364): after the texture load (0x38; skipped here as SDL has the sheets, as on the Players screen) the screen draws nothing while +0xa1c falls from 500000 by the frame time; the game is set up on entering 0x3a (CoreInit, ChallengeInit, LevelSelect)
     // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
     int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
-    bool ipad(App& a) const { return !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
+    bool ipad(App& a) const { return !(a.phoneLayout() && phone(a)) && !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
     // Android phone layout (480 x 320 drawn at 2x, centred like the Puzzle phone HUD): render node 0x2fe58 and DrawTimeWatch's node 0x1c934, traced with tools/oracle/android_challenge_hud_calls.py
-    static constexpr int kPhoneX = (GW - 960) / 2, kPhoneY = (GH - 640) / 2;
+    static constexpr int kPhoneX = App::kPhX, kPhoneY = App::kPhY;
     bool phone(App& a) const { return !a.dcLook && !dcLayout(a) && a.phoneImg(0x73) && a.phoneImg(0x7e) && a.phoneImg(0x6a) && a.phoneImg(0x74); }
     void drawPhone(App& a) {
         auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blit(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
@@ -6851,7 +6865,7 @@ struct ChallengeMode : Screen {
         const int ph = phase();
         float lx = 0, ly = 0; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
         const bool direct = click && ccrIsTouchMouse(e);
-        if (click) { SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); }
+        if (click) { App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); }
         const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
         const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
         if (ph == ChallengeGame::Result) {
@@ -6884,7 +6898,7 @@ struct ChallengeMode : Screen {
         const int ph = phase();
         float x = -1, y = -1; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
         const bool direct = click && ccrIsTouchMouse(e);
-        if (click) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); x = (lx - kPhoneX) / 2; y = (ly - kPhoneY) / 2; }
+        if (click) { float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); x = (lx - kPhoneX) / 2; y = (ly - kPhoneY) / 2; }
         const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
         const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
         auto rect = [&](float x0, float y0, float x1, float y1) { return click && x >= x0 && x <= x1 && y >= y0 && y <= y1; };
@@ -7072,7 +7086,7 @@ struct ChallengeMode : Screen {
         }
         if (paused && dcLayout(a)) {
             if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
-                float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
+                float lx = 0, ly = 0; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
                 if (lx >= 195.0f && lx < 475.0f && ly >= 355.0f && ly < 485.0f) {
                     paused = false; pauseQuit = false; playCue(a, 2);
                 } else if (lx >= 550.0f && lx < 855.0f && ly >= 355.0f && ly < 485.0f) {
@@ -7376,7 +7390,7 @@ struct ChallengeMode : Screen {
         }
     }
     void draw(App& a, float alpha) override {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        App::playCanvas(a.ren, pf(a));
         if (ipadHold > 0) { SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); return; }
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
@@ -9790,7 +9804,7 @@ int main(int argc, char** argv) {
             if (name == "MENU_CHALLENGE") m->selected = 3;
             mode = std::move(m);
         }
-        else if (HdMenuMode::ok(app)) mode = std::make_unique<HdMenuMode>();
+        else if (HdMenuMode::ok(app) && !(app.phoneLayout() && app.menuOk)) mode = std::make_unique<HdMenuMode>();
         else mode = std::make_unique<MenuMode>();
         return true;
     };

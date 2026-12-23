@@ -98,7 +98,7 @@ def main(root, lib, out, ids):
                 print('slot %#x: record %d is not a frame table' % (slot, frec))
                 continue
             os.makedirs(dest, exist_ok=True)
-            write_sheet(dest, name, img, [struct.unpack_from('<9f', data, 4 + 36 * i) for i in range(count)])
+            write_sheet(dest, name, img, [data[4 + 36 * i:40 + 36 * i] for i in range(count)])
             print('slot %#x -> %s record %d (%dx%d, %d frames) -> %s' % (slot, pack, rec, img.size[0], img.size[1], count, os.path.join(os.path.basename(dest), name)))
 
 
