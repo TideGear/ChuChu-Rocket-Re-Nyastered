@@ -3203,14 +3203,20 @@ int main(int argc, char** argv) {
             const auto key = [&](Screen& m, SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
             const auto pad = [&](Screen& m, int b) { SDL_Event e{}; e.type = SDL_CONTROLLERBUTTONDOWN; e.cbutton.button = (Uint8)b; m.event(app, e); };
             const bool look = app.dcLook; const int set = app.stageSet; app.dcLook = false; app.stageSet = 0;
+            const std::pair<const char*, Sheet*> art[] = {{"hd_font1", &app.hdFont1}, {"hd_ss_bg", &app.ssBg}, {"hd_ss_bubble", &app.ssBubble}, {"hd_ss_cells", &app.ssCells}, {"hd_ss_tab", &app.ssTab},
+                {"hd_ss_panel", &app.ssPanel}, {"hd_ss_arrows", &app.ssArrows}, {"loc_en/hd_ss_hdr", &app.ssHdr}};
+            for (const auto& [name, sheet] : art) if (!sheet->tex) check(app.loadSheet(app.root + "/ret_all/" + name, *sheet), "Mobile Puzzle select art loads");
             StageSelectMode puzzle;
-            if (puzzle.load(app.root, 0) && puzzle.orig()) {
+            const bool loaded = puzzle.load(app.root, 0);
+            check(loaded && puzzle.orig(), "Mobile Puzzle select uses the original layout");
+            if (loaded && puzzle.orig()) {
                 key(puzzle, SDLK_RIGHT); check(puzzle.sel == 0, "Mobile Puzzle select ignores keys while it fades in");
                 puzzle.phase = 0x21; puzzle.timer = 0;
                 key(puzzle, SDLK_LEFT); check(puzzle.sel == 0, "Mobile Puzzle select stops at the first stage");
                 key(puzzle, SDLK_RIGHT); pad(puzzle, SDL_CONTROLLER_BUTTON_DPAD_DOWN); check(puzzle.sel == 6 && puzzle.phase == 0x21, "Mobile Puzzle select moves by key and D-pad");
                 pad(puzzle, SDL_CONTROLLER_BUTTON_LEFTSHOULDER); check(puzzle.selPage == 0, "Mobile Puzzle select has no page before the first");
                 pad(puzzle, SDL_CONTROLLER_BUTTON_A); check(puzzle.phase == 0x22 && puzzle.chosen == 6 && !puzzle.leaveBack, "Mobile Puzzle select starts the selected stage");
+                app.settings.unlockAll = true; puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(puzzle.selPage == 1, "Mobile Puzzle select turns the page"); app.settings.unlockAll = false;
                 puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_B); check(puzzle.phase == 0x22 && puzzle.leaveBack, "Mobile Puzzle select goes back");
             }
             BattleSetupMode setup; setup.frame.state = 0x25;
@@ -3226,6 +3232,7 @@ int main(int argc, char** argv) {
             pad(help, SDL_CONTROLLER_BUTTON_A); check(help.topic == 0 && help.a34 == 2, "Mobile Help opens a topic");
             help.a34 = 1; pad(help, SDL_CONTROLLER_BUTTON_DPAD_RIGHT); check(help.page == 1, "Mobile Help turns the page");
             pad(help, SDL_CONTROLLER_BUTTON_B); check(help.a32 && help.a34 == 2, "Mobile Help closes a topic");
+            for (const auto& [name, sheet] : art) app.freeSheet(*sheet);
             app.dcLook = look; app.stageSet = set;
         }
         {
