@@ -122,6 +122,30 @@
       ]
     },
     {
+      "id": "mobile_layout",
+      "label": "Mobile layout",
+      "help": "With the mobile look: the phone layout has larger buttons for small screens, the tablet layout is the iPad's. Game default follows Options > Settings, which picks by screen size. The phone layout needs the files of iOS 1.1 or 1.1.2.",
+      "in": "args",
+      "choices": [
+        {
+          "label": "Game default",
+          "args": []
+        },
+        {
+          "label": "Phone",
+          "args": [
+            "--mobile-layout=phone"
+          ]
+        },
+        {
+          "label": "Tablet",
+          "args": [
+            "--mobile-layout=tablet"
+          ]
+        }
+      ]
+    },
+    {
       "id": "sound",
       "label": "Sound",
       "help": "Dreamcast CD music and effects, or the mobile releases' music and effects. Game default prefers Dreamcast and fills gaps from mobile.",

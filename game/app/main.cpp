@@ -433,7 +433,7 @@ struct App {
     // Resolved once at start by resolvePresentation(): "auto" takes the Dreamcast look whenever its art was extracted, and either choice falls back to the other when its own art is missing.
     bool dcLook = false, mobileArt = false, dcArt = false;
     // The mobile games have two layouts: phone (480x320, Android 1.15 and iOS 1.1.2) and tablet (1024x768, HD 1.0). settings.ini "mobile_layout" chooses; "auto" takes the phone one on a screen under 7 inches.
-    bool phoneWanted = false;
+    bool phoneWanted = false; static inline bool phoneArtInstalled = false;
     bool phoneLayout() const { return phoneWanted && !dcLook; }
     static bool smallScreen(float inches) { return inches > 0 && inches < 7.0f; }
     static float screenInches() {   // 0 = unknown (a headless run, or a system that does not say)
@@ -447,7 +447,8 @@ struct App {
 #else
         static const bool small = smallScreen(screenInches());
 #endif
-        phoneWanted = want == "phone" || (want != "tablet" && small);
+        std::error_code ec; phoneArtInstalled = std::filesystem::exists(root + "/ret_all/phone_ret/layout.bin", ec);   // iOS 1.1 or 1.1.2, or an older setup; without it every screen stays as in the tablet layout
+        phoneWanted = phoneArtInstalled && (want == "phone" || (want != "tablet" && small));
     }
     bool titlePad() const { return padOk && !(phoneLayout() && tbg.tex && tprompt.tex && trocket.tex && tlogo.tex); }
     bool menuPad() const { return padOk && !(phoneLayout() && menuOk); }
@@ -476,7 +477,7 @@ struct App {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
-        case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? "Phone" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
+        case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? phoneArtInstalled ? "Phone" : "Phone (No Art)" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortRuleSet: { const std::string rs = ruleSetName(st); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
@@ -515,7 +516,7 @@ struct App {
     static const char* portSettingHelp(int i) {
         switch (i) {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
-        case PortLayout: return "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
+        case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1 or 1.1.2. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
         case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
         case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA. Editing any rule switches to Custom.";
@@ -10652,6 +10653,7 @@ int main(int argc, char** argv) {
             else if (!strcmp(arg, "--filter=nearest")) ccrSetEnv("CCR_FILTER", "nearest", 1);
             else if (!strcmp(arg, "--filter=linear")) ccrSetEnv("CCR_FILTER", "linear", 1);
             else if (!strncmp(arg, "--presentation=", 15)) ccrSetEnv("CCR_PRESENTATION", arg + 15, 1);   // RecompLauncher "Look": dreamcast or mobile (absent = the settings.ini choice)
+            else if (!strncmp(arg, "--mobile-layout=", 16)) ccrSetEnv("CCR_LAYOUT", arg + 16, 1);   // RecompLauncher "Mobile layout": phone or tablet
             else if (!strncmp(arg, "--sound=", 8)) ccrSetEnv("CCR_SOUND_SOURCE", arg + 8, 1);
             else break;
             ++shift;

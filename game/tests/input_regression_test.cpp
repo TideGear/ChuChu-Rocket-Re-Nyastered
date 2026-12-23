@@ -3734,7 +3734,10 @@ int main(int argc, char** argv) {
                     app.saveDir = tmp.string(); app.dcLook = false;
                     check(!App::smallScreen(0) && App::smallScreen(6.9f) && !App::smallScreen(7.0f) && !App::smallScreen(24), "Mobile Layout: only a known screen under 7 inches is small");
                     auto saved = [&] { std::ifstream in(tmp / "settings.ini", std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); };
-                    app.settings.mobileLayout = "auto"; ccrSetEnv("CCR_LAYOUT", "", 1); app.resolveLayout(); const bool automatic = app.phoneWanted;
+                    const std::string root = app.root; fs::create_directories(tmp / "bare"); app.root = (tmp / "bare").string(); app.settings.mobileLayout = "phone"; ccrSetEnv("CCR_LAYOUT", "", 1); app.resolveLayout();
+                    check(!app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Phone (No Art)", "Mobile Layout: without the iPhone art the tablet layout stays, and the setting says so");
+                    fs::create_directories(tmp / "art/ret_all/phone_ret"); std::ofstream(tmp / "art/ret_all/phone_ret/layout.bin") << 1; app.root = (tmp / "art").string();   // the setting itself needs only this file
+                    app.settings.mobileLayout = "auto"; app.resolveLayout(); const bool automatic = app.phoneWanted;
                     app.portSettingChange(App::PortLayout, 1);
                     check(app.settings.mobileLayout == "phone" && app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Phone" && saved().find("mobile_layout = phone") != std::string::npos, "Mobile Layout: Phone is chosen, used and saved");
                     app.dcLook = true; check(!app.phoneLayout(), "Mobile Layout leaves the Dreamcast look alone"); app.dcLook = false;
@@ -3742,7 +3745,7 @@ int main(int argc, char** argv) {
                     check(app.settings.mobileLayout == "tablet" && !app.phoneLayout() && saved().find("mobile_layout = tablet") != std::string::npos, "Mobile Layout: Tablet is chosen, used and saved");
                     app.portSettingChange(App::PortLayout, 1); check(app.settings.mobileLayout == "auto" && app.phoneWanted == automatic, "Mobile Layout: Auto goes back to the screen's own size");
                     app.portSettingChange(App::PortLayout, -1); check(app.settings.mobileLayout == "tablet", "Mobile Layout also steps backwards");
-                    app.settings.mobileLayout = "phone"; app.resolveLayout(); app.retDir = app.root + "/ret_all/"; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();   // read afresh from the assets
+                    app.root = root; app.settings.mobileLayout = "phone"; app.resolveLayout(); app.retDir = app.root + "/ret_all/"; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();   // read afresh from the assets
                     SDL_Event ev{}; ev.button.button = SDL_BUTTON_LEFT;
                     auto touch = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); ev.type = SDL_MOUSEBUTTONDOWN; ev.button.which = SDL_TOUCH_MOUSEID; ev.button.x = wx; ev.button.y = wy; screen.event(app, ev); };
                     const bool haveRetina = std::filesystem::exists(app.retDir + "phone_ret/layout.bin"); check(!haveRetina || (app.retReady() && app.retBattleReady()), "The extracted iPhone Retina screens load");
