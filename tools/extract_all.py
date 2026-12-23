@@ -18,24 +18,28 @@ class Progress:
     prepare.py, prepare.ps1, setup-wizard.ps1 and the Android setup screen show these lines; everything else this script prints is only for the log."""
     # Seconds each step takes on the computer it was measured on; only the proportions matter.
     WEIGHTS = {'find': 3, 'ios': 10, 'android': 25, 'gba': 1, 'dlc': 0, 'stages': 3,
-               'disc': 2, 'textures': 43, 'screens': 24, 'language': 28, 'models': 2, 'music': 2, 'sounds': 150}
+               'disc': 2, 'textures': 43, 'screens': 24, 'language': 28, 'models': 2, 'music': 2, 'sounds': 180}
     DISC = ('disc', 'textures', 'screens', 'language', 'language', 'language', 'language', 'models', 'music', 'sounds')
 
     def __init__(self):
         self.out, self.lock, self.quit = sys.stdout, threading.Lock(), threading.Event()   # self.out: on Android sys.stdout is swapped while a tool runs inside this process
         self.start, self.done, self.weight, self.part, self.total, self.text = time.monotonic(), 0.0, 0.0, 0.0, 100.0, ''   # part: how much of the running step is done, where it can tell
+        self.watched = None   # (folder, files expected in it): a tool that writes many files shows how far it is by them
 
     def plan(self, kinds):
         self.total = sum(self.WEIGHTS[k] for k in ('find', 'stages')) + sum(sum(self.WEIGHTS[p] for p in self.DISC) if k == 'dreamcast' else self.WEIGHTS.get(k, 0) for k in kinds)
 
     def step(self, key, text):
         with self.lock:
-            self.done += self.weight; self.weight, self.part, self.text = self.WEIGHTS[key], 0.0, text
+            self.done += self.weight; self.weight, self.part, self.text, self.watched = self.WEIGHTS[key], 0.0, text, None
         self.show()
 
     def show(self):
         with self.lock:
             t = int(time.monotonic() - self.start)
+            if self.watched:
+                try: self.part = min(len(os.listdir(self.watched[0])) / max(self.watched[1], 1), 1.0)
+                except OSError: pass   # the folder is not there yet
             try: self.out.write('step %.3f %s (%d:%02d)\n' % (min((self.done + self.weight * self.part) / self.total, 0.99), self.text, t // 60, t % 60)); self.out.flush()
             except (OSError, ValueError): pass   # the log was closed: nothing left to tell
 
@@ -50,9 +54,13 @@ def step(key, text):
     if PROGRESS: PROGRESS.step(key, text)
 
 
+def watch(folder, expected):
+    if PROGRESS: PROGRESS.watched = (folder, expected)
+
+
 def count_sounds(done=[0]):
     done[0] += 1
-    if PROGRESS: PROGRESS.part = min(done[0] / 227, 1.0)   # 128 sounds, and 99 again with the Japanese disc's instruments
+    if PROGRESS: PROGRESS.part = 0.46 * done[0] / 28 if done[0] <= 28 else min(0.46 + 0.54 * (done[0] - 28) / 199, 1.0)   # 128 sounds, and 99 again with the Japanese disc's instruments; the first 28 are long and take nearly half of the time
 
 
 def sha256(path, chunk=1 << 22):
@@ -286,6 +294,7 @@ def do_dreamcast(src, work, assets, entry):
     png = os.path.join(assets, 'dreamcast', 'png')
     step('textures', 'Converting the Dreamcast pictures')
     if not os.path.isdir(png):
+        watch(png, sum(f.upper().endswith(('.PVR', '.PRS')) for _, _, names in os.walk(files) for f in names))
         run_tool('pvr2png.py', files, png)
     entry['png'] = len(glob.glob(os.path.join(png, '*.png')))
     prs_out = os.path.join(assets, 'dreamcast', 'prs')                  # every ENGLISH/*.PRS = PRS-compressed PVM texture archive (UI screens, model textures)
@@ -293,6 +302,7 @@ def do_dreamcast(src, work, assets, entry):
     if not os.path.isdir(prs_out):
         import prs as _prs
         for f in sorted(glob.glob(os.path.join(files, 'ENGLISH', '*.PRS'))): _prs.main(f, prs_out)
+        watch(os.path.join(assets, 'dreamcast', 'prs_png'), len(os.listdir(prs_out)))
         run_tool('pvr2png.py', prs_out, os.path.join(assets, 'dreamcast', 'prs_png'))
     entry['prs_textures'] = len(glob.glob(os.path.join(prs_out, '*.pvr')))
     run_tool('export_dc_ui.py', os.path.join(assets, 'dreamcast', 'prs_png'),
@@ -306,6 +316,7 @@ def do_dreamcast(src, work, assets, entry):
         if not os.path.isdir(lang_prs):
             import prs as _prs
             for f in sorted(glob.glob(os.path.join(files, folder, '*.PRS'))): _prs.main(f, lang_prs)
+            watch(os.path.join(assets, 'dreamcast', 'prs_png_' + code), len(os.listdir(lang_prs)))
             run_tool('pvr2png.py', lang_prs, os.path.join(assets, 'dreamcast', 'prs_png_' + code))
         run_tool('export_dc_ui.py', os.path.join(assets, 'dreamcast', 'prs_png_' + code),
                  os.path.join(assets, 'ret_all', 'dc_loc_' + code), png, folder)

@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
+import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.WindowManager;
@@ -112,7 +113,9 @@ public class SetupActivity extends Activity {
         working.addView(bar, new LinearLayout.LayoutParams((int) (420 * dp), (int) (20 * dp)));
         LinearLayout timeRow = new LinearLayout(this);
         timeRow.setGravity(Gravity.CENTER);
-        ProgressBar spinner = new ProgressBar(this);
+        timeRow.setPadding(0, (int) (16 * dp), 0, 0);
+        // The Material wheel is a moving arc; the plain theme's is a shaded ring, which one tint colour turns into a solid circle that never seems to move.
+        ProgressBar spinner = new ProgressBar(new ContextThemeWrapper(this, android.R.style.Theme_Material));
         spinner.setIndeterminateTintList(yellow);
         timeRow.addView(spinner, new LinearLayout.LayoutParams((int) (24 * dp), (int) (24 * dp)));
         timeView = new TextView(this);
