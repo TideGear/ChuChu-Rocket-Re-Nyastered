@@ -939,6 +939,44 @@ int main(int argc, char** argv) {
                   "third Basics clear persists the unlock alongside prior progress");
             menuApp.hdButton.tex = menuApp.hdFrame73.tex = menuApp.hdFont.tex = nullptr;
         }
+        // Every added stage set: a clear reaches the disk and a newly started game shows it, on that puzzle and on no different board.
+        {
+            const int oldStageSet = app.stageSet; const auto oldExtra = app.extraClears; const bool oldExtraLoaded = app.extraClearsLoaded;
+            for (const int set : {1, 2, 4, 5}) {
+                Stages stages; if (!loadStageSet(app.root, set, stages)) { printf("stage set %d is not installed: its clear marks were not tested\n", set); continue; }
+                fs::remove(dir / "extra_clears.bin", ec); app.extraClears.clear(); app.extraClearsLoaded = false; app.stageSet = set;
+                const int count = (int)stages.list.size(), picks[3] = {0, count / 2, count - 1};
+                for (const int pick : picks) { PuzzleMode play; play.stages = stages; play.cur = pick; play.recordClear(app); check(play.clearSaved, "clearing a puzzle of an added set reports a save"); }
+                App later; later.saveDir = app.saveDir; later.stageSet = set;
+                std::unordered_map<uint64_t, int> boards; for (const auto& e : stages.list) ++boards[stageKey(e)];
+                bool kept = true, others = true;
+                std::unordered_set<uint64_t> cleared; for (const int pick : picks) { cleared.insert(stageKey(stages.list[pick])); kept = kept && later.isCleared(stages, pick); }
+                for (int i = 0; i < count; ++i) others = others && later.isCleared(stages, i) == (cleared.count(stageKey(stages.list[i])) != 0);
+                check(kept, "a restarted game shows the clears of an added set");
+                check(others, "a clear in an added set marks no other board");
+                printf("stage set %d: %d puzzles, %d different boards\n", set, count, (int)boards.size());
+            }
+            app.stageSet = oldStageSet; app.extraClears = oldExtra; app.extraClearsLoaded = oldExtraLoaded;
+        }
+        // The GBA's Stage Challenge keeps its clears and best times apart from the Dreamcast's: a slower repeat leaves the time alone.
+        {
+            const bool oldGba = gChallengeGba, oldLoaded = app.challengeMaskLoaded; const uint32_t oldMask = app.challengeMask;
+            for (const bool gba : {false, true}) {
+                gChallengeGba = gba; app.challengeMaskLoaded = false;
+                ChallengeMode play; if (!play.load(app.root, 3)) { printf("challenge set %d is not installed: its records were not tested\n", (int)gba); continue; }
+                play.game.playTick = play.bgame.playTick = 9 * 60 + 30;
+                play.saveResult(app);
+                const int seconds = play.battle ? play.bgame.clearSeconds() : play.game.clearSeconds();
+                const auto saved = ChallengeMode::loadSave(app.challengeSavePath());
+                check(saved.mask == 1u << 3 && saved.best[3] == (uint32_t)seconds, "a Stage Challenge clear and its time reach that set's own file");
+                ChallengeMode::Save faster = saved; faster.best[3] = 1;
+                std::vector<uint8_t> bytes(sizeof faster); memcpy(bytes.data(), &faster, sizeof faster); writeFileAtomic(app.challengeSavePath(), bytes);
+                check(seconds > 1, "the tested clear has a time");
+                play.saveResult(app); check(ChallengeMode::loadSave(app.challengeSavePath()).best[3] == 1, "a slower Stage Challenge clear keeps the best time");
+                writeFileAtomic(app.challengeSavePath(), std::vector<uint8_t>(sizeof(ChallengeMode::Save), 0));
+            }
+            gChallengeGba = oldGba; app.challengeMaskLoaded = oldLoaded; app.challengeMask = oldMask;
+        }
         memcpy(app.clr, oldClear, sizeof oldClear); app.tutDone = oldTutorial; app.clrLoaded = oldClrLoaded; app.testRun = oldTestRun;
         DcEditMode emptyEditor;
         emptyEditor.openFiles(1);
