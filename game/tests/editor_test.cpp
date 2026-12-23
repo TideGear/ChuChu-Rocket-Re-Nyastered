@@ -39,6 +39,8 @@ int main(int argc, char** argv) {
         CHECK(bytes.size() == GbaCharSlot::kSerializedBytes);
         GbaCharSlot decoded;
         CHECK(GbaCharSlot::deserialize(bytes, decoded) && !decoded.isEmpty() && decoded.pixel(2, 1, 2) == 12 && decoded.palette[5] == slot.palette[5]);
+        slot.name = "Anna"; CHECK(GbaCharSlot::deserialize(slot.serialize(), decoded) && decoded.name == "Anna");
+        auto old = slot.serialize(); old.resize(GbaCharSlot::kUnnamedBytes); CHECK(GbaCharSlot::deserialize(old, decoded) && decoded.name.empty() && decoded.pixel(2, 1, 2) == 12);   // files without a name, from earlier releases
         std::vector<uint8_t> bad(10, 0);
         CHECK(!GbaCharSlot::deserialize(bad, decoded));
     }

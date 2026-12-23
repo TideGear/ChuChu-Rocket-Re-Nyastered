@@ -4,19 +4,28 @@
 #include <array>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace ccr {
 struct GbaCharSlot {
     static constexpr int kSlots = 4;
-    static constexpr int kFrames = 4;   // walk directions: 0..3
+    static constexpr int kFrames = 4;   // the walk, facing left
     static constexpr int kSize = 16;    // 16x16 indexed pixels
     static constexpr int kColors = 16;  // 4-bit palette (RGB555)
-    static constexpr size_t kSerializedBytes = 4 + kColors * 2 + kFrames * kSize * kSize / 2;
+    static constexpr int kNameBytes = 20;
+    static constexpr size_t kUnnamedBytes = 4 + kColors * 2 + kFrames * kSize * kSize / 2;   // files of releases before 2026.12.24
+    static constexpr size_t kSerializedBytes = kUnnamedBytes + kNameBytes;
 
     std::array<uint16_t, 2> header{0xFFFFu, 0xFFFFu};   // 0x080173AA: both 0xFFFF = empty slot
     std::array<uint16_t, kColors> palette{};
     std::array<std::array<uint8_t, kSize * kSize>, kFrames> pixels{};
+
+    std::string name;
+
+    static std::array<uint16_t, kColors> defaultPalette() {   // 0x081F9BC0; colour 0 is see-through in the game
+        return {0x03e0, 0x7fff, 0x4210, 0x0000, 0x3c48, 0x4d06, 0x59a0, 0x76c0, 0x5280, 0x3280, 0x1ec0, 0x1330, 0x03df, 0x027e, 0x0dbd, 0x141c};
+    }
 
     bool isEmpty() const { return header[0] == 0xFFFFu && header[1] == 0xFFFFu; }
 
@@ -24,6 +33,7 @@ struct GbaCharSlot {
         header = {0xFFFFu, 0xFFFFu};
         palette.fill(0);
         for (auto& f : pixels) f.fill(0);
+        name.clear();
     }
 
     uint8_t pixel(int dir, int x, int y) const {
@@ -74,11 +84,12 @@ struct GbaCharSlot {
                 out[o++] = static_cast<uint8_t>((pixels[f][i] & 0x0Fu) | ((pixels[f][i + 1] & 0x0Fu) << 4));
             }
         }
+        for (size_t i = 0; i < name.size() && i < (size_t)kNameBytes; ++i) out[o + i] = static_cast<uint8_t>(name[i]);
         return out;
     }
 
     static bool deserialize(const std::vector<uint8_t>& data, GbaCharSlot& out) {
-        if (data.size() != kSerializedBytes) return false;
+        if (data.size() != kSerializedBytes && data.size() != kUnnamedBytes) return false;
         size_t o = 0;
         auto get16 = [&]() -> uint16_t { const uint16_t lo = data[o++]; const uint16_t hi = data[o++]; return static_cast<uint16_t>(lo | (hi << 8)); };
         out.header[0] = get16();
@@ -91,6 +102,8 @@ struct GbaCharSlot {
                 out.pixels[f][i + 1] = static_cast<uint8_t>(b >> 4);
             }
         }
+        out.name.clear();
+        for (; o < data.size() && data[o]; ++o) out.name += data[o] >= 0x20 && data[o] < 0x7f ? static_cast<char>(data[o]) : ' ';
         return true;
     }
 };

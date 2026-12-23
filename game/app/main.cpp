@@ -703,41 +703,46 @@ struct App {
         }
         return true;
     }
+    // The GBA game's drawn characters: four files beside the other saves. Skin "GBA_CUSTOM" is the first, "GBA_CUSTOM2".."GBA_CUSTOM4" the others.
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaCharTex{nullptr, SDL_DestroyTexture};
-    std::string gbaCharTexDir;
-    bool loadGbaCustomSlot(ccr::GbaCharSlot& slot) const {
-        std::vector<uint8_t> bytes;
-        const std::string path = saveDir + "/gba_char_slot0.bin";
-        if (FILE* f = fopen(path.c_str(), "rb")) {
-            fseek(f, 0, SEEK_END); const long sz = ftell(f); rewind(f);
-            if (sz > 0) { bytes.resize((size_t)sz); if (fread(bytes.data(), 1, (size_t)sz, f) != (size_t)sz) bytes.clear(); }
-            fclose(f);
+    std::string gbaCharTexKey;
+    mutable std::array<std::optional<ccr::GbaCharSlot>, ccr::GbaCharSlot::kSlots> gbaSlots; mutable std::string gbaSlotsDir; mutable bool gbaSlotsRead = false;
+    static int gbaSkinSlot(const std::string& skin) { if (skin == "GBA_CUSTOM") return 0; if (skin.size() == 11 && skin.compare(0, 10, "GBA_CUSTOM") == 0 && skin[10] >= '2' && skin[10] <= '4') return skin[10] - '1'; return -1; }
+    static std::string gbaSlotSkin(int i) { return i ? "GBA_CUSTOM" + std::to_string(i + 1) : std::string("GBA_CUSTOM"); }
+    std::string gbaSlotPath(int i) const { return saveDir + "/gba_char_slot" + std::to_string(i) + ".bin"; }
+    void forgetGbaSlots() { gbaSlotsRead = false; gbaCharTexKey.clear(); }
+    const ccr::GbaCharSlot* gbaSlot(int i) const {   // a saved character, or null for an empty file
+        if (!gbaSlotsRead || gbaSlotsDir != saveDir) {
+            gbaSlotsRead = true; gbaSlotsDir = saveDir;
+            for (int k = 0; k < ccr::GbaCharSlot::kSlots; ++k) {
+                gbaSlots[(size_t)k].reset(); std::vector<uint8_t> bytes(ccr::GbaCharSlot::kSerializedBytes + 1);
+                if (FILE* f = fopen(gbaSlotPath(k).c_str(), "rb")) { bytes.resize(fread(bytes.data(), 1, bytes.size(), f)); fclose(f); } else continue;
+                ccr::GbaCharSlot read; if (ccr::GbaCharSlot::deserialize(bytes, read) && !read.isEmpty()) gbaSlots[(size_t)k] = read;
+            }
         }
-        return ccr::GbaCharSlot::deserialize(bytes, slot) && !slot.isEmpty();
+        return i >= 0 && i < ccr::GbaCharSlot::kSlots && gbaSlots[(size_t)i] ? &*gbaSlots[(size_t)i] : nullptr;
     }
-    bool hasGbaCustomChar() const { ccr::GbaCharSlot s; return loadGbaCustomSlot(s); }
+    bool saveGbaSlot(int i, const ccr::GbaCharSlot& slot) {
+        gbaSlot(i); if (!testRun && !writeFileAtomic(gbaSlotPath(i), slot.serialize())) return false;
+        gbaSlots[(size_t)i] = slot; gbaCharTexKey.clear(); return true;   // the costume's picture is rebuilt from the new drawing
+    }
+    void deleteGbaSlot(int i) { gbaSlot(i); if (!testRun) std::remove(gbaSlotPath(i).c_str()); gbaSlots[(size_t)i].reset(); gbaCharTexKey.clear(); }
     bool ensureGbaCharTexture() {
-        if (settings.dlcSkin != "GBA_CUSTOM") {
-            if (!gbaCharTexDir.empty()) { gbaCharTexDir.clear(); gbaCharTex.reset(); }
-            return false;
-        }
-        if (gbaCharTex && gbaCharTexDir == saveDir) return true;
-        gbaCharTex.reset();
-        gbaCharTexDir = saveDir;
-        if (!ren) return false;
-        ccr::GbaCharSlot slot;
-        if (!loadGbaCustomSlot(slot)) return false;
-        gbaCharTex.reset(buildGbaCharTexture(slot));
+        const int at = gbaSkinSlot(settings.dlcSkin);
+        if (at < 0) { if (gbaCharTex) { gbaCharTexKey.clear(); gbaCharTex.reset(); } return false; }
+        if (gbaCharTexKey.size() == saveDir.size() + 1 && gbaCharTexKey.back() == (char)('0' + at) && gbaCharTexKey.compare(0, saveDir.size(), saveDir) == 0) return gbaCharTex != nullptr;
+        gbaCharTex.reset(); if (!ren) return false; gbaCharTexKey = saveDir + (char)('0' + at);
+        if (const ccr::GbaCharSlot* slot = gbaSlot(at)) gbaCharTex.reset(buildGbaCharTexture(*slot));
         return gbaCharTex != nullptr;
     }
     void drawSkinPortrait(const SDL_Rect& at, int pose) {   // the worn add-on costume, on the costume page of the phone layout
         if (ensureGbaCharTexture()) { const int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{pose / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k}; SDL_RenderCopy(ren, gbaCharTex.get(), &src, &at); }
         else if (ensureDlcSkinTextures()) SDL_RenderCopy(ren, dlcSkinTex[(size_t)pose % dlcSkinTex.size()].get(), nullptr, &at);
     }
-    static std::string costumeSkinName(const std::string& skin) { return skin == "GBA_CUSTOM" ? "GBA Custom" : "DLC: " + skin; }
+    std::string costumeSkinName(const std::string& skin) const { const int at = gbaSkinSlot(skin); if (at < 0) return "DLC: " + skin; const ccr::GbaCharSlot* slot = gbaSlot(at); return slot && slot->name.find_first_not_of(' ') != std::string::npos ? slot->name : "Character " + std::to_string(at + 1); }
     std::vector<std::string> costumeSkins() const {
         auto skins = availableDlcSkins();
-        if (hasGbaCustomChar()) skins.push_back("GBA_CUSTOM");
+        for (int i = 0; i < ccr::GbaCharSlot::kSlots; ++i) if (gbaSlot(i)) skins.push_back(gbaSlotSkin(i));
         return skins;
     }
     SDL_Texture* buildGbaCharTexture(const ccr::GbaCharSlot& slot) {
@@ -755,7 +760,7 @@ struct App {
             }
         }
         SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h);
-        if (tex) { SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_UpdateTexture(tex, nullptr, px, w * 4); }
+        if (tex) { SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex, SDL_ScaleModeNearest); SDL_UpdateTexture(tex, nullptr, px, w * 4); }
         return tex;
     }
     int maxStage() { if (settings.unlockAll) return 3; loadProgress(); for (int i = 0; i < 3; i++) if ((clr[i] & 0x1ffffff) != 0x1ffffff) return i; return 3; }   // VMU::getPuzzleMaxStage 0x372b4
@@ -2969,10 +2974,10 @@ struct App {
     }
     // Turn animation exactly as the original (Core::adjustAngle/diffAngle, entity fields +0x20 current angle, +0x24 target = heading << 14, +0x28 step = int(speed * 32768 / 12)):
     // the sprite sheets are 32-angle turntables, frame = angle >> 11. Called once per simulation tick.
-    std::vector<int> angs, fallPose; std::vector<float> cphase, cphasePrev; uint32_t cphaseSampleTime = UINT32_MAX; int gtime = 0;   // cat walk phase (+0.45 per tick, wraps at 20.0: FUN_00028ffc), global tick for the mouse walk frame (TI_GetGlobalTime mod 11: FUN_000353e0)
+    std::vector<int> angs, fallPose; std::vector<int8_t> customFace; std::vector<float> cphase, cphasePrev; uint32_t cphaseSampleTime = UINT32_MAX; int gtime = 0;   // cat walk phase (+0.45 per tick, wraps at 20.0: FUN_00028ffc), global tick for the mouse walk frame (TI_GetGlobalTime mod 11: FUN_000353e0)
     // Per-entity draw state is indexed by Sim::ents and must start empty with every new board; a stale entry gives a new entity the previous
     // occupant's facing (it then turns toward its real heading while already moving) or walk phase / held pose.
-    void resetEntityAnim() { angs.clear(); fallPose.clear(); cphase.clear(); cphasePrev.clear(); cphaseSampleTime = UINT32_MAX; }
+    void resetEntityAnim() { angs.clear(); fallPose.clear(); customFace.clear(); cphase.clear(); cphasePrev.clear(); cphaseSampleTime = UINT32_MAX; }
     void stepCatWalk(const Sim& sim) {
         while (cphase.size() < sim.ents.size()) {
             cphase.push_back(0.0f);   // CatControl's +0x30 starts at zero; CatWalkExe 0x8c0113f0 advances it on the first eligible task pass
@@ -3197,7 +3202,9 @@ struct App {
             }
             const float drawHeight = sim.dreamcastMouseHop && en.mouse
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
-            const bool hasGbaCustom = !hideCharacters && en.mouse && ensureGbaCharTexture();
+            if (customFace.size() < sim.ents.size()) customFace.resize(sim.ents.size(), -1);
+            if (en.heading == 0) customFace[i] = 1; else if (en.heading == 2) customFace[i] = 0; else if (customFace[i] < 0) customFace[i] = en.heading == 1;   // a drawn character has one side view: going up or down it keeps the last one; the first one on the GBA is right for down, left for up
+            const bool hasGbaCustom = !hideCharacters && en.mouse && en.type == 0 && ensureGbaCharTexture();   // golden and "?" mice keep their own look, which the GBA shows with a small sign on the drawn character
             const bool hasDlcSkin = !hasGbaCustom && !hideCharacters && ensureDlcSkinTextures();
             if (!hasGbaCustom && !hasDlcSkin && useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
@@ -3209,13 +3216,10 @@ struct App {
                 const float gbaScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
                 if (gbaScale <= 0.0f) continue;
                 if (SDL_Texture* tex = gbaCharTex.get()) {
-                    const int dir = (((unsigned)ang + 0x2000u) >> 14) & 3;
-                    SDL_Rect src{dir * ccr::GbaCharSlot::kSize, 0, ccr::GbaCharSlot::kSize, ccr::GbaCharSlot::kSize};
-                    const float sc = gbaScale * field.cell * 0.95f / (float)ccr::GbaCharSlot::kSize;
-                    const int dw = std::max(1, (int)std::lround(ccr::GbaCharSlot::kSize * sc));
-                    const int dh = std::max(1, (int)std::lround(ccr::GbaCharSlot::kSize * sc));
-                    SDL_Rect dst{(int)std::lround(x) - dw / 2, (int)std::lround(z - drawHeight * (field.cell / 15.0f)) - dh * 2 / 3, dw, dh};
-                    SDL_RenderCopy(ren, tex, &src, &dst);
+                    constexpr int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{gtime / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k};   // GBA: the four boxes, 3 ticks each, all characters in step
+                    const int size = std::max(1, (int)std::lround(gbaScale * field.cell));   // one cell wide, 2/16 of a cell above the middle
+                    const SDL_Rect dst{(int)std::lround(x - (float)size * 0.5f), (int)std::lround(z - drawHeight * (field.cell / 15.0f) - (0.125f * field.cell + 0.5f * (float)size)), size, size};
+                    SDL_RenderCopyEx(ren, tex, &src, &dst, 0.0, nullptr, customFace[i] ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     continue;
                 }
             }
@@ -5736,7 +5740,7 @@ struct OptionsMode : Screen {
         const auto dlcSkins = sub == 4 ? a.costumeSkins() : std::vector<std::string>{};
         const int dlc = (int)dlcSkins.size();
         for (int i = 0; i < rows(dlc); i++) { if (!shown(i, dlc)) continue; const int bx = barX(i, dlc), by = barY(i, dlc); int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h);
-            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? std::string("Character Edit") : App::costumeSkinName(dlcSkins[i - 3]); const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? std::string("Character Edit") : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(bx + w / 2 + o.x), (float)(by + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
@@ -5970,7 +5974,7 @@ struct RetOptionsMode : Screen {
         a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
         static constexpr int kText[3] = {0x1ed, 0x1a3, 0x1a4}; const float size = ja ? 1.5f : 0.75f; const int font = ja ? 0 : 2;
         auto split = [&](int row) { const std::string s = a.portSettingLabel(row); const size_t at = s.find(": "); return at == std::string::npos ? std::pair<std::string, std::string>{s, ""} : std::pair<std::string, std::string>{s.substr(0, at), s.substr(at + 2)}; };
-        auto costume = [&](int row) { return row < 3 + (int)skins.size() ? App::costumeSkinName(skins[(size_t)row - 3]) : std::string("Character Edit"); };
+        auto costume = [&](int row) { return row < 3 + (int)skins.size() ? a.costumeSkinName(skins[(size_t)row - 3]) : std::string("Character Edit"); };
         a.drawRetList(list, listRows(), pitch(a), 0, 0, [&](int i, float y) {
             if (sub == Settings) a.retPrint(2, App::wide(split(i).first), 60, y, ink, 0.75f, 1, 390);
             else if (i < 3) a.retPrint(font, a.retText(kText[i]), 96, y, {0, 0, 0, (Uint8)(costumeOpen(a, i) ? 255 : 100)}, size, 1);
@@ -6397,7 +6401,7 @@ struct DcOptionsMode : Screen {
             const auto selectedStyle = std::find(styles.begin(), styles.end(), genCharacter);
             const int styleSlot = selectedStyle == styles.end() ? 0 : static_cast<int>(selectedStyle - styles.begin());
             const std::vector<std::string> skins = a.costumeSkins(); const bool download = std::find(skins.begin(), skins.end(), a.settings.dlcSkin) != skins.end();
-            if (download) { box(458, 0, 108); text(App::costumeSkinName(a.settings.dlcSkin).c_str(), 272, 309); }   // the original page has the word but no list: the chosen one is named on the free line
+            if (download) { box(458, 0, 108); text(a.costumeSkinName(a.settings.dlcSkin).c_str(), 272, 309); }   // the original page has the word but no list: the chosen one is named on the free line
             else if (styleSlot == 0) box(260, 0, 96); else box(362 + (styleSlot - 1) * 24, 0, 24);
             box(genSound ? 416 : 0, 1, genSound ? 96 : 0); box(genJump ? 0 : 272, 2, genJump ? 0 : 48); if (genJump) box(374, 2, 36);
             auto fullDigits = [](int value, int n) { std::string r; for (int k = 0; k < n; ++k) { int p = 1; for (int m = k + 1; m < n; ++m) p *= 10; r += (char)0x82; r += (char)(0x4F + (value / p) % 10); } return r; };
@@ -9043,214 +9047,7 @@ struct DcBattleSetupMode : Screen {
     }
 };
 
-struct GbaCharEditMode : Screen {
-    ccr::GbaCharSlot slot;
-    int cx = 0, cy = 0, dir = 0, color = 1;
-    bool leave = false, painting = false;
-    bool onBackButton(App& a) override {
-        finish(a);
-        return true;
-    }
-    std::vector<uint8_t> opened;   // the slot as it was last saved
-    void save(App& a) { if (saveSlot(a)) { opened = slot.serialize(); a.gbaCharTexDir.clear(); } }   // the costume's picture is rebuilt from the new drawing
-    void finish(App& a) { if (slot.serialize() != opened) save(a); leave = true; a.playSfx(3); }
-    bool saveSlot(App& a, const std::string& customPath = {}) const {
-        if (a.testRun && customPath.empty()) return true;
-        const std::string path = customPath.empty() ? a.saveDir + "/gba_char_slot0.bin" : customPath;
-        return writeFileAtomic(path, slot.serialize());
-    }
-    bool loadSlot(App& a, const std::string& customPath = {}) {
-        const std::string path = customPath.empty() ? a.saveDir + "/gba_char_slot0.bin" : customPath;
-        FILE* f = fopen(path.c_str(), "rb");
-        if (!f) return false;
-        std::vector<uint8_t> bytes(ccr::GbaCharSlot::kSerializedBytes);
-        const size_t n = fread(bytes.data(), 1, bytes.size(), f);
-        fclose(f);
-        if (n != bytes.size()) return false;
-        return ccr::GbaCharSlot::deserialize(bytes, slot);
-    }
-    GbaCharEditMode() {
-        static constexpr uint8_t pal[16][3] = {
-            {0,0,0}, {31,31,31}, {31,6,6}, {6,26,6}, {6,12,31}, {31,26,4}, {31,14,24}, {10,28,28},
-            {20,20,20}, {12,12,12}, {24,12,4}, {16,6,24}, {31,18,6}, {16,31,10}, {10,20,31}, {31,28,20}
-        };
-        for (int i = 0; i < 16; ++i) slot.setColorRgb5(i, pal[i][0], pal[i][1], pal[i][2]);
-        if (gApp) loadSlot(*gApp);
-        opened = slot.serialize();
-    }
-    void event(App& a, const SDL_Event& e) override {
-        auto move = [&](int dx, int dy) {
-            cx = std::clamp(cx + dx, 0, ccr::GbaCharSlot::kSize - 1);
-            cy = std::clamp(cy + dy, 0, ccr::GbaCharSlot::kSize - 1);
-            a.playSfx(0);
-        };
-        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
-            switch (e.key.keysym.sym) {
-            case SDLK_LEFT: case SDLK_a: move(-1, 0); break;
-            case SDLK_RIGHT: case SDLK_d: move(1, 0); break;
-            case SDLK_UP: case SDLK_w: move(0, -1); break;
-            case SDLK_DOWN: case SDLK_s: move(0, 1); break;
-            case SDLK_RETURN: case SDLK_SPACE: slot.paint(dir, cx, cy, (uint8_t)color); a.playSfx(1); break;
-            case SDLK_BACKSPACE: case SDLK_DELETE: slot.erase(dir, cx, cy); a.playSfx(1); break;
-            case SDLK_TAB: dir = (dir + 1) % ccr::GbaCharSlot::kFrames; a.playSfx(0); break;
-            case SDLK_q: color = color <= 1 ? 15 : color - 1; a.playSfx(0); break;
-            case SDLK_e: color = color >= 15 ? 1 : color + 1; a.playSfx(0); break;
-            case SDLK_F5: save(a); a.playSfx(2); break;
-            case SDLK_F9: loadSlot(a); a.playSfx(2); break;
-            case SDLK_ESCAPE: finish(a); break;
-            default: break;
-            }
-        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
-            switch (e.cbutton.button) {
-            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: move(-1, 0); break;
-            case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: move(1, 0); break;
-            case SDL_CONTROLLER_BUTTON_DPAD_UP: move(0, -1); break;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(0, 1); break;
-            case SDL_CONTROLLER_BUTTON_A: slot.paint(dir, cx, cy, (uint8_t)color); a.playSfx(1); break;
-            case SDL_CONTROLLER_BUTTON_X: slot.erase(dir, cx, cy); a.playSfx(1); break;
-            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: dir = (dir + 1) % ccr::GbaCharSlot::kFrames; a.playSfx(0); break;
-            case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: color = color >= 15 ? 1 : color + 1; a.playSfx(0); break;
-            case SDL_CONTROLLER_BUTTON_B: finish(a); break;
-            default: break;
-            }
-        } else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
-            painting = false;
-        } else if ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) ||
-                   (e.type == SDL_MOUSEMOTION && painting)) {
-            if (a.retReady() && a.ret(0x83)) { phonePoint(a, e); return; }
-            SDL_RenderSetLogicalSize(a.ren, 640, 480);
-            float lx = 0, ly = 0;
-            ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
-                               e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &lx, &ly);
-            constexpr int cell = 20, ox = 40, oy = 74;
-            if (lx >= ox && lx < ox + ccr::GbaCharSlot::kSize * cell &&
-                ly >= oy && ly < oy + ccr::GbaCharSlot::kSize * cell) {
-                const int nx = std::clamp(((int)lx - ox) / cell, 0, ccr::GbaCharSlot::kSize - 1);
-                const int ny = std::clamp(((int)ly - oy) / cell, 0, ccr::GbaCharSlot::kSize - 1);
-                const bool changed = e.type == SDL_MOUSEBUTTONDOWN || nx != cx || ny != cy;
-                cx = nx; cy = ny;
-                if (color == 0) slot.erase(dir, cx, cy);
-                else slot.paint(dir, cx, cy, (uint8_t)color);
-                if (e.type == SDL_MOUSEBUTTONDOWN) painting = true;
-                if (changed) a.playSfx(1);
-            } else if (e.type == SDL_MOUSEBUTTONDOWN) {
-                if (lx >= 376.0f && ly >= 68.0f && ly < 388.0f) {   // the four views: a tap opens that one
-                    const int view = (ly >= 227.0f ? 2 : 0) + (lx >= 497.0f ? 1 : 0); if (view != dir) { dir = view; a.playSfx(0); }
-                } else if (lx >= 340.0f && ly >= 8.0f && ly < 56.0f) {
-                    dir = (dir + 1) % ccr::GbaCharSlot::kFrames;
-                    a.playSfx(0);
-                } else if (ly >= 398.0f && ly < 436.0f) {
-                    for (int i = 1; i < 16; ++i) {
-                        const float sx = 40.0f + (i - 1) * 26.0f;
-                        if (lx >= sx - 2.0f && lx < sx + 24.0f) {
-                            color = i;
-                            a.playSfx(0);
-                            return;
-                        }
-                    }
-                    if (lx >= 430.0f && lx < 482.0f) { color = 0; a.playSfx(0); }
-                    else if (lx >= 488.0f && lx < 556.0f) { save(a); a.playSfx(2); }
-                    else if (lx >= 560.0f && lx < 632.0f) finish(a);
-                }
-            }
-        }
-    }
-    void tick(App&) override {}
-    const char* next() override { return leave ? (leave = false, "OPTIONS") : nullptr; }
-    // The phone layout: the same editor on the phone's 960 x 640 screen, with cells, colours and buttons large enough for a finger. The original has no such screen; the background and the button plates are the iPhone's.
-    static constexpr int kPhCell = 37, kPhX = 20, kPhY = 24, kPhView = 8;
-    static constexpr SDL_Rect phView(int v) { return {644 + 156 * (v % 2), 28 + 168 * (v / 2), 128, 128}; }
-    static constexpr SDL_Rect phColor(int i) { return {642 + 60 * ((i - 1) % 5), 366 + 44 * ((i - 1) / 5), 54, 38}; }   // colours 1..15
-    static constexpr SDL_Rect phButton(int k) { return {640 + 104 * k, 504, 96, 48}; }   // Del, Save, Exit
-    void phonePoint(App& a, const SDL_Event& e) {
-        int x = 0, y = 0; if (!a.retPoint(e, x, y)) return; const bool down = e.type == SDL_MOUSEBUTTONDOWN; const SDL_Point at{x, y}; constexpr int n = ccr::GbaCharSlot::kSize;
-        if (x >= kPhX && y >= kPhY && x < kPhX + n * kPhCell && y < kPhY + n * kPhCell) {
-            const int nx = (x - kPhX) / kPhCell, ny = (y - kPhY) / kPhCell; const bool changed = down || nx != cx || ny != cy; cx = nx; cy = ny;
-            if (color == 0) slot.erase(dir, cx, cy); else slot.paint(dir, cx, cy, (uint8_t)color);
-            if (down) painting = true; if (changed) a.playSfx(1); return;
-        }
-        if (!down) return;
-        for (int v = 0; v < ccr::GbaCharSlot::kFrames; ++v) { SDL_Rect r = phView(v); r.h += 34; if (SDL_PointInRect(&at, &r)) { if (v != dir) { dir = v; a.playSfx(0); } return; } }
-        for (int i = 1; i < 16; ++i) { SDL_Rect r = phColor(i); r.w += 6; r.h += 6; if (SDL_PointInRect(&at, &r)) { color = i; a.playSfx(0); return; } }
-        for (int k = 0; k < 3; ++k) { const SDL_Rect r = phButton(k); if (!SDL_PointInRect(&at, &r)) continue; if (k == 0) { color = 0; a.playSfx(0); } else if (k == 1) { save(a); a.playSfx(2); } else finish(a); return; }
-    }
-    void drawPhone(App& a) {
-        a.retBegin(); a.retTiles(0x1a, 8, 0, 0); a.retFill(8, 12, 944, 616, {24, 20, 82, 255}); constexpr int n = ccr::GbaCharSlot::kSize; const SDL_Color empty{42, 48, 70, 255}, white{255, 255, 255, 255};
-        auto paint = [&](int idx) { const uint16_t c = slot.palette[(size_t)idx]; return idx == 0 ? empty : SDL_Color{(Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255}; };
-        auto fill = [&](int x, int y, int w, int h, SDL_Color c) { a.retFill((float)x, (float)y, (float)w, (float)h, c); };
-        auto rim = [&](const SDL_Rect& r, int t, SDL_Color c) { fill(r.x - t, r.y - t, r.w + 2 * t, t, c); fill(r.x - t, r.y + r.h, r.w + 2 * t, t, c); fill(r.x - t, r.y, t, r.h, c); fill(r.x + r.w, r.y, t, r.h, c); };
-        for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) fill(kPhX + x * kPhCell, kPhY + y * kPhCell, kPhCell - 2, kPhCell - 2, paint(slot.pixel(dir, x, y)));
-        rim({kPhX + cx * kPhCell, kPhY + cy * kPhCell, kPhCell - 2, kPhCell - 2}, 3, {255, 220, 40, 255});
-        static constexpr const char* const names[4] = {"Down", "Left", "Up", "Right"};
-        for (int v = 0; v < ccr::GbaCharSlot::kFrames; ++v) {
-            const SDL_Rect r = phView(v); fill(r.x, r.y, r.w, r.h, empty); rim(r, 4, v == dir ? SDL_Color{238, 156, 17, 255} : SDL_Color{90, 96, 150, 255});
-            for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) if (const int idx = slot.pixel(v, x, y)) fill(r.x + x * kPhView, r.y + y * kPhView, kPhView, kPhView, paint(idx));
-            a.retPrint(2, App::wide(names[v]), (float)(r.x + r.w / 2), (float)(r.y + r.h + 18), white, 0.5f, 0, 0, true);
-        }
-        for (int i = 1; i < 16; ++i) { const SDL_Rect r = phColor(i); if (i == color) { rim(r, 3, white); fill(r.x + 3, r.y + 3, r.w - 6, r.h - 6, paint(i)); } else fill(r.x, r.y, r.w, r.h, paint(i)); }
-        static constexpr const char* const words[3] = {"Del", "Save", "Exit"};
-        for (int k = 0; k < 3; ++k) { const SDL_Rect r = phButton(k); a.retFrame(4, r.x + r.w / 2, r.y + r.h / 2, r.w, 0, 255); a.retPrint(2, App::wide(words[k]), (float)(r.x + r.w / 2), (float)(r.y + r.h / 2), k == 0 && color == 0 ? SDL_Color{230, 60, 0, 255} : SDL_Color{0, 0, 0, 255}, 0.5f, 0, 84, true); }
-        float y = 564; for (const auto& line : a.retWrap(App::wide("Pick a color, then paint. Tap a view to draw it."), 2, 300, 0.4f)) { a.retPrint(2, line, 642, y, white, 0.4f, 1); y += 28; }
-    }
-    void draw(App& a, float) override {
-        if (a.retReady() && a.ret(0x83)) { drawPhone(a); return; }
-        SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_SetRenderDrawColor(a.ren, 20, 26, 44, 255); SDL_RenderClear(a.ren);
-        // The Options screen it opens from: its background and the green board of the Dreamcast's, or the mobile one's background with a panel.
-        const bool dcPage = a.dcLook && a.dcOptions.tex && !a.dcOptions.fr.empty();
-        if (dcPage) { const SDL_Rect& f = a.dcOptions.fr[0]; const SDL_Rect src{f.x, f.y, 640, 480}; SDL_RenderCopy(a.ren, a.dcOptions.tex, &src, nullptr); }
-        else if (a.opBg.tex) { SDL_RenderSetLogicalSize(a.ren, GW, GH); OptionsMode::background(a); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
-        const SDL_Rect panel{16, 67, 610, 401}; SDL_SetRenderDrawColor(a.ren, 24, 20, 82, 255); SDL_RenderFillRect(a.ren, &panel);
-        const int face = dcPage ? 2 : 1; auto label = [&](const std::string& t, float x, float y, float px, SDL_Color c, int align = 1) { if (face == 2 || a.hdFont1.box.size() > 91) a.drawTitle(t, x, y, 600.0f, face == 2 ? px : px * 1.35f / (float)a.hdFont1.box[91].y, face, align, c); else a.text(t, (int)x, (int)(y - px / 2), (int)px, 255); };
-        // The same title bar, with this screen's name over the word "Options".
-        if (!dcPage && a.opHdr.tex) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
-        const SDL_Rect word = dcPage ? SDL_Rect{140, 36, 170, 30} : SDL_Rect{200, 33, 120, 20}; SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderFillRect(a.ren, &word);
-        label("Character Edit", dcPage ? 225.0f : 260.0f, dcPage ? 50.0f : 42.5f, dcPage ? 24.0f : 15.0f, {33, 32, 110, 255}, 0);
-        static const char* dirNames[4] = {"Down", "Left", "Up", "Right"};
-        constexpr int cell = 20, ox = 40, oy = 74;
-        for (int y = 0; y < ccr::GbaCharSlot::kSize; ++y) {
-            for (int x = 0; x < ccr::GbaCharSlot::kSize; ++x) {
-                const uint8_t idx = slot.pixel(dir, x, y);
-                const uint16_t c = slot.palette[idx];
-                const SDL_Rect r{ox + x * cell, oy + y * cell, cell - 1, cell - 1};
-                if (idx == 0) SDL_SetRenderDrawColor(a.ren, 42, 48, 70, 255);
-                else SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255);
-                SDL_RenderFillRect(a.ren, &r);
-            }
-        }
-        SDL_SetRenderDrawColor(a.ren, 255, 220, 40, 255);
-        const SDL_Rect cur{ox + cx * cell - 1, oy + cy * cell - 1, cell + 1, cell + 1};
-        SDL_RenderDrawRect(a.ren, &cur);
-        for (int v = 0; v < ccr::GbaCharSlot::kFrames; ++v) {   // the four views, the one being drawn in the frame colour
-            const int vx = 388 + 118 * (v % 2), vy = 77 + 154 * (v / 2); const SDL_Rect box{vx, vy, 96, 96}, rim{vx - 3, vy - 3, 102, 102};
-            SDL_SetRenderDrawColor(a.ren, v == dir ? 238 : 90, v == dir ? 156 : 96, v == dir ? 17 : 150, 255); SDL_RenderFillRect(a.ren, &rim);
-            SDL_SetRenderDrawColor(a.ren, 42, 48, 70, 255); SDL_RenderFillRect(a.ren, &box);
-            for (int y = 0; y < ccr::GbaCharSlot::kSize; ++y) for (int x = 0; x < ccr::GbaCharSlot::kSize; ++x) {
-                const uint8_t idx = slot.pixel(v, x, y); if (idx == 0) continue; const uint16_t c = slot.palette[idx]; const SDL_Rect p{vx + x * 6, vy + y * 6, 6, 6};
-                SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255); SDL_RenderFillRect(a.ren, &p);
-            }
-            label(dirNames[v], (float)vx + 48, (float)vy + 114, 20, {255, 255, 255, 255}, 0);
-        }
-        for (int i = 1; i < 16; ++i) {
-            const uint16_t c = slot.palette[i];
-            const SDL_Rect sw{40 + (i - 1) * 26, 406, 22, 22};
-            SDL_SetRenderDrawColor(a.ren, (Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255);
-            SDL_RenderFillRect(a.ren, &sw);
-            if (i == color) { SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderDrawRect(a.ren, &sw); }
-        }
-        char caption[8];
-        auto btn = [&](int x, const char* text, bool active) {
-            const SDL_Rect r{x, 406, x == 430 ? 48 : 62, 22};
-            SDL_SetRenderDrawColor(a.ren, 42, 48, 70, 255); SDL_RenderFillRect(a.ren, &r);
-            SDL_SetRenderDrawColor(a.ren, active ? 255 : 140, active ? 255 : 150, active ? 255 : 180, 255); SDL_RenderDrawRect(a.ren, &r);
-            ::snprintf(caption, sizeof caption, "%s", text); label(caption, (float)x + 6, 417, 18, {255, 255, 255, 255});
-        };
-        btn(430, "Del", color == 0);
-        btn(490, "Save", false);
-        btn(560, "Exit", false);
-        label("Pick a color, then paint. Tap a view to draw it.", 40, 448, 20, {255, 255, 255, 255});
-    }
-};
+#include "gba_char_edit_mode.hpp"
 
 struct StageSelectMode : Screen {
     Stages stages; int cur = 0, page = 0; bool go = false, back = false; static constexpr int COLS = 5, ROWS = 4, PER = COLS * ROWS;

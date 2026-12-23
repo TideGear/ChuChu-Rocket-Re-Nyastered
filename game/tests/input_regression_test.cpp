@@ -3224,29 +3224,36 @@ int main(int argc, char** argv) {
             app.challengeMaskLoaded = savedChalLoaded;
         }
         {
-            GbaCharEditMode ce;
-            auto pressKey = [&](SDL_Keycode sym) {
-                SDL_Event ev{}; ev.type = SDL_KEYDOWN; ev.key.keysym.sym = sym;
-                ce.event(app, ev);
-            };
-            pressKey(SDLK_RIGHT);
-            pressKey(SDLK_DOWN);
-            check(ce.cx == 1 && ce.cy == 1, "GbaCharEditMode moves cursor");
-            pressKey(SDLK_e);
-            check(ce.color == 2, "GbaCharEditMode cycles color");
-            pressKey(SDLK_RETURN);
-            check(ce.slot.pixel(0, 1, 1) == 2 && !ce.slot.isEmpty(), "GbaCharEditMode paints pixel");
-            pressKey(SDLK_BACKSPACE);
-            check(ce.slot.pixel(0, 1, 1) == 0, "GbaCharEditMode erases pixel");
-            pressKey(SDLK_TAB);
-            check(ce.dir == 1, "GbaCharEditMode switches walk frame");
-            pressKey(SDLK_ESCAPE);
-            const char* nx = ce.next();
-            check(nx && std::string(nx) == "OPTIONS", "GbaCharEditMode Escape returns to Options");
-            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_char_edit_test"; fs::create_directories(dir); const std::string savedDir = app.saveDir; const bool run = app.testRun; App* const was = gApp;
+            using CE = GbaCharEditMode; CE ce;
+            auto send = [&](CE& to, SDL_Keycode sym, bool down = true) { SDL_Event ev{}; ev.type = down ? SDL_KEYDOWN : SDL_KEYUP; ev.key.keysym.sym = sym; to.event(app, ev); };
+            auto pressKey = [&](SDL_Keycode sym) { send(ce, sym); send(ce, sym, false); };
+            auto pad = [&](int b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; ce.event(app, ev); ev.type = SDL_CONTROLLERBUTTONUP; ce.event(app, ev); };
+            check(ce.tool == CE::Write && ce.color == 1 && ce.slot.palette == GbaCharSlot::defaultPalette(), "Character Edit opens on Write with color 1 and the GBA's colors");
+            pressKey(SDLK_RIGHT); pressKey(SDLK_DOWN); check(ce.cx == 1 && ce.cy == 1, "Character Edit: the arrows move the cursor");
+            pressKey(SDLK_v); check(ce.color == 2, "Character Edit: Y takes the next color"); pressKey(SDLK_RETURN); check(ce.slot.pixel(0, 1, 1) == 2, "Character Edit: A paints"); pressKey(SDLK_BACKSPACE); check(ce.slot.pixel(0, 1, 1) == 0, "Character Edit: B deletes");
+            send(ce, SDLK_RETURN); send(ce, SDLK_RIGHT); for (int i = 0; i < 22; ++i) ce.tick(app); send(ce, SDLK_RIGHT, false); send(ce, SDLK_RETURN, false);
+            check(ce.cx == 4 && ce.slot.pixel(0, 4, 1) == 2 && ce.slot.pixel(0, 5, 1) == 0, "Character Edit: a held arrow repeats after 15 ticks and every 7, and paints while A is held");
+            pressKey(SDLK_LEFT); pressKey(SDLK_LEFT); pressKey(SDLK_LEFT); pressKey(SDLK_LEFT); pressKey(SDLK_LEFT); check(ce.cx == 15, "Character Edit: the cursor wraps round");
+            pressKey(SDLK_c); check(ce.box == 1, "Character Edit: X opens the next box");
+            pressKey(SDLK_TAB); check(ce.tool == CE::Color && ce.channel == 0, "Character Edit: Tab steps to Color"); const int red = ce.channelValue(0); pressKey(SDLK_UP); check(ce.channelValue(0) == red + 1, "Character Edit: Up raises the color"); pressKey(SDLK_x); check(ce.channelValue(0) == red, "Character Edit: B lowers it"); pressKey(SDLK_LEFT); check(ce.channel == 2, "Character Edit: Left goes round to blue");
+            pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(ce.tool == CE::Animation, "Character Edit: R steps to Animation"); int shown = 0; for (int i = 0; i < 32; ++i) { ce.tick(app); shown |= 1 << ce.current(); } check(shown == 15 && ce.box == 1, "Character Edit: Animation plays the four boxes and keeps the edited one");
+            pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_B); pad(SDL_CONTROLLER_BUTTON_X); check(ce.box == 1 && ce.clip == ce.slot.pixels[0], "Character Edit: B copies the box");
+            pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Ask, "Character Edit: A asks before pasting"); pad(SDL_CONTROLLER_BUTTON_B); check(ce.page == CE::Edit && ce.slot.pixel(1, 4, 1) == 0, "Character Edit: No keeps the box"); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); check(ce.slot.pixel(1, 4, 1) == 2, "Character Edit: Yes pastes it");
+            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_char_edit_test"; fs::remove_all(dir); fs::create_directories(dir); const std::string savedDir = app.saveDir; const bool run = app.testRun; App* const was = gApp;
             app.saveDir = dir.string(); app.testRun = false; gApp = &app;
-            { GbaCharEditMode one; one.slot.paint(0, 3, 4, 5); one.finish(app); GbaCharEditMode two; check(two.slot.pixel(0, 3, 4) == 5, "GbaCharEditMode keeps the drawing on leaving and opens it again"); }
-            check(app.hasGbaCustomChar(), "A drawn character is offered as a costume");
+            pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(ce.tool == CE::File, "Character Edit: the tools go round to File"); pad(SDL_CONTROLLER_BUTTON_Y); check(ce.page == CE::List && ce.action == CE::Save, "Character Edit: Y opens the save list"); pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Name && ce.name.empty(), "Character Edit: an empty file asks for the name");
+            pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_X); check(ce.name == "A", "Character Edit: the on-screen keyboard types and deletes");
+            { SDL_Event ev{}; ev.type = SDL_TEXTINPUT; strcpy(ev.text.text, "nna, the 1st mouse!!"); ce.event(app, ev); } check(ce.name == "Anna, the 1st mouse!", "Character Edit: a real keyboard types up to 20 characters"); ce.name.resize(4); ce.cursor = 4;
+            pressKey(SDLK_RETURN); check(ce.page == CE::Edit && fs::file_size(dir / "gba_char_slot1.bin") == GbaCharSlot::kSerializedBytes, "Character Edit: Enter saves the file"); app.forgetGbaSlots();
+            check(!app.gbaSlot(0) && app.gbaSlot(1) && app.gbaSlot(1)->name == "Anna" && app.gbaSlot(1)->pixel(1, 4, 1) == 2, "Character Edit: the file keeps the drawing and the name");
+            { const auto skins = app.costumeSkins(); check(!skins.empty() && skins.back() == "GBA_CUSTOM2" && app.costumeSkinName("GBA_CUSTOM2") == "Anna" && std::find(skins.begin(), skins.end(), "GBA_CUSTOM") == skins.end(), "The drawn character is offered as a costume under its name"); }
+            pressKey(SDLK_v); check(ce.row == 1, "Character Edit: the list remembers the file"); pressKey(SDLK_RETURN); check(ce.page == CE::Ask && ce.question == CE::AskOverwrite, "Character Edit: a used file asks before it is replaced"); pressKey(SDLK_ESCAPE); pressKey(SDLK_ESCAPE); check(ce.page == CE::Edit, "Character Edit: Escape closes the question and the list");
+            pressKey(SDLK_RETURN); pressKey(SDLK_RETURN); check(ce.slot.pixel(0, 4, 1) == 0 && ce.tool == CE::Write && ce.color == 1, "Character Edit: Create New clears the boxes");
+            pressKey(SDLK_q); pressKey(SDLK_c); pressKey(SDLK_UP); pressKey(SDLK_RETURN); check(ce.page == CE::List, "Character Edit: an empty file cannot be loaded"); pressKey(SDLK_DOWN); pressKey(SDLK_RETURN); check(ce.page == CE::Edit && ce.slot.pixel(0, 4, 1) == 2 && ce.slot.name == "Anna", "Character Edit: Load opens the file");
+            pressKey(SDLK_BACKSPACE); pressKey(SDLK_RETURN); pressKey(SDLK_RETURN); check(ce.page == CE::Edit && !fs::exists(dir / "gba_char_slot1.bin") && !app.gbaSlot(1), "Character Edit: Delete removes the file after Yes");
+            { auto old = ce.slot.serialize(); old.resize(GbaCharSlot::kUnnamedBytes); writeFileAtomic(app.gbaSlotPath(0), old); app.forgetGbaSlots(); check(app.gbaSlot(0) && app.gbaSlot(0)->pixels == ce.slot.pixels && app.costumeSkinName("GBA_CUSTOM") == "Character 1", "A drawing saved by an earlier release still opens"); }
+            pressKey(SDLK_ESCAPE); check(ce.paused && !ce.next(), "Character Edit: Escape pauses"); ce.onBackButton(app); check(!ce.paused, "Character Edit: Back resumes"); pad(SDL_CONTROLLER_BUTTON_START); pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT); pad(SDL_CONTROLLER_BUTTON_A);
+            const char* nx = ce.next(); check(nx && std::string(nx) == "OPTIONS", "Character Edit: Quit returns to Options");
             app.saveDir = savedDir; app.testRun = run; gApp = was; fs::remove_all(dir);
         }
         {   // content that only one version had, now in both looks
@@ -3368,19 +3375,12 @@ int main(int argc, char** argv) {
             check(req >= 0 || !ops.empty(), "playersFlowStep handles net=1 lobby transition");
         }
         {
-            GbaCharEditMode ce;
-            ce.slot.paint(2, 5, 6, 7);
-            const std::string tmpPath = (std::filesystem::temp_directory_path() / "ccr_test_gba_char_slot0.bin").string();
-            check(ce.saveSlot(app, tmpPath), "GbaCharEditMode saveSlot writes serialized slot");
-            GbaCharEditMode reloaded;
-            check(reloaded.loadSlot(app, tmpPath) && reloaded.slot.pixel(2, 5, 6) == 7,
-                  "GbaCharEditMode loadSlot restores serialized slot");
-            SDL_Texture* gbaTex = app.buildGbaCharTexture(reloaded.slot);
+            GbaCharSlot drawn; drawn.paint(2, 5, 6, 7);
+            SDL_Texture* gbaTex = app.buildGbaCharTexture(drawn);
             int tw = 0, th = 0;
             check(gbaTex != nullptr && SDL_QueryTexture(gbaTex, nullptr, nullptr, &tw, &th) == 0 && tw == 64 && th == 16,
                   "buildGbaCharTexture builds 64x16 ARGB8888 sprite sheet");
             if (gbaTex) SDL_DestroyTexture(gbaTex);
-            std::remove(tmpPath.c_str());
 
             BattleMode splitDraw;
             check(splitDraw.load(app.root, 0, 1), "BattleMode split-screen draw load");
@@ -3415,13 +3415,13 @@ int main(int argc, char** argv) {
                 const std::filesystem::path gbaDir = std::filesystem::temp_directory_path() / "ccr_test_gba_custom";
                 std::filesystem::create_directories(gbaDir);
                 app.saveDir = gbaDir.string();
-                GbaCharEditMode ce;
-                ce.slot.setColorRgb5(1, 31, 0, 16);
+                GbaCharSlot drawn;
+                drawn.setColorRgb5(1, 31, 0, 16);
                 for (int d = 0; d < GbaCharSlot::kFrames; ++d)
                     for (int y = 3; y < 13; ++y)
                         for (int x = 3; x < 13; ++x)
-                            ce.slot.paint(d, x, y, 1);
-                check(ce.saveSlot(app), "GbaCharEditMode saveSlot writes default gba_char_slot0.bin");
+                            drawn.paint(d, x, y, 1);
+                const bool run = app.testRun; app.testRun = false; check(app.saveGbaSlot(0, drawn), "saveGbaSlot writes gba_char_slot0.bin"); app.testRun = run;
                 app.settings.dlcSkin = "GBA_CUSTOM";
                 const bool gbaOk = app.ensureGbaCharTexture();
                 int gw = 0, gh = 0;
@@ -3431,6 +3431,9 @@ int main(int argc, char** argv) {
                     BattleMode gbaBattle;
                     check(gbaBattle.load(app.root, 0, 1), "BattleMode loads with GBA_CUSTOM sprite");
                     gbaBattle.draw(app, 1.0f);
+                    Sim line; line.ents.resize(4); for (int k = 0; k < 4; ++k) { line.ents[(size_t)k].mouse = true; line.ents[(size_t)k].heading = k; } app.resetEntityAnim(); app.stepAngles(line);
+                    gbaBattle.game.sim.ents = line.ents; gbaBattle.draw(app, 1.0f); check(app.customFace.size() >= 4 && app.customFace[0] == 1 && app.customFace[1] == 1 && app.customFace[2] == 0 && app.customFace[3] == 0, "A drawn character faces right for right and down, left for left and up");
+                    gbaBattle.game.sim.ents[0].heading = 3; gbaBattle.game.sim.ents[2].heading = 1; gbaBattle.draw(app, 1.0f); check(app.customFace[0] == 1 && app.customFace[2] == 0, "Turning up or down it keeps its side");
                 }
                 app.settings.dlcSkin = prevSkin;
                 app.saveDir = prevSave;
@@ -3791,14 +3794,21 @@ int main(int argc, char** argv) {
                     }
                     if (app.retReady() && app.ret(0x83)) {
                         auto drag = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); SDL_Event m{}; m.type = SDL_MOUSEMOTION; m.motion.which = SDL_TOUCH_MOUSEID; m.motion.x = wx; m.motion.y = wy; screen.event(app, m); };
-                        GbaCharEditMode edit; edit.slot.erase(0, 2, 3); edit.slot.erase(0, 3, 3); edit.slot.erase(1, 0, 0);
-                        touch(edit, 642 + 60 + 20, 366 + 44 + 20); check(edit.color == 7, "Phone Character Edit: a tap picks a color");
-                        touch(edit, 20 + 2.5f * 37, 24 + 3.5f * 37); drag(edit, 20 + 3.5f * 37, 24 + 3.5f * 37); check(edit.slot.pixel(0, 2, 3) == 7 && edit.slot.pixel(0, 3, 3) == 7, "Phone Character Edit: a tap paints and a drag goes on painting");
-                        SDL_Event up{}; up.type = SDL_MOUSEBUTTONUP; up.button.button = SDL_BUTTON_LEFT; edit.event(app, up);
-                        touch(edit, 688, 528); check(edit.color == 0, "Phone Character Edit: Del picks the eraser"); touch(edit, 20 + 2.5f * 37, 24 + 3.5f * 37); edit.event(app, up); check(edit.slot.pixel(0, 2, 3) == 0, "Phone Character Edit: the eraser clears a cell");
-                        touch(edit, 860, 90); check(edit.dir == 1, "Phone Character Edit: a tap on a view opens it");
-                        const bool run = app.testRun; app.testRun = false; touch(edit, 792, 528); check(!edit.leave && fs::exists(tmp / "gba_char_slot0.bin"), "Phone Character Edit: Save writes the drawing"); app.testRun = run;
-                        touch(edit, 896, 528); check(edit.leave, "Phone Character Edit: Exit leaves"); fs::remove(tmp / "gba_char_slot0.bin");
+                        using CE = GbaCharEditMode; for (const char* look : {"phone", "tablet"}) {
+                            app.settings.mobileLayout = look; app.resolveLayout(); const CE::Skin s = CE::skin(app); check(s == (look[0] == 'p' ? CE::Phone : CE::Tablet), "Character Edit uses the chosen layout"); const CE::Layout& l = CE::layout(s);
+                            const float ox = s == CE::Tablet ? (float)CE::kTabletX : 0, oy = s == CE::Tablet ? (float)CE::kTabletY : 0; const int lw = s == CE::Tablet ? GW : App::kPhW, lh = s == CE::Tablet ? GH : App::kPhH;
+                            auto at = [&](CE& to, float x, float y, Uint32 type = SDL_MOUSEBUTTONDOWN) { auto [wx, wy] = logicalToWin(lw, lh, x + ox, y + oy); SDL_Event e{}; e.type = type; if (type == SDL_MOUSEMOTION) { e.motion.which = SDL_TOUCH_MOUSEID; e.motion.x = wx; e.motion.y = wy; } else { e.button.which = SDL_TOUCH_MOUSEID; e.button.button = SDL_BUTTON_LEFT; e.button.x = wx; e.button.y = wy; } to.event(app, e); };
+                            auto tap = [&](CE& to, const SDL_Rect& r) { at(to, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f); at(to, 0, 0, SDL_MOUSEBUTTONUP); }; auto cell = [&](int x, int y) { return SDL_Rect{l.canvas.x + x * l.cell, l.canvas.y + y * l.cell, l.cell, l.cell}; };
+                            CE edit; tap(edit, cell(7, 16)); check(edit.color == 7, "Touch Character Edit: a tap picks a color"); const SDL_Rect a = cell(2, 3), b = cell(3, 3);
+                            at(edit, (float)a.x + 9, (float)a.y + 9); at(edit, (float)b.x + 9, (float)b.y + 9, SDL_MOUSEMOTION); at(edit, 0, 0, SDL_MOUSEBUTTONUP); check(edit.slot.pixel(0, 2, 3) == 7 && edit.slot.pixel(0, 3, 3) == 7, "Touch Character Edit: a tap paints and a drag goes on painting");
+                            tap(edit, CE::buttonRect(s, CE::BtnB)); tap(edit, a); check(edit.slot.pixel(0, 2, 3) == 0 && edit.slot.pixel(0, 3, 3) == 7, "Touch Character Edit: Delete picks the eraser");
+                            tap(edit, l.bars[1]); check(edit.tool == CE::Color && edit.channel == 1 && std::abs(edit.channelValue(1) - 16) <= 1, "Touch Character Edit: a tap on a color bar sets it"); tap(edit, CE::forwardRect(s)); check(edit.box == 1, "Touch Character Edit: Next Box opens the next box");
+                            tap(edit, CE::toolRect(s, CE::Copy)); tap(edit, CE::buttonRect(s, CE::BtnB)); tap(edit, CE::buttonRect(s, CE::BtnA)); tap(edit, CE::yesRect(s, false)); check(edit.tool == CE::Copy && edit.page == CE::Edit, "Touch Character Edit: No closes the question");
+                            const bool run = app.testRun; app.testRun = false; app.forgetGbaSlots(); tap(edit, CE::toolRect(s, CE::File)); tap(edit, CE::buttonRect(s, CE::BtnY)); tap(edit, CE::rowRect(s, 2)); check(edit.page == CE::Name, "Touch Character Edit: a tap on a file opens the name page");
+                            tap(edit, CE::keyRect(s, 2, 1)); tap(edit, CE::keyRect(s, 4, 14)); tap(edit, CE::keyRect(s, 0, 14)); tap(edit, CE::keyRect(s, 4, 0)); check(edit.name == "Ba", "Touch Character Edit: the keys type"); tap(edit, CE::keyRect(s, 5, 14)); check(edit.page == CE::Edit && fs::exists(tmp / "gba_char_slot2.bin") && app.costumeSkinName("GBA_CUSTOM3") == "Ba", "Touch Character Edit: Enter writes the file");
+                            fs::remove(tmp / "gba_char_slot2.bin"); app.forgetGbaSlots(); app.testRun = run; tap(edit, CE::backRect(s)); check(edit.paused, "Touch Character Edit: the red arrow pauses"); tap(edit, s == CE::Tablet ? SDL_Rect{200, 230, 60, 60} : SDL_Rect{200, 330, 60, 60}); check(!edit.paused && !edit.leave, "Touch Character Edit: Resume"); tap(edit, CE::backRect(s)); tap(edit, s == CE::Tablet ? SDL_Rect{660, 230, 60, 60} : SDL_Rect{660, 330, 60, 60}); check(edit.leave, "Touch Character Edit: Quit leaves");
+                        }
+                        app.settings.mobileLayout = "phone"; app.resolveLayout();
                     }
                     if (app.retChallengeReady()) {
                         const bool run = app.testRun, loaded = app.challengeMaskLoaded, gba = gChallengeGba; gChallengeGba = false; const uint32_t mask = app.challengeMask; const int next = app.nextStage;
@@ -3871,13 +3881,10 @@ int main(int argc, char** argv) {
                     fs::remove_all(tmp); app.settings = kept; app.saveDir = dir; app.retDir = ret; app.dcLook = look; app.phoneWanted = wanted;
                 }
 
-                GbaCharEditMode gbaEd;
-                auto [gx, gy] = logicalToWin(640, 480, 40.0f + 3.5f * 20.0f, 68.0f + 2.5f * 20.0f);
-                tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy;
-                gbaEd.event(app, tev);
-                tev.type = SDL_MOUSEBUTTONUP;
-                gbaEd.event(app, tev);
-                check(gbaEd.slot.pixel(0, 3, 2) == 1, "GbaCharEditMode touch paints selected pixel");
+                const bool gbaLook = app.dcLook; app.dcLook = true; app.resolveLayout();
+                GbaCharEditMode gbaEd; const auto gbaSkin = GbaCharEditMode::skin(app); check(gbaSkin == GbaCharEditMode::Disc, "Character Edit has its Dreamcast look here"); const auto& gbaAt = GbaCharEditMode::layout(gbaSkin);
+                auto gbaTap = [&](float x, float y) { auto [gx, gy] = logicalToWin(640, 480, x, y); tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy; gbaEd.event(app, tev); tev.type = SDL_MOUSEBUTTONUP; gbaEd.event(app, tev); };
+                gbaTap((float)gbaAt.canvas.x + 3.5f * (float)gbaAt.cell, (float)gbaAt.canvas.y + 2.5f * (float)gbaAt.cell); check(gbaEd.slot.pixel(0, 3, 2) == 1, "Dreamcast Character Edit: a click paints"); gbaTap(560, 434); check(gbaEd.color == 2, "Dreamcast Character Edit: a click on Y takes the next color"); gbaTap(70, 256); check(gbaEd.tool == GbaCharEditMode::Color, "Dreamcast Character Edit: a click on a tool opens it"); gbaTap(70, 50); check(gbaEd.paused, "Dreamcast Character Edit: a click on Exit pauses"); app.dcLook = gbaLook; app.resolveLayout();
 
                 if (origW > 0 && origH > 0) SDL_SetWindowSize(app.win, origW, origH);
                 SDL_RenderSetLogicalSize(app.ren, GW, GH);

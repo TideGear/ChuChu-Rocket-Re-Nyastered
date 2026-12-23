@@ -11,7 +11,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 
 # Everything the game writes for the player beside the extracted files; tools/prepare.ps1 has the same lists and tools/test_setup_files.py compares both with the game's code.
-SAVE_FILES = ('progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin')
+SAVE_FILES = ('progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin', 'gba_char_slot1.bin', 'gba_char_slot2.bin', 'gba_char_slot3.bin')
 SAVE_FOLDERS = ('imports', 'puzzle_edit', 'logs')
 
 def default_cache():
