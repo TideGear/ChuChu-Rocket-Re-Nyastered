@@ -89,6 +89,8 @@ def main(thin, pack, out, ids):
             for p in paths:
                 data = open(p, 'rb').read(); codes = list(struct.unpack('<%dH' % (len(data) // 2), data[:len(data) // 2 * 2])) if lang == 'ja' else list(data)
                 if 0 in codes: codes = codes[:codes.index(0)]
+                if lang == 'ja':   # AppData::loadStrings: a written \\n is a line break
+                    while any(codes[i:i + 2] == [0x5c, 0x6e] for i in range(len(codes))): i = next(i for i in range(len(codes)) if codes[i:i + 2] == [0x5c, 0x6e]); codes[i:i + 2] = [10]
                 f.write(struct.pack('<H%dH' % len(codes), len(codes), *codes))
     print('%d slots, %d pictures, %d texts' % (t.slots, written, number))
 

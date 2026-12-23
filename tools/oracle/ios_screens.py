@@ -2,7 +2,8 @@
 
 Same recorder as android_screens.py on the other phone build: device class 7 selects the Retina layout and the ccrret pack.
 usage: d = Retina(); s = d.screen('StageSelectScreen'); d.init(s); d.process(s); d.render(s) -> list of tuples
-command line: ios_screens.py <ScreenClass> [frames] [-t] [-ja] [-clear] [-ipad|-iphone]"""
+command line: ios_screens.py <ScreenClass> [frames] [-t] [-ja] [-clear] [-ipad|-iphone] ["do=w40 r t150,200 w20 r"]
+  do=: w<n> frames, r draw, t/m/u<x>,<y> touch down / move / up, p<offset>=<value> set a field of the screen"""
 import glob, os, re, struct, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
@@ -37,6 +38,10 @@ class Retina(Droid):
         o.handlers = {n: getattr(self, 'c_' + n) for n in ('sprintf', 'strcat', 'strcmp', 'realloc', 'memcmp')}
         o.handlers.update({n: (lambda uc: self.alloc(uc.reg_read(UC_ARM_REG_R0))) for n in ('_Znwm', '_Znam')})
         o.handlers['fmod'] = lambda uc: 0
+        def link(uc):   # std::list: put a node in front of another
+            node, at = uc.reg_read(UC_ARM_REG_R0), uc.reg_read(UC_ARM_REG_R1); prev = o.u32(at + 4)
+            o.write(node, struct.pack('<II', at, prev)); o.write(prev, struct.pack('<I', node)); o.write(at + 4, struct.pack('<I', node)); return 0
+        o.handlers['_ZNSt15_List_node_base4hookEPS_'] = link
         o.handlers['glScissor'] = lambda uc: self.log.append(('scissor',) + tuple(s32(uc.reg_read(r)) for r in R)) or 0
         for n in ('glEnable', 'glDisable'): o.handlers[n] = lambda uc, n=n: self.log.append((n, hex(uc.reg_read(R[0])))) or 0
         for n in ('glPushMatrix', 'glPopMatrix'): o.handlers[n] = lambda uc, n=n: self.log.append((n,)) or 0
@@ -92,6 +97,14 @@ class Retina(Droid):
             n = 978; folder, k = (self.packs, rid) if rid < n else (self.packs + '_' + self.lang, rid - n)
             p = Path(self.build, folder, '%04d.bin' % k); self.raw[rid] = p.read_bytes() if p.exists() else b''
         return self.raw[rid]
+    def touch(self, s, x, y, kind): self.call(self.method('handleInput'), s, x, y, kind, n=20000000)
+    def watch_bubbles(self):   # log the arguments of Render::drawBubble (x, y, width, text, flags, frame, alpha, texture), then let it draw
+        def h(uc, addr, size, user):
+            sp = uc.reg_read(UC_ARM_REG_SP); self.log.append(('bubble',) + tuple(s32(uc.reg_read(r)) for r in R[:3]) + tuple(s32(self.o.u32(sp + 4 * i)) for i in range(4)))
+        a = self.sym('_ZN6Render10drawBubbleEiiiPciiii'); self.uc.hook_add(UC_HOOK_CODE, h, begin=a, end=a)
+        def wrap(uc, addr, size, user):   # BHLib_WrapText(font, text, line starts, most lines, width, scale)
+            sp = uc.reg_read(UC_ARM_REG_SP); self.log.append(('wrap', 'width', self.o.u32(sp), 'scale', round(u2f(self.o.u32(sp + 4)), 3)))
+        a = self.sym('BHLib_WrapText'); self.uc.hook_add(UC_HOOK_CODE, wrap, begin=a, end=a)
     def slot_tex(self, slot): return self.o.u32(self.app + 4 * slot + 0x6a80)
 
 
@@ -99,6 +112,13 @@ if __name__ == '__main__':
     d = Retina(language=5 if '-ja' in sys.argv else 0, trace='-t' in sys.argv, cleared='-clear' in sys.argv, device=0 if '-iphone' in sys.argv else 10 if '-ipad' in sys.argv else 7); s = d.screen(sys.argv[1]); d.init(s)
     print('state', hex(d.o.u32(d.app + 0x6d58)), 'sounds', d.sounds, 'unhandled', d.o.unhandled)
     for it in d.items(s): print('item', [hex(v) if abs(v) > 5000 else v for v in it])
-    for k in range(int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else 40): d.process(s)
-    for l in d.render(s): print(*l)
+    script = next((x[3:] for x in sys.argv if x.startswith('do=')), None)
+    if script is None: script = 'w%s r' % (sys.argv[2] if len(sys.argv) > 2 and sys.argv[2].isdigit() else 40)
+    d.watch_bubbles()
+    for step in script.split():
+        k, v = step[0], step[1:]
+        if k == 'w': [d.process(s) for _ in range(int(v))]
+        elif k == 'r': print('---', step); [print(*l) for l in d.render(s)]; [print('item', [hex(v) if abs(v) > 5000 else v for v in it]) for it in d.items(s) if script.count('r') > 1]
+        elif k == 'p': a, x = v.split('='); d.o.write(s + int(a, 0), struct.pack('<i', int(x, 0)))   # poke a field of the screen
+        else: d.touch(s, *map(int, v.split(',')), 'tmu'.index(k)); print('after', step, 'state', hex(d.o.u32(d.app + 0x6d58)), 'sounds', d.sounds); d.sounds.clear()
     print('state', hex(d.o.u32(d.app + 0x6d58)), 'sounds', d.sounds, 'unhandled', d.o.unhandled)

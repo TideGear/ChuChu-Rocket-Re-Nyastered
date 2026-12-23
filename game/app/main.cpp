@@ -718,6 +718,10 @@ struct App {
         gbaCharTex.reset(buildGbaCharTexture(slot));
         return gbaCharTex != nullptr;
     }
+    void drawSkinPortrait(const SDL_Rect& at, int pose) {   // the worn add-on costume, on the costume page of the phone layout
+        if (ensureGbaCharTexture()) { const int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{pose / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k}; SDL_RenderCopy(ren, gbaCharTex.get(), &src, &at); }
+        else if (ensureDlcSkinTextures()) SDL_RenderCopy(ren, dlcSkinTex[(size_t)pose % dlcSkinTex.size()].get(), nullptr, &at);
+    }
     static std::string costumeSkinName(const std::string& skin) { return skin == "GBA_CUSTOM" ? "GBA Custom" : "DLC: " + skin; }
     std::vector<std::string> costumeSkins() const {
         auto skins = availableDlcSkins();
@@ -1794,7 +1798,7 @@ struct App {
     Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
         for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
-    void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retMapTex) if (kv.second) SDL_DestroyTexture(kv.second); retMapTex.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
+    void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retPictures) if (kv.second) SDL_DestroyTexture(kv.second); retPictures.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
@@ -2324,6 +2328,11 @@ struct App {
     }
     bool retReady() { if (!phoneLayout()) return false; loadRetTables(); return retMaps[0].w && retMaps[9].w && retTexts.size() > 200 && retWidths[2].size() >= 256 && ret(2) && ret(lang == 5 ? 1 : 0) && ret(0x18) && ret(0x24); }
     const Wide& retText(int key) { static const Wide none; const size_t at = (size_t)(key - 0x18e); return at < retTexts.size() ? retTexts[at] : none; }   // key = iOS 1.1.2 AppData::getActualResourceID key; 0x18e is the first text
+    Wide retNumbers(int key, int a, int b) const {   // a text with two %d
+        Wide out; int k = 0; const size_t at = (size_t)(key - 0x18e); if (at >= retTexts.size()) return out;
+        const Wide& t = retTexts[at]; for (size_t i = 0; i < t.size(); ++i) if (t[i] == '%' && i + 1 < t.size() && t[i + 1] == 'd') { const Wide n = wide(std::to_string(k++ ? b : a)); out.insert(out.end(), n.begin(), n.end()); ++i; } else out.push_back(t[i]);
+        return out;
+    }
     static Wide wide(const std::string& t) { return Wide(reinterpret_cast<const uint8_t*>(t.data()), reinterpret_cast<const uint8_t*>(t.data()) + t.size()); }
     struct RetStyle { SDL_Color c{255, 255, 255, 255}; int flip = 0; float scale = 1; };   // flip: 1 = mirrored, 2 = upside down
     // A frame at its own size (the size shorts, border left out) with its corner at (x, y). Edges lie on whole output pixels, so tiles that touch share them.
@@ -2339,21 +2348,33 @@ struct App {
         SDL_SetTextureColorMod(sheet->tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet->tex, 255);
     }
     void retQuad(int id, int frame, float x, float y) { retQuad(id, frame, x, y, RetStyle{}); }
+    void retPart(int id, int frame, float x, float y, int w) {   // the left w pixels of a frame (the filled part of a volume bar)
+        Sheet* sheet = ret(id); if (!sheet || frame >= (int)sheet->fr.size() || w <= 0) return; const SDL_Rect all = sheet->fr[(size_t)frame];
+        sheet->fr[(size_t)frame].w = std::min(all.w, w); const int full = std::exchange(sheet->sz[(size_t)frame].x, w); retQuad(id, frame, x, y); sheet->sz[(size_t)frame].x = full; sheet->fr[(size_t)frame] = all;
+    }
     void retAnchored(int id, int frame, float x, float y, const RetStyle& st) { if (Sheet* sheet = ret(id)) if (frame >= 0 && frame < (int)sheet->off.size()) retQuad(id, frame, x + (float)sheet->off[frame].x * st.scale, y + (float)sheet->off[frame].y * st.scale, st); }   // Render::drawImage
-    // The whole map as one picture at its own size, put together from the tiles' pixels: nothing to join on the screen, whatever its size.
-    std::map<int, SDL_Texture*> retMapTex;
-    SDL_Texture* retMapPicture(int id, int map) {
-        const auto it = retMapTex.find(id * 16 + map); if (it != retMapTex.end()) return it->second;
-        SDL_Texture*& tex = retMapTex[id * 16 + map]; tex = nullptr; const TileMap& m = retMaps[map]; SheetData data; if (!m.w || !readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true)) return tex;
-        const int w = m.w * m.tw, h = m.h * m.th; std::vector<uint8_t> px((size_t)w * h * 4, 0);
-        for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) {
-            const uint32_t v = m.cells[(size_t)(r * m.w + c)], f = v & 0x1fffffff; if (f >= data.sheet.fr.size()) continue;
-            const SDL_Rect& src = data.sheet.fr[f]; const int tw = std::min(m.tw, src.w), th = std::min(m.th, src.h);
-            for (int y = 0; y < th; ++y) for (int x = 0; x < tw; ++x)
-                memcpy(&px[((size_t)(r * m.th + y) * w + c * m.tw + x) * 4], &data.px[((size_t)(src.y + (v >> 29 & 1 ? src.h - 1 - y : y)) * data.sheet.w + src.x + (v >> 30 & 1 ? src.w - 1 - x : x)) * 4], 4);
+    // Tiles put together from their pixels into one picture at its own size: nothing to join on the screen, whatever its size.
+    struct RetPart { int frame, x, y, flip; };
+    std::map<std::pair<int, int>, SDL_Texture*> retPictures;
+    SDL_Texture* retPicture(int id, int key, int w, int h, const std::vector<RetPart>& parts) {
+        const auto it = retPictures.find({id, key}); if (it != retPictures.end()) return it->second;
+        SDL_Texture*& tex = retPictures[{id, key}]; tex = nullptr; SheetData data; if (!readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true)) return tex;
+        std::vector<uint8_t> px((size_t)w * h * 4, 0);
+        for (const RetPart& p : parts) {
+            if (p.frame < 0 || p.frame >= (int)data.sheet.fr.size()) continue;
+            const SDL_Rect& src = data.sheet.fr[(size_t)p.frame];
+            for (int y = std::max(0, -p.y); y < src.h && p.y + y < h; ++y) for (int x = std::max(0, -p.x); x < src.w && p.x + x < w; ++x) {
+                const uint8_t* from = &data.px[((size_t)(src.y + (p.flip & 2 ? src.h - 1 - y : y)) * data.sheet.w + src.x + (p.flip & 1 ? src.w - 1 - x : x)) * 4];
+                uint8_t* to = &px[((size_t)(p.y + y) * w + p.x + x) * 4]; if (from[3] >= to[3]) memcpy(to, from, 4);
+            }
         }
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h); if (!tex) return tex;
         SDL_UpdateTexture(tex, nullptr, px.data(), w * 4); SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); return tex;
+    }
+    SDL_Texture* retMapPicture(int id, int map) {
+        const TileMap& m = retMaps[map]; if (!m.w) return nullptr; std::vector<RetPart> parts;
+        if (!retPictures.count({id, -1 - map})) for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) { const uint32_t v = m.cells[(size_t)(r * m.w + c)]; parts.push_back({(int)(v & 0x1fffffff), c * m.tw, r * m.th, (int)((v >> 30 & 1) | (v >> 28 & 2))}); }
+        return retPicture(id, -1 - map, m.w * m.tw, m.h * m.th, parts);
     }
     void retTiles(int id, int map, float x, float y) {   // AppData::drawTilemap
         const TileMap& m = retMaps[map];
@@ -2366,14 +2387,14 @@ struct App {
     // BHLib_PrintString. font 0 = AppData +0x6d3c (slot 0; slot 1 and 0.55 as large in Japanese), font 2 = +0x480 (slot 2, Latin only). align 0 centred, 1 left, 2 right. maxW: a longer line is printed smaller.
     float retTextScale(int font) const { return font == 0 && lang == 5 ? 0.55f : 1.0f; }
     int retTextWidth(const Wide& s, size_t from, float k, int font) const { const bool ja = font == 0 && lang == 5; const auto& fw = retWidths[ja ? 1 : font]; int w = 0; for (size_t i = from; i < s.size() && s[i] != 10; ++i) { const int c = (int)s[i] - (ja ? 32 : 0); if (c >= 0 && c < (int)fw.size()) w += fw[(size_t)c]; } return (int)((float)w * k); }
-    void retPrint(int font, const Wide& s, float x, float y, SDL_Color c, float scale, int align, float maxW = 0) {
+    void retPrint(int font, const Wide& s, float x, float y, SDL_Color c, float scale, int align, float maxW = 0, bool middle = false) {   // middle: y is the line's centre
         const bool ja = font == 0 && lang == 5; Sheet* sheet = ret(ja ? 1 : font); const auto& fw = retWidths[ja ? 1 : font]; if (!sheet || sheet->box.size() < 92 || s.empty()) return;
         float k = scale * retTextScale(font); const float full = (float)retTextWidth(s, 0, k, font), lineH = (float)(int)((float)sheet->box[91].y * retTextScale(font));
         if (maxW > 0 && full > maxW) { const float fit = maxW / full; y += lineH * scale * (1 - fit) / 2; k *= fit; scale *= fit; }
         if (uiLog) { std::string t; for (uint16_t ch : s) { char b[8]; if (ch == 10) t += '|'; else if (ch < 128) t += (char)ch; else { snprintf(b, sizeof b, "<%x>", ch); t += b; } } char tail[120]; snprintf(tail, sizeof tail, " %.2f %.2f %d %d %d %d %.3f %d", x, y, c.r, c.g, c.b, c.a, scale, align); uiLog->push_back("text " + std::to_string(ja ? 1 : font) + " " + t + tail); return; }
         SDL_SetTextureColorMod(sheet->tex, c.r, c.g, c.b); SDL_SetTextureAlphaMod(sheet->tex, c.a);
         auto start = [&](size_t from) { const int w = retTextWidth(s, from, k, font); return align == 1 ? (int)x : (int)(x - (float)(align == 0 ? w / 2 : w)); };
-        int cx = start(0), cy = (int)y;
+        int cx = start(0), cy = (int)y; if (middle) cy = (int)((float)cy - lineH * scale * (ja ? 1.0f : 0.5f));
         for (size_t i = 0; i < s.size(); ++i) {
             if (s[i] == 10) { cy = (int)((float)cy + lineH * scale); cx = start(i + 1); continue; }
             const int g = (int)s[i] - (ja ? 32 : 0); if (g < 0 || g >= (int)sheet->fr.size() || g >= (int)fw.size()) continue;
@@ -2397,6 +2418,59 @@ struct App {
     }
     void retBegin() { if (uiLog) return; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren); }
     void retFade(double timer) { if (timer > 0) retFill(0, 0, kPhW, kPhH, {0, 0, 0, (Uint8)(timer / 500000.0 * 255.0)}); }
+    std::vector<Wide> retWrap(const Wide& s, int font, int maxW, float scale) const {   // BHLib_WrapText 0x6578
+        const bool ja = font == 0 && lang == 5; const auto& fw = retWidths[ja ? 1 : font]; const float k = ja ? scale * 0.55f : scale; std::vector<Wide> out; size_t start = 0, i = 0; float acc = 0;
+        while (i < s.size()) {
+            if (s[i] == 10) { out.emplace_back(s.begin() + (long)start, s.begin() + (long)i); start = ++i; acc = 0; continue; }
+            const int c = (int)s[i] - (ja ? 32 : 0); const float w = acc + (c >= 0 && c < (int)fw.size() ? (float)fw[(size_t)c] : 0.0f) * k;
+            if (w <= (float)maxW || i == start) { acc = (float)(int)w; ++i; continue; }
+            size_t cut = i - 1; while (cut > start && s[cut] != ' ') --cut;
+            if (cut <= start) cut = i - 1;
+            out.emplace_back(s.begin() + (long)start, s.begin() + (long)(cut + (s[cut] == ' ' ? 0 : 1))); start = i = cut + 1; acc = 0;
+        }
+        out.emplace_back(s.begin() + (long)start, s.end()); return out;
+    }
+    void retImage(int id, int frame, float x, float y, int flip, float scale, int alpha = 255) {   // Render::drawImage 0x18a8c: about the frame's anchor, a mirrored frame about the mirrored anchor
+        const Sheet* sheet = ret(id); if (!sheet || frame < 0 || frame >= (int)sheet->off.size()) return;
+        const SDL_Point of = sheet->off[(size_t)frame], sz = sheet->sz[(size_t)frame]; RetStyle st; st.flip = flip; st.scale = scale; st.c.a = (Uint8)alpha;
+        retQuad(id, frame, (float)(int)(x + (float)(flip & 1 ? -of.x - sz.x : of.x) * scale), (float)(int)(y + (float)of.y * scale), st);
+    }
+    // Render::drawBubble 0x1a6c0 on the phone (layout global 2): 32-pixel tiles, the text's lines above (x, y); flags 1 = the hint's tail (0x11), 4 = tail on the other side.
+    void retBubble(int x, int y, int width, const Wide& text, int flags, int tailFrame, int alpha = 255) {
+        const Sheet *tiles = ret(0xa9), *hint = ret(0x11); if (!tiles || !hint || tiles->sz.size() < 9) return;
+        const bool ja = lang == 5; const int tile = tiles->sz[0].x; const float fh = ja ? 23.0f : 32.0f, step = fh * 0.8f * (!ja ? 1.0f : flags & 2 ? 1.25f : 1.5f);
+        const float tailH = flags & 1 ? (float)hint->sz[0].y : (float)tiles->sz[8].y * 0.6f, tailW = flags & 1 ? (float)hint->sz[0].x : (float)tiles->sz[8].x * 0.6f;
+        const int top = (int)((float)y - tailH * 0.5f) - tile; const auto lines = retWrap(text, 0, width - 2 * tile, 0.8f); const int n = (int)lines.size();
+        const int tall = (int)((float)n * step + (float)tile), rows = (tall + tile - 1) / tile, cols = (width + tile - 1) / tile;
+        const int x0 = tile / 2 + x - tile * cols / 2, y0 = top + tile / 2 - rows * tile, tc = flags & 1 ? 7 : flags & 4 ? 5 : cols - 7; const bool other = flags & 5; float tx = 0, ty = 0;
+        std::vector<RetPart> parts; const int left = x0 - tile / 2 - 2, above = y0 - tile / 2 - 2;
+        auto put = [&](int c, int r, int frame, int flip) {
+            const SDL_Point of = tiles->off[(size_t)frame], sz = tiles->sz[(size_t)frame]; const int px = x0 + c * tile - (flip & 1 ? 2 : 0) + (flip & 1 ? -of.x - sz.x : of.x), py = y0 + r * tile + of.y;
+            RetStyle st; st.flip = flip; if (uiLog) retQuad(0xa9, frame, (float)px, (float)py, st); else parts.push_back({frame, px - left, py - above, flip});
+        };
+        for (int r = 0; r <= rows; ++r) for (int c = 0; c < cols; ++c) {
+            const bool last = c == cols - 1;
+            if (r == rows) {
+                if (c == tc) { if (other) put(c, r, 7, 1); else { put(c, r, 6, 0); tx = (float)(x0 + (c + 1) * tile); ty = (float)(y0 + r * tile); } }
+                else if (c == tc + 1) { if (other) { put(c, r, 6, 1); tx = (float)(x0 + (c - 1) * tile); ty = (float)(y0 + r * tile); } else put(c, r, 7, 0); }
+            } else if (r == 0) put(c, r, c == 0 || last ? 0 : 2, last ? 1 : 0);
+            else if (r == rows - 1) { if (c == tc) put(c, r, other ? 5 : 4, other ? 1 : 0); else if (c == tc + 1) put(c, r, other ? 4 : 5, other ? 1 : 0); else put(c, r, c == 0 || last ? 0 : 2, last ? 3 : 2); }
+            else put(c, r, c == 0 || last ? 1 : 3, last ? 1 : 0);
+        }
+        if (!uiLog) if (SDL_Texture* tex = retPicture(0xa9, rows * 4096 + cols * 16 + (flags & 7), (cols + 1) * tile, (rows + 2) * tile, parts)) {
+            const SDL_FRect d{(float)left, (float)above, (float)((cols + 1) * tile), (float)((rows + 2) * tile)}; SDL_SetTextureAlphaMod(tex, (Uint8)alpha); SDL_RenderCopyF(ren, tex, nullptr, &d);
+        }
+        float ly = (float)top - (float)n * fh - fh * 0.5f + (float)(tile / 2) - (ja && flags & 1 ? 5.0f : 0.0f);
+        for (const Wide& line : lines) { retPrint(0, line, (float)x, ly, {16, 16, 112, (Uint8)alpha}, step / fh, 0, 0, true); ly += step; }
+        if (flags & 1) retImage(0x11, tailFrame, (float)(int)((flags & 4 ? -tailW : 0.0f) - tailW) + tx, ty, flags & 4 ? 1 : 0, 1.0f, alpha);
+        else retImage(0xa9, 8, (float)(flags & 4 ? -(int)(tailW * 0.5f) : (int)(tailW * 0.5f)) + tx, (float)(int)(tailH * 0.5f) + ty, flags & 4 ? 1 : 0, 0.6f, alpha);
+    }
+    // One bar of the Menu, Options and Help stairs (335 x 60): its label centred, and the running mouse beside the selected one. Labels of ours are Latin in every language.
+    void retBar(int x, int y, const Wide& label, bool selected, int mascot, int alpha = 255, bool latin = false) {
+        const bool ja = lang == 5 && !latin; RetStyle st; st.c.a = (Uint8)alpha; retQuad(0x12, selected ? 1 : 0, (float)x, (float)y, st);
+        const float scale = ja ? 1.2f : 0.6667f, high = ja ? 23 * 1.2f : 64 * 0.6667f; retPrint(ja ? 0 : 2, label, (float)(x + 335 / 2), (float)y + (60 - high) * 0.5f, {255, 255, 255, (Uint8)alpha}, scale, 0, 300);
+        if (const Sheet* m = selected ? ret(0x15) : nullptr) if (!m->sz.empty()) { const SDL_Point z = m->sz[(size_t)mascot % m->sz.size()]; retQuad(0x15, mascot % (int)m->sz.size(), (float)(x + 36 - z.x), (float)(y + (60 - z.y) / 2)); }
+    }
     bool retPoint(const SDL_Event& e, int& px, int& py) {   // where a mouse or touch event is on the phone screen
         int x, y; if (e.type == SDL_MOUSEMOTION) { x = e.motion.x; y = e.motion.y; } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { if (e.button.button != SDL_BUTTON_LEFT) return false; x = e.button.x; y = e.button.y; } else return false;
         float lx, ly; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); ccrWindowToLogical(ren, x, y, &lx, &ly); px = (int)lx; py = (int)ly; return true;
@@ -4274,9 +4348,11 @@ struct CreditsMode : Screen {
     struct E { float h, y; int type; std::string text; };
     std::vector<E> ents; int phase = 0x17; double a14 = 0, a18 = 0, total = 0; bool leave = false;
     static constexpr float S0 = 1.25f, S2 = 0.9f;   // pad scales (+0xa34 / +0xa38 set in init for the device class > 10)
-    static bool ok(App& a) { return a.hdFont1.tex && a.hdFont1.box.size() > 91 && a.hdString(0x17c); }
+    static bool ok(App& a) { return a.retReady() || a.hdFont1.tex && a.hdFont1.box.size() > 91 && a.hdString(0x17c); }
+    bool phone = false; int rows = GH;   // the phone (iOS 1.1.2 CreditsScreen, class 7): the same list and scales, 640 rows, its own font
     CreditsMode(App& a) {   // parse(): text key 0x17c; "$s" = orange heading, "$i" + 2 chars = image (not drawn), "$x" skipped, blank line = one font line
-        const std::string& s = *a.hdString(0x17c); const float lh = (float)a.hdFont1.box[91].y; float tot = 0.0f; int i = 0, len = (int)s.size();
+        phone = a.retReady(); std::string own; if (phone) { rows = App::kPhH; for (const uint16_t c : a.retText(0x1bd)) own += (char)c; }
+        const std::string& s = phone ? own : *a.hdString(0x17c); const float lh = phone ? 64.0f : (float)a.hdFont1.box[91].y; float tot = phone ? (float)rows : 0.0f; int i = 0, len = (int)s.size();
         while (i < len) { int style = 0;
             for (;;) { if (i >= len) break; char c = s[i];
                 if (c == 10) { ents.push_back({lh, tot, 1, ""}); i++; tot += lh + 4.0f; break; }
@@ -4297,6 +4373,11 @@ struct CreditsMode : Screen {
         else if (phase == 0x19) { a14 += 16384.0; if (a14 >= 1000000.0) { a14 = 1000000.0; leave = true; } } }
     const char* next() override { if (!leave) return nullptr; leave = false; return "OPTIONS"; }
     void draw(App& a, float) override {
+        if (phone) {
+            a.retBegin(); for (const auto& e : ents) if ((e.type == 0 || e.type == 2) && e.y < (float)(a18 + rows) && (float)a18 < e.y + e.h) a.retPrint(2, App::wide(e.text), 480, e.y - (float)a18, e.type ? SDL_Color{0xe0, 0x90, 0x10, 255} : SDL_Color{255, 255, 255, 255}, e.type ? S2 : S0, 0);
+            if (phase != 0x18) a.retFill(0, 0, App::kPhW, App::kPhH, {0, 0, 0, (Uint8)std::clamp(phase == 0x17 ? 255.0 - a14 / 500000.0 * 255.0 : a14 / 1000000.0 * 255.0, 0.0, 255.0)});
+            return;
+        }
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         for (auto& e : ents) { if (e.type != 0 && e.type != 2) continue; if (!(e.y < (float)a18 + 768.0f && (float)a18 < e.y + e.h)) continue;
             if (e.type == 0) a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 255, 255, 255, 255, S0, 0, false, 1); else a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 0xe0, 0x90, 0x10, 255, S2, 0, false, 1); }
@@ -4305,11 +4386,22 @@ struct CreditsMode : Screen {
 };
 
 // ---------------------------------------------------------------- Options > How to Play (HD 1.0 HelpScreen: init 0x26218, process 0x24f00, handleInput 0x250c8, render 0x25314; draw calls checked with tools/oracle/hd_help_probe.py)
+// The six bars of the phone's Options and Help screens. A tap lights a bar, and 15 frames later it opens; a tap on the lit bar opens at once (+0xa28 / +0xa20). Nothing is lit until then,
+// so the first press of a key or controller button only lights the first bar.
+struct RetStair {
+    int wait = 0; bool lit = false;
+    static int x(int i) { return 70 + 80 * i; }
+    static int y(int i) { return 90 + 90 * i; }
+    static int hit(int px, int py, int rows) { for (int i = 0; i < rows; ++i) if (px >= x(i) && px <= x(i) + 335 && py >= y(i) && py <= y(i) + 60) return i; return -1; }
+    bool tap(App& a, int row, int& sel) { const bool again = lit && sel == row; sel = row; lit = true; if (!again) { a.playSfx(2); wait = 15; } return again; }
+    bool tick() { return wait && --wait == 0; }
+    bool wake() { return !std::exchange(lit, true); }
+};
 struct HelpMode : Screen {
     int phase = 0x14, a34 = -1, topic = -1, page = 0, sel = 0, mascot = 0, leaveTo = 0; bool a31 = false, a32 = false, leave = false; double a20 = 500000.0, t = 0;
     static constexpr int N = 6; static constexpr int key[N] = {0x169, 0x16a, 0x16b, 0x16c, 0x16d, 0x16e}; static constexpr int pagesN[N] = {6, 2, 2, 1, 1, 1}, firstKey[N] = {367, 373, 375, 377, 378, 379};   // DAT 0xe78ac: (page count, first text key)
     static constexpr int px[N] = {145, 225, 305, 385, 465, 545}, py[N] = {173, 263, 353, 433, 523, 613};
-    static bool ok(App& a) { return a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
+    static bool ok(App& a) { return a.retReady() || a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
     int music() override { return phase == 0x14 ? -1 : 5; }
     // sizes below are the anchored frame sizes (BHLib_SetTextureAnchor: size shorts - 2), as init (0x26218) and render (0x25314) read them
     static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
@@ -4317,6 +4409,8 @@ struct HelpMode : Screen {
     void event(App& a, const SDL_Event& e) override {
         if (const MenuPress press(e); phase == 0x15 && (press.cancel || press.ok || press.dx || press.dy || press.page)) {
             if (a34 < 0) {
+                if (stair.wait) return;
+                if (a.retReady() && !press.cancel && stair.wake()) { a.playSfx(0); return; }
                 if (press.cancel) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; }
                 else if (press.ok) { a.playSfx(2); topic = sel; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
                 else if (press.dy && sel + press.dy >= 0 && sel + press.dy < N) { sel += press.dy; a.playSfx(0); }
@@ -4328,6 +4422,7 @@ struct HelpMode : Screen {
             return;
         }
         if (phase != 0x15 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
+        if (a.retReady()) { phoneTap(a, e); return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int x = (int)lx, y = (int)ly;
         if (a34 < 0) {   // topic list
             int h = hit(a, lx, ly); if (h < 0) return; int before = sel; if (h < 6) sel = h;
@@ -4338,7 +4433,38 @@ struct HelpMode : Screen {
         if (x <= 120 && y >= 680) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
         else if (!(512 < x || y >= 718)) prev(); else if (!(x <= 512 || y >= 718)) next();
         else if (340 <= x && x <= 420 && 700 <= y && y <= 768) prev(); else if (600 <= x && x <= 680 && 700 <= y && y <= 768) next(); }
+    // ---- the phone layout (iOS 1.1.2 HelpScreen, device class 7: handleInput 0x256a8, render 0x2596c, init 0x26b2c)
+    RetStair stair;
+    void phoneOpen(int t) { topic = t; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
+    void phoneTap(App& a, const SDL_Event& e) {
+        int x, y; if (!a.retPoint(e, x, y)) return;
+        if (a34 < 0) {
+            if (stair.wait) return;
+            if (x <= 84 && y >= 556) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; return; }
+            if (const int h = RetStair::hit(x, y, N); h >= 0 && stair.tap(a, h, sel)) phoneOpen(h);
+            return;
+        }
+        if (a34 != 1) return;
+        const int last = pagesN[topic] - 1; auto turn = [&](int d) { if (page + d < 0 || page + d > last) return; page += d; a.playSfx(2); };
+        if (y < 556) turn(x <= 480 ? -1 : 1);
+        else if (x >= 258 && x <= 308 && y >= 584 && y <= 632) turn(-1); else if (x >= 646 && x <= 696 && y >= 584 && y <= 632) turn(1);
+        else if (x < 84 && y > 556) { a20 = 0; a32 = true; a34 = 2; stair.lit = false; a.playSfx(3); }
+    }
+    void phoneDraw(App& a) {
+        const bool ja = a.lang == 5; const int font = ja ? 0 : 2; const SDL_Color ink{16, 16, 112, 255}; a.retBegin(); a.retTiles(0x1a, 8, 0, 0);
+        if (a31 || a34 < 0) { a.retQuad(0x20, 0, 22, 6); for (int i = 0; i < N; ++i) a.retBar(RetStair::x(i), RetStair::y(i), a.retText(0x1aa + i), stair.lit && i == sel, mascot); }
+        else {
+            a.retFill(25, 83, 900, 442, {255, 255, 255, 255}); a.retQuad(0x22, 0, 22, 80); a.retQuad(0x22, 2, 928, 80);
+            for (int i = 0; i <= 74; ++i) { const float x = i < 74 ? 32.0f + 12.0f * (float)i : 916.0f; a.retQuad(0x22, 1, x, 80); a.retQuad(0x22, 3, x, 520); }
+            a.retQuad(0x21, 0, 22, 6); a.retPrint(font, a.retText(0x1aa + topic), 62, ja ? 20.15f : 20.67f, ink, ja ? 1.9f : 0.6667f, 1);
+            float y = 92; for (const auto& line : a.retWrap(a.retText(0x1b0 + firstKey[topic] - firstKey[0] + page), font, 888, ja ? 2.21f : 0.6667f)) { a.retPrint(font, line, 32, y, ink, ja ? 2.21f : 0.6667f, 1); y += ja ? 50.83f : 42.67f; }
+            if (topic == 0 && page == 1) a.retQuad(0x23, 0, 122, 198); else if (topic == 0 && page == 2) a.retQuad(0x23, 1, 77, 242); else if (topic == 1 && page == 1) a.retQuad(0x23, 2, 77, 326);
+            a.retQuad(0x29, 0, 255, 582); a.retPrint(font, a.retNumbers(0x1c0, page + 1, pagesN[topic]), 480, ja ? 591.95f : 590.17f, ink, ja ? 1.7f : 0.6667f, 0);
+        }
+        a.retQuad(0x18, 0, 0, 556); if (!(phase == 0x15 && a34 == 1)) a.retFade(a20);
+    }
     void tick(App& a) override {
+        if (stair.tick() && phase == 0x15 && a34 < 0) phoneOpen(sel);
         if (phase == 0x14) { a20 -= 16384.0; if (a20 <= 0) { a20 = 0; phase = 0x15; } }
         else if (phase == 0x16) { a20 += 16384.0; if (a20 >= 500000.0) { a20 = 500000.0; leave = true; } }
         else if (phase == 0x15) {
@@ -4356,6 +4482,7 @@ struct HelpMode : Screen {
         for (int i = 0; i < n; i++, x += s1.x) { a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
         x = GW - px - s0.x - s1.x; a.rtex(a.hlFrm, 1, (float)x, py, s1.x, s1.y); a.rtex(a.hlFrm, 3, (float)x, (float)(py + s0.y - s3.y), s3.x, s3.y); }
     void draw(App& a, float) override {
+        if (a.retReady()) { phoneDraw(a); return; }
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
@@ -5362,6 +5489,198 @@ struct HdMenuMode : Screen {
             static const std::string editLabel = "Puzzle Edit"; if (const std::string* t = i == 5 ? &editLabel : a.hdString(lab[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*t, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }
             if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.w), (float)(py[i] + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); descKey = desc[i]; } }
         if (phase == 0xe || phase == 0x10) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
+    }
+};
+// ---- the phone layout's Menu (iOS 1.1.2 MenuScreen, device class 7: process 0xc9d0, handleInput 0xcb58, render 0xccc8). Puzzle Edit has no phone original: with it the six bars stand where the phone's six Options bars do.
+struct RetMenuMode : Screen {
+    static constexpr int N = 6; int phase = 0xe, sel = 0, wait = 0, chosen = -1, tailFrame = 0, mascot = 0; bool lit = false, leave = false, back = false; double fade = 500000.0, t1 = 0, t2 = 0;
+    static int count(App& a) { return HdMenuMode::count(a); }
+    static int barY(App& a, int i) { return count(a) == N ? RetStair::y(i) : 100 + 100 * i; }
+    int music() override { return phase == 0xe ? -1 : 0; }
+    void act(App& a, int i) {
+        if (HdMenuMode::locked(a, i)) { a.playSfx(3); return; }
+        chosen = i; fade = 0; phase = 0x10;
+    }
+    void tap(App& a, int i) {
+        if (lit && sel == i) { a.playSfx(2); act(a, i); return; }
+        if (HdMenuMode::locked(a, i) || (i == 0 && !HdMenuMode::basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root))) { lit = false; a.playSfx(0x13); return; }
+        sel = i; lit = true; wait = 15; a.playSfx(2);
+    }
+    void event(App& a, const SDL_Event& e) override {
+        if (phase != 0xf || wait) return;
+        if (const MenuPress press(e); press.dy || press.ok || press.cancel) {
+            if (press.cancel) { back = true; return; }
+            if (!std::exchange(lit, true)) { a.playSfx(0); return; }
+            if (press.dy) { sel = (sel + press.dy + count(a)) % count(a); a.playSfx(0); return; }
+            if ((sel == 0 && !HdMenuMode::basicsAvailable(a)) || (sel == 2 && !challengeBoardsAvailable(a.root))) { a.playSfx(0x13); return; }
+            if (!HdMenuMode::locked(a, sel)) a.playSfx(2);
+            act(a, sel); return;
+        }
+        int px, py; if (e.type != SDL_MOUSEBUTTONDOWN || !a.retPoint(e, px, py)) return;
+        for (int i = 0; i < count(a); ++i) if (px >= RetStair::x(i) && px <= RetStair::x(i) + 335 && py >= barY(a, i) && py <= barY(a, i) + 60) { tap(a, i); return; }
+    }
+    void tick(App& a) override {
+        t2 += 16384.0; if (t2 >= 166666.671875) { t2 -= 166666.671875; mascot = (mascot + 1) % 12; }
+        if (phase == 0xe) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0xf; } }
+        else if (phase == 0xf) { if (wait && --wait == 0) act(a, sel); t1 += 16384.0; if (t1 >= 500000.0) { t1 -= 500000.0; tailFrame ^= 1; } }
+        else { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } }
+    }
+    const char* next() override {
+        if (std::exchange(back, false)) return "TITLE";
+        if (!std::exchange(leave, false)) return nullptr;
+        static const char* const to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS", "DC_EDIT"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen];
+    }
+    void draw(App& a, float) override {
+        a.retBegin(); a.retTiles(0x10, 7, 0, -80); a.retQuad(0x16, 0, 22, 6);
+        a.retBubble(720, 292, 416, a.retText(a.isTutorialCleared() ? 0x19c : 0x199), 1, tailFrame); a.retBubble(148, 608, 280, a.retText(a.lang == 5 ? 0x194 : 0x19c), 6, 0);
+        for (int i = 0; i < count(a); ++i) a.retBar(RetStair::x(i), barY(a, i), i == 5 ? App::wide("Puzzle Edit") : a.retText(0x18e + i), lit && i == sel, mascot, HdMenuMode::locked(a, i) ? 0x80 : 0xff, i == 5);
+        if (phase != 0xf) a.retFade(fade);
+    }
+};
+// ---- the phone layout's Options (iOS 1.1.2 HelpOptionsScreen, device class 7: handleInput 0x24bf0, render 0x2541c, renderSoundMenuItems 0x22cb8, renderCostumeMenuItems 0x21b1c).
+// Ours: the bar of the iPod Music page opens Re-Nyastered's own settings, and add-on costumes and Character Edit follow the original three costumes. Both use the Costumes page's list, plate and box.
+struct RetOptionsMode : Screen {
+    enum Page { Main, Sounds, Language, Settings, Costumes };
+    int phase = 0x11, sub = Main, sel = 0, chosen = 7, mascot = 0, drag = -1, slider = -1, capture = -1; double fade = 500000.0, t = 0, anim = 0; bool leave = false, charEdit = false; int pose = 0; RetStair stair; App::RetList list; std::array<int, 4> arrows{};
+    static constexpr float kPitch = 48; std::vector<std::string> skins;
+    int music() override { return phase == 0x11 ? -1 : 5; }
+    float pitch(App& a) const { return sub == Costumes && a.lang == 5 ? 50.5f : kPitch; }
+    int listRows() const { return sub == Settings ? (int)App::PortRowCount : 4 + (int)skins.size(); }
+    static int style(int row) { static constexpr int of[3] = {0, 2, 1}; return of[row]; }   // the phone lists Normal, Pian, Chao; settings count Default, Chao, Pian
+    bool costumeOpen(App& a, int row) const { return row > 2 || a.dcCostumeUnlocked(style(row)); }
+    int equipped(App& a) const { const auto it = std::find(skins.begin(), skins.end(), a.settings.dlcSkin); return it != skins.end() ? 3 + (int)(it - skins.begin()) : style(a.dcCharacterStyle()); }
+    void open(App& a, int page) {
+        sub = page; drag = slider = capture = -1; pose = 0; anim = 0; list = {};
+        if (page == Language) { sel = a.lang; stair.lit = true; }
+        else if (page == Costumes) { skins = a.costumeSkins(); sel = equipped(a); }
+        else sel = 0;
+        if (page == Costumes || page == Settings) list.show(sel, pitch(a));
+    }
+    void toMain(App& a) { const int from = sub; a.playSfx(3); sub = Main; sel = from; stair.lit = false; drag = slider = capture = -1; }
+    void go(int where) { chosen = where; fade = 0; phase = 0x13; }
+    void act(App& a, int row) {   // handleMainMenuItemSelection 0x24828, handleLanguageMenuItemSelection 0x246c8
+        if (sub == Language) { if (a.langAvailable(row)) a.setLanguage(row); else a.playSfx(0x13); return; }
+        if (row == 0 || row == 5) go(row); else open(a, row);
+    }
+    void wear(App& a, int row) {   // a costume goes on as soon as it is the middle row
+        if (row < 3) { a.settings.characterStyle = style(row); a.settings.dlcSkin.clear(); }
+        else if (row < 3 + (int)skins.size()) { a.settings.characterStyle = 0; a.settings.dlcSkin = skins[(size_t)row - 3]; }
+        else return;
+        a.saveSettings();
+    }
+    void select(App& a, int row, int sound) {
+        const int before = sel; row = std::clamp(row, 0, listRows() - 1);
+        if (sub == Costumes && !costumeOpen(a, row)) { const int step = row > before && sound == 0 ? 1 : -1; while (row >= 0 && row < listRows() && !costumeOpen(a, row)) row += step; row = std::clamp(row, 0, listRows() - 1); if (sound) sound = 0x13; }
+        else if (row == before) sound = -1;
+        sel = row; list.show(sel, pitch(a)); if (sound >= 0) a.playSfx(sound);
+        if (sel != before) { capture = -1; if (sub == Costumes) wear(a, sel); }
+    }
+    void change(App& a, int dir) {   // the plate, the box and the right arrow: change the selected setting, or open its page
+        if (sub == Costumes) { if (sel == listRows() - 1) { a.playSfx(2); charEdit = true; } return; }
+        if (sel == App::PortCharEdit) { a.playSfx(2); charEdit = true; }
+        else if (sel == App::PortRemap) { a.playSfx(2); capture = capture < 0 ? 0 : -1; }
+        else { a.playSfx(1); a.portSettingChange(sel, dir); }
+    }
+    int soundX(App& a) const { int w = 0; for (int k = 0; k < 3; ++k) w = std::max(w, a.retTextWidth(a.retText(0x1a5 + k), 0, 2 * a.retTextScale(0), 0)); return 60 + w; }
+    void setVolume(App& a, int which, int px) { (which ? a.sfxVol : a.musicVol) = std::clamp((int)((float)(px - soundX(a)) * (255.0f / 466.0f)), 0, 255); }
+    void setVibration(App& a) { a.playSfx(1); a.portSettingChange(App::PortVibration, 1); }
+    void event(App& a, const SDL_Event& e) override {
+        if (phase != 0x12) return;
+        if (capture >= 0) {
+            if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+                if (e.cbutton.button >= SDL_CONTROLLER_BUTTON_DPAD_UP) return;
+                arrows[(size_t)capture++] = e.cbutton.button; a.playSfx(2);
+                if (capture == 4) { std::copy(arrows.begin(), arrows.end(), a.padMap.arrow); capture = -1; a.savePadMap(); a.log.write(1, "controller arrow buttons remapped"); }
+                return;
+            }
+            if (e.type == SDL_KEYDOWN) { if (e.key.keysym.sym == SDLK_ESCAPE) { capture = -1; a.playSfx(3); } return; }
+        }
+        const MenuPress press(e); const bool listed = sub == Settings || sub == Costumes;
+        if (press.cancel) { if (stair.wait) return; if (sub != Main) toMain(a); else { a.playSfx(3); go(7); } return; }
+        if (press.ok || press.dx || press.dy || press.page) {
+            if (listed) { if (press.dy) select(a, sel + press.dy, 0); else if (press.page) select(a, sel + 5 * press.page, 0); else if (press.ok || sub == Settings) change(a, press.dx ? press.dx : 1); }
+            else if (sub == Sounds) {
+                if (press.dy || slider < 0) { slider = slider < 0 ? 0 : (slider + press.dy + 3) % 3; a.playSfx(0); }
+                else if (slider == 2) setVibration(a);
+                else if (press.dx) { int& v = slider ? a.sfxVol : a.musicVol; v = std::clamp(v + 13 * press.dx, 0, 255); a.saveOptions(); if (slider) a.playSfx(1); }
+            } else if (!stair.wait) {
+                if (stair.wake()) a.playSfx(0); else if (press.dy) { sel = (sel + press.dy + 6) % 6; a.playSfx(0); } else if (press.ok) { a.playSfx(2); act(a, sel); }
+            }
+            return;
+        }
+        if (listed && e.type == SDL_MOUSEWHEEL && e.wheel.y) { select(a, sel - (e.wheel.y > 0 ? 1 : -1), 0); return; }
+        int px, py; if (!a.retPoint(e, px, py)) return;
+        auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
+        if (e.type == SDL_MOUSEMOTION) { if (listed) list.drag(py, listRows(), pitch(a)); else if (drag >= 0) setVolume(a, drag, px); return; }
+        if (e.type == SDL_MOUSEBUTTONUP) {
+            if (list.dragging) { list.drag(py, listRows(), pitch(a)); select(a, list.release(pitch(a)), 2); }
+            if (drag >= 0) { if (drag == 1 && in(soundX(a), 180, 466, 80)) a.playSfx(1); drag = -1; a.saveOptions(); }
+            return;
+        }
+        if (in(0, 556, 84, 84)) { if (stair.wait) return; if (sub != Main) toMain(a); else { a.playSfx(3); go(7); } return; }
+        if (listed) {
+            if (App::RetList::inside(px, py)) list.press(py);
+            else if ((sub == Settings || sel == listRows() - 1) && (in(876, 556, 84, 84) || in(534, 178, 402, 94) || in(534, 274, 400, 300))) change(a, 1);
+        } else if (sub == Sounds) {
+            const int x = soundX(a); slider = -1;
+            if (in(x, 90, 466, 80)) drag = 0; else if (in(x, 180, 466, 80)) { drag = 1; a.playSfx(1); } else if (in(x, 270, 466, 80)) setVibration(a);
+            if (drag >= 0) { setVolume(a, drag, px); a.saveOptions(); }
+        } else if (!stair.wait) { if (const int h = RetStair::hit(px, py, 6); h >= 0 && stair.tap(a, h, sel)) act(a, h); }
+    }
+    void tick(App& a) override {
+        if (const char* os = getenv("CCR_OPTIONS_SUB")) if (sub == Main && phase == 0x12) { int pg = 0, row = -1; sscanf(os, "%d,%d", &pg, &row); open(a, pg); if (row >= 0) { if (pg == Settings || pg == Costumes) select(a, row, -1); else sel = row; } }   // headless captures
+        t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; }
+        if (sub == Costumes) { anim += 16384.0; if (anim >= 1000000.0 / 22.0) { anim -= 1000000.0 / 22.0; pose = (pose + 1) % 11; } }   // updateAmbientAnim 0x21630
+        if (phase == 0x11) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0x12; } }
+        else if (phase == 0x12) { if (stair.tick()) act(a, sel); }
+        else { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } }
+    }
+    const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; if (!std::exchange(leave, false)) return nullptr; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
+    void drawSounds(App& a) {
+        const bool ja = a.lang == 5; const SDL_Color white{255, 255, 255, 255}; const float x = (float)soundX(a), dy = ja ? 17.0f : 8.0f;
+        for (int k = 0; k < 3; ++k) a.retQuad(0x14, 0, 20, 90.0f + 90.0f * (float)k);
+        for (int k = 0; k < 3; ++k) a.retPrint(0, a.retText(0x1a5 + k), x, 90.0f + 90.0f * (float)k + dy, white, 2, 2);
+        a.retPrint(0, a.retText(a.settings.vibration ? 0x1a9 : 0x1a8), x, 270 + dy, slider == 2 ? SDL_Color{255, 224, 64, 255} : white, 2, 1);
+        for (int k = 0; k < 2; ++k) {
+            const float y = 105.0f + 90.0f * (float)k; const int full = (int)((float)(k ? a.sfxVol : a.musicVol) / 255.0f * 464.0f); a.retQuad(0x1f, 0, x, y); a.retPart(0x1f, 1, x, y, full);
+            if ((drag >= 0 ? drag : slider) != k) continue;
+            const App::Wide pct = App::wide(std::to_string((int)((float)(k ? a.sfxVol : a.musicVol) / 255.0f * 100.0f)) + "%"); const float w = (float)a.retTextWidth(pct, 0, a.retTextScale(0), 0), knob = x + (float)full;
+            a.retFill(knob - w * 0.5f, y - 32, w + 2, 32, {0, 0, 0, 192}); a.retPrint(0, pct, knob + 1, y - 32, white, 1, 0);
+        }
+    }
+    void drawListed(App& a) {
+        const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255}; if (!list.dragging) list.show(sel, pitch(a));
+        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        static constexpr int kText[3] = {0x1ed, 0x1a3, 0x1a4}; const float size = ja ? 1.5f : 0.75f; const int font = ja ? 0 : 2;
+        auto split = [&](int row) { const std::string s = a.portSettingLabel(row); const size_t at = s.find(": "); return at == std::string::npos ? std::pair<std::string, std::string>{s, ""} : std::pair<std::string, std::string>{s.substr(0, at), s.substr(at + 2)}; };
+        auto costume = [&](int row) { return row < 3 + (int)skins.size() ? App::costumeSkinName(skins[(size_t)row - 3]) : std::string("Character Edit"); };
+        a.drawRetList(list, listRows(), pitch(a), 0, 0, [&](int i, float y) {
+            if (sub == Settings) a.retPrint(2, App::wide(split(i).first), 60, y, ink, 0.75f, 1, 390);
+            else if (i < 3) a.retPrint(font, a.retText(kText[i]), 96, y, {0, 0, 0, (Uint8)(costumeOpen(a, i) ? 255 : 100)}, size, 1);
+            else a.retPrint(2, App::wide(costume(i)), 96, y, ink, 0.75f, 1, 356);
+        }, [](int) { return false; });
+        a.retQuad(0x26, 0, 534, 178);
+        if (sub == Costumes) {
+            if (sel < 3) a.retPrint(font, a.retText(kText[sel]), 556, ja ? 196.0f : 188.0f, ink, size, 1); else a.retPrint(2, App::wide(costume(sel)), 556, 188, ink, 0.75f, 1, 360);
+            if (sel < 3) { static constexpr int kArt[3] = {0x40, 0x58, 0x4c}; App::RetStyle twice; twice.scale = 2; a.retAnchored(kArt[sel], pose, 734, 464, twice); }
+            else if (sel < listRows() - 1 && !a.uiLog) a.drawSkinPortrait({664, 354, 140, 140}, pose);
+        } else {
+            static constexpr const char* const kDir[4] = {"down", "left", "up", "right"}; const auto [name, value] = split(sel); const bool open = sel == App::PortCharEdit;
+            a.retPrint(2, App::wide(capture >= 0 ? std::string("Press for ") + kDir[capture] : open ? std::string("Open") : value), 556, 188, ink, 0.75f, 1, 360);
+            float y = 306; for (const auto& line : a.retWrap(App::wide(capture >= 0 ? "Press the controller button for each arrow in turn." : App::portSettingHelp(sel)), 2, 330, 0.5f)) { a.retPrint(2, line, 566, y, {255, 255, 255, 255}, 0.5f, 1); y += 36; }
+        }
+        if (sub == Settings || sel == listRows() - 1) a.retQuad(0x18, 1, 876, 556);
+    }
+    void draw(App& a, float) override {
+        a.retBegin(); a.retTiles(0x1a, 8, 0, 0); a.retQuad(0x1b, 0, 22, 6);
+        if (sub == Sounds) drawSounds(a); else if (sub == Settings || sub == Costumes) drawListed(a);
+        else for (int i = 0; i < 6; ++i) {
+            const bool on = stair.lit && i == sel; const int x = RetStair::x(i), y = RetStair::y(i);
+            if (sub == Language && i == 5 && a.lang != 5) { a.retBar(x, y, {}, on, mascot); App::RetStyle st; st.scale = 0.75f; a.retAnchored(0x1e, 0, (float)(x + 335 / 2), (float)(y + 30), st); }   // the word "Japanese" in Japanese is a picture
+            else if (sub == Main && i == 3) a.retBar(x, y, App::wide("Settings"), on, mascot, 255, true);
+            else a.retBar(x, y, a.retText((sub == Language ? 0x210 : 0x19d) + i), on, mascot);
+        }
+        a.retQuad(0x18, 0, 0, 556); if (phase != 0x12) a.retFade(fade);
     }
 };
 
@@ -10044,6 +10363,7 @@ int main(int argc, char** argv) {
             mode = std::make_unique<DcStaffRollMode>(app, name == "DC_STAFFROLL_CHAO", name != "DC_STAFFROLL_PLAIN");
         else if (name == "MODELS" || name == "models") { auto m = std::make_unique<ModelViewerMode>(); if (!m->load(app)) { printf("cannot load dreamcast/models.bin (run tools/export_dc_models.py)\n"); return false; } mode = std::move(m); }
         else if (name == "OPTIONS" && app.dcLook && DcOptionsMode::available(app)) mode = std::make_unique<DcOptionsMode>();
+        else if (name == "OPTIONS" && app.retReady()) mode = std::make_unique<RetOptionsMode>();
         else if (name == "OPTIONS" && OptionsMode::ok(app)) mode = std::make_unique<OptionsMode>();
         else if (name == "OPTIONS" && DcOptionsMode::available(app)) mode = std::make_unique<DcOptionsMode>();
         else if (DcModeSelect::available(app)) {   // requires the Dreamcast presentation
@@ -10051,6 +10371,7 @@ int main(int argc, char** argv) {
             if (name == "MENU_CHALLENGE") m->selected = 3;
             mode = std::move(m);
         }
+        else if (app.retReady()) mode = std::make_unique<RetMenuMode>();
         else if (HdMenuMode::ok(app) && !(app.phoneLayout() && app.menuOk)) mode = std::make_unique<HdMenuMode>();
         else mode = std::make_unique<MenuMode>();
         return true;
