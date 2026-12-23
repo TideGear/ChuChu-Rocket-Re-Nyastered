@@ -3826,6 +3826,49 @@ int main(int argc, char** argv) {
                         failed(); touch(challenge, 480, 520); check(challenge.back, "Phone Challenge failed: a tap on Stage Select leaves");
                         app.testRun = run; app.challengeMaskLoaded = loaded; app.challengeMask = mask; app.nextStage = next; gChallengeGba = gba;
                     }
+                    if (app.retReady()) {   // the added content on the phone layout: touch, keys, controller
+                        auto button = [&](Screen& screen, int id) { SDL_Event b{}; b.type = SDL_CONTROLLERBUTTONDOWN; b.cbutton.button = (Uint8)id; screen.event(app, b); };
+                        auto lift = [&](Screen& screen) { ev.type = SDL_MOUSEBUTTONUP; screen.event(app, ev); };
+                        const int set = app.stageSet; app.stageSet = 0;
+                        {
+                            StageSelectMode select; check(select.load(app.root, 0) && select.phone(), "Phone Puzzle select loads"); select.phase = 0x21;
+                            if (select.sets.size() > 1) {
+                                const int first = select.sets[1], count = (int)select.sets.size();
+                                touch(select, 249, 505); lift(select); check(app.stageSet == first, "Phone Puzzle select: a tap on the set button changes the set");
+                                key(select, SDLK_TAB); check(app.stageSet == select.sets[2 % count], "Phone Puzzle select: Tab changes the set");
+                                button(select, SDL_CONTROLLER_BUTTON_X); check(app.stageSet == select.sets[3 % count], "Phone Puzzle select: the controller's X changes the set");
+                            } else printf("skipped: phone puzzle sets (only one installed)\n");
+                            touch(select, 918, 598); check(select.phase == 0x22 && !select.leaveBack, "Phone Puzzle select: the right arrow starts the stage"); app.stageSet = set;
+                        }
+                        {
+                            RetOptionsMode options; options.phase = 0x12; options.open(app, RetOptionsMode::Settings); options.select(app, App::PortLayout, -1); const std::string first = app.settings.mobileLayout;
+                            touch(options, 730, 225); check(app.settings.mobileLayout != first, "Phone settings: a tap on the plate changes the setting");
+                            key(options, SDLK_LEFT); check(app.settings.mobileLayout == first, "Phone settings: Left changes it back");
+                            button(options, SDL_CONTROLLER_BUTTON_DPAD_DOWN); check(options.sel == App::PortLayout + 1, "Phone settings: the D-pad moves to the next setting");
+                            app.settings.mobileLayout = "phone"; app.resolveLayout();
+                            options.toMain(app); options.open(app, RetOptionsMode::Costumes); options.select(app, options.listRows() - 1, -1);
+                            touch(options, 918, 598); const char* to = options.next(); check(to && std::string(to) == "GBA_CHAR_EDIT", "Phone costumes: the right arrow opens Character Edit");
+                            key(options, SDLK_RETURN); to = options.next(); check(to && std::string(to) == "GBA_CHAR_EDIT", "Phone costumes: Enter opens Character Edit");
+                            if (!options.skins.empty()) {
+                                options.select(app, 3, 0); check(app.settings.dlcSkin == options.skins[0] && saved().find(options.skins[0]) != std::string::npos, "Phone costumes: an add-on costume is worn and saved");
+                                options.select(app, 0, 0); check(app.settings.dlcSkin.empty(), "Phone costumes: Normal takes it off");
+                            } else printf("skipped: phone add-on costumes (none installed)\n");
+                        }
+                        {
+                            RetMenuMode menu; menu.phase = 0xf; app.settings.unlockAll = true; if (!app.dcEditor.tex) app.loadSheet(app.root + "/ret_all/dc_editor", app.dcEditor);
+                            if (menu.count(app) == 6) {
+                                key(menu, SDLK_UP); menu.sel = 5; key(menu, SDLK_RETURN); for (int t = 0; t < 80 && !menu.leave; ++t) menu.tick(app); const char* to = menu.next(); check(to && std::string(to) == "DC_EDIT", "Phone menu: Enter opens Puzzle Edit");
+                                RetMenuMode again; again.phase = 0xf; touch(again, (float)RetStair::x(5) + 100, (float)again.barY(app, 5) + 30); for (int t = 0; t < 80 && !again.leave; ++t) again.tick(app); to = again.next(); check(to && std::string(to) == "DC_EDIT", "Phone menu: a tap opens Puzzle Edit");
+                            } else printf("skipped: phone Puzzle Edit entry (not installed)\n");
+                        }
+                        {
+                            auto tap = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(640, 480, x, y); ev.type = SDL_MOUSEBUTTONDOWN; ev.button.which = SDL_TOUCH_MOUSEID; ev.button.x = wx; ev.button.y = wy; screen.event(app, ev); lift(screen); };
+                            DcEditMode edit; tap(edit, 70, 180 + 30 * 3 + 15); check(edit.tool == 3, "Phone Puzzle Edit: a tap picks Mice"); const auto before = edit.st.tiles[2 * kCols + 4];
+                            tap(edit, DcEditMode::field.x(4.5f) / 1.6f, DcEditMode::field.y(2.5f) / 1.6f); check(edit.cx == 4 && edit.cy == 2 && edit.st.tiles[2 * kCols + 4] != before, "Phone Puzzle Edit: a tap on the board places one");
+                            button(edit, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(edit.tool == 4, "Phone Puzzle Edit: the controller steps the tools"); key(edit, SDLK_q); check(edit.tool == 3, "Phone Puzzle Edit: keys step the tools");
+                            tap(edit, 70, 60); check(edit.paused, "Phone Puzzle Edit: a tap on Exit opens the way out");
+                        }
+                    }
                     fs::remove_all(tmp); app.settings = kept; app.saveDir = dir; app.retDir = ret; app.dcLook = look; app.phoneWanted = wanted;
                 }
 

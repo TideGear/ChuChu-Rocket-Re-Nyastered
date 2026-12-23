@@ -5717,10 +5717,11 @@ struct OptionsMode : Screen {
         a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h);
         if (sub == 3) {
             float sc = 0.6667f;   // one size for every label: the largest at which all of them fit inside their bars
-            for (int i = 0; i < PR; i++) { const float room = (float)a.mnBars.box[0].x - 50.0f, wide = (float)a.hdTextWidth(portLabel(a, i), 0, 0.6667f, 1); if (wide > room) sc = std::min(sc, 0.6667f * room / wide); }
+            auto fits = [&](int i) { const float room = (float)a.mnBars.box[0].x - 50.0f, wide = (float)a.hdTextWidth(portLabel(a, i), 0, 0.6667f, 1); return wide > room ? 0.6667f * room / wide : 0.6667f; };
+            for (int i = 0; i < PR; i++) if (i != App::PortLayout) sc = std::min(sc, fits(i));   // the longest label, "Mobile Layout: Auto (Tablet)", takes a size of its own
             for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
                 const std::string label = portLabel(a, i);
-                const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1);
+                const float size = i == App::PortLayout ? std::min(sc, fits(i)) : sc, lh = (float)a.hdFont1.box[91].y * size; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, size, 0, false, 1);
                 if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
             const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2;
             a.rtex(a.ssArrows, 0, 0, (float)(768 - bh), bw, bh);
