@@ -3303,7 +3303,7 @@ int main(int argc, char** argv) {
             setup.settings.stage = 0; pad(setup, SDL_CONTROLLER_BUTTON_DPAD_RIGHT); key(setup, SDLK_DOWN); check(setup.settings.stage == 6, "Mobile battle set-up picks a stage");
             pad(setup, SDL_CONTROLLER_BUTTON_B); check(setup.frame.pane == 0 && setup.frame.state == 0x25, "Mobile battle set-up returns to the players");
             key(setup, SDLK_RETURN); key(setup, SDLK_RETURN); check(setup.frame.state == 0x27, "Mobile battle set-up starts the match");
-            BattleSetupMode leaving; leaving.frame.state = 0x25; key(leaving, SDLK_ESCAPE); check(leaving.frame.state == 0x26, "Mobile battle set-up goes back to the menu");
+            BattleSetupMode leaving; leaving.frame.state = 0x25; key(leaving, SDLK_ESCAPE); for (int t = 0; t < 200; ++t) leaving.tick(app); { const char* to = leaving.next(); check(to && !strcmp(to, "MENU"), "Mobile battle set-up goes back to the menu"); }
             HelpMode help; help.phase = 0x15;
             pad(help, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(help, SDL_CONTROLLER_BUTTON_DPAD_UP); check(help.sel == 0, "Mobile Help moves by D-pad");
             pad(help, SDL_CONTROLLER_BUTTON_A); check(help.topic == 0 && help.a34 == 2, "Mobile Help opens a topic");
@@ -3775,6 +3775,10 @@ int main(int argc, char** argv) {
                             puzzle.back = false; cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.cur == 3, "Phone Puzzle result: the controller's A takes Next");
                             cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.back, "Phone Puzzle result: the controller reaches Stage Select");
                         } else printf("skipped: phone Puzzle controller checks (no controller)\n");
+                        for (int how = 0; how < 2; ++how) {   // Android's Back, and Escape / the controller's B: the fade must end at the menu
+                            BattleSetupMode setup; setup.frame.state = 0x25; if (how) key(setup, SDLK_ESCAPE); else setup.onBackButton(app);
+                            for (int t = 0; t < 200; ++t) setup.tick(app); const char* to = setup.next(); check(to && !strcmp(to, "MENU"), "Phone battle set-up: Back returns to the menu");
+                        }
                         {   // the pause screen covers the lesson's speech bubble: its buttons take the press, not Continue
                             PuzzleMode lesson; app.nextStage = -1; check(lesson.load(app.root, 0) && lesson.phoneArt, "Phone Tutorial loads with the phone's screen"); lesson.basics = true; lesson.tut.enabled = true; lesson.tut.reset(-1);
                             for (int t = 0; t < 200; ++t) lesson.tick(app);

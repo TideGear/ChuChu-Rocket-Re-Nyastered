@@ -3409,11 +3409,15 @@ struct DcStartupMode : Screen {
         const Sheet& sh = a.dcStartup;
         auto copy = [&](int frame, int x, int y) { const SDL_Rect& r = sh.fr[frame]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
         float black = 0.0f;   // overlay opacity
-        if (phase == 0) { SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderClear(a.ren); copy(0, -64, 0); black = step(t - 132); }
+        auto back = [&](SDL_Color c) {   // the logo's colour also fills the sides of a wide screen, which the fade below does not cover: clear them already faded
+            const float k = 1.0f - black; auto dim = [&](Uint8 v) { return (Uint8)std::lround(v * k); };
+            SDL_SetRenderDrawColor(a.ren, dim(c.r), dim(c.g), dim(c.b), 255); SDL_RenderClear(a.ren); const SDL_Rect all{0, 0, 640, 480}; SDL_SetRenderDrawColor(a.ren, c.r, c.g, c.b, 255); SDL_RenderFillRect(a.ren, &all);
+        };
+        if (phase == 0) { black = step(t - 132); back({255, 255, 255, 255}); copy(0, -64, 0); }
         else if (phase == 1) {
-            SDL_SetRenderDrawColor(a.ren, 118, 200, 253, 255); SDL_RenderClear(a.ren); copy(1, 193, 160);
             black = request < 0 || t < request + 5 ? 1.0f - step(t - 4) : step(t - request - 4);
             if (request >= 0 && t < request + 5) black = 0.0f;
+            back({118, 200, 253, 255}); copy(1, 193, 160);
         } else {
             SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); copy(2, 0, 0);
             // FUN_8c026290 supplies the orbit anchor and angle. Draw index 11 selects row 0x8c0b87f8 (128 x 256, local bounds [-70,58] x [-64,192]); PVR UVs end at 255/256.
@@ -5475,7 +5479,7 @@ struct BattleSetupMode : Screen {
         if (frame.state != 0x25) return true;
         if (frame.pane == 1) { frame.pane = 0; players.controls.d58 = -1; app.playSfx(3); return true; }
         if (players.controls.d58 != -1) { players.controls.d58 = -1; app.playSfx(3); return true; }
-        frame.state = 0x26; frame.fade = 0.0f; app.playSfx(3); return true;
+        players.controls.a3c = 1; frame.state = 0x26; frame.fade = 0.0f; app.playSfx(3); return true;   // +0xa3c: the fade ends at the Menu, as after the back arrow (item 13)
     }
 
     // One handicap button: the purple Human frame, cut out of the player's own pane (image 35) along its outline, with the white plate (image 36 frame 2) on it.
