@@ -17,7 +17,7 @@ struct GbaCharEditMode : Screen {
     int cx = 0, cy = 0, box = 0, color = 1, channel = 0, tool = Write, shownBox = 0, animationTicks = 0;
     Page page = Edit; int action = Load, question = AskNew, row = 0;
     std::string name; int cursor = 0, keyRow = 1, keyCol = 0, keyPage = 0;
-    bool paused = false, pauseQuit = false, leave = false, painting = false, eraser = false; int dragBar = -1;
+    bool paused = false, pauseQuit = false, leave = false, painting = false, eraser = false, pencil = true; int dragBar = -1;   // pencil: shown while buttons or keys move the cursor, not under a finger or the mouse
     int heldX = 0, heldY = 0, heldTicks = 0; bool heldA = false, heldB = false;
 
     GbaCharEditMode() { slot.palette = Slot::defaultPalette(); }
@@ -62,9 +62,7 @@ struct GbaCharEditMode : Screen {
     }
     void openName(App&) {
         name = slot.name; cursor = (int)name.size(); keyRow = 1; keyCol = keyPage = 0; page = Name;
-#ifndef __ANDROID__
         SDL_StartTextInput();
-#endif
     }
     void closeName(Page to) { page = to; SDL_StopTextInput(); }
     void save(App& a) {
@@ -103,6 +101,7 @@ struct GbaCharEditMode : Screen {
         if (dx) heldX = dx; if (dy) heldY = dy; heldTicks = 0; step(a, dx, dy);
     }
     void step(App& a, int dx, int dy) {
+        pencil = true;
         if (paused) { if (dx) { pauseQuit = dx > 0; a.playSfx(0); } return; }
         if (page == Name) { moveKey(a, dx, dy); return; }
         if (page == List) { if (dy) { row = (row + dy + Slot::kSlots) % Slot::kSlots; a.playSfx(0); } return; }
@@ -115,7 +114,7 @@ struct GbaCharEditMode : Screen {
         if (page == Name) { if (which == BtnA) typeKey(a); else if (which == BtnB) back(a); else if (which == BtnX) backSpace(a); return; }
         if (page == Ask) { if (which == BtnA) answer(a, true); else if (which == BtnB) answer(a, false); return; }
         if (page == List) { if (which == BtnA) pickRow(a); else if (which == BtnB) back(a); return; }
-        heldTicks = 0; if (which == BtnA) heldA = true; if (which == BtnB) heldB = true; press(a, which, false);
+        pencil = true; heldTicks = 0; if (which == BtnA) heldA = true; if (which == BtnB) heldB = true; press(a, which, false);
     }
     void start(App& a) {
         if (paused) { back(a); return; }
@@ -145,9 +144,6 @@ struct GbaCharEditMode : Screen {
         if (page == Name && !paused) {   // a real keyboard types: its arrows move the text cursor
             if (!down) return;
             if (dx) moveCursor(a, dx); else if (k == SDLK_RETURN) save(a); else if (k == SDLK_ESCAPE) back(a); else if (k == SDLK_BACKSPACE) backSpace(a); else if (k == SDLK_DELETE) deleteChar(a);
-#ifdef __ANDROID__
-            else if (k >= 0x20 && k < 0x7f) { const bool shift = (SDL_GetModState() & (KMOD_SHIFT | KMOD_CAPS)) != 0; typeChar(a, (char)(shift && k >= 'a' && k <= 'z' ? k - 32 : k)); }
-#endif
             return; }
         if (repeat) return;   // the held directions repeat in tick(), at the GBA's rate
         if (dx || dy) { direction(a, dx, dy, down); return; }
@@ -171,20 +167,22 @@ struct GbaCharEditMode : Screen {
     static constexpr int kTabletX = 32, kTabletY = 98;   // the 960 x 640 layout on the 1024 x 768 screen, under its title bar
     struct Layout { SDL_Point canvas; int cell; SDL_Rect preview, bars[3], copy; };
     static const Layout& layout(Skin s) {
-        static constexpr Layout disc{{134, 28}, 21, {506, 62, 96, 96}, {{501, 224, 30, 124}, {539, 224, 30, 124}, {577, 224, 30, 124}}, {54, 430, 32, 32}};
+        static constexpr Layout disc{{122, 12}, 23, {546, 92, 64, 64}, {{533, 288, 30, 92}, {563, 288, 30, 92}, {593, 288, 30, 92}}, {29, 372, 64, 64}};   // the places of the GBA's screen
         static constexpr Layout mobile{{232, 16}, 32, {782, 140, 128, 128}, {{776, 372, 44, 186}, {824, 372, 44, 186}, {872, 372, 44, 186}}, {58, 400, 96, 96}};
         return s == Disc ? disc : mobile;
     }
-    static SDL_Rect toolRect(Skin s, int t) { return s == Disc ? SDL_Rect{35, 181 + 30 * t, 72, 30} : SDL_Rect{20, 18 + 66 * t, 172, 60}; }
-    static SDL_Rect buttonRect(Skin s, int k) { static constexpr int x[4] = {120, 246, 374, 500}; return s == Disc ? SDL_Rect{x[k], 405, 124, 58} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }
-    static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{492, 28, 124, 28} : SDL_Rect{760, 10, 172, 60}; }
-    static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{0, 0, 0, 0} : SDL_Rect{760, 72, 172, 60}; }   // the Dreamcast look has it on the X button
-    static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{40, 92 + 66 * r, 560, 62} : SDL_Rect{40, 90 + 114 * r, 880, 106}; }
-    static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{388, yes ? 266 : 297, 111, 31} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
-    static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 28 : 54, h = s == Disc ? 28 : 56, x = s == Disc ? 32 : 48, y = s == Disc ? 286 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
-    static SDL_Rect backRect(Skin s) { return s == Disc ? SDL_Rect{494, 370, 122, 89} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the disc's legend, or the red arrow
+    static SDL_Rect toolRect(Skin s, int t) { return s == Disc ? SDL_Rect{8, 142 + 37 * t, 96, 36} : SDL_Rect{20, 18 + 66 * t, 172, 60}; }
+    static SDL_Rect buttonRect(Skin s, int k) { static constexpr int x[5] = {8, 196, 340, 466, 600}; return s == Disc ? SDL_Rect{x[k], 434, x[k + 1] - x[k] - 2, 42} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }
+    SDL_Rect discButton(int k) const { return tool == File ? buttonRect(Disc, k) : SDL_Rect{k == BtnB ? 122 : 288, 434, 160, 42}; }   // the GBA has B before A
+    static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{502, 10, 100, 32} : SDL_Rect{760, 10, 172, 60}; }
+    static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{502, 48, 138, 36} : SDL_Rect{760, 72, 172, 60}; }
+    static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{502, 230, 138, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
+    static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{40, 86 + 57 * r + r / 2 * 4, 880, 54}; }
+    static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
+    static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
+    static SDL_Rect backRect(Skin s) { return s == Disc ? SDL_Rect{60, 434, 520, 42} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
     const char* label(int button) const {
-        static constexpr const char* const text[Tools][4] = {{"Create\nNew", "Delete", "Load", "Save"}, {"Write", "Delete", "Next\nBox", "Next\nColor"}, {"Increase", "Decrease", "Next\nBox", "Next\nColor"}, {"", "", "", ""}, {"Paste\nBox", "Copy\nBox", "Next\nBox", ""}};
+        static constexpr const char* const text[Tools][4] = {{"Create\nNew", "Delete", "Load", "Save"}, {"Write", "Delete", "", ""}, {"Increase", "Decrease", "", ""}, {"", "", "", ""}, {"Paste\nBox", "Copy\nBox", "", ""}};
         return text[tool][button];
     }
     bool toCanvas(App& a, const SDL_Event& e, Skin s, int& x, int& y) {
@@ -199,14 +197,14 @@ struct GbaCharEditMode : Screen {
             if (y < top || y >= top + high) return; if (x < mid - (s == Disc ? 26 : 40)) { pauseQuit = false; back(a); } else if (x >= mid + (s == Disc ? 26 : 40)) quit(a); return; }
         if (page == Ask) { if (down) { if (in(yesRect(s, true))) answer(a, true); else if (in(yesRect(s, false))) answer(a, false); } return; }
         if (page == List) {
-            if (!down) return; if (in(backRect(s))) { if (s == Disc && y < backRect(s).y + 50) pickRow(a); else back(a); return; }
+            if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
             for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { const bool pick = r == row || ccrIsTouchMouse(e); row = r; if (pick) pickRow(a); else a.playSfx(0); return; }
             return; }
         if (page == Name) {
             if (!down) return;
             for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) if (in(keyRect(s, r, c))) { keyRow = r; keyCol = c; typeKey(a); return; }
             if (s != Disc) { if (in(backRect(s))) back(a); else if (in(shiftRect())) { keyPage ^= 1; a.playSfx(0); } return; }
-            if (x >= 488 && x < 626 && y >= 324 && y < 464) { if (y < 385) save(a); else if (y < 412) back(a); else { keyPage ^= 1; a.playSfx(0); } }   // the lines of the legend
+            if (y >= 434 && y < 476) { if (x < 110) typeKey(a); else if (x < 217) backSpace(a); else if (x < 346) save(a); else if (x < 490) back(a); else { keyPage ^= 1; a.playSfx(0); } }   // the line at the bottom
             return; }
         const int size = l.cell * Slot::kSize;
         if (dragBar >= 0 || down) for (int k = 0; k < 3; ++k) {
@@ -214,14 +212,15 @@ struct GbaCharEditMode : Screen {
             if (down) { if (tool != Color) setTool(a, Color); dragBar = k; channel = k; } setChannel(k, (int)std::lround((float)(l.bars[k].y + l.bars[k].h - y) * 31.0f / (float)l.bars[k].h)); if (down) a.playSfx(1); return; }
         if (x >= l.canvas.x && y >= l.canvas.y && x < l.canvas.x + size && y < l.canvas.y + size) {
             if (tool != Write) { if (down) setTool(a, Write); return; }
-            const int nx = (x - l.canvas.x) / l.cell, ny = (y - l.canvas.y) / l.cell; const bool changed = down || nx != cx || ny != cy; cx = nx; cy = ny; painting = true; if (changed) paint(a, eraser, true); return; }
+            const int nx = (x - l.canvas.x) / l.cell, ny = (y - l.canvas.y) / l.cell; const bool changed = down || nx != cx || ny != cy; cx = nx; cy = ny; painting = true; pencil = false; if (changed) paint(a, eraser, true); return; }
         if (!down) return;
         if (x >= l.canvas.x && x < l.canvas.x + size && y >= l.canvas.y + size && y < l.canvas.y + size + l.cell + 6) { color = (x - l.canvas.x) / l.cell; eraser = false; a.playSfx(0); return; }
-        if (s == Disc ? x >= 24 && x < 116 && y >= 20 && y < 80 : in(backRect(s))) { back(a); return; }
-        if (s == Disc && x >= 24 && x < 116 && y >= 80 && y < 145) { stepTool(a, x < 70 ? -1 : 1); return; }
+        if (s == Disc ? x < 112 && y < 68 : in(backRect(s))) { back(a); return; }
+        if (s == Disc && x < 112 && y >= 68 && y < 134) { stepTool(a, x < 56 ? -1 : 1); return; }
         for (int t = 0; t < Tools; ++t) if (in(toolRect(s, t))) { if (t != tool) setTool(a, t); return; }
+        if (in(changeRect(s)) && (tool == Write || tool == Color)) { nextColor(a); return; }
         if (tool != File && tool != Animation && (in(boxRect(s)) || in(forwardRect(s)) || in(l.preview))) { nextBox(a); return; }
-        for (int k = 0; k < 4; ++k) if (label(k)[0] && !(s != Disc && tool != File && k >= BtnX) && in(buttonRect(s, k))) { press(a, k, true); return; }
+        for (int k = 0; k < 4; ++k) if (label(k)[0] && in(s == Disc ? discButton(k) : buttonRect(s, k))) { press(a, k, true); return; }
     }
     static SDL_Rect shiftRect() { return {760, 566, 172, 60}; }
 
@@ -253,9 +252,9 @@ struct GbaCharEditMode : Screen {
         void frame(int id, int x, int y, int w, int h) const { if (s == Phone) a.retFrame(id, x + ox, y + oy, w, h, 255); else a.hdFrame(id, x + ox, y + oy, w, h, 255); }
         void plate(const SDL_Rect& r, int id, const std::string& t, SDL_Color c, float px = 30) const { frame(id, r.x + r.w / 2, r.y + r.h / 2, r.w, 0); std::string one = t; std::replace(one.begin(), one.end(), '\n', ' '); text(one, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f, px, c, (float)r.w - 30); }   // 2 purple, 3 orange, 5 white
     };
-    static void picture(const Pen& p, const Slot& of, const std::array<uint8_t, Slot::kSize * Slot::kSize>& px, const SDL_Rect& r) {   // a box, over colour 0 as on the GBA
-        p.fill(r, rgb(of.palette[0])); const int k = r.w / Slot::kSize;
-        for (int y = 0; y < Slot::kSize; ++y) for (int x = 0; x < Slot::kSize;) { const int c = px[(size_t)(y * Slot::kSize + x)]; int n = 1; while (x + n < Slot::kSize && px[(size_t)(y * Slot::kSize + x + n)] == c) ++n; if (c) p.fill({r.x + x * k, r.y + y * k, n * k, k}, rgb(of.palette[(size_t)c])); x += n; }
+    static void picture(const Pen& p, const Slot& of, const std::array<uint8_t, Slot::kSize * Slot::kSize>& px, const SDL_Rect& r, bool clear = false) {   // a box, over colour 0 as on the GBA; its file list shows it clear
+        if (!clear) p.fill(r, rgb(of.palette[0])); const float k = (float)r.w / (float)Slot::kSize;
+        for (int y = 0; y < Slot::kSize; ++y) for (int x = 0; x < Slot::kSize;) { const int c = px[(size_t)(y * Slot::kSize + x)]; int n = 1; while (x + n < Slot::kSize && px[(size_t)(y * Slot::kSize + x + n)] == c) ++n; if (c) p.fill((float)r.x + (float)x * k, (float)r.y + (float)y * k, (float)n * k, k, rgb(of.palette[(size_t)c])); x += n; }
     }
     void drawCanvas(const Pen& p) const {
         const Layout& l = layout(p.s); const int c = l.cell, n = Slot::kSize, size = c * n, u = std::max(1, c / 8); const SDL_Rect all{l.canvas.x, l.canvas.y, size, size + c};
@@ -266,7 +265,13 @@ struct GbaCharEditMode : Screen {
         for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) { const int at = slot.pixel(current(), x, y); const SDL_Rect r{all.x + x * c, all.y + y * c, c, c}; if (at) p.fill(r, rgb(slot.palette[(size_t)at])); else p.fill({r.x + (c - u) / 2, r.y + (c - u) / 2, u, u}, kGrid); }
         for (int k = 0; k < Slot::kColors; ++k) p.fill({all.x + k * c, all.y + size, c, c}, rgb(slot.palette[(size_t)k]));
         p.rim({all.x + color * c + 2, all.y + size + 2, c - 4, c - 4}, 2, kRed);
-        if (tool == Write) { const SDL_Rect r{all.x + cx * c, all.y + cy * c, c, c}; p.rim(r, 2, kWhite); p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kInk); }
+        if (tool == Write) { const SDL_Rect r{all.x + cx * c, all.y + cy * c, c, c}; p.rim(r, 2, kWhite); p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kInk); if (pencil) drawPencil(p, (float)r.x + (float)c * 0.5f, (float)r.y + (float)c * 0.5f, (float)c * 2.6f); }
+    }
+    static void drawPencil(const Pen& p, float x, float y, float length) {   // the disc's pencil, leaning as on the GBA with its point in the middle of the pixel
+        const Sheet& sh = p.a.dcCharEdit; int tw = 0, th = 0; if (!sh.tex || sh.fr.empty()) return; SDL_QueryTexture(sh.tex, nullptr, nullptr, &tw, &th); if (tw <= 0 || th <= 0) return;
+        const SDL_Rect& f = sh.fr[0]; const float d = length * 0.70710678f, w = d * 0.5f * (float)f.h / (float)std::max(1, f.w); x += (float)p.ox; y += (float)p.oy;
+        const float u0 = ((float)f.x + 0.5f) / (float)tw, u1 = ((float)(f.x + f.w) - 0.5f) / (float)tw, v0 = ((float)f.y + 0.5f) / (float)th, v1 = ((float)(f.y + f.h) - 0.5f) / (float)th;
+        const SDL_Vertex v[4] = {{{x + w, y - w}, kWhite, {u0, v0}}, {{x + d + w, y + d - w}, kWhite, {u1, v0}}, {{x + d - w, y + d + w}, kWhite, {u1, v1}}, {{x - w, y + w}, kWhite, {u0, v1}}}; static constexpr int index[6] = {0, 1, 2, 0, 2, 3}; SDL_RenderGeometry(p.a.ren, sh.tex, v, 4, index, 6);
     }
     void drawColors(const Pen& p, float px) const {
         const Layout& l = layout(p.s); static constexpr SDL_Color of[3] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}; static constexpr const char* const letter[3] = {"R", "G", "B"};
@@ -276,54 +281,65 @@ struct GbaCharEditMode : Screen {
     static void arrowLeft(const Pen& p, float x, float y, float r) { const float l = x + (float)p.ox, m = y + (float)p.oy; const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{l, m}, c, {}}, {{l + r, m - r * 0.7f}, c, {}}, {{l + r, m + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
     std::string boxName() const { return "Box " + std::to_string(current() + 1); }
     static const char* prompt(int action) { static constexpr const char* const t[3] = {"Please select the character that you wish to load.", "Please select where you wish to save.", "Please select the character that you wish to delete."}; return t[action]; }
-    std::vector<std::string> questionLines() const {
+    std::vector<std::string> questionLines() const {   // the GBA's words and lines
         if (question == AskNew) return {"The character being created", "will be deleted. Is this OK?"}; if (question == AskPaste) return {"The copied box will be pasted", "in this box. Is this OK?"};
-        if (question == AskDelete) return {"The selected character will", "be deleted. Is this OK?"}; return {"A character is saved here", "and will be overwritten.", "Is this OK?"};
+        if (question == AskDelete) return {"The selected character will", "be deleted. Is this OK?"};
+        return {"A character has already been saved", "on this file. If you save on this file", "this character will be overwritten.", "Do you wish to save on this file?"};
     }
-
-    // the Dreamcast look: the disc's Puzzle Edit screen, with this editor's words on its panels
-    static constexpr float kShade = 203.0f / 255.0f;   // the HUD art is drawn at this strength (DcEditMode)
-    static constexpr SDL_Color shade(int r, int g, int b) { return {(Uint8)((float)r * kShade), (Uint8)((float)g * kShade), (Uint8)((float)b * kShade), 255}; }
+    // the Dreamcast look: the GBA's screens with their colors and places, in the disc's lettering, round buttons and background
+    static constexpr SDL_Color kOrange{255, 123, 0, 255}, kPanel{255, 164, 32, 255}, kCream{255, 222, 131, 255}, kSky{197, 230, 246, 255}, kSkyEdge{156, 172, 205, 255}, kPurple{49, 32, 115, 255}, kBar{255, 180, 0, 255}, kBrown{164, 106, 24, 255}, kBlack{0, 0, 0, 255};
+    void round(App& a, int button, float x, float y, float d) const {   // a button of the disc's editor sheet, cut out along its edge; x, y: its middle
+        static constexpr float at[4][2] = {{30.5f, 63.5f}, {153.5f, 63.5f}, {19.5f, 191.5f}, {142.5f, 191.5f}}; const Sheet& sh = a.dcEditor; int tw = 0, th = 0; SDL_QueryTexture(sh.tex, nullptr, nullptr, &tw, &th); if (tw <= 0 || th <= 0) return;
+        constexpr int n = 32; SDL_Vertex v[n + 1]; int index[n * 3]; const float u = (float)sh.fr[0].x + at[button][0], w = (float)sh.fr[0].y + at[button][1]; v[0] = {{x, y}, kWhite, {u / (float)tw, w / (float)th}};
+        for (int k = 0; k < n; ++k) { const float c = std::cos((float)k * 6.2831853f / n), q = std::sin((float)k * 6.2831853f / n); v[k + 1] = {{x + c * d * 0.5f, y + q * d * 0.5f}, kWhite, {(u + c * 14.6f) / (float)tw, (w + q * 14.6f) / (float)th}}; index[3 * k] = 0; index[3 * k + 1] = k + 1; index[3 * k + 2] = (k + 1) % n + 1; }
+        SDL_RenderGeometry(a.ren, sh.tex, v, n + 1, index, n * 3);
+    }
+    static void cross(const Pen& p, float x, float y) { p.fill(x - 5, y - 12, 10, 24, kBlack); p.fill(x - 12, y - 5, 24, 10, kBlack); p.fill(x - 3.5f, y - 10.5f, 7, 21, kWhite); p.fill(x - 10.5f, y - 3.5f, 21, 7, kWhite); }   // the direction pad
+    static void arrowRight(const Pen& p, float x, float y, float r) { const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{x + r, y}, c, {}}, {{x, y - r * 0.7f}, c, {}}, {{x, y + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
+    static void discBar(const Pen& p, const SDL_Rect& r) { p.rim(r, 2, kPurple); p.fill(r, kBar); p.fill({r.x, r.y, r.w, 2}, kCream); }
     void drawDiscEdit(App& a, const Pen& p) const {
-        const Sheet& sh = a.dcEditor; const SDL_Color teal = shade(189, 230, 222), orange = shade(255, 125, 0), paper = shade(255, 255, 255), navy{8, 8, 132, 255}, black{0, 0, 0, 255};
-        SDL_SetTextureColorMod(sh.tex, 203, 203, 203);
-        auto quad = [&](int k, int u, int v, int w, int h, float x, float y, float dw, float dh) { const SDL_Rect src{sh.fr[(size_t)k].x + u, sh.fr[(size_t)k].y + v, w, h}; const SDL_FRect d{x, y, dw, dh}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); };
-        p.fill(113, 19, 519, 384, orange); p.rim({113, 21, 517, 380}, 2, {8, 8, 66, 255});
-        quad(4, 17, 0, 96, 255, 29.3f, 21.2f, 84.9f, 226.0f); quad(4, 145, 1, 96, 254, 29.3f, 247.2f, 84.9f, 226.1f);
-        quad(0, 5, 31, 251, 64, 113.2f, 401.5f, 259.3f, 65.0f); quad(0, 0, 159, 253, 64, 372.5f, 401.5f, 259.4f, 65.0f);
-        SDL_SetTextureColorMod(sh.tex, 255, 255, 255);
-        p.fill({38, 182, 66, 236}, teal);
-        static constexpr const char* const names[Tools] = {"File", "Write", "Color", "Animation", "Copy"};
-        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); p.text(names[t], 71, (float)r.y + 15, 22, navy, 66); if (t == tool) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, {255, 16, 16, 255}); }
-        // the words of the four buttons; a button without a use is covered whole
-        static constexpr float x0[4] = {166, 294, 423, 548}, x1[4] = {241, 370, 495, 622}, whole[4] = {120, 247, 373, 499};
-        for (int k = 0; k < 4; ++k) { const std::string t = label(k); if (t.empty()) p.fill(whole[k], 406, x1[k] - whole[k] + 3, 56, orange); else { p.fill(x0[k] - 2, 411, x1[k] - x0[k] + 2, 48.5f, paper); p.lines(t, (x0[k] + x1[k]) * 0.5f, 434, 22, black, x1[k] - x0[k] - 4); } }
-        if (tool == Animation) p.text("Automatic Play", 372, 434, 26, black);
-        drawCanvas(p); const Layout& l = layout(Disc);
-        auto plate = [&](const SDL_Rect& r, const std::string& t) { p.rim(r, 2, kInk); p.fill(r, paper); p.text(t, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f, 24, black, (float)r.w - 8); };
-        plate(boxRect(Disc), boxName()); p.rim(l.preview, 3, kInk); picture(p, slot, slot.pixels[(size_t)current()], l.preview);
-        arrowLeft(p, 488, 174, 10); p.text("Walk direction", 502, 174, 18, black, 118, 1); plate({492, 188, 124, 26}, "Color"); drawColors(p, 24);
-        if (tool == Copy) { p.rim(layout(Disc).copy, 2, kInk); picture(p, slot, clip, l.copy); }
-    }
-    static void discWindow(App& a, const SDL_Rect& r, SDL_Color c) {   // the disc's window border (DcEditMode::drawWindowFrame)
-        const Sheet& f = a.dcEditorFiles; if (f.tex && f.fr.size() >= 11) {
-            auto piece = [&](int k, float x, float y, float w, float h) { const SDL_FRect d{x, y, w, h}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[(size_t)k], &d); }; const float x = (float)r.x, y = (float)r.y, w = (float)r.w, h = (float)r.h;
-            piece(7, x - 6, y - 6, 8, 8); piece(3, x, y - 6, w, 8); piece(8, x + w - 2, y - 6, 8, 8); piece(6, x + w - 2, y, 8, h); piece(9, x + w - 2, y + h - 2, 8, 8); piece(4, x, y + h - 2, w, 8); piece(10, x - 6, y + h - 2, 8, 8); piece(5, x - 6, y, 8, h); }
-        SDL_SetRenderDrawColor(a.ren, c.r, c.g, c.b, c.a); SDL_RenderFillRect(a.ren, &r);
+        const Layout& l = layout(Disc); p.fill({0, 0, 640, 480}, kOrange);
+        auto sky = [&](const SDL_Rect& r) { p.rim(r, 2, kSkyEdge); p.fill(r, kSky); };
+        sky({6, 6, 100, 56}); p.text("Start", 12, 20, 20, kInk, 90, 1); arrowRight(p, 16, 44, 11); p.text("Exit", 36, 44, 28, kBlack, 66, 1);
+        sky({6, 72, 100, 56}); p.text("L / R", 12, 86, 20, kInk, 90, 1); arrowRight(p, 12, 110, 11); p.text("Switch", 28, 110, 24, kBlack, 76, 1);
+        sky({6, 138, 100, 194}); static constexpr const char* const names[Tools] = {"File", "Write", "Color", "Animation", "Copy"};
+        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); p.text(names[t], 56, (float)r.y + 18, 28, kInk, 90); if (t == tool) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); }
+        // the sheet the canvas lies on and the panel at the right edge
+        p.fill({113, 0, 388, 418}, kPurple); p.fill({116, 0, 382, 415}, kWhite); drawCanvas(p);
+        p.fill({501, 0, 139, 418}, kCream); p.fill({514, 60, 126, 356}, kPurple); p.fill({517, 60, 123, 353}, kPanel);
+        auto plate = [&](const SDL_Rect& r, const std::string& t) { p.fill({r.x + r.w, r.y + r.h / 2 - 5, 640 - r.x - r.w, 10}, kPurple); p.fill({r.x + r.w, r.y + r.h / 2 - 2, 640 - r.x - r.w, 4}, kWhite); p.rim(r, 3, kPurple); p.fill(r, kWhite); p.text(t, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f, 26, kBlack, (float)r.w - 8); };
+        auto prompt = [&](const SDL_Rect& r, int button, const std::string& t) { p.rim(r, 2, {65, 65, 65, 255}); p.fill(r, kWhite); round(a, button, (float)r.x + 18, (float)r.y + (float)r.h * 0.5f, 30); const size_t cut = t.find('\n'); const float x = (float)r.x + 38, y = (float)r.y + (float)r.h * 0.5f;
+            if (cut == std::string::npos) p.text(t, x, y, 26, kBlack, 98, 1); else { p.text(t.substr(0, cut), x, y - 11, 23, kBlack, 98, 1); p.text(t.substr(cut + 1), x + 28, y + 11, 23, kBlack, 70, 1); } };
+        plate(boxRect(Disc), boxName()); if (tool != File && tool != Animation) prompt(forwardRect(Disc), BtnX, "Forward");
+        p.rim(l.preview, 3, kBrown); picture(p, slot, slot.pixels[(size_t)current()], l.preview); arrowLeft(p, 505, 175, 10); p.text("Walk direction", 517, 175, 20, kBlack, 121, 1);
+        plate({502, 192, 100, 32}, "Color"); if (tool == Write || tool == Color) prompt(changeRect(Disc), BtnY, "Change\nColor"); drawColors(p, 26);
+        if (tool == Copy) { p.fill({0, 344, 110, 136}, kPurple); p.fill({0, 347, 107, 133}, kPanel); p.rim(l.copy, 4, kBrown); picture(p, slot, clip, l.copy); p.text("Copy", 61, 459, 28, kBlack, 90); }
+        for (int k = 0; k < 4; ++k) if (std::string t = label(k); !t.empty()) { std::replace(t.begin(), t.end(), '\n', ' '); const SDL_Rect r = discButton(k); round(a, k, (float)r.x + 17, 455, 30); p.text(t, (float)r.x + 36, 455, 26, kBlack, (float)r.w - 38, 1); }
+        if (tool == Color) { cross(p, 470, 455); p.text("Select Paint", 487, 455, 26, kBlack, 150, 1); }
+        if (tool == Animation) p.text("Automatic Play", 306, 455, 28, kBlack);
     }
     static void discBackground(App& a) { if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty()) SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr); else { SDL_SetRenderDrawColor(a.ren, 214, 214, 214, 255); SDL_RenderClear(a.ren); } }
-    void drawDiscList(App& a, const Pen& p) const {
-        discBackground(a); p.text(prompt(action), 320, 52, 24, {0, 0, 0, 255}, 600); discWindow(a, {40, 92, 560, 260}, {8, 8, 128, 255});
+    void drawDiscList(App& a, const Pen& p) const {   // name, the four boxes, Character n over two lines; the small words Mouse and Cat are ours: the GBA leaves out which line is which
+        static constexpr SDL_Color teal{106, 230, 230, 255}, tealLine{41, 172, 172, 255}, soft{180, 176, 214, 255}; static constexpr int boxes = 320, box = 42, side = 494;
+        discBackground(a); std::string ask = prompt(action); if (!ask.empty() && ask.back() == '.') ask.pop_back(); p.text(ask, 320, 24, 28, kBlack, 610);
+        const SDL_Rect all{26, 54, 588, 46 * Slot::kSlots}; p.rim({all.x - 3, all.y - 3, all.w + 6, all.h + 6}, 3, {123, 115, 180, 255}); p.rim(all, 4, kPurple); p.fill(all, kWhite); p.fill({boxes - 2, all.y, 4 * box + 4, all.h}, teal);
         for (int r = 0; r < Slot::kSlots; ++r) {
-            const SDL_Rect at = rowRect(Disc, r); if (r == row) p.fill(at, {8, 128, 8, 255}); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 31;
-            p.text("Character " + std::to_string(r + 1), 52, mid - (saved && !saved->name.empty() ? 13.0f : 0.0f), 24, {230, 230, 230, 255}, 220, 1); if (!saved) continue;
-            p.text(saved->name, 52, mid + 13, 24, {230, 230, 230, 255}, 220, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {300 + 74 * k, at.y + 7, 48, 48});
+            const SDL_Rect at = rowRect(Disc, r); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 23;
+            if (r % 2 == 0) { p.fill({at.x, at.y + 45, boxes - at.x, 2}, soft); p.fill({boxes, at.y + 45, 4 * box, 2}, tealLine); p.text("Character", 554, mid, 28, kPurple, 114); p.text("Character", 555, mid, 28, kPurple, 114); p.text(std::to_string(r / 2 + 1), 554, mid + 42, 32, kPurple); p.text(std::to_string(r / 2 + 1), 555, mid + 42, 32, kPurple); }
+            else if (r + 1 < Slot::kSlots) p.fill({at.x, at.y + 45, at.w, 3}, kPurple);
+            const char* const kind = r % 2 ? "Cat" : "Mouse"; p.text(kind, 312.0f - 9.0f * (float)strlen(kind), mid, 18, {123, 115, 180, 255}, 60, 1); if (!saved) continue;
+            p.text(saved->name, 36, mid, 26, kBlack, 224, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {boxes + box * k, at.y + 2, box, box}, true);
         }
-        if (a.dcEditorFiles.fr.size() > 2) { SDL_SetTextureColorMod(a.dcEditorFiles.tex, 203, 203, 203); const SDL_Rect src{a.dcEditorFiles.fr[2].x, a.dcEditorFiles.fr[2].y, 128, 91}; const SDL_FRect d{494, 370, 112, 89}; SDL_RenderCopyF(a.ren, a.dcEditorFiles.tex, &src, &d); SDL_SetTextureColorMod(a.dcEditorFiles.tex, 255, 255, 255); }
+        p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);
+        { const SDL_Rect on = rowRect(Disc, row); p.rim({on.x + 2, on.y + 2, boxes - on.x - 6, on.h - 3}, 3, kRed); }
+        discBar(p, {60, 434, 520, 38}); cross(p, 82, 453); p.text("Select", 102, 453, 26, kBlack, 100, 1); p.fill({204, 436, 2, 34}, kPurple);
+        round(a, BtnA, 226, 453, 28); p.text("/Start Enter", 242, 453, 26, kBlack, 160, 1); p.fill({410, 436, 2, 34}, kPurple); round(a, BtnB, 432, 453, 28); p.text("Go back", 452, 453, 26, kBlack, 120, 1);
     }
     void drawDiscQuestion(App& a, const Pen& p) const {
-        p.fill({154, 160, 344, 96}, kWhite); const auto text = questionLines(); for (size_t i = 0; i < text.size(); ++i) p.text(text[i], 326, 208 + 27.0f * ((float)i - 0.5f * (float)(text.size() - 1)), 24, {8, 8, 132, 255}, 336);
-        const Sheet& sh = a.dcEditor; SDL_SetTextureColorMod(sh.tex, 203, 203, 203); const SDL_Rect src{sh.fr[5].x, sh.fr[5].y, 112, 63}; const SDL_FRect d{388, 266, 111, 61}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); SDL_SetTextureColorMod(sh.tex, 255, 255, 255);
+        const auto text = questionLines(); const int high = 28 * (int)text.size() + 64; const bool small = text.size() == 2; const SDL_Rect r{small ? 114 : 50, 282 - high, small ? 470 : 510, high};   // beside the tools, or over the file list
+        p.rim(r, 4, kPurple); p.rim(r, 2, {180, 160, 200, 255}); p.fill(r, {255, 131, 0, 255}); if (a.dcCharEdit.tex && a.dcCharEdit.fr.size() > 1) { const SDL_Rect at{r.x + 12, r.y + 12, a.dcCharEdit.fr[1].w, a.dcCharEdit.fr[1].h}; SDL_RenderCopy(a.ren, a.dcCharEdit.tex, &a.dcCharEdit.fr[1], &at); }   // the disc's own mark
+        for (size_t i = 0; i < text.size(); ++i) p.text(text[i], (float)r.x + 64, (float)r.y + 28 + 28.0f * (float)i, 26, kBlack, 434, 1);
+        for (const bool yes : {true, false}) { const SDL_Rect at = yesRect(Disc, yes); round(a, yes ? BtnA : BtnB, (float)at.x + 18, (float)at.y + 18, 30); p.text(yes ? "Yes" : "No", (float)at.x + 38, (float)at.y + 18, 28, kBlack, 60, 1); }
     }
     void drawKeys(const Pen& p, float px, SDL_Color ink) const { for (int r = 1; r < 6; ++r) for (int c = 0; c < (wideRow(r) ? 14 : 16); ++c) { const SDL_Rect k = keyRect(p.s, r, c); p.text(std::string(1, keys(keyPage, r)[c]), (float)k.x + (float)k.w * 0.5f, (float)k.y + (float)k.h * 0.5f, px, ink); } }
     void drawName(const Pen& p, const SDL_Rect& field, float px, SDL_Color ink, SDL_Color mark) const {   // the text with its cursor
@@ -332,18 +348,17 @@ struct GbaCharEditMode : Screen {
         p.text(name, left, high, px, ink, std::max(1.0f, p.width(name, px) * fit), 1);
     }
     void drawDiscName(App& a, const Pen& p) const {
-        discBackground(a); p.text("Please enter the name of the", 320, 108, 24, {0, 0, 0, 255}); p.text("character that you wish to save.", 320, 136, 24, {0, 0, 0, 255});
-        const SDL_Rect field{194, 186, 12 * kNameLength + 12, 28}; p.fill(field, {8, 8, 128, 255}); drawName(p, field, 24, {230, 230, 230, 255}, {32, 128, 32, 255});
-        const Sheet& kb = a.dcEditorKeyboard; const SDL_Rect on = keyRect(Disc, keyRow, keyCol); const bool art = kb.tex && kb.fr.size() >= 5; constexpr float grow = 458.0f / 456.0f;
-        if (art) { const SDL_FRect bed{28, 282, 512 * grow, 256 * grow}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[0], &bed); }
-        p.fill(on, {32, 128, 32, 255});
-        if (art) {
-            { SDL_Rect src = kb.fr[1]; src.x += 342; src.w = 114; const SDL_FRect d{28 + 342 * grow, 282, 114 * grow, 32}; SDL_RenderCopyF(a.ren, kb.tex, &src, &d); }   // the arrows and Back Space; the phrase keys before them have no use here
-            { const SDL_Rect d{431, 316, kb.fr[2].w, kb.fr[2].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[2], &d); }
-            { SDL_Rect top = kb.fr[3]; top.h = 32; SDL_Rect bottom = top; bottom.y += 32; const SDL_Rect d1{430, 406, top.w, 32}, d2{430, 438, top.w, 32}; SDL_RenderCopy(a.ren, kb.tex, &top, &d1); SDL_RenderCopy(a.ren, kb.tex, &bottom, &d2); }
-            SDL_SetTextureColorMod(kb.tex, 216, 216, 216); { const SDL_FRect d{494, 324, 122, 131}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[4], &d); } SDL_SetTextureColorMod(kb.tex, 255, 255, 255);
-        }
-        drawKeys(p, 24, {8, 8, 128, 255});
+        static constexpr SDL_Color cell{255, 238, 156, 255}, edge{255, 98, 16, 255}, cyan{0, 238, 255, 255};
+        discBackground(a); p.text("Please enter the name of the", 320, 34, 30, kBlack); p.text("character that you wish to save.", 320, 68, 30, kBlack);
+        const SDL_Rect field{182, 98, 13 * kNameLength + 16, 38}; p.rim(field, 3, {90, 74, 139, 255}); p.fill(field, {255, 246, 139, 255}); drawName(p, field, 26, kBlack, cyan);
+        for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) { const SDL_Rect k = keyRect(Disc, r, c); p.rim({k.x + 1, k.y + 1, k.w - 2, k.h - 2}, 3, edge); }
+        for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) {
+            const SDL_Rect k = keyRect(Disc, r, c); const float x = (float)k.x + (float)k.w * 0.5f, y = (float)k.y + (float)k.h * 0.5f; p.fill({k.x + 1, k.y + 1, k.w - 2, k.h - 2}, r == keyRow && c == keyCol ? cyan : cell);
+            if (r == 0 && c < 14) { const float side = c == 12 ? -1.0f : 1.0f; p.fill(x - 9, y - 1.5f, 18, 3, kBlack); const SDL_Vertex v[3] = {{{x + side * 13, y}, kBlack, {}}, {{x + side * 4, y - 7}, kBlack, {}}, {{x + side * 4, y + 7}, kBlack, {}}}; SDL_RenderGeometry(a.ren, nullptr, v, 3, nullptr, 0); }
+            else if (wideRow(r) && c >= 14) p.text(r == 0 ? "BS" : r == 1 ? "Delete" : r == 4 ? "Space" : "Enter", x, y, r == 0 ? 30.0f : 24.0f, kBlack, (float)k.w - 4); }
+        drawKeys(p, 30, kBlack);
+        discBar(p, {6, 434, 628, 38}); round(a, BtnA, 22, 453, 28); p.text("Select", 38, 453, 22, kBlack, 66, 1); round(a, BtnX, 129, 453, 28); p.text("Delete", 145, 453, 22, kBlack, 66, 1); p.text("Start Enter", 226, 453, 22, kBlack, 120, 1); round(a, BtnB, 368, 453, 28); p.text("Previous", 385, 453, 22, kBlack, 90, 1); p.text("L/R Switch", 500, 453, 22, kBlack, 126, 1);
+        for (const int x : {109, 216, 351, 490}) p.fill({x, 436, 2, 34}, kPurple);
     }
 
     // the mobile look: frames, plates, arrows and background of the iPhone game, or of the iPad game on the tablet layout
@@ -357,20 +372,25 @@ struct GbaCharEditMode : Screen {
         p.plate({760, 306, 172, 60}, 5, "Color", kInk); drawColors(p, 30);
         if (tool == Copy) { p.rim(l.copy, 4, kInk); picture(p, slot, clip, l.copy); p.text("Copied box", (float)l.copy.x + (float)l.copy.w * 0.5f, (float)(l.copy.y - 22), 24, kInk, 170); }
         if (tool == Animation) p.text("Automatic Play", 488, 606, 32, kInk);
-        for (int k = 0; k < (tool == File ? 4 : 2); ++k) if (const std::string t = label(k); !t.empty()) p.plate(buttonRect(p.s, k), tool == Write && k == (eraser ? BtnB : BtnA) ? 3 : 5, t, tool == Write && k == (eraser ? BtnB : BtnA) ? kWhite : kInk);
+        for (int k = 0; k < 4; ++k) if (const std::string t = label(k); !t.empty()) p.plate(buttonRect(p.s, k), tool == Write && k == (eraser ? BtnB : BtnA) ? 3 : 5, t, tool == Write && k == (eraser ? BtnB : BtnA) ? kWhite : kInk);
         backArrow(a);
     }
     void drawMobileList(App& a, const Pen& p) const {
         p.text(prompt(action), 480, 46, 38, kInk);
-        for (int r = 0; r < Slot::kSlots; ++r) {
-            const SDL_Rect at = rowRect(p.s, r); const Slot* saved = a.gbaSlot(r); p.rim({at.x + 4, at.y + 4, at.w - 8, at.h - 8}, r == row ? 6 : 4, r == row ? SDL_Color{238, 156, 17, 255} : kInk); p.fill({at.x + 4, at.y + 4, at.w - 8, at.h - 8}, kWhite);
-            p.plate({at.x + 14, at.y + 23, 172, 60}, r == row ? 3 : 2, "Character " + std::to_string(r + 1), kWhite, 26); if (!saved) continue;
-            p.text(saved->name, (float)at.x + 210, (float)at.y + 53, 32, kInk, 250, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {at.x + 480 + 98 * k, at.y + 13, 80, 80});
+        static constexpr SDL_Color orange{238, 156, 17, 255}, pale{189, 230, 222, 255};
+        for (int c = 0; c < Slot::kCharacters; ++c) {   // a character: its mouse over its cat
+            const SDL_Rect up = rowRect(p.s, 2 * c); const SDL_Rect both{up.x + 4, up.y + 1, up.w - 8, 109}; p.rim(both, 4, kInk); p.fill(both, kWhite); p.fill({up.x + 626, both.y, 236, both.h}, pale); p.fill({up.x + 200, up.y + 54, both.x + both.w - up.x - 200, 3}, kInk);
+            p.plate({up.x + 14, up.y + 25, 172, 60}, row / 2 == c ? 3 : 2, "Character " + std::to_string(c + 1), kWhite, 26);
+            for (int k = 0; k < 2; ++k) {
+                const SDL_Rect at = rowRect(p.s, 2 * c + k); const float mid = (float)at.y + 28; p.text(k ? "Cat" : "Mouse", (float)at.x + 212, mid, 28, kInk, 90, 1); const Slot* saved = a.gbaSlot(2 * c + k); if (!saved) continue;
+                p.text(saved->name, (float)at.x + 312, mid, 32, kInk, 300, 1); for (int f = 0; f < Slot::kFrames; ++f) picture(p, *saved, saved->pixels[(size_t)f], {at.x + 632 + 58 * f, at.y + 4, 48, 48}, true);
+            }
         }
+        { const SDL_Rect on = rowRect(p.s, row); p.rim({on.x + 200, on.y + 3, on.w - 206, on.h - 3}, 4, orange); }
         backArrow(a);
     }
     void drawMobileQuestion(const Pen& p) const {
-        p.dim(); p.frame(0, 480, 300, 640, 344); const auto text = questionLines(); for (size_t i = 0; i < text.size(); ++i) p.text(text[i], 480, 250 + 44.0f * ((float)i - 0.5f * (float)(text.size() - 1)), 36, kInk, 560);
+        p.dim(); p.frame(0, 480, 300, 640, 344); const auto text = questionLines(); const float step = text.size() > 2 ? 40.0f : 44.0f; for (size_t i = 0; i < text.size(); ++i) p.text(text[i], 480, 250 + step * ((float)i - 0.5f * (float)(text.size() - 1)), 36, kInk, 560);
         p.plate(yesRect(p.s, true), 3, "Yes", kWhite); p.plate(yesRect(p.s, false), 2, "No", kWhite);
     }
     void drawMobileName(App& a, const Pen& p) const {

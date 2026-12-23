@@ -526,6 +526,17 @@ def uv_span(tile, sx=255 / 256, sy=255 / 256):
     """Flycast frame 2390 samples every Puzzle HUD sprite over UV 0..0.99609375 (255/256), the bottom panel halves over 95 of 96 rows; resample the tile the same way."""
     return tile.transform(tile.size, Image.Transform.AFFINE, (sx, 0, 0, 0, sy, 0), Image.Resampling.BILINEAR)
 
+def export_dc_char_edit(png, out):
+    """Two small pictures of the disc for Character Edit, which it has no screen for: frame 0 the pencil (PEN, 32 x 32, its point to the left; no screen of the disc is known to use it),
+    enlarged 4 times so that it can be turned cleanly, and frame 1 the exclamation mark of the "Connect to the network?" box (NETSETUMEI5), freed from the box's yellow."""
+    pen, box = (os.path.join(png or '', LANG + '__' + n + '.png') for n in ('PEN', 'NETSETUMEI5'))
+    if not (os.path.exists(pen) and os.path.exists(box)): return
+    pen = Image.open(pen).convert('RGBA'); pen = pen.crop(pen.getbbox())
+    pen.putdata([p if p[3] else (255, 255, 255, 0) for p in pen.getdata()])   # no blue in the see-through part, which filtering would mix in
+    mark = Image.open(box).convert('RGBA').crop((9, 8, 46, 46))
+    mark.putdata([(0, 0, 0, max(0, 255 - p[0] * 255 // 246)) if p[0] - p[2] > 20 else p for p in mark.getdata()])
+    export_atlas(out, 'dc_char_edit', [pen.resize((pen.width * 4, pen.height * 4), Image.Resampling.NEAREST), mark])
+
 def main(prs_png, out, png=None):
     os.makedirs(out, exist_ok=True)
     export_puzzle_result(prs_png, out)
@@ -655,6 +666,7 @@ def main(prs_png, out, png=None):
     export_dc_editor(prs_png, out)
     export_dc_editor_files(prs_png, out)
     export_dc_editor_keyboard(prs_png, out)
+    export_dc_char_edit(png, out)
     export_dc_fallback_fonts(out)
     export_challenge_intro(prs_png, out)
     export_challenge_failure(prs_png, out)

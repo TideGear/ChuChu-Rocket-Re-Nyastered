@@ -9,7 +9,7 @@
 
 namespace ccr {
 struct GbaCharSlot {
-    static constexpr int kSlots = 4;
+    static constexpr int kCharacters = 4, kSlots = 2 * kCharacters;   // files 2n and 2n + 1: the mouse and the cat of character n
     static constexpr int kFrames = 4;   // the walk, facing left
     static constexpr int kSize = 16;    // 16x16 indexed pixels
     static constexpr int kColors = 16;  // 4-bit palette (RGB555)

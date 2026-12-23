@@ -33,7 +33,7 @@ class SetupFiles(unittest.TestCase):
         game = (TOOLS.parent / 'game' / 'app' / 'main.cpp').read_text(encoding='utf-8', errors='replace')
         names = {n for part in re.findall(r'saveDir \+ ([^;]{0,90})', game) for n in re.findall(r'"/([\w.]+)', part)}
         names |= set(re.findall(r'"/(puzzle_edit)/', game))
-        names.remove('gba_char_slot'); names |= {f'gba_char_slot{i}.bin' for i in range(4)}   # the game adds the number
+        names.remove('gba_char_slot'); names |= {f'gba_char_slot{i}.bin' for i in range(8)}   # the game adds the number
         self.assertGreater(len(names), 8)
         self.assertEqual(sorted(names - set(prepare.SAVE_FILES) - set(prepare.SAVE_FOLDERS)), [])
         windows = (TOOLS / 'prepare.ps1').read_text(encoding='utf-8')

@@ -703,12 +703,12 @@ struct App {
         }
         return true;
     }
-    // The GBA game's drawn characters: four files beside the other saves. Skin "GBA_CUSTOM" is the first, "GBA_CUSTOM2".."GBA_CUSTOM4" the others.
-    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaCharTex{nullptr, SDL_DestroyTexture};
+    // The GBA game's drawn characters: a mouse file and a cat file each, beside the other saves. Skin "GBA_CUSTOM" is the first, "GBA_CUSTOM2".."GBA_CUSTOM4" the others.
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaCharTex{nullptr, SDL_DestroyTexture}, gbaCatTex{nullptr, SDL_DestroyTexture};   // the worn character's mouse and cat; null where it has no drawing
     std::string gbaCharTexKey;
     mutable std::array<std::optional<ccr::GbaCharSlot>, ccr::GbaCharSlot::kSlots> gbaSlots; mutable std::string gbaSlotsDir; mutable bool gbaSlotsRead = false;
-    static int gbaSkinSlot(const std::string& skin) { if (skin == "GBA_CUSTOM") return 0; if (skin.size() == 11 && skin.compare(0, 10, "GBA_CUSTOM") == 0 && skin[10] >= '2' && skin[10] <= '4') return skin[10] - '1'; return -1; }
-    static std::string gbaSlotSkin(int i) { return i ? "GBA_CUSTOM" + std::to_string(i + 1) : std::string("GBA_CUSTOM"); }
+    static int gbaSkinCharacter(const std::string& skin) { if (skin == "GBA_CUSTOM") return 0; if (skin.size() == 11 && skin.compare(0, 10, "GBA_CUSTOM") == 0 && skin[10] >= '2' && skin[10] <= '4') return skin[10] - '1'; return -1; }
+    static std::string gbaCharacterSkin(int i) { return i ? "GBA_CUSTOM" + std::to_string(i + 1) : std::string("GBA_CUSTOM"); }
     std::string gbaSlotPath(int i) const { return saveDir + "/gba_char_slot" + std::to_string(i) + ".bin"; }
     void forgetGbaSlots() { gbaSlotsRead = false; gbaCharTexKey.clear(); }
     const ccr::GbaCharSlot* gbaSlot(int i) const {   // a saved character, or null for an empty file
@@ -728,21 +728,22 @@ struct App {
     }
     void deleteGbaSlot(int i) { gbaSlot(i); if (!testRun) std::remove(gbaSlotPath(i).c_str()); gbaSlots[(size_t)i].reset(); gbaCharTexKey.clear(); }
     bool ensureGbaCharTexture() {
-        const int at = gbaSkinSlot(settings.dlcSkin);
-        if (at < 0) { if (gbaCharTex) { gbaCharTexKey.clear(); gbaCharTex.reset(); } return false; }
-        if (gbaCharTexKey.size() == saveDir.size() + 1 && gbaCharTexKey.back() == (char)('0' + at) && gbaCharTexKey.compare(0, saveDir.size(), saveDir) == 0) return gbaCharTex != nullptr;
-        gbaCharTex.reset(); if (!ren) return false; gbaCharTexKey = saveDir + (char)('0' + at);
-        if (const ccr::GbaCharSlot* slot = gbaSlot(at)) gbaCharTex.reset(buildGbaCharTexture(*slot));
-        return gbaCharTex != nullptr;
+        const int at = gbaSkinCharacter(settings.dlcSkin); const auto worn = [&] { return gbaCharTex || gbaCatTex; };
+        if (at < 0) { if (worn()) { gbaCharTexKey.clear(); gbaCharTex.reset(); gbaCatTex.reset(); } return false; }
+        if (gbaCharTexKey.size() == saveDir.size() + 1 && gbaCharTexKey.back() == (char)('0' + at) && gbaCharTexKey.compare(0, saveDir.size(), saveDir) == 0) return worn();
+        gbaCharTex.reset(); gbaCatTex.reset(); if (!ren) return false; gbaCharTexKey = saveDir + (char)('0' + at);
+        if (const ccr::GbaCharSlot* slot = gbaSlot(2 * at)) gbaCharTex.reset(buildGbaCharTexture(*slot));
+        if (const ccr::GbaCharSlot* slot = gbaSlot(2 * at + 1)) gbaCatTex.reset(buildGbaCharTexture(*slot));
+        return worn();
     }
     void drawSkinPortrait(const SDL_Rect& at, int pose) {   // the worn add-on costume, on the costume page of the phone layout
-        if (ensureGbaCharTexture()) { const int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{pose / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k}; SDL_RenderCopy(ren, gbaCharTex.get(), &src, &at); }
+        if (ensureGbaCharTexture()) { const int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{pose / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k}; SDL_RenderCopy(ren, gbaCharTex ? gbaCharTex.get() : gbaCatTex.get(), &src, &at); }
         else if (ensureDlcSkinTextures()) SDL_RenderCopy(ren, dlcSkinTex[(size_t)pose % dlcSkinTex.size()].get(), nullptr, &at);
     }
-    std::string costumeSkinName(const std::string& skin) const { const int at = gbaSkinSlot(skin); if (at < 0) return "DLC: " + skin; const ccr::GbaCharSlot* slot = gbaSlot(at); return slot && slot->name.find_first_not_of(' ') != std::string::npos ? slot->name : "Character " + std::to_string(at + 1); }
+    std::string costumeSkinName(const std::string& skin) const { const int at = gbaSkinCharacter(skin); if (at < 0) return "DLC: " + skin; for (int k = 0; k < 2; ++k) if (const ccr::GbaCharSlot* slot = gbaSlot(2 * at + k); slot && slot->name.find_first_not_of(' ') != std::string::npos) return slot->name; return "Character " + std::to_string(at + 1); }
     std::vector<std::string> costumeSkins() const {
         auto skins = availableDlcSkins();
-        for (int i = 0; i < ccr::GbaCharSlot::kSlots; ++i) if (gbaSlot(i)) skins.push_back(gbaSlotSkin(i));
+        for (int i = 0; i < ccr::GbaCharSlot::kCharacters; ++i) if (gbaSlot(2 * i) || gbaSlot(2 * i + 1)) skins.push_back(gbaCharacterSkin(i));
         return skins;
     }
     SDL_Texture* buildGbaCharTexture(const ccr::GbaCharSlot& slot) {
@@ -870,7 +871,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcEditor, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
+    Sheet dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -965,7 +966,7 @@ struct App {
         freeSheet(dcHelp); loadSheet(dir + "dc_help", dcHelp);
         freeSheet(dcHelpPages); loadSheet(dir + "dc_help_pages", dcHelpPages);
         freeSheet(dcStaffRoll); loadSheet(dir + "dc_staffroll", dcStaffRoll);
-        freeSheet(dcEditor); loadSheet(dir + "dc_editor", dcEditor);
+        freeSheet(dcEditor); loadSheet(dir + "dc_editor", dcEditor); freeSheet(dcCharEdit); loadSheet(dir + "dc_char_edit", dcCharEdit);
         freeSheet(dcEditorFiles); loadSheet(dir + "dc_editor_files", dcEditorFiles); freeSheet(dcBiosAnsiThin); loadSheet(dir + "dc_bios_ansi_thin", dcBiosAnsiThin);   // BIOS only; absent without one
         freeSheet(dcEditorKeyboard); loadSheet(dir + "dc_editor_keyboard", dcEditorKeyboard);
         freeSheet(dcOptions); loadSheet(dir + "dc_options", dcOptions);
@@ -1126,7 +1127,7 @@ struct App {
         if (headless) { if (!gpu) ccrSetEnv("SDL_VIDEODRIVER", "dummy", 1); ccrSetEnv("SDL_AUDIODRIVER", "dummy", 1); if (!gpu) SDL_SetHint(SDL_HINT_RENDER_DRIVER, "software"); }   // never take the user's screen/audio
 #ifdef __ANDROID__
         SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
-        SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0");
+        SDL_SetHint(SDL_HINT_ACCELEROMETER_AS_JOYSTICK, "0"); SDL_SetHint(SDL_HINT_ENABLE_SCREEN_KEYBOARD, "0");   // names have a keyboard in the game: the phone's own stays closed, one that is plugged in types
 #endif
         if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO | SDL_INIT_GAMECONTROLLER) != 0) { printf("SDL: %s\n", SDL_GetError()); return false; }
         int winW = GW, winH = GH; if (const char* sz = getenv("CCR_SIZE")) { int a = 0, b = 0; if (sscanf(sz, "%dx%d", &a, &b) == 2 && a > 0 && b > 0) { winW = a; winH = b; } }
@@ -3204,7 +3205,7 @@ struct App {
                 ? en.previousHeight + (en.height - en.previousHeight) * alpha : 0.0f;
             if (customFace.size() < sim.ents.size()) customFace.resize(sim.ents.size(), -1);
             if (en.heading == 0) customFace[i] = 1; else if (en.heading == 2) customFace[i] = 0; else if (customFace[i] < 0) customFace[i] = en.heading == 1;   // a drawn character has one side view: going up or down it keeps the last one; the first one on the GBA is right for down, left for up
-            const bool hasGbaCustom = !hideCharacters && en.mouse && en.type == 0 && ensureGbaCharTexture();   // golden and "?" mice keep their own look, which the GBA shows with a small sign on the drawn character
+            const bool hasGbaCustom = !hideCharacters && (!en.mouse || en.type == 0) && ensureGbaCharTexture() && (en.mouse ? gbaCharTex : gbaCatTex);   // without a drawing the mouse or cat keeps its usual look (the GBA then draws nothing);   // golden and "?" mice keep their own look, which the GBA shows with a small sign on the drawn character
             const bool hasDlcSkin = !hasGbaCustom && !hideCharacters && ensureDlcSkinTextures();
             if (!hasGbaCustom && !hasDlcSkin && useModels3d() && (holeFall || rocketEntry) &&
                 draw3dCharacter(en, i, ang, x, z, fallPose[i], field.cell, en.rocketCounter, drawHeight)) continue;   // Mouse entry draw 0x8c01946c and cat draw 0x8c011200 pass held pose +52 and shrink scale +44; task position +0x14 includes the vertical hop at +0x18.
@@ -3213,12 +3214,15 @@ struct App {
             if (hideCharacters) continue;
             models3d.flushBatch(ren);   // everything below is a 2D sprite
             if (hasGbaCustom) {
-                const float gbaScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale)));
+                const float gbaScale = (holeFall || rocketEntry) ? en.rocketCounter : (en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? (kitten ? kKittenScale : 1.0f) : en.catWalkScale));
                 if (gbaScale <= 0.0f) continue;
-                if (SDL_Texture* tex = gbaCharTex.get()) {
-                    constexpr int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{gtime / 3 % ccr::GbaCharSlot::kFrames * k, 0, k, k};   // GBA: the four boxes, 3 ticks each, all characters in step
-                    const int size = std::max(1, (int)std::lround(gbaScale * field.cell));   // one cell wide, 2/16 of a cell above the middle
-                    const SDL_Rect dst{(int)std::lround(x - (float)size * 0.5f), (int)std::lround(z - drawHeight * (field.cell / 15.0f) - (0.125f * field.cell + 0.5f * (float)size)), size, size};
+                if (SDL_Texture* tex = en.mouse ? gbaCharTex.get() : gbaCatTex.get()) {
+                    constexpr int k = ccr::GbaCharSlot::kSize; const SDL_Rect src{gtime / (en.mouse ? 3 : 5) % ccr::GbaCharSlot::kFrames * k, 0, k, k};   // GBA: the four boxes, 3 ticks each for mice and 5 for cats, all in step
+                    // GBA sizes in cells: a mouse 1 x 1 with its middle 2/16 above the cell's; a cat 24/16 x 21.33/16, one that ate 50 mice 2 x 2 (sprites at -23 and -32 of 32), standing 1/16 above the middle
+                    const bool big = !en.mouse && !kitten && en.gbaEaten >= 50; const float wide = en.mouse ? 1.0f : big ? 2.0f : 1.5f, high = en.mouse ? 1.0f : big ? 2.0f : 4.0f / 3.0f;
+                    const int size = std::max(1, (int)std::lround(gbaScale * wide * field.cell)), tall = std::max(1, (int)std::lround(gbaScale * high * field.cell));
+                    const float foot = en.mouse ? 0.125f * field.cell - 0.5f * (float)tall : field.cell / 16.0f;
+                    const SDL_Rect dst{(int)std::lround(x - (float)size * 0.5f), (int)std::lround(z - drawHeight * (field.cell / 15.0f) - (foot + (float)tall)), size, tall};
                     SDL_RenderCopyEx(ren, tex, &src, &dst, 0.0, nullptr, customFace[i] ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     continue;
                 }
