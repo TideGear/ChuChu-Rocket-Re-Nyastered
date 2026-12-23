@@ -57,7 +57,7 @@ class SetupFiles(unittest.TestCase):
                 new = Path(cmd[cmd.index('--cache') + 1]); (new / 'assets').mkdir()
                 (new / 'assets' / 'fresh.bin').write_text('new')
                 (new / 'manifest.json').write_text(json.dumps({'playable_modes': ['Puzzle'], 'inputs': []})); return 0
-            with mock.patch.object(subprocess, 'call', extract), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache)]), mock.patch('builtins.print'):
+            with mock.patch.dict(sys.modules, {'PIL': mock.Mock()}), mock.patch.object(subprocess, 'call', extract), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache)]), mock.patch('builtins.print'):
                 self.assertEqual(prepare.main(), 0)
             for name in prepare.SAVE_FILES: self.assertEqual((old / name).read_text(), 'mine ' + name)
             self.assertEqual((old / 'puzzle_edit' / 'CCRE01.VMS').read_text(), 'my puzzle')
