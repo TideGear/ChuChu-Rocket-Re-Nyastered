@@ -501,10 +501,10 @@ struct App {
         }
     }
     std::string gameplayPadHint() const { return padArrowPrompt(padMap, settings.controlMethod); }
-    void drawGameplayPadHint() {
+    void drawGameplayPadHint(bool phone = false) {
         const std::string hint = gameplayPadHint();
         const int w = textWidth(hint, 16) + 24;
-        const int left = ((phoneBattle ? kPhW : GW) - w) / 2, top = phoneBattle ? 14 : GH - 34;   // the win boxes fill the foot of the phone's pause
+        const int left = ((phoneBattle || phone ? kPhW : GW) - w) / 2, top = phoneBattle ? 14 : (phone ? kPhH : GH) - 34;   // the win boxes fill the foot of the phone's pause
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 12, 16, 28, 210);
         const SDL_Rect bg{left, top, w, 26};
@@ -2518,6 +2518,104 @@ struct App {
         retImage(0x6d, by, 480, team ? 468.0f : 448.0f, 0, 1);
     }
     void retBegin() { if (uiLog) return; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren); }
+    // ---- Puzzle (PuzzleGameScreen::render 0x11450, renderPuzzleHudRetina 0x49490, drawPuzzleResult 0x172f8, PuzzleStageDrawPriority 0x41144, drawTutorialDialog)
+    bool retPuzzleReady() { if (!retBattleReady() || !retMaps[2].w) return false; for (int id : {0x5f, 0x67, 0x7f, 0x84, 0x8d, 0x8f, 0x92, 0x93, 0xa9, 0xab, 0xac}) if (!ret(id)) return false; return true; }
+    void retFrame(int id, int x, int y, int w, int h, int alpha) {   // Render::drawFrame: phFrame's routine with the Retina tiles (0x7f..0x84, 0x7f)
+        const int img = id == 6 ? 0x7f : 0x7f + id; const Sheet* sheet = ret(img); if (!sheet || sheet->box.empty()) return; const int t = sheet->box[0].x - 2; if (t <= 0) return;
+        const int cols = w / t, px0 = x - ((t * cols) / 2 - t / 2);
+        if (id != 0 && id != 6) { for (int c = 0; c < cols; ++c) retImage(img, c == 0 ? 0 : c == cols - 1 ? 2 : 1, (float)(px0 + t * c), (float)y, 0, 1, alpha); return; }
+        const int rows = h / t; int py = y - ((t * rows) / 2 - t / 2);
+        for (int r = 0; r < rows; ++r, py += t) for (int c = 0; c < cols; ++c) {
+            const int left = r == 0 ? 7 : r == rows - 1 ? 5 : 6, middle = r == 0 ? 0 : r == rows - 1 ? 4 : 8, right = r == 0 ? 1 : r == rows - 1 ? 3 : 2;
+            retImage(img, id == 6 && r == rows - 1 && c == cols - 2 ? 9 : c == 0 ? left : c == cols - 1 ? right : middle, (float)(px0 + t * c), (float)py, 0, 1, alpha);
+        }
+    }
+    void retButton(float x, float y, const Wide& label, bool hi, int sparkle) {   // Render::drawButton
+        retImage(0xab, hi ? 1 : 0, x, y, 0, 1); if (hi) retImage(0xac, sparkle, x - 200, y, 0, 1);
+        retPrint(0, label, x, y + (lang == 5 ? 18.0f : 0.0f), {255, 255, 255, 255}, 1.5f, 0, 290, true);
+    }
+    void retTurned(int id, int frame, float x, float y, float scale, double degrees) {   // a picture turned about its middle
+        const Sheet& sheet = *ret(id); const SDL_Point z = sheet.sz[(size_t)frame]; const SDL_FRect d{x - z.x * scale * 0.5f, y - z.y * scale * 0.5f, z.x * scale, z.y * scale};
+        if (uiLog) { char t[160]; snprintf(t, sizeof t, "quad 0x%x %d %.2f %.2f %.2f %.2f 255 255 255 255 %.0f", id, frame, d.x, d.y, d.w, d.h, degrees); uiLog->push_back(t); return; }
+        SDL_RenderCopyExF(ren, sheet.tex, &sheet.fr[(size_t)frame], &d, degrees, nullptr, SDL_FLIP_NONE);
+    }
+    void retNumber(int number, float x, float y, float spread, float scale) { retImage(0x91, number / 10 % 10, x - spread, y, 0, scale); retImage(0x91, number % 10, x + spread, y, 0, scale); }   // a stage number
+    void retPuzzleHud(const int (&left)[4], int number, bool showStage) {   // left: the arrows still to place, down, left, up, right
+        retImage(0x67, 0, 52, 80, 0, 1); retImage(0x73, 5, 58, 616, 0, 1); retImage(0x67, 2, 58, 202, 0, 1);
+        for (int k = 0; k < 3; ++k) retImage(0x67, 3, 58, 266.0f + 64.0f * (float)k, 0, 1);
+        retImage(0x67, 4, 58, 458, 0, 1); if (showStage) retImage(0x67, 1, 58, 522, 0, 0.8f);
+        static constexpr double turn[4] = {180, 270, 0, 90}; float y = 224;
+        for (int d = 0; d < 4; ++d) if (left[d] > 0) { retTurned(0x5f, 0, 39, y - 1, 0.8f, turn[d]); retPrint(0, wide(std::to_string(left[d])), 88, y, {0, 0, 0, 255}, 1.2f, 0, 0, true); y += 72; }
+        if (showStage) retNumber(number, 64, 564, 20, 0.5f);
+    }
+    void retName(const Wide& text, const std::string* other, float y, float width, float scale) {   // a name on its white frame; other = a set the phone game does not have, whose names may be Japanese
+        retFrame(5, 480, (int)y, (int)width, 0, 255); if (lang == 5 && scale < 1) { scale = 1; y += 2; }   // the pause's name: Japanese at full size, 11 lower
+        if (other) drawTitle(*other, 480, y, width - 60, scale, 0, 0, {0, 0, 0, 255}); else retPrint(0, text, 480, y + (lang == 5 ? 9.0f : 0.0f), {0, 0, 0, 255}, scale, 0, width - 30, true);
+    }
+    void retPuzzleIntro(const Wide& level, const std::string* group, int number, const Wide& name, const std::string* title) {   // shown for the first 119 passes
+        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retName(level, group, 150, 300, 1); retImage(0x92, 0, 320, 310, 0, 1); retNumber(number, 640, 310, 38, 1); retName(name, title, 490, 600, 1);
+    }
+    void retLines(const Wide& text, float x, float middle, int width, float scale) {   // wrapped black lines about a middle height
+        const bool ja = lang == 5; const auto lines = retWrap(text, 0, width, scale); const float high = (ja ? 23.0f : 32.0f) * scale; float y = middle - 0.5f * (float)lines.size() * high + (ja ? high : 0.5f * high);
+        for (const Wide& line : lines) { retPrint(0, line, x, y, {0, 0, 0, 255}, scale, 0, 0, true); y += high; }
+    }
+    void retTutorial(const Wide& text, bool pressed, int sparkle) { retFrame(6, 510, 180, 730, 280, 200); retImage(0xa9, 8, 840, 390, 0, 0.8f); retLines(text, 520, 180, 620, 1.4f); retButton(510, 460, retText(0x1f3), pressed, sparkle); }
+    void retPuzzleResult(const Wide& level, const std::string* group, int number, bool spare, bool tutorialEnd, bool tutorial, int choice, int sparkle) {
+        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retName(level, group, 80, 420, 1); retTiles(0x8d, 2, 0, 145);
+        retImage(0x92, 0, 256, 220, 0, 1); retImage(0x8f, 0, 768, 220, 0, lang == 5 ? 0.75f : 1); retNumber(number, 480, 220, 38, 1);
+        if (spare && !tutorial) retImage(0x93, 0, 480, 340, 0, 1);
+        if (tutorialEnd) {
+            retFrame(0, 480, 420, 580, 160, 255); retLines(retText(0x209), 480, 420, 340, 1); retButton(480, 565, retText(0x1f4), choice == 1, sparkle); return;
+        }
+        retButton(480, 460, retText(0x1ea), choice == 0, sparkle); retButton(480, 560, retText(tutorial ? 0x1f4 : 0x1e9), choice == 1, sparkle);
+    }
+    // ---- Stage Challenge (renderChallengeHud 0x3b560, its start panel, drawChallengeClear, drawChallengeFailed 0x3b004, ChallengeGameScreen::render 0x3ca50)
+    bool retChallengeReady() { if (!retPuzzleReady()) return false; for (int id : {0x6a, 0x73, 0x74, 0x7e, 0x80, 0x81, 0x82, 0x83, 0x8e, 0x90}) if (!ret(id)) return false; return true; }
+    void retChallengeHud(int type, int own, int enemy, int seconds) {
+        retImage(0x73, 1, 56, 22, 0, 1); for (int k = 0; k < 9; ++k) retImage(0x73, 2, 56, 54.0f + 64.0f * (float)k, 0, 1);
+        retImage(0x73, 3, 56, 614, 0, 1); retImage(0x73, 0, 30, 68, 0, 1); retImage(0x73, 5, 54, 592, 0, 1);
+        auto digits = [&](int v, float y) { v = std::clamp(v, 0, 999); retImage(0x6a, v / 100, 22, y, 0, 1); retImage(0x6a, v / 10 % 10, 56, y, 0, 1); retImage(0x6a, v % 10, 90, y, 0, 1); };
+        if (type == 3) { retImage(0x7e, 1, 56, 200, 0, 1); digits(own, 188); }
+        else if (type > 3) { retImage(0x7e, 2, 56, 180, 0, 1); digits(own, 196); retImage(0x7e, 0, 56, 292, 0, 1); digits(enemy, 308); }
+        const int clock[4] = {std::min(9, seconds / 60), 10, seconds % 60 / 10, seconds % 10}; static constexpr float at[4] = {38, 54, 62, 78}; for (int k = 0; k < 4; ++k) retImage(0x74, clock[k], at[k], 64, 0, 0.8f);
+    }
+    int retChallengeTitle(int stage) const { static constexpr int first[6] = {0x1d3, 0x1d6, 0x1d9, 0x1db, 0x1de, 0x1e1}; return first[stage == 24 ? 5 : stage % 5]; }
+    void retChallengeStart(int stage) {
+        const bool ja = lang == 5; const SDL_Color blue{55, 55, 255, 255}, red{255, 55, 55, 255}; const float letterY = ja ? 196.0f : 180.0f;
+        retFrame(0, 540, 280, 720, 480, 255); retFrame(4, 540, 120, 600, 0, 255);
+        retPrint(0, retText(0x1d1), 540, ja ? 136.0f : 120.0f, blue, 1.4f, 0, 0, true); retPrint(0, retText(0x1d2), 460, ja ? 194.0f : 180.0f, red, 1.4f, 0, 0, true);
+        if (stage == 24) retPrint(0, retText(0x1bf), 630, letterY, blue, 2, 0, 0, true);
+        else { retPrint(0, Wide{(uint16_t)('A' + stage % 5)}, ja ? 610.0f : 600.0f, letterY, blue, 2, 0, 0, true); retPrint(0, Wide{(uint16_t)('1' + stage / 5)}, ja ? 670.0f : 660.0f, letterY, blue, 2, 0, 0, true); }
+        const int first = retChallengeTitle(stage), type = stage == 24 ? 5 : stage % 5, lines = type == 2 ? 1 : type == 5 ? 3 : 2; retPrint(ja ? 0 : 2, retText(first), 540, 270, {0, 0, 0, 255}, 1.5f, 0, 0, true);
+        for (int k = 0; k < lines; ++k) retPrint(0, retText(first + 1 + k), 540, lines == 1 ? 391.6f : lines == 2 ? 376.0f + 78.0f * (float)k : 350.0f + 52.0f * (float)k, red, 2.2f, 0, 0, true);
+    }
+    void retChallengeBanner(int stage, float y, bool success) {
+        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retTiles(0x8d, 2, 0, y - 80); retImage(0x8e, 0, 192, y, 0, 1); retImage(success ? 0x8f : 0x90, 0, 768, y, 0, 1);
+        if (stage == 24) retImage(0x91, 15, 480, y, 0, 1); else { retImage(0x91, 10 + stage % 5, 442, y, 0, 1); retImage(0x91, 1 + stage / 5, 518, y, 0, 1); }
+    }
+    void retChallengeClear(int stage, int seconds, int before, int choice, int sparkle) {
+        retChallengeBanner(stage, 110, true); const int values[3] = {before, seconds, before + seconds}; const float drop = lang == 5 ? 10.0f : 0.0f;
+        for (int r = 0; r < 3; ++r) {
+            const int y = 240 + 65 * r, v = values[r]; if (r < 2) retFrame(2, 480, y, 730, 0, 255); else retFrame(3, 584, y, 520, 0, 255); retFrame(1, 740, y, 160, 0, 255);
+            retPrint(0, retText(0x1e5 + r), r < 2 ? 400.0f : lang == 5 ? 501.0f : 510.0f, (float)y + drop, {255, 255, 255, 255}, 1, 0, 0, true);
+            const char t[5] = {(char)('0' + std::min(9, v / 600)), (char)('0' + v / 60 % 10), ':', (char)('0' + v % 60 / 10), (char)('0' + v % 10)};
+            for (int k = 0; k < 5; ++k) retPrint(0, Wide{(uint16_t)t[k]}, 726.0f + 14.0f * (float)k, (float)y + drop, {255, 255, 255, 255}, 1, 0, 0, true);
+        }
+        retButton(480, 470, retText(0x1ea), choice == 0, sparkle); retButton(480, 565, retText(0x1e9), choice == 1, sparkle);
+    }
+    void retChallengeFailed(int stage, int choice, int sparkle) { retChallengeBanner(stage, 180, false); retButton(480, 400, retText(0x1e8), choice == 0, sparkle); retButton(480, 520, retText(0x1e9), choice == 1, sparkle); }
+    void retChallengePause(int stage, bool resume) {
+        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retPauseBanner(399, resume); retFrame(5, 480, 100, 640, 0, 255);
+        retPrint(0, retText(retChallengeTitle(stage)), 480, lang == 5 ? 117.0f : 100.0f, {0, 0, 0, 255}, 0.8f, 0, 0, true);
+    }
+    bool retTitleReady() { return retReady() && retMaps[6].w && ret(0xc) && ret(0xd) && ret(0xe) && ret(0xf); }
+    void retTitle(double angle, bool prompt) {   // TitleScreen::render: the iPad's screen moved by (-32, -64); the rocket circles (421, 252)
+        const double rad = angle * 0.0174533; retBegin(); retTiles(0xc, 6, -32, -64);
+        const Sheet& rocket = *ret(0xf); const SDL_FRect at{(float)(421 + std::cos(rad) * 174 - rocket.sz[0].x * 0.5), (float)(252 + std::sin(rad) * 174 - rocket.sz[0].y * 0.5), (float)rocket.sz[0].x, (float)rocket.sz[0].y};
+        if (uiLog) { char t[160]; snprintf(t, sizeof t, "quad 0xf 0 %.2f %.2f %.2f %.2f 255 255 255 255 ", at.x, at.y, at.w, at.h); uiLog->push_back(t); }
+        else SDL_RenderCopyExF(ren, rocket.tex, &rocket.fr[0], &at, angle + 180, nullptr, SDL_FLIP_NONE);
+        retQuad(0xd, 0, 176, 144); if (prompt) retQuad(0xe, 0, 336, 440);
+    }
     void retFade(double timer) { if (timer > 0) retFill(0, 0, kPhW, kPhH, {0, 0, 0, (Uint8)(timer / 500000.0 * 255.0)}); }
     std::vector<Wide> retWrap(const Wide& s, int font, int maxW, float scale) const {   // BHLib_WrapText 0x6578
         const bool ja = font == 0 && lang == 5; const auto& fw = retWidths[ja ? 1 : font]; const float k = ja ? scale * 0.55f : scale; std::vector<Wide> out; size_t start = 0, i = 0; float acc = 0;
@@ -3447,6 +3545,7 @@ struct TitleMode : Screen {
     const char* next() override { if (leave) { leave = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         // Two layouts of the original (docs/ui_art.md): the iPad-class layout (1024x768: tile-map background, orbit centre (453,316) radius 174, logo (208,208), prompt (368,504)) with the largest art, or the phone layout (480x320).
+        if (a.retTitleReady()) { a.retTitle(angle + (state == 0xC ? alpha : 0.0), state == 0xC && blink <= 333333.0); if (state != 0xC) a.retFade(timer); SDL_RenderSetLogicalSize(a.ren, W, H); return; }
         const bool pad = a.titlePad(); const int LW = pad ? 1024 : 480, LH = pad ? 768 : 320; const double ocx = pad ? 453 : 196, ocy = pad ? 316 : 110, orad = pad ? 174 : 130; const int px = pad ? 368 : 132, py = pad ? 504 : 251;
         SDL_RenderSetLogicalSize(a.ren, LW, LH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         Sheet& bg = pad ? a.pbg : a.tbg; SDL_Rect bs{0, 0, LW, LH}; SDL_RenderCopy(a.ren, bg.tex, nullptr, &bs);
@@ -6849,7 +6948,7 @@ struct PuzzleMode : Screen {
     }
     bool lTrigDown = false, rTrigDown = false;
     int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
-    bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); cur = stage % (int)stages.list.size(); reset(); return true; }
+    bool load(const std::string& root, int stage) { if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); phoneArt = gApp && gApp->retPuzzleReady(); cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
     bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
     ccr::PuzzlePauseState pauseState;
@@ -6896,8 +6995,13 @@ struct PuzzleMode : Screen {
             mouseCursor = false;
             return;
         }
+        if (phoneIntro() && state == 0 && !paused) {
+            int x = 0, y = 0; const bool key = e.type == SDL_KEYDOWN, button = e.type == SDL_CONTROLLERBUTTONDOWN, tap = e.type == SDL_MOUSEBUTTONDOWN && a.retPoint(e, x, y);
+            if ((key && e.key.keysym.sym != SDLK_p && e.key.keysym.sym != SDLK_ESCAPE) || (button && e.cbutton.button != a.padMap.pause && e.cbutton.button != SDL_CONTROLLER_BUTTON_B) || (tap && !(x < 100 && y >= 580))) { skipPhoneIntro(); return; }
+        }
         if (state == 2) {
             if (!resultReady()) return;
+            if (phoneArt) { phoneResultEvent(a, e); return; }
             if (staffRoll) { const bool accept = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) || (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)) || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT); if (accept) { staffRoll = false; rollNext = true; } return; }   // pressed mask 0x0e (A, B, Start) at 0x8c02c15e queues mode 17
             if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 if (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN) nextPuzzle();
@@ -6942,9 +7046,9 @@ struct PuzzleMode : Screen {
         if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
             if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || k == SDLK_SPACE || paused)) return;   // Dreamcast Start/Go/Dash and pause handlers consume newly pressed bits
             if (paused) {
-                if (dreamcastPuzzleControls(a) && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
-                if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
-                if (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE) { if (dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }   // Dreamcast: A / Start on RESUME request cue 2 (0x8c01a36a)
+                if ((phoneArt || dreamcastPuzzleControls(a)) && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
+                if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit && (phoneArt || dreamcastPuzzleControls(a))) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
+                if (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE) { if (phoneArt || dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }   // Dreamcast: A / Start on RESUME request cue 2 (0x8c01a36a)
                 else if (!dreamcastPuzzleControls(a) && (k == SDLK_ESCAPE || k == SDLK_b)) back = true; // DC 0x8c01a35e accepts only A/Start
                 return;
             }
@@ -6983,9 +7087,9 @@ struct PuzzleMode : Screen {
                 if (b == SDL_CONTROLLER_BUTTON_A) return; // 0x8c02c9f4..ca1c: A ends the banner; Start also continues to its pause handler
             }
             if (paused) {
-                if (dreamcastPuzzleControls(a) && (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
-                if ((b == SDL_CONTROLLER_BUTTON_A || b == (gApp ? gApp->padMap.pause : 6)) && pauseQuit && dreamcastPuzzleControls(a)) { a.playSfx(2); back = true; return; }
-                if (b == (gApp ? gApp->padMap.pause : 6) || b == SDL_CONTROLLER_BUTTON_A) { if (dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }
+                if ((phoneArt || dreamcastPuzzleControls(a)) && (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
+                if ((b == SDL_CONTROLLER_BUTTON_A || b == (gApp ? gApp->padMap.pause : 6)) && pauseQuit && (phoneArt || dreamcastPuzzleControls(a))) { a.playSfx(2); back = true; return; }
+                if (b == (gApp ? gApp->padMap.pause : 6) || b == SDL_CONTROLLER_BUTTON_A) { if (phoneArt || dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }
                 else if (b == SDL_CONTROLLER_BUTTON_B && !dreamcastPuzzleControls(a)) back = true; // DC pause ignores B (mask 0x0c at 0x8c01a364)
                 return;
             }
@@ -7024,7 +7128,41 @@ struct PuzzleMode : Screen {
                !a.phonePauseTitle.fr.empty() && a.phonePausePanel.fr.size() > 2 &&
                !a.str(217).empty() && !a.str(218).empty();
     }
+    bool phoneArt = false;   // the iPhone Retina screens (set with the stage list); otherwise the phone layout uses Android's pictures
+    bool phoneIntro() const { static const bool off = [] { const char* v = getenv("CCR_NO_INTRO"); return v && *v != '0'; }(); return phoneArt && !off && (tut.enabled ? tutIntro() : introAge < 120); }   // PuzzleStageControll: the stage's card stays for 119 passes, or until a press after the fourth
+    bool skipPhoneIntro() { if (!phoneIntro()) return false; if (tut.enabled) { if (tutTicks > 4) tutTicks = 0x77; } else if (introAge > 4) introAge = 120; return true; }
+    int sparkle() const { return (cticks / 10) % 12; }
+    int resultChoice = 0; bool spareArrows = false;   // the phone's result: Next or Stage Select; arrows left over at the clear ("Excellent!!")
+    void chooseResult(App& a, int choice) { resultChoice = choice; a.playSfx(2); if (choice == 0) nextPuzzle(); else back = true; }
+    void phoneResultEvent(App& a, const SDL_Event& e) {
+        const bool last = basics && cur % 25 == 2; auto move = [&](int to) { if (!last && to != resultChoice) { resultChoice = to; a.playSfx(0); } };
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) {
+            const SDL_Keycode k = e.key.keysym.sym; touchInput = false;
+            if (k == SDLK_UP) move(0); else if (k == SDLK_DOWN) move(1); else if (k == SDLK_RETURN || k == SDLK_SPACE) chooseResult(a, last ? 0 : resultChoice); else if (k == SDLK_ESCAPE) back = true;
+        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) {
+            const int b = e.cbutton.button; touchInput = false;
+            if (b == SDL_CONTROLLER_BUTTON_DPAD_UP) move(0); else if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN) move(1); else if (b == SDL_CONTROLLER_BUTTON_A || b == SDL_CONTROLLER_BUTTON_START) chooseResult(a, last ? 0 : resultChoice); else if (b == SDL_CONTROLLER_BUTTON_B) back = true;
+        } else if (int x = 0, y = 0; e.type == SDL_MOUSEBUTTONDOWN && a.retPoint(e, x, y)) {   // Input::addButtonRect 10, 11 and 13: (480, 460), (480, 560) and, after the last lesson, (480, 565)
+            touchInput = ccrIsTouchMouse(e); auto on = [&](int cy) { return x >= 312 && x < 648 && y >= cy - 31 && y < cy + 31; };
+            if (last) { if (on(565)) chooseResult(a, 0); } else if (on(460)) chooseResult(a, 0); else if (on(560)) chooseResult(a, 1);
+        }
+    }
+    void drawPhoneScreens(App& a) {   // everything over the board on the iPhone Retina screen
+        const bool other = a.stageSet != 0 && !basics, original = !other && cur < 100; const int number = cur % 25 + 1;
+        const std::string group = other ? stageGroupName(a.stageSet, cur / 25) : std::string(), title = original || basics ? std::string() : stageTitle(stages.list[(size_t)cur]);
+        const App::Wide& level = a.retText(basics ? 0x1f1 : 0x1ed + std::min(3, cur / 25)); static const App::Wide none; const App::Wide& name = original && !basics ? a.retText(0x231 + cur) : none;
+        const std::string* groupAt = other ? &group : nullptr; const std::string* titleAt = title.empty() ? nullptr : &title;
+        int left[4]; for (int d = 0; d < 4; ++d) left[d] = stock[d] - used(d);
+        a.retPuzzleHud(left, number, !phoneIntro());
+        if (phoneIntro()) a.retPuzzleIntro(level, groupAt, number, name, titleAt);
+        if (resultReady()) a.retPuzzleResult(level, groupAt, number, spareArrows, basics && cur % 25 == 2, basics, touchInput ? -1 : basics && cur % 25 == 2 ? 1 : resultChoice, sparkle());
+        drawFailureFocus(a);
+        if (tut.enabled && tut.text >= 0 && !tutIntro() && !resultReady()) a.retTutorial(a.retText(tut.text + 0x43), tut.a70 > 0, sparkle());   // HD 1.0's lesson texts 0x1be.. are 1.1.2's 0x201..
+        if (paused) { a.retFill(0, 0, App::kPhW, App::kPhH, {0, 0, 0, 0xc0}); a.retPauseBanner(359, !pauseQuit); a.retName(name, titleAt, 50, 320, 0.8f); a.drawGameplayPadHint(true); }
+        ccrResetLogicalViewport(a.ren);
+    }
     bool phonePuzzleHudAvailable(const App& a) const {
+        if (phoneArt) return true;
         return !a.dcLook && (a.phoneLayout() || a.hdPhud.fr.empty()) && !a.phonePuzzleHud.fr.empty();
     }
     // Fit the 480 × 320 handset UI at integer scale on the shared gameplay canvas.
@@ -7044,6 +7182,18 @@ struct PuzzleMode : Screen {
             const float x = (lx - phoneX) / 2, y = (ly - phoneY) / 2;
             return x >= x0 && x <= x1 && y >= y0 && y <= y1;
         };
+        if (phoneArt) {   // the original's Input rects 0..4 (0x12994's Retina values), with the drawn pause buttons whole
+            if (paused) {
+                const bool resume = in(98, 273, 408, 374), quit = in(533, 273, 882, 374);
+                if (resume || quit) { a.playSfx(2); paused = false; pauseQuit = false; if (quit) back = true; else pauseState.resume(); }
+                return true;
+            }
+            if (state == 3) return true;
+            if (in(0, 580, 100, 640)) { drag.on = false; paused = true; pauseState.freeze = true; pauseQuit = false; a.playSfx(4); return true; }
+            if (in(0, 0, 100, 80)) { if (state == 0) { if (startRun()) { dash = false; a.playSfx(2); } } else if (running && !dash) { dash = true; a.playSfx(0xc); } return true; }
+            if (in(0, 100, 100, 160)) { mobileCancel(a); return true; }
+            return false;
+        }
         if (paused) {
             if (dreamcastPuzzleControls(a)) {
                 if (lx >= 195.0f && lx < 475.0f && ly >= 305.0f && ly < 435.0f) {
@@ -7092,6 +7242,7 @@ struct PuzzleMode : Screen {
         puzzleAudioRequests.beginFrame();   // the original SH-4 loop resets its shared arrival counter once per outer game-loop pass, including result holds.
         a.stars.tick(false);
         cticks++;
+        { static const int forceClear = getenv("CCR_FORCE_CLEAR_TICK") ? atoi(getenv("CCR_FORCE_CLEAR_TICK")) : -1; if (cticks == forceClear) { state = 2; running = false; clearFrames = 0; } }   // headless test hook, as in Stage Challenge
         cursorTaskPasses = dcPuzzleCursorNextPasses(cursorTaskPasses, dash);   // Puzzle repeats task-server passes while its Dash flag is set, including clear/failure holds (`0x8c02c376`)
         if (introAge < 120) ++introAge;
         skyPasses += dash ? 2 : 1;   // PuzzleLoop's Dash flag repeats the task server in clear/failure holds too (`0x8c02c376`)
@@ -7118,7 +7269,7 @@ struct PuzzleMode : Screen {
         }
         if (state == 2 || state == 3) {
             if (state == 2) {
-                ++clearFrames;
+                if (++clearFrames == 1) { resultChoice = 0; int left = -arrowCount(); for (int n : stock) left += n; spareArrows = left > 0; }
                 if (!launchSoundStarted) {
                     launchSoundStarted = true;
                     for (int cell = 0; cell < kCols * kRows; ++cell)
@@ -7280,7 +7431,7 @@ struct PuzzleMode : Screen {
         std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         const int aimX = mouseCursor ? aim.cellX() : curX, aimY = mouseCursor ? aim.cellY() : curY;
         const int cursorTicks = dreamcastPuzzleControls(a) ? cursorTaskPasses : cticks;
-        const bool showCursor = state == 0 && !touchInput && (!mouseCursor || aim.inside) && !dcIntroTimerActive() && !(a.dcLook && tut.enabled && (tut.mask & 4));   // the Dreamcast pad cursor would lie over the lesson's dialog
+        const bool showCursor = state == 0 && !touchInput && (!mouseCursor || aim.inside) && !dcIntroTimerActive() && !phoneIntro() && !(a.dcLook && tut.enabled && (tut.mask & 4));   // the Dreamcast pad cursor would lie over the lesson's dialog
         if (hasBoardTasks) {
             if (showCursor && ((dreamcastPuzzleControls(a) && !mouseCursor) || (sim.coll[aimY][aimX] & 0xF00))) a.queueBracket(aimX, aimY, 0, cursorTicks, dreamcastPuzzleControls(a) && (sim.coll[aimY][aimX] & 0xF00), -53);   /* pulse origin: two flyhost runs with the moves 40 frames apart give the same phase (270 deg at RAM clock 1919 = port tick 293), i.e. the counter starts 53 ticks into the stage (mod 64), not on a move */   // Flycast Puzzle 01 and 02: the pad cursor's corner bracket; on a rocket it is dimmed like Battle's (flyhost frame 2485 on the column-5 rocket: vertex colour c0717171)
             const int set = gApp ? gApp->stageSet : 0;
@@ -7301,6 +7452,7 @@ struct PuzzleMode : Screen {
             else if (dreamcastPuzzleControls(a)) { const float fraction = paused ? 1.0f : alpha; a.drawDcBattlePadCursor(padAim.logicalX(fraction, pf(a)), padAim.logicalY(fraction, pf(a)), 0, cursorTicks); }   // same corner-anchored pad cursor as Battle; source cursor task advances on each Puzzle task pass
             else padAim.draw(a, 0, cticks, paused ? 1.0f : alpha, pf(a));
         }
+        if (phoneArt) { drawPhoneScreens(a); return; }
         ccrResetLogicalViewport(a.ren);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
         const bool intro = dcLeft && dcIntroActive();
@@ -7492,8 +7644,18 @@ struct ChallengeMode : Screen {
     bool ipad(App& a) const { return !(a.phoneLayout() && phone(a)) && !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
     // Android phone layout (480 x 320 drawn at 2x, centred like the Puzzle phone HUD): render node 0x2fe58 and DrawTimeWatch's node 0x1c934, traced with tools/oracle/android_challenge_hud_calls.py
     static constexpr int kPhoneX = App::kPhX, kPhoneY = App::kPhY;
-    bool phone(App& a) const { return !a.dcLook && !dcLayout(a) && a.phoneImg(0x73) && a.phoneImg(0x7e) && a.phoneImg(0x6a) && a.phoneImg(0x74); }
+    bool phone(App& a) const { return phoneRet(a) || (!a.dcLook && !dcLayout(a) && a.phoneImg(0x73) && a.phoneImg(0x7e) && a.phoneImg(0x6a) && a.phoneImg(0x74)); }
+    bool phoneRet(App& a) const { return !dcLayout(a) && a.retChallengeReady(); }
     void drawPhone(App& a) {
+        if (phoneRet(a)) {
+            const int type = hudType(), ph = phase(), pick = touchInput ? -1 : 0;
+            a.retChallengeHud(type, type == 3 ? (battle ? bgame.playerScore() : 0) : type == 5 ? bgame.finalScore(0) : type == 4 ? bgame.ownTeam() : 0, type == 5 ? bgame.finalScore(1) : type == 4 ? bgame.enemyTeam() : 0, (remainingTicks() + 59) / 60);
+            if (ph == ChallengeGame::Intro) a.retChallengeStart(cur);
+            else if (ph == ChallengeGame::Result) a.retChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, pick < 0 ? pick : resultChoice, sparkle());
+            else if (ph == ChallengeGame::Failure && failurePanelShown()) a.retChallengeFailed(cur, pick < 0 ? pick : failureChoice, sparkle());
+            if (paused) { a.retChallengePause(cur, !pauseQuit); a.drawGameplayPadHint(true); }
+            return;
+        }
         auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blitJoined(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
         img(0x73, 1, 30, 8);
         for (int k = 0; k < 9; ++k) img(0x73, 2, 30, 24.0f + 32.0f * k);
@@ -7571,16 +7733,17 @@ struct ChallengeMode : Screen {
         return false;
     }
     bool phoneEvent(App& a, const SDL_Event& e) {   // ChallengeGameScreen::handleInput (Android 0x2f5cc) with the rects process 0x302e8 registers from dataPhone (inclusive): 0 pause (0,275)-(60,320), 1 Resume (33,148)-(204,215), 2 Quit (265,148)-(440,215); buttons 200 x 40 centred: 0xe/0xf failure (240,200)/(240,245), 0x10/0x11 clear (240,246)/(240,291)
-        const int ph = phase();
+        const int ph = phase(); const bool art = phoneRet(a);   // the iPhone Retina screens have areas of their own (960 x 640, here halved)
+        if (e.type == SDL_KEYDOWN) touchInput = false; else if (e.type == SDL_MOUSEBUTTONDOWN && art) touchInput = ccrIsTouchMouse(e);
         float x = -1, y = -1; const bool click = e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT;
-        const bool direct = click && ccrIsTouchMouse(e);
+        const bool direct = click && (art || ccrIsTouchMouse(e));
         if (click) { float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); x = (lx - kPhoneX) / 2; y = (ly - kPhoneY) / 2; }
         const bool key = e.type == SDL_KEYDOWN && !e.key.repeat; const SDL_Keycode k = key ? e.key.keysym.sym : 0;
         const bool move = key && (k == SDLK_UP || k == SDLK_DOWN || k == SDLK_LEFT || k == SDLK_RIGHT), ok = key && (k == SDLK_RETURN || k == SDLK_SPACE);
         auto rect = [&](float x0, float y0, float x1, float y1) { return click && x >= x0 && x <= x1 && y >= y0 && y <= y1; };
-        auto button = [&](float cx, float cy) { return rect(cx - 100, cy - 20, cx + 100, cy + 20); };
+        auto button = [&](float cx, float cy) { return (art ? rect(cx - 84, cy - 15.5f, cx + 84, cy + 15.5f) : rect(cx - 100, cy - 20, cx + 100, cy + 20)); };
         if (ph == ChallengeGame::Result) {
-            if (button(240, 246)) pickResult(a, 0, direct); else if (button(240, 291)) pickResult(a, 1, direct);
+            if (button(240, art ? 235.0f : 246.0f)) pickResult(a, 0, direct); else if (button(240, art ? 282.5f : 291.0f)) pickResult(a, 1, direct);
             else if (move) pickResult(a, resultChoice ^ 1);
             else if (ok) { resultChoice = std::clamp(resultChoice, 0, 1); pickResult(a, resultChoice); }
             else if (key && k == SDLK_ESCAPE) { a.playSfx(2); a.nextStage = cur; fromStageSelect = true; back = true; }
@@ -7588,11 +7751,17 @@ struct ChallengeMode : Screen {
         }
         if (ph == ChallengeGame::Failure) {
             if (!failureInputOpen()) return click || key;
-            if (button(240, 200)) pickFailure(a, 0, direct); else if (button(240, 245)) pickFailure(a, 1, direct);
+            if (button(240, 200)) pickFailure(a, 0, direct); else if (button(240, art ? 260.0f : 245.0f)) pickFailure(a, 1, direct);
             else if (move) pickFailure(a, failureChoice ^ 1);
             else if (ok) { failureChoice = std::clamp(failureChoice, 0, 1); finishFailure(a); }
             else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
             return click || key;
+        }
+        if (paused && art && (click || key)) {
+            if (key && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return true; }
+            const bool resume = rect(33, 148, 204, 215) || (key && k == SDLK_p) || (ok && !pauseQuit), quit = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE) || (ok && pauseQuit);
+            if (resume || quit) { a.playSfx(2); paused = pauseQuit = false; if (quit) { if (fromStageSelect) a.nextStage = cur; back = true; } }
+            return true;
         }
         if (paused && (click || key)) {
             const bool first = rect(33, 148, 204, 215) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE);
@@ -7600,7 +7769,7 @@ struct ChallengeMode : Screen {
             else if (second) { if (!pconf || direct) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
             return true;
         }
-        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { drag.on = false; paused = true; pconf = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
+        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { drag.on = false; paused = true; pconf = pauseQuit = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
         return false;
     }
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
@@ -7705,6 +7874,11 @@ struct ChallengeMode : Screen {
         }
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
         if (ipadHold > 0) return;   // handleInput acts only in state 0x3a
+        if (e.type == SDL_CONTROLLERBUTTONDOWN && supportedNow() && !a.dcLook && (phoneRet(a) || (ipad(a) && !a.dcChallengeResult.tex)) && (phase() == ChallengeGame::Result || phase() == ChallengeGame::Failure || (paused && phoneRet(a)))) {   // the panels by controller: the keys' own path
+            const int b = e.cbutton.button; SDL_Event as{}; as.type = SDL_KEYDOWN; SDL_Keycode& k = as.key.keysym.sym; touchInput = false;
+            k = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? SDLK_UP : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? SDLK_DOWN : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? SDLK_LEFT : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? SDLK_RIGHT : b == SDL_CONTROLLER_BUTTON_A ? SDLK_RETURN : b == a.padMap.pause ? (paused ? SDLK_p : SDLK_RETURN) : b == SDL_CONTROLLER_BUTTON_B ? SDLK_ESCAPE : 0;
+            if (k) { if (ipad(a)) ipadEvent(a, as); else phoneEvent(a, as); } return;
+        }
         if (supportedNow() && ipad(a) && ipadEvent(a, e)) return;
         if (supportedNow() && !ipad(a) && phone(a) && phoneEvent(a, e)) return;
         if (phase() == ChallengeGame::Result && a.dcChallengeResult.tex) {

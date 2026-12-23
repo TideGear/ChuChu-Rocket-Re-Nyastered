@@ -38,6 +38,8 @@ class IOSOracle:
         f = lambda i: u2f(r[i])
         if name == '_sinf': ret = f2u(math.sin(f(0)))
         elif name == '_cosf': ret = f2u(math.cos(f(0)))
+        elif name in ('_sin', '_cos'):   # double in r0:r1, and back
+            ret, high = struct.unpack('<II', struct.pack('<d', (math.sin if name == '_sin' else math.cos)(struct.unpack('<d', struct.pack('<II', r[0], r[1]))[0]))); uc.reg_write(UC_ARM_REG_R0 + 1, high)
         elif name == '_atan2f': ret = f2u(math.atan2(f(0), f(1)))
         elif name == '_sqrtf': ret = f2u(math.sqrt(f(0)))
         elif name == '_fabsf': ret = f2u(abs(f(0)))

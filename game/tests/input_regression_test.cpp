@@ -3762,6 +3762,59 @@ int main(int argc, char** argv) {
                         touch(battle, 228, 215); check(!battle.paused && !battle.back, "Phone Battle: a tap on Resume resumes");
                         touch(battle, 60, 595); touch(battle, 718, 215); check(!battle.paused && battle.back, "Phone Battle: a tap on Quit leaves");
                     }
+                    auto key = [&](Screen& screen, SDL_Keycode code) { SDL_Event k{}; k.type = SDL_KEYDOWN; k.key.keysym.sym = code; screen.event(app, k); };
+                    auto pad = [&](Screen& screen, SDL_GameController* c, int button) { SDL_Event b{}; b.type = SDL_CONTROLLERBUTTONDOWN; b.cbutton.which = SDL_JoystickInstanceID(SDL_GameControllerGetJoystick(c)); b.cbutton.button = (Uint8)button; screen.event(app, b); };
+                    if (app.retPuzzleReady()) {
+                        const int set = app.stageSet; const bool run = app.testRun, loaded = app.clrLoaded; uint32_t clr[4]; memcpy(clr, app.clr, sizeof clr);
+                        app.stageSet = 0; app.testRun = false; app.clrLoaded = true; memset(app.clr, 0, sizeof app.clr);
+                        PuzzleMode puzzle; check(puzzle.load(app.root, 0) && puzzle.phoneArt, "Phone Puzzle loads with the phone's screen"); puzzle.introAge = 120;
+                        touch(puzzle, 50, 610); check(puzzle.paused, "Phone Puzzle: a tap on Pause pauses");
+                        touch(puzzle, 470, 320); check(puzzle.paused && !puzzle.back, "Phone Puzzle: a tap between the pause buttons does nothing");
+                        touch(puzzle, 250, 320); check(!puzzle.paused && !puzzle.back, "Phone Puzzle: a tap on Resume resumes");
+                        touch(puzzle, 50, 40); check(puzzle.state == 1 && puzzle.running && !puzzle.dash, "Phone Puzzle: a tap on Start starts the mice");
+                        touch(puzzle, 50, 40); check(puzzle.dash, "Phone Puzzle: a second tap runs at double speed");
+                        touch(puzzle, 50, 130); check(puzzle.state == 0 && !puzzle.running, "Phone Puzzle: a tap on Cancel stops the mice");
+                        touch(puzzle, 50, 610); key(puzzle, SDLK_RIGHT); check(puzzle.pauseQuit, "Phone Puzzle: Right moves to Quit"); key(puzzle, SDLK_RETURN); check(puzzle.back, "Phone Puzzle: Enter on Quit leaves");
+                        puzzle.back = false; puzzle.paused = puzzle.pauseQuit = false;
+                        touch(puzzle, 50, 610); touch(puzzle, 700, 320); check(puzzle.back, "Phone Puzzle: a tap on Quit leaves"); puzzle.back = false;
+                        auto cleared = [&] { puzzle.state = 2; puzzle.running = false; puzzle.dash = false; puzzle.clearFrames = 0; puzzle.recordClear(app); for (int t = 0; t < 400 && !puzzle.resultReady(); ++t) puzzle.tick(app); };
+                        cleared(); check(puzzle.resultReady() && app.isCleared(0) && fs::exists(tmp / "progress.bin"), "Phone Puzzle: a clear is saved");
+                        touch(puzzle, 480, 510); check(puzzle.cur == 0 && !puzzle.back, "Phone Puzzle result: a tap between the buttons does nothing");
+                        touch(puzzle, 480, 460); check(puzzle.cur == 1 && puzzle.state == 0, "Phone Puzzle result: a tap on Next opens the next puzzle");
+                        cleared(); key(puzzle, SDLK_RETURN); check(puzzle.cur == 2, "Phone Puzzle result: Enter takes Next");
+                        cleared(); key(puzzle, SDLK_DOWN); key(puzzle, SDLK_RETURN); check(puzzle.cur == 2 && puzzle.back, "Phone Puzzle result: Down and Enter take Stage Select");
+                        puzzle.back = false; cleared(); touch(puzzle, 480, 560); check(puzzle.back, "Phone Puzzle result: a tap on Stage Select leaves");
+                        if (puzzle.pad) {
+                            puzzle.back = false; cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.cur == 3, "Phone Puzzle result: the controller's A takes Next");
+                            cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.back, "Phone Puzzle result: the controller reaches Stage Select");
+                        } else printf("skipped: phone Puzzle controller checks (no controller)\n");
+                        app.stageSet = set; app.testRun = run; app.clrLoaded = loaded; memcpy(app.clr, clr, sizeof clr);
+                    }
+                    if (app.retChallengeReady()) {
+                        const bool run = app.testRun, loaded = app.challengeMaskLoaded, gba = gChallengeGba; gChallengeGba = false; const uint32_t mask = app.challengeMask; const int next = app.nextStage;
+                        app.testRun = false; app.challengeMask = 0; app.challengeMaskLoaded = true;
+                        ChallengeMode challenge; check(challenge.load(app.root, 0) && challenge.phoneRet(app) && !challenge.battle, "Phone Challenge loads with the phone's screen");
+                        challenge.game.phase = ChallengeGame::Play;
+                        touch(challenge, 60, 595); check(challenge.paused, "Phone Challenge: a tap on Pause pauses");
+                        touch(challenge, 470, 360); check(challenge.paused && !challenge.back, "Phone Challenge: a tap between the pause buttons does nothing");
+                        touch(challenge, 240, 360); check(!challenge.paused && !challenge.back, "Phone Challenge: a tap on Resume resumes");
+                        touch(challenge, 60, 595); key(challenge, SDLK_RIGHT); key(challenge, SDLK_RETURN); check(challenge.back, "Phone Challenge: Right and Enter quit");
+                        challenge.back = false; touch(challenge, 60, 595); touch(challenge, 700, 360); check(challenge.back, "Phone Challenge: a tap on Quit leaves"); challenge.back = false;
+                        auto result = [&] { challenge.game.phase = ChallengeGame::Result; challenge.resultChoice = 0; challenge.back = challenge.nextStageRequested = false; };
+                        challenge.saveResult(app); check((app.challengeMask & 1) && fs::exists(tmp / "challenge.bin"), "Phone Challenge: a clear is saved");
+                        result(); touch(challenge, 480, 470); check(challenge.nextStageRequested, "Phone Challenge result: a tap on Next goes on");
+                        result(); touch(challenge, 480, 565); check(challenge.back, "Phone Challenge result: a tap on Stage Select leaves");
+                        result(); key(challenge, SDLK_DOWN); key(challenge, SDLK_RETURN); check(challenge.back, "Phone Challenge result: Down and Enter take Stage Select");
+                        if (challenge.controller) {
+                            result(); pad(challenge, challenge.controller, SDL_CONTROLLER_BUTTON_A); check(challenge.nextStageRequested, "Phone Challenge result: the controller's A takes Next");
+                            result(); pad(challenge, challenge.controller, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(challenge, challenge.controller, SDL_CONTROLLER_BUTTON_A); check(challenge.back, "Phone Challenge result: the controller reaches Stage Select");
+                        } else printf("skipped: phone Challenge controller checks (no controller)\n");
+                        auto failed = [&] { challenge.begin(0); challenge.back = false; challenge.failureChoice = 0; challenge.game.phase = ChallengeGame::Failure; challenge.game.phaseFrame = 0x80; };
+                        failed(); check(challenge.failureInputOpen(), "Phone Challenge: the failed panel opens");
+                        touch(challenge, 480, 400); check(challenge.phase() != ChallengeGame::Failure && !challenge.back, "Phone Challenge failed: a tap on Try Again restarts");
+                        failed(); touch(challenge, 480, 520); check(challenge.back, "Phone Challenge failed: a tap on Stage Select leaves");
+                        app.testRun = run; app.challengeMaskLoaded = loaded; app.challengeMask = mask; app.nextStage = next; gChallengeGba = gba;
+                    }
                     fs::remove_all(tmp); app.settings = kept; app.saveDir = dir; app.retDir = ret; app.dcLook = look; app.phoneWanted = wanted;
                 }
 
