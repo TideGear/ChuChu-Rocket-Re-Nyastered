@@ -916,11 +916,14 @@ struct App {
         freeSheet(dcCursorTrail); loadSheet(dir + "dc_cursor_trail", dcCursorTrail);
         freeSheet(dcBattleHud); loadSheet(dir + "dc_battle_hud", dcBattleHud);
     }
+    // A sheet as read from its files, before it has textures. Reading touches no renderer, so it can run on another thread (warmImages).
+    struct SheetData { Sheet sheet; std::vector<uint8_t> px, inner; SDL_Point innerSize{0, 0}; };
     // Mobile frames carry a one-pixel transparent border. Drawn 1:1 it does nothing, but when the 1024x768 screen is scaled to the display the sampler blends it into every
     // tile edge (thin lines across tiled backgrounds, speech bubbles, name frames and the arrow tray). `inner` holds copies with their edge texels repeated one pixel outward:
     // `in` = each frame without its border (rtex draws just that), `whole` = each frame without those of its four edge lines that are empty, for draws of the whole frame;
     // `empty` = how many lines `whole` leaves out on the left and at the top.
-    void loadInnerFrames(Sheet& s, const std::vector<uint8_t>& px) {
+    static void readInnerFrames(SheetData& data) {
+        Sheet& s = data.sheet; const std::vector<uint8_t>& px = data.px;
         const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0; std::vector<SDL_Rect> src, cells; std::vector<SDL_Point> lead;
         for (const SDL_Rect& r : s.fr) {
             if (r.w < 0 || r.h < 0 || r.w > atlasW || r.x < 0 || r.y < 0 || r.x + r.w > s.w || r.y + r.h > s.h) return;
@@ -938,8 +941,7 @@ struct App {
         std::vector<uint8_t> out((size_t)atlasW * atlasH * 4, 0);
         for (size_t i = 0; i < cells.size(); ++i) if (src[i].w > 0 && src[i].h > 0) for (int y = -1; y <= src[i].h; ++y) for (int x = -1; x <= src[i].w; ++x)
             memcpy(&out[((size_t)(cells[i].y + y) * atlasW + cells[i].x + x) * 4], &px[((size_t)(src[i].y + std::clamp(y, 0, src[i].h - 1)) * s.w + src[i].x + std::clamp(x, 0, src[i].w - 1)) * 4], 4);
-        s.inner = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, atlasW, atlasH); if (!s.inner) return;
-        SDL_UpdateTexture(s.inner, nullptr, out.data(), atlasW * 4);
+        data.inner.swap(out); data.innerSize = {atlasW, atlasH};
         for (size_t i = 0; i < cells.size(); i += 2) { s.in.push_back(cells[i]); s.whole.push_back(cells[i + 1]); }
         s.empty.swap(lead);
     }
@@ -960,10 +962,23 @@ struct App {
         const int left = flip & SDL_FLIP_HORIZONTAL ? dst.w - w.w - e.x : e.x, top = flip & SDL_FLIP_VERTICAL ? dst.h - w.h - e.y : e.y;
         copyInnerRect(s, w, {dst.x + left, dst.y + top, w.w, w.h}, flip); return true;
     }
-    bool loadSheet(const std::string& base, Sheet& s, bool anchorRect = false) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
+    bool loadSheet(const std::string& base, Sheet& s, bool anchorRect = false) {
+        SheetData data; const bool ok = readSheet(base, data, anchorRect); s = std::move(data.sheet);
+        if (ok) makeTextures(data, s);
+        return ok;
+    }
+    void makeTextures(const SheetData& data, Sheet& s) {
+        if (!data.inner.empty()) {
+            s.inner = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, data.innerSize.x, data.innerSize.y);
+            if (s.inner) SDL_UpdateTexture(s.inner, nullptr, data.inner.data(), data.innerSize.x * 4);
+        }
+        s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
+        SDL_UpdateTexture(s.tex, nullptr, data.px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
+    }
+    static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
-        s.w = (int)wh[0]; s.h = (int)wh[1]; std::vector<uint8_t> px((size_t)s.w * s.h * 4);
+        Sheet& s = data.sheet; std::vector<uint8_t>& px = data.px; s.w = (int)wh[0]; s.h = (int)wh[1]; px.resize((size_t)s.w * s.h * 4);
         if (fread(px.data(), 1, px.size(), f) != px.size()) { fclose(f); return false; }
         fclose(f);
         f = fopen((base + ".frames.bin").c_str(), "rb"); if (!f) return false;
@@ -978,7 +993,7 @@ struct App {
                 if (exact.w > 0 && exact.h > 0 && std::abs(exact.x - r.x) <= 2 && std::abs(exact.y - r.y) <= 2 && std::abs(exact.w - r.w) <= 2 && std::abs(exact.h - r.h) <= 2) r = exact;
             }
             s.off.push_back({v[4], v[5]}); s.box.push_back({v[2], v[3]}); s.sz.push_back(anchorRect && v[0] ? SDL_Point{v[0] - 2, v[1] - 2} : SDL_Point{v[0], v[1]}); }   // anchorRect: the size shorts as the game holds them (-2)
-        if (!anchorRect && base.find("/dc_") == std::string::npos) loadInnerFrames(s, px);
+        if (!anchorRect && base.find("/dc_") == std::string::npos) readInnerFrames(data);
         // Atlas bleed: frames sit edge to edge in the sheet, and when the 640x480 screen is scaled to the window the sampler reads the texel row/column just outside a
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
@@ -1003,8 +1018,6 @@ struct App {
                 px.swap(out); s.w = atlasW; s.h = atlasH;
             }
         }
-        s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
-        SDL_UpdateTexture(s.tex, nullptr, px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
         return true;
     }
     bool init() {
@@ -1613,13 +1626,53 @@ struct App {
         else { int lr = (f & 4) ? 2 : 0; int hx = (int)(tailW * 0.5f); float tx = (float)((f & 4) ? -hx : hx) + s30; float tyy = (float)(int)(tailH * 0.5f) + s28; imgDraw(0x9c, 8, tx, tyy, lr, tailScale, alpha); } }
     // ---- Render::drawImage(id, frame, x, y, flags, scale, alpha) for any HD image id (tools/export_hd_images.py): the frame is drawn centred on its anchor (+ record offsets) at frame size * scale; flags 2 / 4 mirror
     std::map<int, Sheet> imgCache; std::vector<std::string>* imgLog = nullptr;
+    // The Mobile screens' images load when first drawn, which stalled the first frame of a screen that needs many at once (up to 65 ms on a phone). In live play a thread
+    // reads them all in advance and each frame turns at most one into a texture; an image that is needed before its turn still loads in place.
+    struct ImageWarmer { SDL_Thread* thread = nullptr; SDL_atomic_t done{}, stop{}; std::string dir, locale; std::vector<std::pair<int, SheetData>> images; size_t next = 0; bool started = false; } warmer;
+    static bool readImage(const std::string& dir, const std::string& locale, int id, SheetData& data) {
+        if (readSheet(dir + "img/hd_" + std::to_string(id), data, true)) return true;
+        data = SheetData{}; return readSheet(dir + locale + "/img_" + std::to_string(id), data, true);
+    }
+    static int warmerMain(void* p) {
+        auto* w = static_cast<ImageWarmer*>(p); SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+        for (auto& image : w->images) {
+            if (SDL_AtomicGet(&w->stop)) break;
+            readImage(w->dir, w->locale, image.first, image.second); SDL_AtomicAdd(&w->done, 1);
+        }
+        return 0;
+    }
+    void stopWarming() {   // also after a language change: some images are per language
+        SDL_AtomicSet(&warmer.stop, 1); if (warmer.thread) SDL_WaitThread(warmer.thread, nullptr);
+        warmer.thread = nullptr; warmer.images.clear(); warmer.next = 0; warmer.started = false; SDL_AtomicSet(&warmer.done, 0); SDL_AtomicSet(&warmer.stop, 0);
+    }
+    void warmImages() {
+#ifndef __EMSCRIPTEN__
+        if (dcLook || retDir.empty() || (headless && !getenv("CCR_WARM"))) return;   // headless runs load in place, or like live play with CCR_WARM=1
+        if (!warmer.started) {
+            warmer.started = true; warmer.dir = retDir; warmer.locale = std::string("loc_") + langDir(lang);
+            std::vector<int> ids{28, 35, 38, 34, 36, 29, 12, 17, 39, 33, 31, 30, 104, 115, 105, 119, 158, 128, 154};   // the set-up screens and the Challenge start first
+            std::error_code ec;
+            for (const std::string& d : {retDir + "img", retDir + warmer.locale}) for (std::filesystem::directory_iterator it(d, ec), end; !ec && it != end; it.increment(ec)) {
+                const std::string name = it->path().filename().string(); int id = -1;
+                if (name.find(".tex.bin") != std::string::npos && (sscanf(name.c_str(), "hd_%d.", &id) == 1 || sscanf(name.c_str(), "img_%d.", &id) == 1) && std::find(ids.begin(), ids.end(), id) == ids.end()) ids.push_back(id);
+            }
+            for (int id : ids) warmer.images.emplace_back(id, SheetData{});
+            warmer.thread = SDL_CreateThread(warmerMain, "images", &warmer);
+        }
+        if (warmer.next >= warmer.images.size() || (int)warmer.next >= SDL_AtomicGet(&warmer.done)) return;
+        auto& [id, data] = warmer.images[warmer.next++];
+        if (!data.px.empty() && !data.sheet.fr.empty() && !imgCache.count(id)) { Sheet& s = imgCache[id]; s = std::move(data.sheet); makeTextures(data, s); }
+        data = SheetData{};
+        if (warmer.next == warmer.images.size() && warmer.thread) { SDL_WaitThread(warmer.thread, nullptr); warmer.thread = nullptr; }
+#endif
+    }
     Sheet* imgSheet(int id) { auto it = imgCache.find(id); if (it != imgCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = imgCache[id];
-        if (!loadSheet(retDir + "img/hd_" + std::to_string(id), s, true)) { freeSheet(s); loadSheet(retDir + "loc_" + langDir(lang) + "/img_" + std::to_string(id), s, true); } return s.tex ? &s : nullptr; }
+        SheetData data; if (readImage(retDir, std::string("loc_") + langDir(lang), id, data)) { s = std::move(data.sheet); makeTextures(data, s); } return s.tex ? &s : nullptr; }
     std::map<int, Sheet> phoneCache;   // Android phone-layout image slots (tools/export_android_images.py: the game's slot -> record mapping)
     Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
         for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
-    void dropImages() { for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
+    void dropImages() { stopWarming(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
@@ -9731,6 +9784,7 @@ int main(int argc, char** argv) {
         std::vector<std::array<int, 5>> clicks; if (const char* c = getenv("CCR_CLICKS")) { int t, x, y, n; const char* p = c; while (sscanf(p, "%d:%d,%d%n", &t, &x, &y, &n) == 3) { p += n; int x2 = x, y2 = y; if (*p == '>' && sscanf(p + 1, "%d,%d%n", &x2, &y2, &n) == 2) p += 1 + n; clicks.push_back({t, x, y, x2, y2}); if (*p == ';') p++; else break; } }   // headless test input: tick:x,y[>x2,y2];... (window pixels; ">" releases elsewhere = a swipe)
         if (const char* clock = getenv("CCR_GLOBAL_TIME")) app.globalTime = (uint32_t)strtoul(clock, nullptr, 0);
         int lastSong = -2; for (int i = 0; i < ticks; i++) {
+            app.warmImages();
             if (i == keyTick) sendKeys();
             if (i == keyTick2) sendKeys("CCR_KEYS2");
             if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
@@ -9747,7 +9801,7 @@ int main(int argc, char** argv) {
         int frames = atoi(getenv("CCR_BENCH")); double hz = getenv("CCR_HZ") ? atof(getenv("CCR_HZ")) : 60.0; double a2 = 0; long ticks = 0;
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
         for (int f = 0; f < frames; f++) {
-            a2 += 1.0 / hz; while (a2 >= dt) { mode->tick(app); ++app.globalTime; a2 -= dt; ticks++; }
+            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { mode->tick(app); ++app.globalTime; a2 -= dt; ticks++; }
             Uint64 d0 = SDL_GetPerformanceCounter(); app.models3d.beginFrame(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
@@ -9817,6 +9871,7 @@ int main(int argc, char** argv) {
         app.flushVibration();
         trace.lap(FrameTrace::Ticks);
         app.pumpMusic(mode->music());
+        app.warmImages();
         trace.lap(FrameTrace::Music);
         { int prevLw = 0, prevLh = 0; SDL_RenderGetLogicalSize(app.ren, &prevLw, &prevLh);
           SDL_RenderSetLogicalSize(app.ren, 0, 0);
@@ -9841,7 +9896,7 @@ int main(int argc, char** argv) {
 #else
     while (!app.quit) frame();
 #endif
-    app.log.write(1, "session end"); app.finishSongLoad(); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
+    app.log.write(1, "session end"); app.finishSongLoad(); app.stopWarming(); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
 }
 #ifdef __ANDROID__
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv) { return main(argc, argv); }
