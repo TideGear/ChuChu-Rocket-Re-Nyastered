@@ -3742,9 +3742,10 @@ int main(int argc, char** argv) {
                     check(app.settings.mobileLayout == "tablet" && !app.phoneLayout() && saved().find("mobile_layout = tablet") != std::string::npos, "Mobile Layout: Tablet is chosen, used and saved");
                     app.portSettingChange(App::PortLayout, 1); check(app.settings.mobileLayout == "auto" && app.phoneWanted == automatic, "Mobile Layout: Auto goes back to the screen's own size");
                     app.portSettingChange(App::PortLayout, -1); check(app.settings.mobileLayout == "tablet", "Mobile Layout also steps backwards");
-                    app.settings.mobileLayout = "phone"; app.resolveLayout(); if (app.retDir.empty()) app.retDir = app.root + "/";
+                    app.settings.mobileLayout = "phone"; app.resolveLayout(); app.retDir = app.root + "/ret_all/"; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();   // read afresh from the assets
                     SDL_Event ev{}; ev.button.button = SDL_BUTTON_LEFT;
                     auto touch = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); ev.type = SDL_MOUSEBUTTONDOWN; ev.button.which = SDL_TOUCH_MOUSEID; ev.button.x = wx; ev.button.y = wy; screen.event(app, ev); };
+                    const bool haveRetina = std::filesystem::exists(app.retDir + "phone_ret/layout.bin"); check(!haveRetina || (app.retReady() && app.retBattleReady()), "The extracted iPhone Retina screens load");
                     if (app.retReady()) {
                         BattleSetupMode setup; setup.frame.state = 0x25;
                         const int before = app.settings.handicap[1]; touch(setup, 361, (float)BattleSetupMode::kPhoneHcapY + 23);
