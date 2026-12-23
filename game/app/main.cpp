@@ -1040,6 +1040,20 @@ struct App {
         s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
         SDL_UpdateTexture(s.tex, nullptr, data.px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
     }
+    // The same at any scale, for pieces that must join (phone layout: 2x art): the frame without its empty edge lines, its edges on whole output pixels so neighbours share them. (ax, ay) = the frame's anchor.
+    void blitJoined(Sheet& s, int frame, float ax, float ay, float scale) {
+        if (frame < 0 || frame >= (int)s.fr.size()) return;
+        const bool trimmed = s.inner && frame < (int)s.whole.size();   // sheets loaded by their anchor rectangle have no border to leave out
+        const SDL_Rect& w = trimmed ? s.whole[frame] : s.fr[frame]; const SDL_Point e = trimmed ? s.empty[frame] : SDL_Point{0, 0}, &of = s.off[frame]; if (w.w <= 0 || w.h <= 0) return;
+        float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy); auto snap = [](float v, float k) { return std::round(v * k); };
+        const float l = ax + (of.x + e.x) * scale, t = ay + (of.y + e.y) * scale;
+        const float x0 = snap(l, sx), y0 = snap(t, sy), x1 = snap(l + w.w * scale, sx), y1 = snap(t + w.h * scale, sy);
+        const SDL_FRect d{(x0 + 0.01f) / sx, (y0 + 0.01f) / sy, (x1 - x0 + 0.01f) / sx, (y1 - y0 + 0.01f) / sy};   // the software renderer truncates: stay just above the pixel
+        if (!trimmed) { SDL_RenderCopyF(ren, s.tex, &w, &d); return; }
+        Uint8 r, g, bl, al; SDL_BlendMode mode; SDL_GetTextureColorMod(s.tex, &r, &g, &bl); SDL_GetTextureAlphaMod(s.tex, &al); SDL_GetTextureBlendMode(s.tex, &mode);
+        SDL_SetTextureColorMod(s.inner, r, g, bl); SDL_SetTextureAlphaMod(s.inner, al); SDL_SetTextureBlendMode(s.inner, mode);
+        SDL_RenderCopyF(ren, s.inner, &w, &d);
+    }
     static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
@@ -2287,7 +2301,7 @@ struct App {
     static void playCanvas(SDL_Renderer* ren, const FieldLayout& field) { const bool phone = field.cell == phoneField.cell; SDL_RenderSetLogicalSize(ren, phone ? kPhW : GW, phone ? kPhH : GH); }
     void phImg(int id, int frame, float x, float y, float scale = 1.0f, int alpha = 255) {
         Sheet* sh = phoneImg(id); if (!sh || !sh->tex) return;
-        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); blit(*sh, frame, kPhX + 2.0f * x, kPhY + 2.0f * y, 2.0f * scale); SDL_SetTextureAlphaMod(sh->tex, 255);
+        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); blitJoined(*sh, frame, kPhX + 2.0f * x, kPhY + 2.0f * y, 2.0f * scale); SDL_SetTextureAlphaMod(sh->tex, 255);
     }
     std::vector<uint8_t> phFontW[2]; bool phFontLoaded = false;
     void phText(const std::string& t, float x, float y, int r, int g, int b, int al, float scale, int fontNo = -1) {   // Render::printString, align 0 (centred), vcenter 1: font -1 = AppData +0x6c6c (slot 0, widths key 0x121), font 2 = +0x548 (slot 2, key 0x123)
@@ -6643,7 +6657,7 @@ struct PuzzleMode : Screen {
             // 4/12/0/8 sixteenths, count text at (48, y) scale 0.6, y from 112 in steps of 36. tools/oracle/android_puzzle_hud_calls.py records these calls.
             // The plate at the panel's foot is 0x73 frame 5 at (29, 308); the "stage" label (0x67 frame 1 at 30, 257) and number (0x91 at 20 and 44, 285, scale 0.7) show while puzzlestage_endflag is 1.
             a.phImg(0x73, 5, 29, 308);
-            auto phoneHudAt = [&](int frame, float y) { a.blit(a.phonePuzzleHud, frame, phoneX + 2 * 29.0f, phoneY + 2 * y, 2.0f); };
+            auto phoneHudAt = [&](int frame, float y) { a.blitJoined(a.phonePuzzleHud, frame, phoneX + 2 * 29.0f, phoneY + 2 * y, 2.0f); };
             phoneHudAt(2, 101.0f);
             for (int k = 0; k < 3; k++) phoneHudAt(3, 133.0f + 32.0f * k);
             phoneHudAt(4, 229.0f);
@@ -6818,7 +6832,7 @@ struct ChallengeMode : Screen {
     static constexpr int kPhoneX = App::kPhX, kPhoneY = App::kPhY;
     bool phone(App& a) const { return !a.dcLook && !dcLayout(a) && a.phoneImg(0x73) && a.phoneImg(0x7e) && a.phoneImg(0x6a) && a.phoneImg(0x74); }
     void drawPhone(App& a) {
-        auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blit(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
+        auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blitJoined(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
         img(0x73, 1, 30, 8);
         for (int k = 0; k < 9; ++k) img(0x73, 2, 30, 24.0f + 32.0f * k);
         img(0x73, 3, 30, 304); img(0x73, 0, 25, 34); img(0x73, 5, 29, 296);
