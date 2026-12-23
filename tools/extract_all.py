@@ -729,6 +729,7 @@ def extract():
     manifest['playable_modes'] = [mode for mode, present in
                                   (('Puzzle', puzzle), ('Battle', battle), ('Stage Challenge', challenge))
                                   if present and manifest['base_graphics_available']]
+    Path(assets, 'setup_version.txt').write_text('1', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
     with open(os.path.join(cache, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     print('manifest written:', os.path.join(cache, 'manifest.json'))

@@ -79,7 +79,7 @@ Put whichever originals you have under `Original Game Files` beside `setup.cmd`,
 
 | Original | Accepted input | What it adds |
 | --- | --- | --- |
-| **iOS 1.1 or 1.1.2** | `.ipa` or unpacked `.app`, loose or in a ZIP | Either release supplies Retina gameplay art, mobile audio and both playable modes on its own. |
+| **iOS 1.1 or 1.1.2** | `.ipa` or unpacked `.app`, loose or in a ZIP | Either release supplies Retina gameplay art, the phone layout, mobile audio and both playable modes on its own. |
 | **iPad ChuChu Rocket! HD 1.0** | `.ipa` or unpacked `.app`, loose or in a ZIP | Supplies both playable modes, iPad gameplay art, mobile audio, menus, layouts, fonts and startup artwork. |
 | **iPhone iOS 1.0 or 1.0.2** | `.ipa` or unpacked `.app`, loose or in a ZIP | Either release supplies phone gameplay art, mobile audio and both playable modes on its own. |
 | **Android 1.14 or 1.15** | `.apk` or unpacked APK folder, loose or in a ZIP | Either release supplies phone gameplay art, title and menu art, mobile audio and both playable modes on its own. |
@@ -99,11 +99,12 @@ For Dreamcast, a dump whose track checksums match the **USA multilingual ChuChu 
 
 ### Dreamcast look or mobile look
 
-Setup works with a Dreamcast image alone, with mobile releases alone, or with both. When both are set up, three settings choose what you see and hear. Each is a row in Options > Settings (on the Dreamcast look, Options > Re-Nyastered Settings), a line in `settings.ini`, and a RecompLauncher setting:
+Setup works with a Dreamcast image alone, with mobile releases alone, or with both. When both are set up, these settings choose what you see and hear. Each is a row in Options > Settings (on the Dreamcast look, Options > Re-Nyastered Settings), a line in `settings.ini`, and a RecompLauncher setting:
 
 | Setting | Choices | Default |
 |---|---|---|
 | Look (`presentation`) | `dreamcast`: the disc's startup, Mode Select, Options, Help, HUDs, cursors and pause screens. `mobile`: the iPad/iPhone/Android screens and HUDs. | `auto`: Dreamcast when its files were set up, otherwise mobile. |
+| Mobile Layout (`mobile_layout`) | With the mobile look. `phone`: the iPhone's screens, with larger buttons. `tablet`: the iPad's. The phone layout needs iOS 1.1 or 1.1.2; without either, the tablet layout is used. | `auto`: phone on screens under 7 inches, otherwise tablet. |
 | Sound (`sound_source`) | `dreamcast`: CD tracks and the original sound effects. `mobile`: the iOS/Android music and effects. | `auto`: Dreamcast first; mobile fills any gaps. |
 | 3D characters (`models_3d`) | With the mobile look, draws cats, mice, rockets and boards with the Dreamcast 3D models. The Dreamcast look always uses them. | On, when a Dreamcast image was set up. |
 
@@ -111,7 +112,7 @@ If you choose a look whose files were not set up, the game uses the other one an
 
 ### Launching a mode directly
 
-The core gameplay exports are automatic. To refresh your cache, rerun setup. To launch a specific mode directly, pass the mode after the asset cache path.
+The core gameplay exports are automatic. To refresh your cache, rerun setup with all of your originals; it keeps your saves, settings and puzzles. On Android, hold the app's icon and choose Add Game Files. To launch a specific mode directly, pass the mode after the asset cache path.
 
 ```powershell
 $assets = Join-Path $env:APPDATA 'ChuChuRocketReNyastered\assets'

@@ -1172,7 +1172,9 @@ struct App {
             if (have < kDcAssetsVersion) {
                 dcAssetsStale = true;
                 printf("Dreamcast art in %s is out of date (version %d, need %d): rerun setup (ccr --prepare or Easy Setup)\n", ret.c_str(), have, kDcAssetsVersion);
+#if !defined(__ANDROID__)   // the app itself offers setup again (CcrActivity.offerSetup)
                 if (!headless) SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_WARNING, "Game art out of date", "The extracted Dreamcast art and sounds predate this version, so some screens (the rocket launch, panels, click areas) will look or behave wrong and the Dreamcast sound effects will be missing." "\n\n" "Run Easy Setup again in RecompLauncher (or ccr --prepare) to refresh it.", win);
+#endif
             }
         }
         padOk = (dlogoOk || imgSheet(7)) && loadSheet(ret + "bg0877", pbg) &&

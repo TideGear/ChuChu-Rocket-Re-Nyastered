@@ -2,6 +2,7 @@ package com.renyastered.ccr;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.ComponentName;
 import android.content.Intent;
 import android.content.res.ColorStateList;
 import android.database.Cursor;
@@ -36,11 +37,13 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public class SetupActivity extends Activity {
+    static final String AGAIN = "again";   // the game is already set up
     private static final int REQ_PICK_FILES = 1001;
     private static final int REQ_PICK_FOLDER = 1002;
     private TextView statusView;
     private Button folderButton;
     private Button pickButton;
+    private Button laterButton;
     private LinearLayout buttons;
     private LinearLayout working;
     private ProgressBar bar;
@@ -69,7 +72,9 @@ public class SetupActivity extends Activity {
         root.addView(title);
 
         TextView desc = new TextView(this);
-        desc.setText("Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).");
+        final boolean again = getIntent().getBooleanExtra(AGAIN, false);
+        desc.setText(again ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles. Select the folder with all of your ChuChu Rocket! files; it replaces what was set up before. Your progress and settings are kept."
+            : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
         desc.setGravity(Gravity.CENTER);
@@ -90,10 +95,19 @@ public class SetupActivity extends Activity {
         pickButton.setOnClickListener(v -> openPicker());
         buttons.addView(pickButton);
 
+        laterButton = new Button(this);
+        laterButton.setText("Not Now");
+        laterButton.setOnClickListener(v -> {
+            getSharedPreferences("setup", MODE_PRIVATE).edit().putInt("skipped", CcrActivity.SETUP_VERSION).commit();   // written before startGame() can end this process
+            startGame();
+        });
+        laterButton.setVisibility(again ? View.VISIBLE : View.GONE);
+        buttons.addView(laterButton);
+
         root.addView(buttons);
 
         statusView = new TextView(this);
-        statusView.setText("Waiting for game files...");
+        statusView.setText(again ? "To do this later, hold the app's icon and choose Add Game Files." : "Waiting for game files...");
         statusView.setTextColor(Color.WHITE);
         statusView.setTextSize(14);
         statusView.setGravity(Gravity.CENTER);
@@ -268,6 +282,10 @@ public class SetupActivity extends Activity {
     }
 
     private void startGame() {
+        if (CcrActivity.started) {   // the game has run in this process and may still have the old files open: start it in a new process
+            startActivity(Intent.makeRestartActivityTask(new ComponentName(this, CcrActivity.class)));
+            Runtime.getRuntime().exit(0);
+        }
         startActivity(new Intent(this, CcrActivity.class));
         finish();
     }
@@ -367,6 +385,7 @@ public class SetupActivity extends Activity {
                     folderButton.setText("Start Game");
                     folderButton.setOnClickListener(v -> startGame());
                     pickButton.setVisibility(View.GONE);
+                    laterButton.setVisibility(View.GONE);
                     showPickers();
                 });
             } else {

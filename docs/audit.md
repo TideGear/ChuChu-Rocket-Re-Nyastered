@@ -314,7 +314,11 @@ Dated trace notes that used to follow these tables are in [archive/audit_notes_2
 | Item | Status |
 |---|---|
 | Screens in only one version | Dreamcast look: the mobile Tutorial is the tenth Help entry and the add-on costumes follow "Download" on the General Settings Character row; Mobile look: Puzzle Edit is the sixth main menu row; Character Edit is a Settings row in both (2026-12-23). The mobile Credits stay mobile-only (the Dreamcast has its staff roll). Homepage has no port screen. Mobile look: Dreamcast Records, General and 4P Settings have no mobile screen. |
-| Screen shape | Both looks are 4:3 (Dreamcast 640x480, iPad 1024x768) and letterboxed by SDL's logical size. Phone art (480x320) is fitted at integer scale inside the iPad canvas. No change needed. |
+| Screen shape | Dreamcast (640x480) and the Mobile tablet layout (1024x768) are 4:3, the phone layout is 3:2 (960x640); all are letterboxed by SDL's logical size. |
+| Phone layout, screens the phone games do not have | Fitted to the phone canvas with original art (2026-12-23): Puzzle Edit (the Dreamcast screen, whole), Character Edit, the Settings page, the puzzle set button on Stage Select, add-on costumes, the handicap plates and split Host / Join buttons of battle set-up, and the split-screen labels. |
+| Phone layout, original elements not drawn | **open**: the "v1.1.2" version text (it would name the wrong program), the loading screens, the Tutorial's highlights, the rockets on the congratulations picture, and the touch marker (picture 0xa8). The Battle pause touch areas keep the original's own offsets. |
+| Mobile reward screen after clearing everything (`EndScreen`, iOS 1.1.2 screen 0xd) | **open** in both mobile layouts. |
+| Tablet puzzle HUD arrow order | **open**: the port lists right, left, up, down; the phone original lists down, left, up, right. The tablet order is unchanged and its original is not checked. |
 | Language in the Dreamcast look | partial. Setup exports per-disc French, German, Spanish and Japanese UI sheets (`ret_all/dc_loc_fr`, `_de`, `_es`, `_ja`); `App::loadDcSheets` selects them by configured language, and Italian falls back to English. Clean image-only extraction has 38 texture sheets per locale including `dc_pause.tex.bin`. Original-loop per-language frame parity remains open. |
 | GBA look | open. The GBA ROM supplies puzzles and rules only; there is no GBA presentation. |
 

@@ -1,6 +1,10 @@
 package com.renyastered.ccr;
 
+import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ShortcutInfo;
+import android.content.pm.ShortcutManager;
+import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
@@ -9,6 +13,8 @@ import android.view.Surface;
 import android.view.SurfaceHolder;
 import android.view.WindowManager;
 import java.io.File;
+import java.io.RandomAccessFile;
+import java.util.Collections;
 import org.libsdl.app.SDLActivity;
 
 public class CcrActivity extends SDLActivity {
@@ -17,6 +23,38 @@ public class CcrActivity extends SDLActivity {
         return new File(assetsDir, "battle_stages.bin").isFile()
             || new File(assetsDir, "dreamcast_puzzles.bin").isFile()
             || new File(assetsDir, "mobile_puzzles.bin").isFile();
+    }
+
+    static final int SETUP_VERSION = 1;   // the number tools/extract_all.py writes to assets/setup_version.txt
+    static boolean started = false;       // the game has run in this process, so new files need a new process
+
+    private static int setupVersion(File base) {
+        try (RandomAccessFile f = new RandomAccessFile(new File(base, "assets/setup_version.txt"), "r")) {
+            return Integer.parseInt(f.readLine().trim());
+        } catch (Exception e) {
+            return 0;   // set up by a release that did not write it
+        }
+    }
+
+    // After an update that can use more of the player's files: offer setup once. "Not Now" is remembered.
+    private boolean offerSetup(File base) {
+        return setupVersion(base) < SETUP_VERSION
+            && getSharedPreferences("setup", Context.MODE_PRIVATE).getInt("skipped", 0) < SETUP_VERSION;
+    }
+
+    // Holding the app's icon shows "Add Game Files", which opens setup at any time.
+    private void addSetupShortcut() {
+        if (Build.VERSION.SDK_INT < 25) return;
+        try {
+            Intent intent = new Intent(Intent.ACTION_VIEW, null, this, SetupActivity.class).putExtra(SetupActivity.AGAIN, true);
+            ShortcutInfo shortcut = new ShortcutInfo.Builder(this, "setup")
+                .setShortLabel("Add Game Files")
+                .setIcon(Icon.createWithResource(this, R.mipmap.ic_launcher))
+                .setIntent(intent)
+                .build();
+            getSystemService(ShortcutManager.class).setDynamicShortcuts(Collections.singletonList(shortcut));
+        } catch (RuntimeException ignored) {   // a launcher or profile without shortcuts
+        }
     }
 
     @Override
@@ -106,12 +144,14 @@ public class CcrActivity extends SDLActivity {
         if (base == null) {
             base = getFilesDir();
         }
-        if (!hasAssets(base)) {
-            startActivity(new Intent(this, SetupActivity.class));
+        if (!hasAssets(base) || offerSetup(base)) {
+            startActivity(new Intent(this, SetupActivity.class).putExtra(SetupActivity.AGAIN, hasAssets(base)));
             finish();
             super.onCreate(savedInstanceState);
             return;
         }
+        started = true;
+        addSetupShortcut();
         File saveDir = new File(base, "saves");
         saveDir.mkdirs();
         try {

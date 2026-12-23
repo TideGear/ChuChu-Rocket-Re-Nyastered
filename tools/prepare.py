@@ -10,6 +10,10 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 
+# Everything the game writes for the player beside the extracted files; tools/prepare.ps1 has the same lists and tools/test_setup_files.py compares both with the game's code.
+SAVE_FILES = ('progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin')
+SAVE_FOLDERS = ('imports', 'puzzle_edit', 'logs')
+
 def default_cache():
     if sys.platform == 'darwin': return Path.home() / 'Library' / 'Application Support' / 'ChuChuRocketReNyastered'
     base = os.environ.get('XDG_CONFIG_HOME') or str(Path.home() / '.config')   # same folder as the launcher's {config}
@@ -105,9 +109,9 @@ def main():
         legacy = default_cache() / 'assets'
         keep = assets if had_old else (legacy if a.cache and legacy.is_dir() and legacy.resolve() != assets.resolve() else None)
         if keep is not None:
-            for name in ('progress.bin', 'challenge.bin', 'options.bin', 'settings.ini', 'controls.ini'):
+            for name in SAVE_FILES:
                 if (keep / name).is_file(): shutil.copy2(keep / name, new_assets / name)
-            for d in ('imports', 'logs'):
+            for d in SAVE_FOLDERS:
                 if (keep / d).is_dir(): shutil.copytree(keep / d, new_assets / d, dirs_exist_ok=True)
             if keep is legacy: say('Kept your saves and settings from %s' % legacy)
         if had_old:

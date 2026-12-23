@@ -60,11 +60,11 @@ try {
     if ($oldExists) { $keepFrom = $assets }
     elseif ($Cache -ne (Join-Path $env:APPDATA "ChuChuRocketReNyastered") -and [IO.Directory]::Exists($legacy)) { $keepFrom = $legacy }
     if ($keepFrom) {
-        foreach ($name in 'progress.bin', 'challenge.bin', 'options.bin', 'settings.ini', 'controls.ini') {
+        foreach ($name in 'progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin') {
             $save = Join-Path $keepFrom $name
             if (Test-Path -LiteralPath $save -PathType Leaf) { Copy-Item -LiteralPath $save -Destination $newAssets }
         }
-        foreach ($dir in 'imports', 'logs') { $keep = Join-Path $keepFrom $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse -Force } }
+        foreach ($dir in 'imports', 'puzzle_edit', 'logs') { $keep = Join-Path $keepFrom $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse -Force } }
         if ($keepFrom -eq $legacy) { Write-Output "Kept your saves and settings from $legacy" }
     }
     if ($oldExists) {
