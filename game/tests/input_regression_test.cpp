@@ -3790,6 +3790,17 @@ int main(int argc, char** argv) {
                         } else printf("skipped: phone Puzzle controller checks (no controller)\n");
                         app.stageSet = set; app.testRun = run; app.clrLoaded = loaded; memcpy(app.clr, clr, sizeof clr);
                     }
+                    if (app.retReady() && app.ret(0x83)) {
+                        auto drag = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); SDL_Event m{}; m.type = SDL_MOUSEMOTION; m.motion.which = SDL_TOUCH_MOUSEID; m.motion.x = wx; m.motion.y = wy; screen.event(app, m); };
+                        GbaCharEditMode edit; edit.slot.erase(0, 2, 3); edit.slot.erase(0, 3, 3); edit.slot.erase(1, 0, 0);
+                        touch(edit, 642 + 60 + 20, 366 + 44 + 20); check(edit.color == 7, "Phone Character Edit: a tap picks a color");
+                        touch(edit, 20 + 2.5f * 37, 24 + 3.5f * 37); drag(edit, 20 + 3.5f * 37, 24 + 3.5f * 37); check(edit.slot.pixel(0, 2, 3) == 7 && edit.slot.pixel(0, 3, 3) == 7, "Phone Character Edit: a tap paints and a drag goes on painting");
+                        SDL_Event up{}; up.type = SDL_MOUSEBUTTONUP; up.button.button = SDL_BUTTON_LEFT; edit.event(app, up);
+                        touch(edit, 688, 528); check(edit.color == 0, "Phone Character Edit: Del picks the eraser"); touch(edit, 20 + 2.5f * 37, 24 + 3.5f * 37); edit.event(app, up); check(edit.slot.pixel(0, 2, 3) == 0, "Phone Character Edit: the eraser clears a cell");
+                        touch(edit, 860, 90); check(edit.dir == 1, "Phone Character Edit: a tap on a view opens it");
+                        const bool run = app.testRun; app.testRun = false; touch(edit, 792, 528); check(!edit.leave && fs::exists(tmp / "gba_char_slot0.bin"), "Phone Character Edit: Save writes the drawing"); app.testRun = run;
+                        touch(edit, 896, 528); check(edit.leave, "Phone Character Edit: Exit leaves"); fs::remove(tmp / "gba_char_slot0.bin");
+                    }
                     if (app.retChallengeReady()) {
                         const bool run = app.testRun, loaded = app.challengeMaskLoaded, gba = gChallengeGba; gChallengeGba = false; const uint32_t mask = app.challengeMask; const int next = app.nextStage;
                         app.testRun = false; app.challengeMask = 0; app.challengeMaskLoaded = true;

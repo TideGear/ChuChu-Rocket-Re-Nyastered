@@ -2353,10 +2353,28 @@ struct App {
             fclose(f);
         }
     }
+    // Invisible pixels beside visible ones take the visible ones' colour (their alpha stays 0). They are black in the files, and the sampler mixed that black into every edge as soon as the screen was not exactly 960 x 640.
+    static void spreadEdgeColor(std::vector<uint8_t>& px, int w, int h) {
+        auto at = [&](int x, int y) { return &px[((size_t)y * w + x) * 4]; };
+        for (int y = 0; y < h; ++y) for (int x = 0; x < w; ++x) {
+            uint8_t* p = at(x, y); if (p[3]) continue; int sum[4] = {};
+            for (int v = std::max(0, y - 1); v <= std::min(h - 1, y + 1); ++v) for (int u = std::max(0, x - 1); u <= std::min(w - 1, x + 1); ++u) if (const uint8_t* q = at(u, v); q[3]) { for (int c = 0; c < 3; ++c) sum[c] += q[c] * q[3]; sum[3] += q[3]; }
+            if (sum[3]) for (int c = 0; c < 3; ++c) p[c] = (uint8_t)(sum[c] / sum[3]);
+        }
+    }
+    bool loadRetSheet(const std::string& base, Sheet& s, bool solidEnds) {
+        SheetData data; if (!readSheet(base, data, true)) { s = std::move(data.sheet); return false; }
+        if (solidEnds && !data.sheet.fr.empty()) {   // a picture whose left and right ends touch other pieces: its last columns go on past the edge
+            const SDL_Rect& f = data.sheet.fr[0]; auto column = [&](int from, int to) { if (from >= 0 && to >= 0 && from < data.sheet.w && to < data.sheet.w) for (int y = 0; y < data.sheet.h; ++y) memcpy(&data.px[((size_t)y * data.sheet.w + to) * 4], &data.px[((size_t)y * data.sheet.w + from) * 4], 4); };
+            column(f.x, f.x - 1); column(f.x + f.w - 1, f.x + f.w);
+        }
+        spreadEdgeColor(data.px, data.sheet.w, data.sheet.h); s = std::move(data.sheet); makeTextures(data, s); return true;
+    }
     Sheet* ret(int id) {
         auto it = retCache.find(id); if (it != retCache.end()) return it->second.tex ? &it->second : nullptr;
         Sheet& sheet = retCache[id];
-        for (const std::string& base : {retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_ret/img_" + std::to_string(id), retDir + "phone_ret_en/img_" + std::to_string(id)}) { if (loadSheet(base, sheet, true)) break; freeSheet(sheet); sheet = Sheet{}; }
+        for (const std::string& base : {retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_ret/img_" + std::to_string(id), retDir + "phone_ret_en/img_" + std::to_string(id)}) { if (loadRetSheet(base, sheet, id == 0x2e)) break;   // 0x2e: the neck between the list and the box
+            freeSheet(sheet); sheet = Sheet{}; }
         return sheet.tex ? &sheet : nullptr;
     }
     bool retReady() { if (!phoneLayout()) return false; loadRetTables(); return retMaps[0].w && retMaps[9].w && retTexts.size() > 200 && retWidths[2].size() >= 256 && ret(2) && ret(lang == 5 ? 1 : 0) && ret(0x18) && ret(0x24); }
@@ -9103,6 +9121,7 @@ struct GbaCharEditMode : Screen {
             painting = false;
         } else if ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) ||
                    (e.type == SDL_MOUSEMOTION && painting)) {
+            if (a.retReady() && a.ret(0x83)) { phonePoint(a, e); return; }
             SDL_RenderSetLogicalSize(a.ren, 640, 480);
             float lx = 0, ly = 0;
             ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
@@ -9142,7 +9161,43 @@ struct GbaCharEditMode : Screen {
     }
     void tick(App&) override {}
     const char* next() override { return leave ? (leave = false, "OPTIONS") : nullptr; }
+    // The phone layout: the same editor on the phone's 960 x 640 screen, with cells, colours and buttons large enough for a finger. The original has no such screen; the background and the button plates are the iPhone's.
+    static constexpr int kPhCell = 37, kPhX = 20, kPhY = 24, kPhView = 8;
+    static constexpr SDL_Rect phView(int v) { return {644 + 156 * (v % 2), 28 + 168 * (v / 2), 128, 128}; }
+    static constexpr SDL_Rect phColor(int i) { return {642 + 60 * ((i - 1) % 5), 366 + 44 * ((i - 1) / 5), 54, 38}; }   // colours 1..15
+    static constexpr SDL_Rect phButton(int k) { return {640 + 104 * k, 504, 96, 48}; }   // Del, Save, Exit
+    void phonePoint(App& a, const SDL_Event& e) {
+        int x = 0, y = 0; if (!a.retPoint(e, x, y)) return; const bool down = e.type == SDL_MOUSEBUTTONDOWN; const SDL_Point at{x, y}; constexpr int n = ccr::GbaCharSlot::kSize;
+        if (x >= kPhX && y >= kPhY && x < kPhX + n * kPhCell && y < kPhY + n * kPhCell) {
+            const int nx = (x - kPhX) / kPhCell, ny = (y - kPhY) / kPhCell; const bool changed = down || nx != cx || ny != cy; cx = nx; cy = ny;
+            if (color == 0) slot.erase(dir, cx, cy); else slot.paint(dir, cx, cy, (uint8_t)color);
+            if (down) painting = true; if (changed) a.playSfx(1); return;
+        }
+        if (!down) return;
+        for (int v = 0; v < ccr::GbaCharSlot::kFrames; ++v) { SDL_Rect r = phView(v); r.h += 34; if (SDL_PointInRect(&at, &r)) { if (v != dir) { dir = v; a.playSfx(0); } return; } }
+        for (int i = 1; i < 16; ++i) { SDL_Rect r = phColor(i); r.w += 6; r.h += 6; if (SDL_PointInRect(&at, &r)) { color = i; a.playSfx(0); return; } }
+        for (int k = 0; k < 3; ++k) { const SDL_Rect r = phButton(k); if (!SDL_PointInRect(&at, &r)) continue; if (k == 0) { color = 0; a.playSfx(0); } else if (k == 1) { save(a); a.playSfx(2); } else finish(a); return; }
+    }
+    void drawPhone(App& a) {
+        a.retBegin(); a.retTiles(0x1a, 8, 0, 0); a.retFill(8, 12, 944, 616, {24, 20, 82, 255}); constexpr int n = ccr::GbaCharSlot::kSize; const SDL_Color empty{42, 48, 70, 255}, white{255, 255, 255, 255};
+        auto paint = [&](int idx) { const uint16_t c = slot.palette[(size_t)idx]; return idx == 0 ? empty : SDL_Color{(Uint8)((c & 31) * 255 / 31), (Uint8)(((c >> 5) & 31) * 255 / 31), (Uint8)(((c >> 10) & 31) * 255 / 31), 255}; };
+        auto fill = [&](int x, int y, int w, int h, SDL_Color c) { a.retFill((float)x, (float)y, (float)w, (float)h, c); };
+        auto rim = [&](const SDL_Rect& r, int t, SDL_Color c) { fill(r.x - t, r.y - t, r.w + 2 * t, t, c); fill(r.x - t, r.y + r.h, r.w + 2 * t, t, c); fill(r.x - t, r.y, t, r.h, c); fill(r.x + r.w, r.y, t, r.h, c); };
+        for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) fill(kPhX + x * kPhCell, kPhY + y * kPhCell, kPhCell - 2, kPhCell - 2, paint(slot.pixel(dir, x, y)));
+        rim({kPhX + cx * kPhCell, kPhY + cy * kPhCell, kPhCell - 2, kPhCell - 2}, 3, {255, 220, 40, 255});
+        static constexpr const char* const names[4] = {"Down", "Left", "Up", "Right"};
+        for (int v = 0; v < ccr::GbaCharSlot::kFrames; ++v) {
+            const SDL_Rect r = phView(v); fill(r.x, r.y, r.w, r.h, empty); rim(r, 4, v == dir ? SDL_Color{238, 156, 17, 255} : SDL_Color{90, 96, 150, 255});
+            for (int y = 0; y < n; ++y) for (int x = 0; x < n; ++x) if (const int idx = slot.pixel(v, x, y)) fill(r.x + x * kPhView, r.y + y * kPhView, kPhView, kPhView, paint(idx));
+            a.retPrint(2, App::wide(names[v]), (float)(r.x + r.w / 2), (float)(r.y + r.h + 18), white, 0.5f, 0, 0, true);
+        }
+        for (int i = 1; i < 16; ++i) { const SDL_Rect r = phColor(i); if (i == color) { rim(r, 3, white); fill(r.x + 3, r.y + 3, r.w - 6, r.h - 6, paint(i)); } else fill(r.x, r.y, r.w, r.h, paint(i)); }
+        static constexpr const char* const words[3] = {"Del", "Save", "Exit"};
+        for (int k = 0; k < 3; ++k) { const SDL_Rect r = phButton(k); a.retFrame(4, r.x + r.w / 2, r.y + r.h / 2, r.w, 0, 255); a.retPrint(2, App::wide(words[k]), (float)(r.x + r.w / 2), (float)(r.y + r.h / 2), k == 0 && color == 0 ? SDL_Color{230, 60, 0, 255} : SDL_Color{0, 0, 0, 255}, 0.5f, 0, 84, true); }
+        float y = 564; for (const auto& line : a.retWrap(App::wide("Pick a color, then paint. Tap a view to draw it."), 2, 300, 0.4f)) { a.retPrint(2, line, 642, y, white, 0.4f, 1); y += 28; }
+    }
     void draw(App& a, float) override {
+        if (a.retReady() && a.ret(0x83)) { drawPhone(a); return; }
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 20, 26, 44, 255); SDL_RenderClear(a.ren);
         // The Options screen it opens from: its background and the green board of the Dreamcast's, or the mobile one's background with a panel.
