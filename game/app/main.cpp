@@ -2740,6 +2740,27 @@ void StarBackground::draw(App& a) const {
 
 static App* gApp = nullptr;   // for sound hooks
 struct Screen { virtual ~Screen() {} virtual void event(App&, const SDL_Event&) {} virtual bool onBackButton(App&) { return false; } virtual void tick(App&) {} virtual void draw(App&, float) {} virtual int music() { return -1; } virtual const char* next() { return nullptr; } };
+// Keyboard and controller input for the Mobile menus (port addition: the original has touch only). page: -1 / +1 from Page Up / Page Down or the shoulder buttons.
+struct MenuPress {
+    int dx = 0, dy = 0, page = 0; bool ok = false, cancel = false;
+    explicit MenuPress(const SDL_Event& e) {
+        if (e.type == SDL_KEYDOWN && !e.key.repeat) switch (e.key.keysym.sym) {
+            case SDLK_LEFT: dx = -1; break; case SDLK_RIGHT: dx = 1; break; case SDLK_UP: dy = -1; break; case SDLK_DOWN: dy = 1; break;
+            case SDLK_PAGEUP: page = -1; break; case SDLK_PAGEDOWN: page = 1; break;
+            case SDLK_RETURN: case SDLK_SPACE: ok = true; break; case SDLK_ESCAPE: case SDLK_BACKSPACE: cancel = true; break; default: break;
+        } else if (e.type == SDL_CONTROLLERBUTTONDOWN) switch (e.cbutton.button) {
+            case SDL_CONTROLLER_BUTTON_DPAD_LEFT: dx = -1; break; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: dx = 1; break;
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: dy = -1; break; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: dy = 1; break;
+            case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: page = -1; break; case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: page = 1; break;
+            case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: ok = true; break; case SDL_CONTROLLER_BUTTON_B: cancel = true; break; default: break;
+        }
+    }
+};
+// A white 640 x 480 Dreamcast screen: only the picture is white, the areas beside it on a wide display stay black.
+static void clearDcWhite(SDL_Renderer* ren) {
+    SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren);
+    const SDL_Rect picture{0, 0, 640, 480}; SDL_SetRenderDrawColor(ren, 255, 255, 255, 255); SDL_RenderFillRect(ren, &picture);
+}
 
 // Keep controllers open across screens so SDL delivers controller events at
 // startup and menus as well as in the gameplay modes that own their own pads.
@@ -4005,8 +4026,8 @@ struct CreditsMode : Screen {
         total = tot; }
     int music() override { return -1; }
     void event(App& a, const SDL_Event& e) override {
-        if (phase == 0x18 && ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) ||
-                              (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_ESCAPE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_SPACE)))) {
+        const MenuPress press(e);
+        if (phase == 0x18 && ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) || press.ok || press.cancel)) {
             a.playSfx(2); a14 = 0; phase = 0x19;
         }
     }
@@ -4034,9 +4055,16 @@ struct HelpMode : Screen {
     static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
     int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
     void event(App& a, const SDL_Event& e) override {
-        if (phase == 0x15 && e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) {
-            if (a34 < 0) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; }
-            else if (a34 == 1) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
+        if (const MenuPress press(e); phase == 0x15 && (press.cancel || press.ok || press.dx || press.dy || press.page)) {
+            if (a34 < 0) {
+                if (press.cancel) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; }
+                else if (press.ok) { a.playSfx(2); topic = sel; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
+                else if (press.dy && sel + press.dy >= 0 && sel + press.dy < N) { sel += press.dy; a.playSfx(0); }
+            } else if (a34 == 1) {
+                const int to = page + (press.dx ? press.dx : press.page);
+                if (press.cancel) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
+                else if (to != page && to >= 0 && to < pagesN[topic]) { page = to; a.playSfx(2); }
+            }
             return;
         }
         if (phase != 0x15 || e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
@@ -4673,11 +4701,28 @@ struct BattleSetupMode : Screen {
     }
 
     void event(App& app, const SDL_Event& event) override {
-        if (frame.state != 0x25 || event.type != SDL_MOUSEBUTTONDOWN ||
-            event.button.button != SDL_BUTTON_LEFT) return;
+        if (frame.state != 0x25) return;
+        if (const MenuPress press(event); press.ok || press.cancel || press.dx || press.dy) {
+            if (press.cancel) onBackButton(app);
+            else if (frame.pane == 1 && press.ok) tap(app, 995, 739);   // the forward arrow: starts the match
+            else if (frame.pane == 1) {
+                const int to = settings.stage + press.dx + 5 * press.dy;
+                if (to < 0 || to >= 25) return;
+                SettingsPaneItems::PaneRect items[37]; SettingsPaneItems::layoutPad(items, false);
+                tap(app, items[to].x + items[to].w / 2.0f, items[to].y + items[to].h / 2.0f);
+            } else if (players.controls.d58 == -1) {
+                if (press.ok) tap(app, 995, 739);   // to the stage and rules
+                else if (press.dx) tap(app, 512, 78);   // the 4P / Team tab
+            }
+            return;
+        }
+        if (event.type != SDL_MOUSEBUTTONDOWN || event.button.button != SDL_BUTTON_LEFT) return;
         SDL_RenderSetLogicalSize(app.ren, GW, GH);
         float x, y;
         ccrWindowToLogical(app.ren, event.button.x, event.button.y, &x, &y);
+        tap(app, x, y);
+    }
+    void tap(App& app, float x, float y) {
         if (x < 0 || x > GW || y < 0 || y > GH) return;
         if (frame.pane == 0) {
             // The original buttons open the phone's wireless session (d18, never set here), so the port gives them its UDP one.
@@ -5100,7 +5145,7 @@ struct DcHelpMode : Screen {
     const char* next() override { return std::exchange(leave, false) ? "MENU" : nullptr; }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderClear(a.ren);
+        clearDcWhite(a.ren);
         if (page >= 0 && page < (int)pages.size()) {
             const Sheet& pg = a.dcHelpPages; SDL_Rect clip{0, 0, 640, 480}; SDL_RenderSetClipRect(a.ren, &clip);
             for (const Quad& q : pages[page]) { if (q.frame < 0 || q.frame >= (int)pg.fr.size()) continue; const SDL_Rect& r = pg.fr[q.frame]; const SDL_FRect d{q.x, q.y, q.w, q.h}; const bool stretched = q.w > 4.0f * r.w || q.h > 4.0f * r.h; if (stretched) { SDL_RenderFlush(a.ren); SDL_SetTextureScaleMode(pg.tex, SDL_ScaleModeNearest); } SDL_RenderCopyF(a.ren, pg.tex, &r, &d); if (stretched) { SDL_RenderFlush(a.ren); SDL_SetTextureScaleMode(pg.tex, SDL_ScaleModeLinear); } }   // SDL reads the filter when the queue runs, so flush around the switch   // the quad's own size: the 8 x 8 border strips are stretched over 576 x 8
@@ -7374,8 +7419,7 @@ struct ChallengeSelectMode : Screen {
     }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255);
-        SDL_RenderClear(a.ren);
+        clearDcWhite(a.ren);
         image(a, Background, 0, 0);
         image(a, Header, 16, 32);
         image(a, TimePanel, 16, 300);
@@ -8131,7 +8175,7 @@ struct StageSelectMode : Screen {
     }
     void dcDraw(App& a) {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
-        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderClear(a.ren);
+        clearDcWhite(a.ren);
         const Sheet& sh = a.dcPuzzleSelect;
         auto part = [&](int frame, int x, int y) {
             const SDL_Rect& src = sh.fr[frame]; const SDL_Rect dst{x, y, src.w, src.h};
@@ -8208,12 +8252,21 @@ struct StageSelectMode : Screen {
         a.board(stages.list[s].st, ((s / 25) & 3) + 2, 2, {32, 32}); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
     }
     void origEvent(App& a, const SDL_Event& e) {
-        if (e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT || phase != 0x21) return;   // handleInput works only in state 0x21
+        if (phase != 0x21) return;   // handleInput works only in state 0x21
+        const MenuPress press(e);   // like a tap on another stage, on the page arrows, a second tap, and the back arrow
+        if (press.cancel) { origTap(a, 27); return; }
+        if (press.page) { origTap(a, press.page < 0 ? 25 : 26); return; }
+        if (press.ok) { lastItem = sel; origTap(a, sel); return; }
+        if (press.dx || press.dy) { const int to = sel + press.dx + 5 * press.dy; if (to >= 0 && to < 25) { lastItem = sel; origTap(a, to); } return; }
+        if (e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int px = (int)lx, py = (int)ly;
         int hit = -1; for (int i = 0; i < 28 && hit < 0; i++) { Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // AppScreen::updateMenuItemFromTouchEvent: inclusive rects, first match
+        origTap(a, hit, px >= 564 && px <= 798 && py >= 367 && py <= 555);   // the preview rect (this+0xa7c..0xa88)
+    }
+    void origTap(App& a, int hit, bool onPreview = false) {
         int before = lastItem; if (hit >= 0) lastItem = hit;
         auto startStage = [&](int it) { a.playSfx(2); chosen = it; timer = 0; phase = 0x22; leaveBack = false; };
-        if (hit < 0) { if (px >= 564 && px <= 798 && py >= 367 && py <= 555) startStage(before); return; }   // the preview rect (this+0xa7c..0xa88)
+        if (hit < 0) { if (onPreview) startStage(before); return; }
         if (hit == 25) { selPage--; if (selPage < 0) { selPage = 0; a.playSfx(0x13); } else a.playSfx(1); preview(a); return; }
         if (hit == 26) { if (selPage < 3 && selPage + 1 <= a.maxStage()) { selPage++; preview(a); a.playSfx(1); } else a.playSfx(0x13); return; }
         if (hit == 27) { a.playSfx(3); chosen = 27; leaveBack = true; timer = 0; phase = 0x22; return; }
@@ -9378,6 +9431,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app; app.syncChallengeSet();
+    if (!app.headless || getenv("CCR_WARM")) app.useModels3d();   // reads the 3D models before the first frame instead of when the first board is drawn
     OpenControllers openControllers; openControllers.openExisting(); app.pads = &openControllers;
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }
@@ -9806,7 +9860,7 @@ int main(int argc, char** argv) {
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
         printf("output %dx%d simulated %.0f Hz: %d frames, %ld sim ticks (%.3f s simulated, %.1f ticks/s), draw %.2f ms/frame (%s renderer)\n", ow, oh, hz, frames, ticks, frames / hz, ticks / (frames / hz), drawMs / frames, getenv("CCR_GPU") ? "GPU" : "software");
-        if (const char* out = getenv("CCR_OUT")) { SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
+        if (const char* out = getenv("CCR_OUT")) { SDL_RenderSetLogicalSize(app.ren, 0, 0); SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
         (void)sec; mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
     }
     if (app.useModels3d()) app.models3d.warm(app.ren);   // load the 3D pack and its GPU textures during startup, not on the first frame of the first 3D screen

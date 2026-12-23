@@ -3199,6 +3199,35 @@ int main(int argc, char** argv) {
             const char* nx = ce.next();
             check(nx && std::string(nx) == "MENU", "GbaCharEditMode Escape exits to MENU");
         }
+        {   // keyboard and controller on the touch-only Mobile menus
+            const auto key = [&](Screen& m, SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
+            const auto pad = [&](Screen& m, int b) { SDL_Event e{}; e.type = SDL_CONTROLLERBUTTONDOWN; e.cbutton.button = (Uint8)b; m.event(app, e); };
+            const bool look = app.dcLook; const int set = app.stageSet; app.dcLook = false; app.stageSet = 0;
+            StageSelectMode puzzle;
+            if (puzzle.load(app.root, 0) && puzzle.orig()) {
+                key(puzzle, SDLK_RIGHT); check(puzzle.sel == 0, "Mobile Puzzle select ignores keys while it fades in");
+                puzzle.phase = 0x21; puzzle.timer = 0;
+                key(puzzle, SDLK_LEFT); check(puzzle.sel == 0, "Mobile Puzzle select stops at the first stage");
+                key(puzzle, SDLK_RIGHT); pad(puzzle, SDL_CONTROLLER_BUTTON_DPAD_DOWN); check(puzzle.sel == 6 && puzzle.phase == 0x21, "Mobile Puzzle select moves by key and D-pad");
+                pad(puzzle, SDL_CONTROLLER_BUTTON_LEFTSHOULDER); check(puzzle.selPage == 0, "Mobile Puzzle select has no page before the first");
+                pad(puzzle, SDL_CONTROLLER_BUTTON_A); check(puzzle.phase == 0x22 && puzzle.chosen == 6 && !puzzle.leaveBack, "Mobile Puzzle select starts the selected stage");
+                puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_B); check(puzzle.phase == 0x22 && puzzle.leaveBack, "Mobile Puzzle select goes back");
+            }
+            BattleSetupMode setup; setup.frame.state = 0x25;
+            key(setup, SDLK_RIGHT); check(setup.frame.team == 1, "Mobile battle set-up switches to Team Battle");
+            key(setup, SDLK_LEFT); check(setup.frame.team == 0, "Mobile battle set-up switches back to 4P Battle");
+            pad(setup, SDL_CONTROLLER_BUTTON_A); check(setup.frame.pane == 1, "Mobile battle set-up opens the stage page");
+            setup.settings.stage = 0; pad(setup, SDL_CONTROLLER_BUTTON_DPAD_RIGHT); key(setup, SDLK_DOWN); check(setup.settings.stage == 6, "Mobile battle set-up picks a stage");
+            pad(setup, SDL_CONTROLLER_BUTTON_B); check(setup.frame.pane == 0 && setup.frame.state == 0x25, "Mobile battle set-up returns to the players");
+            key(setup, SDLK_RETURN); key(setup, SDLK_RETURN); check(setup.frame.state == 0x27, "Mobile battle set-up starts the match");
+            BattleSetupMode leaving; leaving.frame.state = 0x25; key(leaving, SDLK_ESCAPE); check(leaving.frame.state == 0x26, "Mobile battle set-up goes back to the menu");
+            HelpMode help; help.phase = 0x15;
+            pad(help, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(help, SDL_CONTROLLER_BUTTON_DPAD_UP); check(help.sel == 0, "Mobile Help moves by D-pad");
+            pad(help, SDL_CONTROLLER_BUTTON_A); check(help.topic == 0 && help.a34 == 2, "Mobile Help opens a topic");
+            help.a34 = 1; pad(help, SDL_CONTROLLER_BUTTON_DPAD_RIGHT); check(help.page == 1, "Mobile Help turns the page");
+            pad(help, SDL_CONTROLLER_BUTTON_B); check(help.a32 && help.a34 == 2, "Mobile Help closes a topic");
+            app.dcLook = look; app.stageSet = set;
+        }
         {
             BattleSetupMode splitSetup;
             splitSetup.frame.state = 0x25;
