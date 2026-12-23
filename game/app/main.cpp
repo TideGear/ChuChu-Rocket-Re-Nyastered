@@ -2333,6 +2333,14 @@ struct App {
         const Wide& t = retTexts[at]; for (size_t i = 0; i < t.size(); ++i) if (t[i] == '%' && i + 1 < t.size() && t[i + 1] == 'd') { const Wide n = wide(std::to_string(k++ ? b : a)); out.insert(out.end(), n.begin(), n.end()); ++i; } else out.push_back(t[i]);
         return out;
     }
+    Wide retFormat(int key, int number, const Wide& word = {}) const {   // a text with %d, %s and %%
+        Wide out; const size_t at = (size_t)(key - 0x18e); if (at >= retTexts.size()) return out; const Wide& t = retTexts[at];
+        for (size_t i = 0; i < t.size(); ++i) {
+            const uint16_t next = t[i] == '%' && i + 1 < t.size() ? t[i + 1] : 0; if (next == 'd' || next == 's' || next == '%') ++i;
+            if (next == 'd') { const Wide n = wide(std::to_string(number)); out.insert(out.end(), n.begin(), n.end()); } else if (next == 's') out.insert(out.end(), word.begin(), word.end()); else out.push_back(t[i]);
+        }
+        return out;
+    }
     static Wide wide(const std::string& t) { return Wide(reinterpret_cast<const uint8_t*>(t.data()), reinterpret_cast<const uint8_t*>(t.data()) + t.size()); }
     struct RetStyle { SDL_Color c{255, 255, 255, 255}; int flip = 0; float scale = 1; };   // flip: 1 = mirrored, 2 = upside down
     // A frame at its own size (the size shorts, border left out) with its corner at (x, y). Edges lie on whole output pixels, so tiles that touch share them.
@@ -4870,13 +4878,16 @@ struct SettingsPaneItems {
             if (launching || phase != 0) return {};
             PaneRect items[37];
             const int count = layoutPad(items, false);
-            const int item = hit(items, count, x, y);
+            return act(hit(items, count, x, y), x >= 564 && x <= 798 && y >= 367 && y <= 555);
+        }
+        Result act(int item, bool onPreview) {
+            if (launching) return {};
             if (item >= 0 && item < 25) {
                 stage = item;
                 return {Action::Preview, 0};
             }
             if (item == 25) return {Action::Players, 2};
-            if (item == 26 || (item == -1 && x >= 564 && x <= 798 && y >= 367 && y <= 555)) {
+            if (item == 26 || (item == -1 && onPreview)) {
                 launching = true;
                 return {Action::Launch, 2};
             }
@@ -5081,7 +5092,100 @@ struct BattleSetupMode : Screen {
     }
     BattleSetupMode() { frame.state = 0x24; }  // SDL loads the required sheets before the fade.
 
+    // ---- the phone layout (iOS 1.1.2 PlayerSelectScreen, device class 7: initPlayersPaneMenuItems 0x349ac, initSettingsPaneMenuItems 0x33fa0, their inputs 0x362c0 / 0x3586c, renderPlayersPane, renderSettingsPane)
+    App::RetList list;
+    static constexpr int kPhoneHcapY = 430, kSplitX[2] = {150, 290}, kSplitY = 555, kSplitW = 88, kSplitH = 70;   // ours: the original phone screen has no handicap row and no split buttons
+    static float phonePitch(App& a) { return a.lang == 5 ? 51.5f : 48.0f; }
+    void phoneStage(App& a, int row) { row = std::clamp(row, 0, 24); if (row != settings.stage) { settings.act(row, false); a.playSfx(0); } list.show(settings.stage, phonePitch(a)); }
+    void phoneSettings(App& a, int item, bool onPreview = false) { list.dragging = false; settingsResult(a, settings.act(item, onPreview)); }
+    void phoneEvent(App& a, const SDL_Event& e) {
+        const MenuPress press(e); const bool rules = frame.pane == 1; const float pitch = phonePitch(a);
+        if (press.cancel) { onBackButton(a); return; }
+        if (press.ok || press.dx || press.dy || press.page) {
+            if (rules) { if (press.ok) phoneSettings(a, 26); else phoneStage(a, settings.stage + press.dy + 5 * (press.dx ? press.dx : press.page)); }
+            else if (players.controls.d58 == -1) { if (press.ok) phonePlayers(a, 14); else if (press.dx) phonePlayers(a, 12); }
+            return;
+        }
+        if (rules && e.type == SDL_MOUSEWHEEL && e.wheel.y) { phoneStage(a, settings.stage - (e.wheel.y > 0 ? 1 : -1)); return; }
+        int px, py; if (!a.retPoint(e, px, py)) return;
+        if (e.type == SDL_MOUSEMOTION) { list.drag(py, 25, pitch); return; }
+        if (e.type == SDL_MOUSEBUTTONUP) { if (list.dragging) { list.drag(py, 25, pitch); settings.act(std::min(list.release(pitch), 24), false); list.show(settings.stage, pitch); } return; }
+        auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
+        if (rules) {
+            static constexpr int kAt[8][2] = {{24, 410}, {414, 410}, {24, 480}, {414, 480}, {496, 104}, {886, 104}, {496, 182}, {886, 182}};
+            if (in(0, 556, 84, 84)) { phoneSettings(a, 25); return; }
+            if (in(876, 556, 84, 84)) { phoneSettings(a, 26); return; }
+            for (int i = 0; i < 8; ++i) if (in(kAt[i][0], kAt[i][1], 60, 60)) { phoneSettings(a, 27 + i); return; }
+            for (int i = 0; i < 2; ++i) if (in(kSplitX[i] - 10, kSplitY - 10, kSplitW + 20, kSplitH + 20)) { phoneSettings(a, 35 + i); return; }
+            if (in(546, 278, 372, 286)) phoneSettings(a, -1, true); else if (App::RetList::inside(px, py)) list.press(py);
+            return;
+        }
+        auto& c = players.controls;
+        if (c.d58 != -1) for (int row = 0; row < 6; ++row) if (in(74 + 222 * c.d58, 302 + 43 * row, 156, 43)) { players.levels[(size_t)c.d58] = row; c.d58 = -1; a.playSfx(1); return; }
+        if (in(0, 556, 84, 84)) { phonePlayers(a, 13); return; }
+        if (in(876, 556, 84, 84)) { phonePlayers(a, 14); return; }
+        if (in(84, 574, 306, 60)) { a.playSfx(startHost() ? 2 : 0x13); return; }
+        if (in(560, 574, 306, 60)) { a.playSfx(startJoin() ? 2 : 0x13); return; }
+        if (in(24, 8, 914, 86)) { phonePlayers(a, 12); return; }
+        for (int p = 0; p < 4; ++p) {
+            const int x = 62 + 222 * p; if (in(x, 162, 154, 46)) { phonePlayers(a, 2 * p); return; } if (in(x, 250, 154, 46)) { phonePlayers(a, 2 * p + 1); return; }
+            if (c.d58 == -1 && in(x, kPhoneHcapY, 154, 46)) { int& h = a.settings.handicap[p]; h = (h + 1) % 6; a.saveSettings(); a.playSfx(1); return; }
+        }
+    }
+    void phonePlayers(App& a, int item) { auto& c = players.controls; c.sfx.clear(); c.openSettings = c.gameState38 = false; c.a3c = 0; c.press(item); playersResult(a); if (frame.pane == 1) list.show(settings.stage, phonePitch(a)); }
+    void phoneHandicap(App& a, int p) {   // the purple frame of the Human button, cut out of the player's own pane along its outline, with the button's white plate on it
+        const float dy = (float)(kPhoneHcapY - 162);
+        if (Sheet* panes = a.uiLog ? nullptr : a.ret(0x2c); panes && (int)panes->sz.size() > p) {
+            static constexpr float edge[12][2] = {{17, 55}, {191, 55}, {197, 58}, {200, 66}, {206, 107}, {205, 111}, {201, 115}, {26, 115}, {20, 112}, {18, 104}, {11, 63}, {13, 57}};
+            const SDL_Rect& fr = panes->fr[(size_t)p]; SDL_Vertex v[12]; int fan[30];
+            for (int i = 0; i < 12; ++i) { v[i].position = {30.0f + 222.0f * (float)p + edge[i][0], 100 + dy + edge[i][1]}; v[i].color = {255, 255, 255, 255}; v[i].tex_coord = {((float)fr.x + edge[i][0]) / (float)panes->w, ((float)fr.y + edge[i][1]) / (float)panes->h}; }
+            for (int i = 0; i < 10; ++i) { fan[3 * i] = 0; fan[3 * i + 1] = i + 1; fan[3 * i + 2] = i + 2; }
+            SDL_RenderGeometry(a.ren, panes->tex, v, 12, fan, 30);
+        }
+        a.retQuad(0x2d, 2, 62.0f + 222.0f * (float)p, (float)kPhoneHcapY); const bool ja = a.lang == 5;
+        a.retPrint(ja ? 2 : 0, App::wide("Handicap " + std::to_string(a.settings.handicap[p])), 139.0f + 222.0f * (float)p, (float)kPhoneHcapY + 5.4f, {0, 0, 0, 255}, ja ? 0.55f : 1.1f, 0, 146);
+    }
+    void phonePlayersPane(App& a) {
+        const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255}, white{255, 255, 255, 255}; const auto& c = players.controls; const int cpu[4] = {0, c.d3c, c.d40, c.d44};
+        for (int p = 0; p < 4; ++p) a.retQuad(0x2c, p, 30.0f + 222.0f * (float)p, 100);
+        for (int p = 0; p < 4; ++p) for (int k = 0; k < 2; ++k) a.retQuad(0x2d, (cpu[p] != 0) == (k == 1) ? 3 : 2, 62.0f + 222.0f * (float)p, k ? 250.0f : 162.0f);
+        a.retQuad(0x13, netRole == NetRole::Host ? 3 : 2, 84, 574); a.retQuad(0x13, netRole == NetRole::Join ? 3 : 2, 560, 574);
+        for (int p = 0; p < 4; ++p) for (int k = 0; k < 2; ++k) a.retPrint(0, a.retText(0x222 + k), 139.0f + 222.0f * (float)p, (k ? 250.0f : 162.0f) + (ja ? 10.35f : 5.4f), ink, 1.1f, 0, 152);
+        for (int k = 0; k < 2; ++k) a.retPrint(0, a.retText(0x21e + k), k ? 713.0f : 237.0f, ja ? 586.5f : 582.0f, white, 1.5f, 0, 240);
+        for (int p = 0; p < 4; ++p) {
+            const float x = 74.0f + 222.0f * (float)p;
+            if (c.d58 != p || p == 0) { phoneHandicap(a, p); a.retQuad(0x2d, 1, x, 302); a.retPrint(0, a.retText(0x224 + (p ? players.levels[(size_t)p] : 0)), x + 78, ja ? 311.5f : 307.0f, ink, 1, 0, 146); continue; }
+            a.retQuad(0x2d, 0, x, 302);
+            for (int k = 0; k < 6; ++k) a.retPrint(0, a.retText(0x224 + k), x + 78, (ja ? 312.0f : 307.5f) + 43.0f * (float)k, ink, 1, 0, 146);
+            a.retQuad(0x2d, 4, x - 5, 302.0f + 43.0f * (float)players.levels[(size_t)p]);
+        }
+    }
+    void phoneSettingsPane(App& a) {
+        const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255}; const float pitch = phonePitch(a); const auto& r = settings.rules; if (!list.dragging) list.show(settings.stage, pitch);
+        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        a.drawRetList(list, 25, pitch, 0, 0, [&](int i, float y) { a.retPrint(0, i == 24 ? a.retText(0x228) : a.retFormat(0x1d0, i + 1), 96, y, ink, 1.5f, 1); }, [](int) { return false; });
+        static constexpr int kSpeed[5] = {0x1c6, 0x1c7, 0x1ed, 0x1c8, 0x1c9}; const float dy = ja ? 14.0f : 10.0f;
+        auto row = [&](float x, float y, const App::Wide& text) { a.retQuad(0x29, 0, x, y); a.retPrint(0, text, x + 224, y + dy, ink, 1, 0, 270); };
+        row(24, 410, a.retFormat(0x1c4, r.pointIndex + 1)); row(24, 480, a.retFormat(0x1c5, 0, a.retText(kSpeed[r.speedIndex])));
+        row(496, 104, a.retFormat(0x1ca, r.timeIndex + 1, a.retText(r.timeIndex == 0 ? 0x1cb : 0x1cc))); row(496, 182, a.retFormat(0x1cd, 0, a.retText(r.highMice ? 0x1cf : 0x1ce)));
+        if (a.uiLog) a.uiLog->push_back("quad 0xa1 0 546 278 908 698 255 255 255 255 0.0 0.41 0.41"); else a.drawBattlePreview(settings.stage, frame.team != 0, {546, 278, 372, 286});
+        if (settings.stage == 24) a.retQuad(0x28, 1, 615, 353);
+        App::RetStyle small; small.scale = (float)kSplitW / 118.0f;
+        for (int i = 0; i < 2; ++i) {
+            const float x = (float)kSplitX[i], y = (float)kSplitY; a.retQuad(0x32, i, x, y, small); if (i != (int)r.split) continue;
+            const SDL_Color red{192, 35, 35, 255}; a.retFill(x - 9, y - 9, kSplitW + 18, 3, red); a.retFill(x - 9, y + kSplitH + 6, kSplitW + 18, 3, red); a.retFill(x - 9, y - 6, 3, kSplitH + 12, red); a.retFill(x + kSplitW + 6, y - 6, 3, kSplitH + 12, red);
+        }
+    }
+    void phoneDraw(App& a) {
+        a.retBegin(); a.retTiles(0x24, 9, 0, 0); a.retQuad(0x2b, frame.team ? 1 : 0, 24, 8);
+        if (frame.pane == 0) phonePlayersPane(a); else phoneSettingsPane(a);
+        a.retQuad(0x19, 0, 0, 556); a.retQuad(0x19, 1, 876, 556);
+        if (frame.state == 0x24 || frame.state == 0x26) a.retFade(frame.fade);
+        else if (frame.state == 0x27) { a.retFill(0, 0, App::kPhW, App::kPhH, {0, 0, 0, 192}); a.retPrint(0, a.retText(0x1c3), 480, 288, {255, 255, 255, 255}, 1, 0); }
+    }
+
     static bool available(App& app) {
+        if (app.retReady() && app.loadBattlePreview()) return true;
         for (int image : {12, 17, 28, 31, 33, 34, 35, 36, 38, 39})
             if (!app.imgSheet(image)) return false;
         return app.hdFont.tex && app.loadBattlePreview();
@@ -5089,6 +5193,7 @@ struct BattleSetupMode : Screen {
 
     void event(App& app, const SDL_Event& event) override {
         if (frame.state != 0x25) return;
+        if (app.retReady()) { phoneEvent(app, event); return; }
         if (const MenuPress press(event); press.ok || press.cancel || press.dx || press.dy) {
             if (press.cancel) onBackButton(app);
             else if (frame.pane == 1 && press.ok) tap(app, 995, 739);   // the forward arrow: starts the match
@@ -5123,6 +5228,12 @@ struct BattleSetupMode : Screen {
                 }
             }
             players.touch(static_cast<int>(x), static_cast<int>(y), 0);
+            playersResult(app);
+            return;
+        }
+        settingsResult(app, settings.touch(static_cast<int>(x), static_cast<int>(y), 0));
+    }
+    void playersResult(App& app) {
             const auto& input = players.controls;
             for (int sound : input.sfx) app.playSfx(sound);
             frame.team = input.a40;
@@ -5131,11 +5242,9 @@ struct BattleSetupMode : Screen {
                 frame.state = 0x26;
                 frame.fade = 0.0f;
             }
-            return;
-        }
-
+    }
+    void settingsResult(App& app, const SettingsPaneItems::LocalPadInput::Result& result) {
         using Action = SettingsPaneItems::LocalPadInput::Action;
-        const auto result = settings.touch(static_cast<int>(x), static_cast<int>(y), 0);
         if (result.action == Action::Launch) {
             frame.state = 0x27;
             stateTicks = 0;
@@ -5190,6 +5299,7 @@ struct BattleSetupMode : Screen {
     }
 
     void draw(App& app, float) override {
+        if (app.retReady()) { phoneDraw(app); return; }
         SDL_RenderSetLogicalSize(app.ren, GW, GH);
         frame.draw(app, [&](int pane) {
             if (pane == 0) {
@@ -10617,6 +10727,11 @@ int main(int argc, char** argv) {
     if (const char* st = getenv("CCR_SNDTEST")) { int m, s2, d; if (sscanf(st, "%d,%d,%d", &m, &s2, &d) == 3) { OptionsMode om; std::vector<std::string> lg; om.drawSounds(app, m, s2, d, &lg); for (auto& l : lg) printf("%s\n", l.c_str()); } return 0; }
     if (!enter(start)) return 2;
     const double dt = 1.0 / 60.0; double acc = 0;
+    std::vector<std::array<int, 5>> clicks; if (const char* c = getenv("CCR_CLICKS")) { int t, x, y, n; const char* p = c; while (sscanf(p, "%d:%d,%d%n", &t, &x, &y, &n) == 3) { p += n; int x2 = x, y2 = y; if (*p == '>' && sscanf(p + 1, "%d,%d%n", &x2, &y2, &n) == 2) p += 1 + n; clicks.push_back({t, x, y, x2, y2}); if (*p == ';') p++; else break; } }   // headless test input: tick:x,y[>x2,y2];... (window pixels; ">" releases elsewhere = a swipe)
+    auto playClicks = [&](long i) {
+        for (auto& ck : clicks) if (ck[0] == i && ck[1] < 0) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); }   // x < 0: a Return key press
+        for (auto& ck : clicks) if (ck[0] == i && ck[1] >= 0) for (int ty : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) { SDL_Event e{}; e.type = ty; e.button.button = SDL_BUTTON_LEFT; e.button.x = ty == SDL_MOUSEBUTTONUP ? ck[3] : ck[1]; e.button.y = ty == SDL_MOUSEBUTTONUP ? ck[4] : ck[2]; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); }
+    };
     if (const char* shot = getenv("CCR_SHOT")) {
         int ticks = getenv("CCR_TICKS") ? atoi(getenv("CCR_TICKS")) : 600;
         if (const char* aim = getenv("CCR_AIM")) {
@@ -10648,15 +10763,13 @@ int main(int argc, char** argv) {
         if (keyTick < 0) sendKeys();
         const int keyTick2 = getenv("CCR_KEY_TICK2") ? atoi(getenv("CCR_KEY_TICK2")) : -1;
         const int keyUpTick = getenv("CCR_KEYUP_TICK") ? atoi(getenv("CCR_KEYUP_TICK")) : -1;
-        std::vector<std::array<int, 5>> clicks; if (const char* c = getenv("CCR_CLICKS")) { int t, x, y, n; const char* p = c; while (sscanf(p, "%d:%d,%d%n", &t, &x, &y, &n) == 3) { p += n; int x2 = x, y2 = y; if (*p == '>' && sscanf(p + 1, "%d,%d%n", &x2, &y2, &n) == 2) p += 1 + n; clicks.push_back({t, x, y, x2, y2}); if (*p == ';') p++; else break; } }   // headless test input: tick:x,y[>x2,y2];... (window pixels; ">" releases elsewhere = a swipe)
         if (const char* clock = getenv("CCR_GLOBAL_TIME")) app.globalTime = (uint32_t)strtoul(clock, nullptr, 0);
         int lastSong = -2; for (int i = 0; i < ticks; i++) {
             app.warmImages();
             if (i == keyTick) sendKeys();
             if (i == keyTick2) sendKeys("CCR_KEYS2");
             if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
-            for (auto& ck : clicks) if (ck[0] == i && ck[1] < 0) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_RETURN; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); }   // x < 0: a Return key press
-            for (auto& ck : clicks) if (ck[0] == i && ck[1] >= 0) for (int ty : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) { SDL_Event e{}; e.type = ty; e.button.button = SDL_BUTTON_LEFT; e.button.x = ty == SDL_MOUSEBUTTONUP ? ck[3] : ck[1]; e.button.y = ty == SDL_MOUSEBUTTONUP ? ck[4] : ck[2]; mode->event(app, e); if (const char* nx = mode->next()) enter(nx); } mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
+            playClicks(i); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
         app.models3d.beginFrame();
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
@@ -10669,7 +10782,7 @@ int main(int argc, char** argv) {
         int frames = atoi(getenv("CCR_BENCH")); double hz = getenv("CCR_HZ") ? atof(getenv("CCR_HZ")) : 60.0; double a2 = 0; long ticks = 0;
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
         for (int f = 0; f < frames; f++) {
-            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { mode->tick(app); ++app.globalTime; a2 -= dt; ticks++; }
+            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { if (!clicks.empty()) playClicks(ticks); mode->tick(app); ++app.globalTime; if (const char* nx = clicks.empty() ? nullptr : mode->next()) enter(nx); a2 -= dt; ticks++; }
             Uint64 d0 = SDL_GetPerformanceCounter(); app.models3d.beginFrame(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
