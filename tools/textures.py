@@ -1,6 +1,8 @@
 import json, os, struct, sys
 from PIL import Image
 
+UPPER, LOWER = bytes((v >> 4) * 17 for v in range(256)), bytes((v & 15) * 17 for v in range(256))   # 4-bit channels to 8 bits
+
 def textures(base):
     idx = json.load(open(os.path.join(base, 'index.json')))['records']
     out = []; i = 0
@@ -27,10 +29,12 @@ def to_image(t, fmt='rgba4444'):
     w, h = t['w'], t['h']
     if t.get('bpp') == 4:
         return Image.frombytes('RGBA', (w, h), t['data'])
+    if fmt == 'rgba4444':   # byte tables: this is every mobile picture, and a loop over the pixels takes minutes in all
+        low, high = t['data'][0:2 * w * h:2], t['data'][1:2 * w * h:2]; out = bytearray(4 * w * h)
+        out[0::4], out[1::4], out[2::4], out[3::4] = high.translate(UPPER), high.translate(LOWER), low.translate(UPPER), low.translate(LOWER)
+        return Image.frombytes('RGBA', (w, h), bytes(out))
     px = struct.unpack('<%dH' % (w * h), t['data']); out = bytearray()
-    if fmt == 'rgba4444':
-        for v in px: out += bytes((((v >> 12) & 15) * 17, ((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17))
-    elif fmt == 'argb4444':
+    if fmt == 'argb4444':
         for v in px: out += bytes((((v >> 8) & 15) * 17, ((v >> 4) & 15) * 17, (v & 15) * 17, ((v >> 12) & 15) * 17))
     elif fmt == 'rgb565':
         for v in px: out += bytes((((v >> 11) & 31) * 255 // 31, ((v >> 5) & 63) * 255 // 63, (v & 31) * 255 // 31, 255))

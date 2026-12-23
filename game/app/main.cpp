@@ -1633,7 +1633,8 @@ struct App {
     // font 2: the Dreamcast's BIOS font at `size` = its height. Japanese titles (Shift-JIS) take their characters from the BIOS sheet in both looks. align as printString (0 centred, 1 left); y is the middle.
     void drawTitle(const std::string& label, float x, float midY, float maxW, float size, int font, int align, SDL_Color c) {
         if (font == 2 && (!dcBiosAnsi.tex || dcBiosAnsi.fr.size() < 95)) font = 3;
-        const Sheet& sheet = font == 1 ? hdFont1 : hdFont; const std::vector<uint8_t>& adv = font == 1 ? hdFontW1 : hdFontW;
+        const Sheet* phone = font == 4 ? ret(2) : nullptr; if (font == 4) { if (!phone) return; font = 1; }   // font 4: the phone layout's large font
+        const Sheet& sheet = phone ? *phone : font == 1 ? hdFont1 : hdFont; const std::vector<uint8_t>& adv = phone ? retWidths[2] : font == 1 ? hdFontW1 : hdFontW;
         if (font < 2 && (!sheet.tex || adv.size() < 256 || sheet.box.size() < 92)) return;
         const float em = font < 2 ? (float)sheet.box[91].y : 1.0f;   // line height at size 1
         auto lead = [](unsigned char ch) { return (ch >= 0x81 && ch <= 0x9f) || (ch >= 0xe0 && ch <= 0xef); };
@@ -1793,7 +1794,7 @@ struct App {
     Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
         for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
-    void dropImages() { stopWarming(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
+    void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retMapTex) if (kv.second) SDL_DestroyTexture(kv.second); retMapTex.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
@@ -2293,6 +2294,143 @@ struct App {
         }
         hdDrawButton(layF(0x718), layF(0x71c), hdString(0x1a8), sel == 0, sparkle);   // Next
         hdDrawButton(layF(0x720), layF(0x724), hdString(0x1a7), sel == 1, sparkle);   // Stage Select
+    }
+    // ---- iPhone Retina phone layout (iOS 1.1 / 1.1.2 device class 7): 960 x 640 with the game's own pictures, tile maps and text (tools/export_retina_images.py).
+    // Every position below is the original's, recorded by running its screens (tools/oracle/ios_screens.py).
+    using Wide = std::vector<uint16_t>;
+    struct TileMap { int w = 0, h = 0, tw = 0, th = 0; std::vector<uint32_t> cells; };
+    std::map<int, Sheet> retCache; TileMap retMaps[10]; std::vector<uint8_t> retWidths[3]; std::vector<Wide> retTexts; bool retLoaded = false;
+    void loadRetTables() {
+        if (!retLoaded) {
+            retLoaded = true;
+            for (int k = 0; k < 10; ++k) if (FILE* f = fopen((retDir + "phone_ret/tilemap" + std::to_string(k) + ".bin").c_str(), "rb")) {
+                uint32_t h[5]; TileMap m;
+                if (fread(h, 4, 5, f) == 5 && h[0] <= 64 && h[1] <= 64) { m.w = (int)h[0]; m.h = (int)h[1]; m.tw = (int)h[2]; m.th = (int)h[3]; m.cells.resize((size_t)h[0] * h[1]); if (fread(m.cells.data(), 4, m.cells.size(), f) == m.cells.size()) retMaps[k] = std::move(m); }
+                fclose(f);
+            }
+            for (int k = 0; k < 3; ++k) if (FILE* f = fopen((retDir + "phone_ret/font" + std::to_string(k) + "_widths.bin").c_str(), "rb")) { retWidths[k].resize(512); retWidths[k].resize(fread(retWidths[k].data(), 1, 512, f)); fclose(f); }
+        }
+        if (retTexts.empty()) if (FILE* f = fopen((retDir + "phone_ret/text_" + langDir(lang) + ".bin").c_str(), "rb")) {
+            uint32_t n = 0; if (fread(&n, 4, 1, f) != 1 || n > 4096) n = 0;
+            for (uint32_t i = 0; i < n; ++i) { uint16_t len = 0; if (fread(&len, 2, 1, f) != 1) break; Wide t(len); if (len && fread(t.data(), 2, len, f) != len) break; retTexts.push_back(std::move(t)); }
+            fclose(f);
+        }
+    }
+    Sheet* ret(int id) {
+        auto it = retCache.find(id); if (it != retCache.end()) return it->second.tex ? &it->second : nullptr;
+        Sheet& sheet = retCache[id];
+        for (const std::string& base : {retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_ret/img_" + std::to_string(id), retDir + "phone_ret_en/img_" + std::to_string(id)}) { if (loadSheet(base, sheet, true)) break; freeSheet(sheet); sheet = Sheet{}; }
+        return sheet.tex ? &sheet : nullptr;
+    }
+    bool retReady() { if (!phoneLayout()) return false; loadRetTables(); return retMaps[0].w && retMaps[9].w && retTexts.size() > 200 && retWidths[2].size() >= 256 && ret(2) && ret(lang == 5 ? 1 : 0) && ret(0x18) && ret(0x24); }
+    const Wide& retText(int key) { static const Wide none; const size_t at = (size_t)(key - 0x18e); return at < retTexts.size() ? retTexts[at] : none; }   // key = iOS 1.1.2 AppData::getActualResourceID key; 0x18e is the first text
+    static Wide wide(const std::string& t) { return Wide(reinterpret_cast<const uint8_t*>(t.data()), reinterpret_cast<const uint8_t*>(t.data()) + t.size()); }
+    struct RetStyle { SDL_Color c{255, 255, 255, 255}; int flip = 0; float scale = 1; };   // flip: 1 = mirrored, 2 = upside down
+    // A frame at its own size (the size shorts, border left out) with its corner at (x, y). Edges lie on whole output pixels, so tiles that touch share them.
+    void retQuad(int id, int frame, float x, float y, const RetStyle& st) {
+        Sheet* sheet = ret(id); if (!sheet || frame < 0 || frame >= (int)sheet->fr.size()) return;
+        const float w = (float)sheet->sz[frame].x * st.scale, h = (float)sheet->sz[frame].y * st.scale;
+        if (uiLog) { char t[160]; snprintf(t, sizeof t, "quad 0x%x %d %.2f %.2f %.2f %.2f %d %d %d %d %s%s", id, frame, x, y, w, h, st.c.r, st.c.g, st.c.b, st.c.a, st.flip & 1 ? "h" : "", st.flip & 2 ? "v" : ""); uiLog->push_back(t); return; }
+        float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy);
+        const float x0 = std::round(x * sx), y0 = std::round(y * sy), x1 = std::round((x + w) * sx), y1 = std::round((y + h) * sy);
+        const SDL_FRect d{(x0 + 0.01f) / sx, (y0 + 0.01f) / sy, (x1 - x0 + 0.01f) / sx, (y1 - y0 + 0.01f) / sy};
+        SDL_SetTextureColorMod(sheet->tex, st.c.r, st.c.g, st.c.b); SDL_SetTextureAlphaMod(sheet->tex, st.c.a);
+        SDL_RenderCopyExF(ren, sheet->tex, &sheet->fr[frame], &d, 0, nullptr, (SDL_RendererFlip)st.flip);
+        SDL_SetTextureColorMod(sheet->tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet->tex, 255);
+    }
+    void retQuad(int id, int frame, float x, float y) { retQuad(id, frame, x, y, RetStyle{}); }
+    void retAnchored(int id, int frame, float x, float y, const RetStyle& st) { if (Sheet* sheet = ret(id)) if (frame >= 0 && frame < (int)sheet->off.size()) retQuad(id, frame, x + (float)sheet->off[frame].x * st.scale, y + (float)sheet->off[frame].y * st.scale, st); }   // Render::drawImage
+    // The whole map as one picture at its own size, put together from the tiles' pixels: nothing to join on the screen, whatever its size.
+    std::map<int, SDL_Texture*> retMapTex;
+    SDL_Texture* retMapPicture(int id, int map) {
+        const auto it = retMapTex.find(id * 16 + map); if (it != retMapTex.end()) return it->second;
+        SDL_Texture*& tex = retMapTex[id * 16 + map]; tex = nullptr; const TileMap& m = retMaps[map]; SheetData data; if (!m.w || !readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true)) return tex;
+        const int w = m.w * m.tw, h = m.h * m.th; std::vector<uint8_t> px((size_t)w * h * 4, 0);
+        for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) {
+            const uint32_t v = m.cells[(size_t)(r * m.w + c)], f = v & 0x1fffffff; if (f >= data.sheet.fr.size()) continue;
+            const SDL_Rect& src = data.sheet.fr[f]; const int tw = std::min(m.tw, src.w), th = std::min(m.th, src.h);
+            for (int y = 0; y < th; ++y) for (int x = 0; x < tw; ++x)
+                memcpy(&px[((size_t)(r * m.th + y) * w + c * m.tw + x) * 4], &data.px[((size_t)(src.y + (v >> 29 & 1 ? src.h - 1 - y : y)) * data.sheet.w + src.x + (v >> 30 & 1 ? src.w - 1 - x : x)) * 4], 4);
+        }
+        tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h); if (!tex) return tex;
+        SDL_UpdateTexture(tex, nullptr, px.data(), w * 4); SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); return tex;
+    }
+    void retTiles(int id, int map, float x, float y) {   // AppData::drawTilemap
+        const TileMap& m = retMaps[map];
+        if (!uiLog) { if (SDL_Texture* tex = retMapPicture(id, map)) { const SDL_FRect d{x, y, (float)(m.w * m.tw), (float)(m.h * m.th)}; SDL_RenderCopyF(ren, tex, nullptr, &d); } return; }
+        for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) {
+            const float px = x + (float)(c * m.tw), py = y + (float)(r * m.th); if (px >= kPhW || py >= kPhH || px + (float)m.tw <= 0 || py + (float)m.th <= 0) continue;
+            const uint32_t v = m.cells[(size_t)(r * m.w + c)]; RetStyle st; st.flip = (v >> 30 & 1) | (v >> 28 & 2); retQuad(id, (int)(v & 0x1fffffff), px, py, st);
+        }
+    }
+    // BHLib_PrintString. font 0 = AppData +0x6d3c (slot 0; slot 1 and 0.55 as large in Japanese), font 2 = +0x480 (slot 2, Latin only). align 0 centred, 1 left, 2 right. maxW: a longer line is printed smaller.
+    float retTextScale(int font) const { return font == 0 && lang == 5 ? 0.55f : 1.0f; }
+    int retTextWidth(const Wide& s, size_t from, float k, int font) const { const bool ja = font == 0 && lang == 5; const auto& fw = retWidths[ja ? 1 : font]; int w = 0; for (size_t i = from; i < s.size() && s[i] != 10; ++i) { const int c = (int)s[i] - (ja ? 32 : 0); if (c >= 0 && c < (int)fw.size()) w += fw[(size_t)c]; } return (int)((float)w * k); }
+    void retPrint(int font, const Wide& s, float x, float y, SDL_Color c, float scale, int align, float maxW = 0) {
+        const bool ja = font == 0 && lang == 5; Sheet* sheet = ret(ja ? 1 : font); const auto& fw = retWidths[ja ? 1 : font]; if (!sheet || sheet->box.size() < 92 || s.empty()) return;
+        float k = scale * retTextScale(font); const float full = (float)retTextWidth(s, 0, k, font), lineH = (float)(int)((float)sheet->box[91].y * retTextScale(font));
+        if (maxW > 0 && full > maxW) { const float fit = maxW / full; y += lineH * scale * (1 - fit) / 2; k *= fit; scale *= fit; }
+        if (uiLog) { std::string t; for (uint16_t ch : s) { char b[8]; if (ch == 10) t += '|'; else if (ch < 128) t += (char)ch; else { snprintf(b, sizeof b, "<%x>", ch); t += b; } } char tail[120]; snprintf(tail, sizeof tail, " %.2f %.2f %d %d %d %d %.3f %d", x, y, c.r, c.g, c.b, c.a, scale, align); uiLog->push_back("text " + std::to_string(ja ? 1 : font) + " " + t + tail); return; }
+        SDL_SetTextureColorMod(sheet->tex, c.r, c.g, c.b); SDL_SetTextureAlphaMod(sheet->tex, c.a);
+        auto start = [&](size_t from) { const int w = retTextWidth(s, from, k, font); return align == 1 ? (int)x : (int)(x - (float)(align == 0 ? w / 2 : w)); };
+        int cx = start(0), cy = (int)y;
+        for (size_t i = 0; i < s.size(); ++i) {
+            if (s[i] == 10) { cy = (int)((float)cy + lineH * scale); cx = start(i + 1); continue; }
+            const int g = (int)s[i] - (ja ? 32 : 0); if (g < 0 || g >= (int)sheet->fr.size() || g >= (int)fw.size()) continue;
+            if (s[i] != 0x20) {
+                const SDL_Point of = sheet->off[(size_t)g], sz = sheet->sz[(size_t)g];
+                const int x0 = (int)((float)cx + (float)of.x * k), y0 = (int)((float)cy + (float)of.y * k), x1 = (int)((float)cx + (float)(of.x + sz.x) * k), y1 = (int)((float)cy + (float)(of.y + sz.y) * k);
+                const SDL_Rect d{x0, y0, x1 - x0, y1 - y0}; if (d.w > 0 && d.h > 0) SDL_RenderCopy(ren, sheet->tex, &sheet->fr[(size_t)g], &d);
+            }
+            cx = (int)((float)cx + (float)fw[(size_t)g] * k);
+        }
+        SDL_SetTextureColorMod(sheet->tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet->tex, 255);
+    }
+    void retFill(float x, float y, float w, float h, SDL_Color c) {
+        if (uiLog) { char t[120]; snprintf(t, sizeof t, "fill %.2f %.2f %.2f %.2f %d %d %d %d", x, y, w, h, c.r, c.g, c.b, c.a); uiLog->push_back(t); return; }
+        const SDL_FRect d{x, y, w, h}; SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, c.a); SDL_RenderFillRectF(ren, &d);
+    }
+    void retShade(float x, float y, float w, float h, int top, int bottom) {   // BHLib_RenderAlphaFilledRect: black from one strength at the top edge to another at the bottom edge
+        if (uiLog) { char t[120]; snprintf(t, sizeof t, "alphafill %.2f %.2f %.2f %.2f %d %d", x, y, w, h, top, bottom); uiLog->push_back(t); return; }
+        const SDL_Color a{0, 0, 0, (Uint8)top}, b{0, 0, 0, (Uint8)bottom}; const SDL_Vertex v[6] = {{{x, y}, a, {}}, {{x + w, y}, a, {}}, {{x, y + h}, b, {}}, {{x + w, y}, a, {}}, {{x + w, y + h}, b, {}}, {{x, y + h}, b, {}}};
+        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_RenderGeometry(ren, nullptr, v, 6, nullptr, 0);
+    }
+    void retBegin() { if (uiLog) return; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren); }
+    void retFade(double timer) { if (timer > 0) retFill(0, 0, kPhW, kPhH, {0, 0, 0, (Uint8)(timer / 500000.0 * 255.0)}); }
+    bool retPoint(const SDL_Event& e, int& px, int& py) {   // where a mouse or touch event is on the phone screen
+        int x, y; if (e.type == SDL_MOUSEMOTION) { x = e.motion.x; y = e.motion.y; } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) { if (e.button.button != SDL_BUTTON_LEFT) return false; x = e.button.x; y = e.button.y; } else return false;
+        float lx, ly; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); ccrWindowToLogical(ren, x, y, &lx, &ly); px = (int)lx; py = (int)ly; return true;
+    }
+    // The board preview of the select screens (slot 0xa1, 910 x 700: a 70-pixel cell with 35 to spare on each side), shown at 0.41.
+    SDL_Texture* retPreview = nullptr; uint64_t retPreviewKey = 0;
+    void drawRetPreview(const Stage& st, int floorColor, int wallColor) {
+        const SDL_FRect d{546, 278, 908 * 0.41f, 698 * 0.41f};
+        if (uiLog) { uiLog->push_back("preview"); return; }
+        const FieldLayout field{35, 35, 70, 1.0f, {455, 350}}; const uint64_t key = boardKey(st, floorColor, wallColor, field) | 1;
+        if (!retPreview) { retPreview = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 910, 700); if (!retPreview) return; SDL_SetTextureBlendMode(retPreview, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(retPreview, SDL_ScaleModeLinear); retPreviewKey = 0; }
+        if (key != retPreviewKey) {
+            retPreviewKey = key; SDL_SetRenderTarget(ren, retPreview); SDL_SetRenderDrawColor(ren, 0, 0, 0, 0); SDL_RenderClear(ren);
+            board(st, floorColor, wallColor, field); SDL_RenderSetViewport(ren, nullptr); SDL_SetRenderTarget(ren, nullptr); SDL_RenderSetLogicalSize(ren, kPhW, kPhH);
+        }
+        const SDL_Rect inside{1, 1, 908, 698}; SDL_RenderCopyF(ren, retPreview, &inside, &d);
+    }
+    // The scrolling list of both select screens (StageSelectScreen / ChallengeSelectScreen +0xa30.., class 6..9): a white window (38, 126) 422 x 256 whose middle row is the selected one.
+    // Dragging moves it with the finger, letting go selects the row nearest the middle. handleInput 0xdc68 / 0x3d4ec.
+    struct RetList {
+        float scroll = 0; int dragY = 0; bool dragging = false;
+        static bool inside(int px, int py) { return px >= 38 && px <= 460 && py >= 126 && py <= 382; }
+        void press(int py) { dragY = py; dragging = true; }
+        void drag(int py, int rows, float pitch) { if (!dragging) return; scroll = std::clamp(scroll + (float)(py - dragY), -(float)(rows - 1) * pitch, 0.0f); dragY = py; }
+        int release(float pitch) { dragging = false; const int s = (int)scroll, p = (int)pitch; int at = std::abs(s / p); if ((float)std::abs(s % p) >= pitch / 2) ++at; return at; }
+        void show(int row, float pitch) { scroll = (float)(int)(-(float)row * pitch); }
+    };
+    template <class Row, class Mark> void drawRetList(const RetList& list, int rows, float pitch, float markX, float markY, Row&& row, Mark&& mark) {   // row(i, y) prints one line, mark(i) = cleared
+        retFill(38, 126, 422, 256, {255, 255, 255, 255});
+        const SDL_Rect clip{38, 126, 422, 256}; if (!uiLog) SDL_RenderSetClipRect(ren, &clip);
+        const float first = 254 - pitch / 2 + list.scroll;
+        for (int i = 0; i < rows; ++i) { const float y = first + pitch * (float)i; if (!uiLog && (y < 126 - 70 || y > 382 + 10)) continue; if (mark(i)) retQuad(0x27, 4, markX, y + markY); row(i, y); }
+        if (!uiLog) SDL_RenderSetClipRect(ren, nullptr);
+        retShade(38, 126, 422, 128 - pitch / 2, 0x80, 0); retShade(38, 254 + pitch / 2, 422, 128 - pitch / 2, 0, 0x80);
     }
     // ---- Android phone layout (480 x 320 at 2x, centred; values traced from Android 1.15 with tools/oracle/android_challenge_panel_calls.py)
     static constexpr int kPhX = 0, kPhY = 0, kPhW = 960, kPhH = 640;   // the phone play screens have a canvas of their own (playCanvas), so 480x320 fills the display instead of sitting inside the tablet's 1024x768
@@ -7658,6 +7796,7 @@ struct HdChallengeSelectMode : Screen {
     Stages stages; ChallengeMode::Save progress;
     int phase = 0x28, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
     static bool ok(App& a) {
+        if (!a.dcLook && a.retReady()) return true;
         if (a.dcLook || !a.hdFont1.tex || a.hdFontW1.empty()) return false;
         for (int id : {17, 28, 29, 30, 31, 34, 38}) if (!a.imgSheet(id)) return false;
         return a.imgSheet(31)->box.size() > 4 && a.imgSheet(34)->box.size() > 1 && a.imgSheet(38)->box.size() > 2 && a.imgSheet(29)->box.size() > 1;
@@ -7723,7 +7862,46 @@ struct HdChallengeSelectMode : Screen {
             if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "FR 0 0 %d %d %d", GW, GH, al); a.uiLog->push_back(t); } else a.fillRect(0, 0, GW, GH, 0, 0, 0, al);
         }
     }
+    // ---- the phone layout (iOS 1.1.2 ChallengeSelectScreen, device class 7: handleInput 0x3d4ec, init 0x3d910, render 0x3df0c)
+    App::RetList list;
+    float pitch(App& a) const { return a.lang == 5 ? 51.5f : 48.0f; }
+    App::Wide phoneName(App& a, int stage, bool label) {
+        static constexpr int key[6] = {0x1d3, 0x1d6, 0x1d9, 0x1db, 0x1de, 0x1e1}; App::Wide t;
+        if (label) { if (stage == kFinal) t = a.retText(0x1bf); else t = {(uint16_t)('A' + stage % 5), (uint16_t)('1' + stage / 5)}; t.push_back(':'); t.push_back(' '); }
+        const App::Wide& name = a.retText(key[stage == kFinal ? 5 : stage % 5]); t.insert(t.end(), name.begin(), name.end()); return t;
+    }
+    int lastOpen() const { return finalAvailable() ? kFinal : kFinal - 1; }
+    void phoneSelect(App& a, int row) { row = std::clamp(row, 0, lastOpen()); if (row != sel) { sel = row; a.playSfx(0); } list.show(sel, pitch(a)); }
+    void phoneLeave(App& a, bool toMenu) { a.playSfx(toMenu ? 3 : 2); chosen = sel; leaveBack = toMenu; timer = 0; phase = 0x2a; list.dragging = false; }
+    void phoneEvent(App& a, const SDL_Event& e) {
+        const MenuPress press(e);
+        if (press.cancel) { phoneLeave(a, true); return; }
+        if (press.ok) { phoneLeave(a, false); return; }
+        if (press.dy || press.dx || press.page) { phoneSelect(a, sel + press.dy + 5 * (press.dx ? press.dx : press.page)); return; }
+        if (e.type == SDL_MOUSEWHEEL && e.wheel.y) { phoneSelect(a, sel - (e.wheel.y > 0 ? 1 : -1)); return; }
+        int px, py; if (!a.retPoint(e, px, py)) return;
+        if (e.type == SDL_MOUSEMOTION) { list.drag(py, kStages, pitch(a)); return; }
+        if (e.type == SDL_MOUSEBUTTONUP) { if (list.dragging) { list.drag(py, kStages, pitch(a)); sel = std::min(list.release(pitch(a)), lastOpen()); list.show(sel, pitch(a)); } return; }
+        auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
+        if (in(0, 556, 84, 84)) phoneLeave(a, true); else if (in(876, 556, 84, 84) || in(546, 278, 360, 270)) phoneLeave(a, false);
+        else if (App::RetList::inside(px, py)) list.press(py);
+    }
+    void phoneDraw(App& a) {
+        const bool ja = a.lang == 5; const int font = ja ? 0 : 2; const float size = ja ? 1.5f : 0.7f; const SDL_Color black{0, 0, 0, 255}, white{255, 255, 255, 255}; if (!list.dragging) list.show(sel, pitch(a));
+        a.retBegin(); a.retTiles(0x24, 9, 0, 0); a.retQuad(0x2a, 1, 24, 8);
+        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        a.drawRetList(list, kStages, pitch(a), ja ? 38.0f : 43.0f, ja ? -10.0f : 0.0f, [&](int i, float y) { a.retPrint(font, phoneName(a, i, true), ja ? 86.0f : 96.0f, y, {0, 0, 0, (Uint8)(i == kFinal && !finalAvailable() ? 100 : 255)}, ja ? 1.5f : 0.75f, 1); },
+                      [&](int i) { return (progress.mask >> i) & 1; });
+        a.retQuad(0x25, 1, 24, 420);
+        auto clock = [&](int s, float y) { char m[16], sc[16]; snprintf(m, sizeof m, "%02d ", s / 60); snprintf(sc, sizeof sc, " %02d", s % 60);
+            a.retPrint(font, App::wide(":"), 380, y, white, size, 0); a.retPrint(font, App::wide(m), 380, y, white, size, 2); a.retPrint(font, App::wide(sc), 380, y, white, size, 1); };
+        clock((int)progress.best[sel], ja ? 432.0f : 428.0f); clock(total(progress), ja ? 500.0f : 496.0f);
+        a.retQuad(0x26, 0, 534, 178); a.retPrint(font, phoneName(a, sel, false), 556, ja ? 196.0f : 188.0f, black, size, 1);
+        a.drawRetPreview(stages.list[sel].st, 1, 1);
+        a.retQuad(0x18, 0, 0, 556); a.retQuad(0x18, 1, 876, 556); a.retFade(timer);
+    }
     void draw(App& a, float) override {
+        if (a.retReady()) { phoneDraw(a); return; }
         preview(a); SDL_RenderSetLogicalSize(a.ren, GW, GH);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); render(a);
     }
@@ -7736,6 +7914,7 @@ struct HdChallengeSelectMode : Screen {
     }
     void event(App& a, const SDL_Event& e) override {
         if (phase != 0x29) return;
+        if (a.retReady()) { phoneEvent(a, e); return; }
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); const int px = (int)lx, py = (int)ly;
             int hit = -1; for (int i = 0; i <= 25 && hit < 0; i++) { const Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // inclusive rects, first match
@@ -8327,7 +8506,7 @@ struct GbaCharEditMode : Screen {
 struct StageSelectMode : Screen {
     Stages stages; int cur = 0, page = 0; bool go = false, back = false; static constexpr int COLS = 5, ROWS = 4, PER = COLS * ROWS;
     bool onBackButton(App& a) override {
-        if (!dc() && orig()) {
+        if (!dc() && (phone() || orig())) {
             if (phase == 0x21) { a.playSfx(3); chosen = 27; leaveBack = true; timer = 0; phase = 0x22; }
             return true;
         }
@@ -8343,7 +8522,7 @@ struct StageSelectMode : Screen {
     void findSets() { sets.clear(); for (const int set : kStageSetOrder) { Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
     std::string setLabel() const { return stageSetName(gApp ? gApp->stageSet : 0); }
     void cycleSet(App& a) {
-        if (!gApp || sets.size() < 2 || (!dc() && orig() && phase != 0x21)) return;
+        if (!gApp || sets.size() < 2 || (!dc() && (phone() || orig()) && phase != 0x21)) return;
         const size_t at = (size_t)(std::find(sets.begin(), sets.end(), gApp->stageSet) - sets.begin());
         for (size_t k = 1; k < sets.size(); ++k) {
             const int set = sets[(at + k) % sets.size()]; Stages candidate;
@@ -8484,7 +8663,59 @@ struct StageSelectMode : Screen {
                     a.models3d.drawDcPuzzlePreviewDome(a.ren, *lid, {field.x(c + 0.5f), field.y(r + 0.5f)}, field.camera, field.cell / 15.0f, field.cameraDistance);
         SDL_RenderSetClipRect(a.ren, nullptr);
     }
-    int music() override { return dc() ? 5 : orig() ? (phase == 0x20 ? -1 : 5) : 0; }
+    // ---- the phone layout (iOS 1.1.2 StageSelectScreen, device class 7: handleInput 0xdc68, init 0xe378, render 0xf992): one group as a scrolling list, the group on a plate below it, the board beside it.
+    // The set plate is ours: the group plate's own picture once more, under it.
+    App::RetList list; static constexpr int kPhoneSetY = 478;
+    bool phone() const { return gApp && !gApp->dcLook && !stages.list.empty() && gApp->retReady(); }
+    float pitch(App& a) const { return a.lang == 5 ? 50.5f : 48.0f; }   // line height x 0.75; Japanese 23 x 1.5 + 16
+    void phoneSelect(App& a, int row) { row = std::clamp(row, 0, here() - 1); if (row != sel) { sel = row; a.playSfx(0); } list.show(sel, pitch(a)); }
+    void phoneGroup(App& a, int delta) {
+        const int last = mainSet() ? std::min(groups() - 1, a.maxStage()) : groups() - 1; int to = selPage + delta;
+        if (!mainSet() && groups() > 1) to = (to + groups()) % groups();
+        if (to < 0 || to > last || groups() < 2) { a.playSfx(0x13); return; }
+        selPage = to; sel = std::min(sel, here() - 1); list.show(sel, pitch(a)); a.playSfx(1);
+    }
+    void phoneLeave(App& a, bool toMenu) { a.playSfx(toMenu ? 3 : 2); chosen = toMenu ? 27 : sel; leaveBack = toMenu; timer = 0; phase = 0x22; list.dragging = false; }
+    void phoneSet(App& a) { cycleSet(a); list.show(sel, pitch(a)); }
+    void phoneEvent(App& a, const SDL_Event& e) {
+        if (phase != 0x21) return;
+        const MenuPress press(e);
+        if (press.cancel) { phoneLeave(a, true); return; }
+        if (press.ok) { phoneLeave(a, false); return; }
+        if (press.page || press.dx) { phoneGroup(a, press.page ? press.page : press.dx); return; }
+        if (press.dy) { phoneSelect(a, sel + press.dy); return; }
+        if ((e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_TAB) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_X)) { phoneSet(a); return; }
+        if (e.type == SDL_MOUSEWHEEL && e.wheel.y) { phoneSelect(a, sel - (e.wheel.y > 0 ? 1 : -1)); return; }
+        int px, py; if (!a.retPoint(e, px, py)) return;
+        if (e.type == SDL_MOUSEMOTION) { list.drag(py, here(), pitch(a)); return; }
+        if (e.type == SDL_MOUSEBUTTONUP) { if (list.dragging) { list.drag(py, here(), pitch(a)); sel = std::min(list.release(pitch(a)), here() - 1); list.show(sel, pitch(a)); } return; }
+        auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
+        if (in(24, 410, 60, 60)) phoneGroup(a, -1); else if (in(414, 410, 60, 60)) phoneGroup(a, 1);
+        else if (in(0, 556, 84, 84)) phoneLeave(a, true); else if (in(876, 556, 84, 84) || in(546, 278, 360, 270)) phoneLeave(a, false);
+        else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) phoneSet(a);
+        else if (App::RetList::inside(px, py)) list.press(py);
+    }
+    void phoneDraw(App& a) {
+        const bool ja = a.lang == 5; const SDL_Color black{0, 0, 0, 255}; sel = std::clamp(sel, 0, here() - 1); if (!list.dragging) list.show(sel, pitch(a));
+        a.retBegin(); a.retTiles(0x24, 9, 0, 0); a.retQuad(0x2a, 0, 24, 8);
+        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);   // AppData::drawLevelBoxes
+        auto name = [&](int row) { return mainSet() ? a.retText(0x231 + selPage * 25 + row) : App::wide(stageTitle(stages.list[selPage * 25 + row])); };
+        a.drawRetList(list, here(), pitch(a), ja ? 48.0f : 43.0f, ja ? -10.0f : 0.0f, [&](int i, float y) {
+            if (mainSet()) a.retPrint(ja ? 0 : 2, name(i), ja ? 106.0f : 96.0f, y, black, ja ? 1.5f : 0.75f, 1);
+            else a.drawTitle(stageTitle(stages.list[selPage * 25 + i]), 96, y + 24, 356, 0.75f, 4, 1, black);
+        }, [&](int i) { return a.isCleared(stages, selPage * 25 + i); });
+        a.retQuad(0x29, 0, 24, 410);
+        if (mainSet()) a.retPrint(ja ? 0 : 2, a.retText(0x1ed + selPage), 249, ja ? 422.95f : 416.6f, black, ja ? 1.5f : 0.7f, 0);
+        else a.retPrint(2, App::wide(stageGroupName(a.stageSet, selPage)), 249, 416.6f, black, 0.7f, 0, 260);
+        if (sets.size() > 1) { a.retQuad(0x29, 0, 24, (float)kPhoneSetY); a.retPrint(2, App::wide(setLabel()), 249, (float)kPhoneSetY + 6.6f, black, 0.7f, 0, 260); }
+        a.retQuad(0x26, 0, 534, 178);
+        if (mainSet()) a.retPrint(ja ? 0 : 2, name(sel), 734, ja ? 196.0f : 188.0f, black, ja ? 1.5f : 0.7f, 0);
+        else a.drawTitle(stageTitle(stages.list[selPage * 25 + sel]), 734, 188 + 22.4f, 370, 0.7f, 4, 0, black);
+        a.drawRetPreview(stages.list[selPage * 25 + sel].st, (selPage & 3) + 2, 2);
+        a.retQuad(0x18, 0, 0, 556); a.retQuad(0x18, 1, 876, 556);
+        a.retFade(timer);
+    }
+    int music() override { return dc() ? 5 : phone() || orig() ? (phase == 0x20 ? -1 : 5) : 0; }
     std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; findSets(); cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
     // ---- the original iPad layout (HD 1.0 StageSelectScreen 0x10b54 grid branch, device class > 10), used for the 100 original puzzles; other stage sets keep the plain list below
     int phase = 0x20, selPage = 0, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
@@ -8555,6 +8786,7 @@ struct StageSelectMode : Screen {
     }
     void event(App& a, const SDL_Event& e) override {
         if (dc()) { dcEvent(a, e); return; }
+        if (phone()) { phoneEvent(a, e); return; }
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_TAB && gApp) {
             cycleSet(a);
             return;
@@ -8595,10 +8827,11 @@ struct StageSelectMode : Screen {
         else if (k == SDLK_RETURN || k == SDLK_SPACE) go = true; else if (k == SDLK_ESCAPE) back = true;
         page = cur / PER;
     }
-    void tick(App& a) override { if (!dc() && orig()) origTick(a); }
-    const char* next() override { if (!dc() && orig()) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (gApp) gApp->nextStage = cur; return "PUZZLE"; } return nullptr; }
+    void tick(App& a) override { if (!dc() && (phone() || orig())) origTick(a); }
+    const char* next() override { if (!dc() && (phone() || orig())) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (gApp) gApp->nextStage = cur; return "PUZZLE"; } return nullptr; }
     void draw(App& a, float) override {
         if (dc()) { dcDraw(a); return; }
+        if (phone()) { phoneDraw(a); return; }
         if (orig()) { origDraw(a); return; }
         SDL_RenderSetLogicalSize(a.ren, W, H);
         SDL_SetRenderDrawColor(a.ren, 24, 24, 40, 255); SDL_RenderClear(a.ren);
@@ -10106,6 +10339,7 @@ int main(int argc, char** argv) {
         app.models3d.beginFrame();
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
+        if (getenv("CCR_UILOG")) { std::vector<std::string> calls; app.uiLog = &calls; mode->draw(app, 1.0f); app.uiLog = nullptr; for (const auto& call : calls) puts(call.c_str()); }   // the drawing calls of the last picture, for comparison with a recording of the original
         mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit();
         return result;
     }
