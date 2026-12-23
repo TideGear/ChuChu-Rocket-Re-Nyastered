@@ -652,6 +652,16 @@ def extract():
             entry['error'] = str(e)
             print('   ERROR:', e, flush=True)
         manifest['inputs'].append(entry)
+    for version in ('1.1.2', '1.1'):   # the phone layout's screens: the newest Retina iPhone version given
+        entry = next((e for e in manifest['inputs'] if e.get('version') == version and 'ccrret' in e.get('packs', {})), None)
+        if entry:
+            safe = Path(entry['extracted_assets']).name
+            try:
+                entry['phone_layout'] = run_tool('export_retina_images.py', os.path.join(work, 'ios', safe + '.armv7'), Path(assets, 'ios', safe, 'ccrret'), Path(assets, 'ret_all')).strip()
+            except (OSError, RuntimeError) as error:
+                entry['phone_layout_error'] = str(error)
+                print('   Phone layout export failed:', error, flush=True)
+            break
     step('stages', 'Putting the stages together')
     from export_sprites import export_base
     for layout, pack, version in (('retina_112', 'ccrret', '1.1.2'),

@@ -7,13 +7,15 @@ The table addresses are read from loadResources' own instructions; a program who
 usage: export_retina_images.py <thin armv7> <extracted ccrret dir> <ret_all dir> [ids...]
 Writes <ret_all>/phone_ret/img_<id>.{tex,frames}.bin and <ret_all>/phone_ret_<lang>/img_<id>.{tex,frames}.bin, the tile maps
 phone_ret/tilemap<k>.bin (u32 width, height, tile width, tile height, frames, then a tile per cell: frame, bit 30 = mirrored, bit 29 = upside down) the font widths phone_ret/font<slot>_widths.bin
-and the text phone_ret/text_<lang>.bin (u32 count, then u16 length and u16 characters each)."""
+the text phone_ret/text_<lang>.bin (u32 count, then u16 length and u16 characters each) and the layout numbers phone_ret/layout.bin."""
 import json, os, struct, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from export_android_ui import write_sheet
 from macho import Macho
 import textures as T
 
+LAYOUT_AT, LAYOUT_SIZE = 0x70, 0x800
+LAYOUT_MARK = struct.pack('<11f', 96, 132, 0, 112, 12, 140, 14, 0, 112, 56, 180)   # crowns, win rockets and score panels of the Battle HUD: only the Retina layout has them
 LANGS = ('en', 'fr', 'de', 'es', 'it', 'ja')
 MOV_R3 = {11: 0x465B, 10: 0x4653}   # mov r3, fp / mov r3, sl
 
@@ -49,6 +51,11 @@ class Tables:
         raise ValueError('address %#x outside the program' % a)
     def u32(self, a): return struct.unpack('<I', self.read(a, 4))[0]
     def record(self, key): return self.u32(self.resource + 4 * key)
+
+
+def layout(program):   # the struct CoreSettingsInit selects for a Retina iPhone (1.1.2: 0x1324a8), found by its Battle HUD numbers
+    at = program.find(LAYOUT_MARK)
+    return program[at - LAYOUT_AT:at - LAYOUT_AT + LAYOUT_SIZE] if at >= LAYOUT_AT and program.count(LAYOUT_MARK) == 1 else None
 
 
 def main(thin, pack, out, ids):
@@ -92,6 +99,9 @@ def main(thin, pack, out, ids):
                 if lang == 'ja':   # AppData::loadStrings: a written \\n is a line break
                     while any(codes[i:i + 2] == [0x5c, 0x6e] for i in range(len(codes))): i = next(i for i in range(len(codes)) if codes[i:i + 2] == [0x5c, 0x6e]); codes[i:i + 2] = [10]
                 f.write(struct.pack('<H%dH' % len(codes), len(codes), *codes))
+    numbers = layout(open(thin, 'rb').read())
+    if numbers:
+        with open(os.path.join(dest, 'layout.bin'), 'wb') as f: f.write(numbers)
     print('%d slots, %d pictures, %d texts' % (t.slots, written, number))
 
 

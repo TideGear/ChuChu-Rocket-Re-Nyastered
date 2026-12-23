@@ -127,5 +127,14 @@ class FrameTableTest(unittest.TestCase):
             self.assertEqual(pathlib.Path(tmp, 'pause_title.frames.bin').read_bytes()[4:], record)
 
 
+class RetinaLayoutTest(unittest.TestCase):
+    def test_layout_is_found_once_or_not_at_all(self):
+        import export_retina_images as retina
+        table = b'\1' * retina.LAYOUT_AT + retina.LAYOUT_MARK + b'\2' * (retina.LAYOUT_SIZE - retina.LAYOUT_AT - len(retina.LAYOUT_MARK))
+        self.assertEqual(retina.layout(b'\3' * 999 + table + b'\4' * 99), table)
+        self.assertIsNone(retina.layout(b'\3' * 4096))
+        self.assertIsNone(retina.layout(table + table))   # two candidates: do not guess
+
+
 if __name__ == '__main__':
     unittest.main()
