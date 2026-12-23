@@ -57,7 +57,10 @@ ROM `ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).gba`. Cells are little-endian halfwor
 - **Main set**: 100 records at 0xAF3E8, stride 296 (216 bytes cells + 80 bytes extras; title at +256 as UTF-16LE with char-0x20). Titles
   match the mobile/Dreamcast list in order ("Where to go?" ... "Panic!!"). 98 of 100 boards identical to the Dreamcast/mobile puzzle set,
   2 differ (variants to review).
-- **User-puzzle set** has 2,500 records (2,496 unique boards) starting at 0xB6790 with stride 256 (216 bytes of cells and 40 bytes of metadata).
+- **User-puzzle set** has 2,500 records (2,496 unique boards) starting at 0xB6790 with stride 256 (216 bytes of cells and a title of 20 halfwords at +216, copied to the hint bubble at 0x08010ED4).
+  Every record has a title: 1,486 in Latin letters (character = code + 0x20) and 1,014 with Japanese codes from 0x8001 up (punctuation and digits, hiragana from 0x8044, katakana from 0x8095).
+  The kana order comes from the 100 main puzzles, whose Japanese titles at +216 match the Dreamcast disc's; the punctuation was read from the cartridge's own puzzle select screen with the codes patched in (2026-12-23).
+  `gba_stages.user_title` writes them as Shift-JIS. Until 2026-12-23 the export left them blank.
   The ROM lookup at 0x0800B5C8 confirms every offset through 0x152A90.
 - Content codes: `0x000` floor, `0x020` rocket, `0x080` hole, `0x100..0x103` mouse (direction), `0x200..0x203` cat (direction)
   (mapped from 99 matched pairs and the mobile editor code).

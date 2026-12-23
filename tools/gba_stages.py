@@ -77,6 +77,16 @@ def title(rom, o):
     t = rom[o + 256:o + 296]
     return ''.join(chr(((t[i] | t[i + 1] << 8) + 0x20) & 0xff) if (t[i] | t[i + 1] << 8) else ' ' for i in range(0, 40, 2)).strip()
 
+# Title characters from 0x8000 up, as the cartridge's own font draws them on its puzzle select screen: 0x8001.. punctuation and digits, 0x8044.. hiragana, 0x8095.. katakana.
+KANA = {0x8001 + i: c for i, c in enumerate('、。，．・：；？！゛゜´｀¨＾￣＿ー―‐／＼～∥｜…‥‘’“”（）｛｝〈〉「」＋－×÷＝＜＞°′″￥＄￠￡％＃＆＊０１２３４５６７８９')}
+KANA.update({0x8044 + i: chr(0x3041 + i) for i in range(0x4f)}); KANA.update({0x8093: 'を', 0x8094: 'ん'}); KANA.update({0x8095 + i: chr(0x30a1 + i) for i in range(0x54)})
+LATIN = {0x6e: '2', 0x71: 'μ', 0xa2: 'e'}   # superscript 2, micro and e acute, one title each; Shift-JIS has only the micro sign
+
+def user_title(rom, o):
+    """The 20 title characters after a user puzzle's cells, as Shift-JIS (at most 20 bytes in this ROM)."""
+    codes = struct.unpack_from('<20H', rom, o + 216)
+    return ''.join(LATIN.get(c) or KANA.get(c) or chr(c + 0x20) for c in codes).strip().encode('cp932')
+
 def main_records(rom):
     return [MAIN_START + MAIN_STRIDE * k for k in range(MAIN_COUNT)] if False else [MAIN_START + STRIDE * k for k in range(MAIN_COUNT)]
 

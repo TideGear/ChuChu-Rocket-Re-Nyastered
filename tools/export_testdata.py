@@ -25,7 +25,7 @@ def main(out):
             for i, v in enumerate(c):
                 f = v & 0x4c
                 if f: sol.append((i % 12, i // 12, GBA_DIR_TO_DC[(f - 0x40) >> 2]))
-            title = G.title(rom, o)[:31].encode('ascii', 'replace') if src == 0 else b''
+            title = G.title(rom, o)[:31].encode('ascii', 'replace') if src == 0 else G.user_title(rom, o)
             stages.append((src, k, tiles, walls, sol, title))
     with open(out, 'wb') as f:
         f.write(struct.pack('<I', len(stages)))

@@ -118,6 +118,9 @@ def main(bios, out, assets=None):
     codes |= set(range(0x824f, 0x8259)) | set(range(0x8260, 0x827a)) | set(range(0x8281, 0x829b))
     codes |= {0x814d, 0x817c, 0x8181, 0x815f, 0x816d, 0x816e, 0x8147, 0x8166, 0x815e, 0x8148, 0x8143, 0x8144, 0x8160, 0x8149, 0x8197, 0x8194, 0x8190, 0x8193,
               0x814f, 0x8195, 0x8196, 0x8169, 0x816a, 0x8151, 0x817b, 0x8162, 0x816f, 0x8170, 0x8146, 0x8168, 0x8183, 0x8184}
+    # Every character the GBA's puzzle titles can use (gba_stages.py), for those titles and imported packs.
+    from gba_stages import KANA
+    codes |= {int.from_bytes(c.encode('cp932'), 'big') for c in KANA.values()} | {0x83ca}
     codes = sorted(codes)
     if codes:
         sj = Image.new('RGBA', (24 * 64, 24 * ((len(codes) + 63) // 64)))

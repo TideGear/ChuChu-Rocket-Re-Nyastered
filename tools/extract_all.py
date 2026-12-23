@@ -254,7 +254,7 @@ def clear_dreamcast_cache(assets):
 
 def clear_derived_stage_packs(assets):
     """Discard generated stage packs so the final export reflects the current extracted sources."""
-    for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'gba/dlc_stages.bin'):
+    for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'mobile_extra.bin', 'gba/dlc_stages.bin'):
         path = Path(assets, name)
         if path.exists():
             path.unlink()
@@ -281,7 +281,7 @@ def publish_dc_asset_version(assets, entry):
     version = Path(assets, 'ret_all', 'dc_assets_version.txt')
     version.parent.mkdir(parents=True, exist_ok=True)
     temporary = version.with_suffix('.tmp')
-    temporary.write_text('22', encoding='ascii')   # 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
+    temporary.write_text('23', encoding='ascii')   # 23: GBA puzzle titles, their Japanese characters and mobile_extra.bin; 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
     os.replace(temporary, version)
     return True
 
@@ -407,6 +407,26 @@ def do_dreamcast(src, work, assets, entry):
 
 # These are the same two resources in the tested Dreamcast, Android and iOS
 # releases. Hashes distinguish Battle from Challenge without record numbers.
+# The mobile games' 16 further groups of 25 puzzles, in the order of iOS 1.1.2 (records 614-629 of ccrphn). The older builds carry groups 3 to 5
+# with one misprinted title each; those files stand in when no newer build was given.
+EXTRA_PUZZLES = (
+    ('66f8feb703df865d54290b8f4a481edaaade3b44615d73a3a1bc2bc8b7f91d7b',),
+    ('7e4986d5d2baa029dbc4a1b99aaa7c23dd1ad3db16b691411042b99026b95ac2',),
+    ('bbcd69aa7590752a24abff3327cbb10c4fc8e3b31185c79741310a8d42b502a4', '457041f5a42cceb010656ed4075185f598699f3593f1017527aec62231681cd8'),
+    ('d7b1e68474faa4f9d6599b5a7ed4d447d8abf5048b4f98adf3f0e1555be593da', '9918361deb9d9925d746d76a1e8b4ff02c34f74dd9b2856f00c5c7b625a578ac'),
+    ('41d2bcaef19f235a9ef98b4562aad1070fd4b549fbaacee916ed48643ee8f15e', '4b062e9ebd47c3c895ddc5ae3fe3ea0fd96d5b0bfc402380e91bd8a07a1dd13d'),
+    ('4f87a9c5c2f82fae971bcff37db5d85dac49869020a942fcc4e56afdc9a6032b',),
+    ('798efb23499d6f70da88fdadca8c07a333144a741ccbd65ea56e7303df735117',),
+    ('9c25a5f044b01da0266ac52affd6e1850963d4c01bdb864565c5be4a6ca059ca',),
+    ('fd3eef8893dd806aa6b83e650ba37608a0d308fee8379ff37b5ae4a5f9f514b8',),
+    ('538f5fbd7d4fccea42e9560d40298e88ef8b6e9b8590d9ca68c16978a08b5129',),
+    ('7e47eff39617ea7cc7ad6916284bc1e59d899d624627f588412283a86870f166',),
+    ('8d3eae3a5ff8fcda89fd6a1cfafb26cfd7b8ff118d1542ef537a230f339ff597',),
+    ('4161a87d09c7644513884694d31589918e055309e665754d0dd313c5bd99f35a',),
+    ('34bf41155b43c4ac06c5219dcc08fe89b562fc0d73dd7e6c241bbc5f26782134',),
+    ('83e8e7edbebcd17ab4bc511f40e1879cc0b57c27572e1fde1d38cacc8aff5d00',),
+    ('fb5fa3ed934d04efd350fb8beb17aaa6ef9ec10524b36af5dbde630b0a0064f3',),
+)
 BATTLE_MAPS = {
     'BTSTAGE25.DAT': 'b782205539abbe9cb377d3dce230612e9be9bccba289eb1cdd30f9761396bf62',
     'CHSTAGE25.DAT': 'f1736a8afaea5ba51ee425205e944734639115ddc6d8c42044791b28a42c6c5e',
@@ -424,10 +444,10 @@ def export_playable_stages(assets):
             with index.open(encoding='utf-8') as stream:
                 records = json.load(stream)['records']
             candidates.extend(index.with_name(f"{record['i']:04d}.bin")
-                              for record in records if record['size'] in (11925, 38000))
+                              for record in records if record['size'] in (11925, 38000, 9500))
     by_digest = {}
     for file in candidates:
-        if file.is_file() and file.stat().st_size in (11925, 38000):
+        if file.is_file() and file.stat().st_size in (11925, 38000, 9500):
             by_digest.setdefault(sha256(file), file)
     sources = {}
     dc_puzzles = root / 'dreamcast' / 'files' / 'ENGLISH' / 'PZSTAGE100.DAT'
@@ -457,6 +477,20 @@ def export_playable_stages(assets):
                 stream.write(record[0x15c:0x160])
                 stream.write(record[0x160:0x175].ljust(32, b'\0'))
         sources['mobile_puzzles'] = path.relative_to(root).as_posix()
+    groups = [next(by_digest[digest] for digest in digests if digest in by_digest) for digests in EXTRA_PUZZLES
+              if any(digest in by_digest for digest in digests)]
+    if groups:
+        with (root / 'mobile_extra.bin').open('wb') as stream:
+            stream.write(struct.pack('<I', 25 * len(groups)))
+            for group, path in enumerate(groups):
+                data = path.read_bytes()
+                for stage in range(25):
+                    record = data[stage * 380:(stage + 1) * 380]
+                    stream.write(struct.pack('<BBH', 5, 0, group * 25 + stage))
+                    stream.write(record[:108] + record[108:108 + 237])
+                    stream.write(record[0x15c:0x160])
+                    stream.write(record[0x160:0x175].split(b'\0')[0].ljust(32, b'\0'))
+        sources['mobile_extra'] = [path.relative_to(root).as_posix() for path in groups]
     if all(digest in by_digest for digest in BATTLE_MAPS.values()):
         paths = [by_digest[digest] for digest in BATTLE_MAPS.values()]
     # A Dreamcast release can have different maps. Preserve the original export

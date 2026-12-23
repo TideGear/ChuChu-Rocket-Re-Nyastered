@@ -3155,21 +3155,28 @@ int main(int argc, char** argv) {
             app.challengeMask = 0; app.challengeMaskLoaded = true;
             app.settings.characterStyle = 0;
             opt.sel = 1;
-            click(OptionsMode::px[1] + 20.0f, OptionsMode::py[1] + 10.0f);
+            const int extra = (int)app.costumeSkins().size();
+            const auto bar = [&](int i) { click((float)opt.barX(i, extra) + 20.0f, (float)opt.barY(i, extra) + 10.0f); };
+            bar(1);
             check(app.settings.characterStyle == 0, "Locked Chao costume does not equip");
             app.settings.unlockAll = true;
-            click(OptionsMode::px[1] + 20.0f, OptionsMode::py[1] + 10.0f);
+            bar(1);
             check(app.settings.characterStyle == 1, "Unlocked Chao costume equips from Costumes sub");
             click(10.0f, 750.0f);
             check(opt.sub == 0 && opt.sel == 4, "Costumes back arrow returns to Options main list");
             const std::string savedDlc = app.settings.dlcSkin;
             opt.sub = 4; opt.sel = 3;
-            click(OptionsMode::px[3] + 20.0f, OptionsMode::py[3] + 10.0f);
+            bar(3);
             check(app.settings.dlcSkin == "Cartoony" && app.settings.characterStyle == 0,
                   "OptionsMode Costumes selects Cartoony DLC skin");
             opt.sel = 0;
-            click(OptionsMode::px[0] + 20.0f, OptionsMode::py[0] + 10.0f);
+            bar(0);
             check(app.settings.dlcSkin.empty(), "Default costume clears dlcSkin");
+            opt.sel = 3 + extra; bar(3 + extra);
+            const char* to = opt.next();
+            check(to && std::string(to) == "GBA_CHAR_EDIT", "Costumes ends with Character Edit");
+            app.settings.dlcSkin = "UFOCow";
+            check(OptionsMode::equippedCostume(app) >= 3, "Costumes opens on the costume in use");
             app.settings.dlcSkin = savedDlc;
             app.mnBars.box = savedBarsBox;
             app.ssArrows.sz = savedArrowsSz;
@@ -3197,7 +3204,39 @@ int main(int argc, char** argv) {
             check(ce.dir == 1, "GbaCharEditMode switches walk frame");
             pressKey(SDLK_ESCAPE);
             const char* nx = ce.next();
-            check(nx && std::string(nx) == "MENU", "GbaCharEditMode Escape exits to MENU");
+            check(nx && std::string(nx) == "OPTIONS", "GbaCharEditMode Escape returns to Options");
+            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_char_edit_test"; fs::create_directories(dir); const std::string savedDir = app.saveDir; const bool run = app.testRun; App* const was = gApp;
+            app.saveDir = dir.string(); app.testRun = false; gApp = &app;
+            { GbaCharEditMode one; one.slot.paint(0, 3, 4, 5); one.finish(app); GbaCharEditMode two; check(two.slot.pixel(0, 3, 4) == 5, "GbaCharEditMode keeps the drawing on leaving and opens it again"); }
+            check(app.hasGbaCustomChar(), "A drawn character is offered as a costume");
+            app.saveDir = savedDir; app.testRun = run; gApp = was; fs::remove_all(dir);
+        }
+        {   // content that only one version had, now in both looks
+            const auto key = [&](Screen& m, SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
+            const bool look = app.dcLook, unlock = app.settings.unlockAll, run = app.testRun; const int set = app.stageSet, style = app.settings.characterStyle; const std::string dlc = app.settings.dlcSkin; App* const was = gApp;
+            app.testRun = true; gApp = &app; app.settings.unlockAll = true;
+            Stages gba, extra;
+            if (loadStageSet(app.root, 1, gba)) {
+                check(gba.list.size() == 2500 && stageTitle(gba.list[1750]) == "Simple City" && stageTitle(gba.list[2499]) == "Too many Arrows", "GBA puzzles carry the cartridge's own titles");
+                bool named = true; for (const auto& e : gba.list) named = named && !stageTitle(e).empty();
+                check(named, "every GBA puzzle has a name");
+            }
+            if (loadStageSet(app.root, 5, extra)) check(extra.list.size() == 400 && stageTitle(extra.list[0]) == "Go around", "the mobile versions' 16 further puzzle groups load");
+            if (app.dcOptions.fr.size() >= 10 && !app.costumeSkins().empty()) {
+                DcOptionsMode o; o.page = 0; o.genRow = 0; o.genCharacter = 0; app.settings.characterStyle = 0; app.settings.dlcSkin.clear();
+                key(o, SDLK_LEFT); check(app.settings.dlcSkin == app.costumeSkins().back(), "Dreamcast Character row reaches the Download costumes");
+                key(o, SDLK_RIGHT); check(app.settings.dlcSkin.empty() && app.settings.characterStyle == 0, "and goes back round to Normal");
+                key(o, SDLK_LEFT); o.genRow = 5; key(o, SDLK_RETURN); check(app.settings.dlcSkin.empty(), "Return to Initial Settings takes the costume off");
+                o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit; key(o, SDLK_RETURN); const char* n = o.next(); check(n && std::string(n) == "GBA_CHAR_EDIT", "Dreamcast settings open Character Edit");
+            }
+            if (app.dcEditor.tex) {
+                HdMenuMode m; m.phase = 0xf; key(m, SDLK_UP); check(m.sel == 5, "Mobile main menu has Puzzle Edit as its sixth row"); key(m, SDLK_RETURN); m.leave = true; const char* n = m.next();
+                check(n && std::string(n) == "DC_EDIT", "Mobile Puzzle Edit opens the editor");
+            }
+            { DcHelpMode h; if (DcHelpMode::rows(app) == 10) { key(h, SDLK_UP); key(h, SDLK_RETURN); const char* n = h.next(); check(n && std::string(n) == "BASICS", "Dreamcast Help opens the Tutorial"); } }
+            app.dcLook = true; app.stageSet = 0; StageSelectMode p;
+            if (p.load(app.root, 0) && p.dc() && p.sets.size() > 1) { key(p, SDLK_TAB); check(app.stageSet == p.sets[1] && p.cur == 0, "Dreamcast Stage Select goes to the next puzzle set"); }
+            app.dcLook = look; app.settings.unlockAll = unlock; app.testRun = run; app.stageSet = set; app.settings.characterStyle = style; app.settings.dlcSkin = dlc; gApp = was;
         }
         {   // keyboard and controller on the touch-only Mobile menus
             const auto key = [&](Screen& m, SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
