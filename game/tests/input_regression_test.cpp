@@ -3728,6 +3728,42 @@ int main(int argc, char** argv) {
                     app.dcLook = look;
                 }
 
+                {   // Mobile Layout: Auto / Phone / Tablet, and the phone layout's own touch areas
+                    const bool look = app.dcLook, wanted = app.phoneWanted; const Settings kept = app.settings; const std::string dir = app.saveDir, ret = app.retDir;
+                    namespace fs = std::filesystem; const fs::path tmp = fs::temp_directory_path() / "ccr_phone_layout_test"; fs::remove_all(tmp); fs::create_directories(tmp);
+                    app.saveDir = tmp.string(); app.dcLook = false;
+                    check(!App::smallScreen(0) && App::smallScreen(6.9f) && !App::smallScreen(7.0f) && !App::smallScreen(24), "Mobile Layout: only a known screen under 7 inches is small");
+                    auto saved = [&] { std::ifstream in(tmp / "settings.ini", std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); };
+                    app.settings.mobileLayout = "auto"; ccrSetEnv("CCR_LAYOUT", "", 1); app.resolveLayout(); const bool automatic = app.phoneWanted;
+                    app.portSettingChange(App::PortLayout, 1);
+                    check(app.settings.mobileLayout == "phone" && app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Phone" && saved().find("mobile_layout = phone") != std::string::npos, "Mobile Layout: Phone is chosen, used and saved");
+                    app.dcLook = true; check(!app.phoneLayout(), "Mobile Layout leaves the Dreamcast look alone"); app.dcLook = false;
+                    app.portSettingChange(App::PortLayout, 1);
+                    check(app.settings.mobileLayout == "tablet" && !app.phoneLayout() && saved().find("mobile_layout = tablet") != std::string::npos, "Mobile Layout: Tablet is chosen, used and saved");
+                    app.portSettingChange(App::PortLayout, 1); check(app.settings.mobileLayout == "auto" && app.phoneWanted == automatic, "Mobile Layout: Auto goes back to the screen's own size");
+                    app.portSettingChange(App::PortLayout, -1); check(app.settings.mobileLayout == "tablet", "Mobile Layout also steps backwards");
+                    app.settings.mobileLayout = "phone"; app.resolveLayout(); if (app.retDir.empty()) app.retDir = app.root + "/";
+                    SDL_Event ev{}; ev.button.button = SDL_BUTTON_LEFT;
+                    auto touch = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); ev.type = SDL_MOUSEBUTTONDOWN; ev.button.which = SDL_TOUCH_MOUSEID; ev.button.x = wx; ev.button.y = wy; screen.event(app, ev); };
+                    if (app.retReady()) {
+                        BattleSetupMode setup; setup.frame.state = 0x25;
+                        const int before = app.settings.handicap[1]; touch(setup, 361, (float)BattleSetupMode::kPhoneHcapY + 23);
+                        check(app.settings.handicap[1] == (before + 1) % 6 && saved().find("handicap") != std::string::npos, "Phone battle set-up: a tap on Handicap changes and saves it");
+                        touch(setup, 918, 598); check(setup.frame.pane == 1, "Phone battle set-up: the right arrow opens the stage page");
+                        touch(setup, 42, 598); check(setup.frame.pane == 0 && setup.frame.state == 0x25, "Phone battle set-up: the left arrow returns to the players");
+                        touch(setup, 42, 598); check(setup.frame.state == 0x26, "Phone battle set-up: the left arrow leaves");
+                    }
+                    if (app.retBattleReady()) {
+                        BattleMode battle; battle.lv[0] = -1; check(battle.load(app.root, 0, 1) && battle.phoneArt, "Phone Battle loads with the phone's screen");
+                        for (int t = 0; t < 600 && battle.mode != 2; ++t) battle.tick(app);
+                        touch(battle, 60, 595); check(battle.paused, "Phone Battle: a tap on Pause pauses");
+                        touch(battle, 480, 500); check(battle.paused && !battle.back, "Phone Battle: a tap beside the buttons does nothing");
+                        touch(battle, 228, 215); check(!battle.paused && !battle.back, "Phone Battle: a tap on Resume resumes");
+                        touch(battle, 60, 595); touch(battle, 718, 215); check(!battle.paused && battle.back, "Phone Battle: a tap on Quit leaves");
+                    }
+                    fs::remove_all(tmp); app.settings = kept; app.saveDir = dir; app.retDir = ret; app.dcLook = look; app.phoneWanted = wanted;
+                }
+
                 GbaCharEditMode gbaEd;
                 auto [gx, gy] = logicalToWin(640, 480, 40.0f + 3.5f * 20.0f, 68.0f + 2.5f * 20.0f);
                 tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy;

@@ -20,6 +20,7 @@ struct Settings {
     std::string challengeBoards = "dreamcast";   // Stage Challenge: "dreamcast" (Dreamcast/mobile CHSTAGE25 and rules) or "gba" (the GBA's 25 boards and its rules; own records file)
     std::string battleBoards = "dreamcast";   // Battle boards: "dreamcast" (Dreamcast/mobile, BTSTAGE25) or "gba" (the GBA's 24 boards, 6 of them GBA-only)
     std::string battleField = "dreamcast";  // Dreamcast and Mobile differ at top speed. GBA has its own movement and cap.
+    std::string mobileLayout = "auto";   // screens of the mobile look: "phone" (960x640), "tablet" (1024x768), or "auto" (by the size of the screen in inches)
     std::string battleNextBoard = "next";   // Board of the next battle round: "next" (the following board, GA_SetStageNumber(stage + 1)) or "random" (GBA Start Immediately: a random board, redrawn up to 5 times while it equals the last one, 0x080213B4)
     std::string battleCats = "dreamcast";   // Battle cats: "dreamcast" (a cat in a rocket takes a third, rounded up) or "gba" (cats grow after 50 mice, a big cat takes half, over 99 it leaves; docs/gba_notes.md "GBA cats")
     int handicap[4] = {0, 0, 0, 0};   // 4P/Team handicap per human player, 0-5 (GBA 0x08003466): levels 1-4 cut what a cat takes by 20% steps, 5 = nothing
@@ -76,6 +77,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "vsync") s.vsync = parseBool(v, s.vsync);
         else if (k == "filter") { if (v == "linear" || v == "nearest") s.filter = v; }
         else if (k == "presentation") { if (v == "auto" || v == "dreamcast" || v == "mobile") s.presentation = v; }
+        else if (k == "mobile_layout") { if (v == "auto" || v == "phone" || v == "tablet") s.mobileLayout = v; }
         else if (k == "sound_source") { if (v == "auto" || v == "dreamcast" || v == "mobile") s.soundSource = v; }
         else if (k == "models_3d") s.models3d = parseBool(v, s.models3d);
         else if (k == "unlock_all") s.unlockAll = parseBool(v, s.unlockAll);
@@ -110,7 +112,7 @@ inline Settings parseSettings(const std::string& text) {
     return s;
 }
 inline std::string settingsText(const Settings& s) {
-    char b[4000];
+    char b[6000];
     snprintf(b, sizeof b,
         "# ChuChu Rocket! Re-Nyastered settings (an unofficial fan project, not affiliated with SEGA).\n"
         "# Edit with any text editor; the game reads this file at start. Lines starting with # are comments.\n"
@@ -130,6 +132,7 @@ inline std::string settingsText(const Settings& s) {
         "# Battle roulette of the GBA game: five more events and its own odds (true or false; needs the GBA ROM at setup).\ngba_roulette = %s\n\n"
         "# Labels on the roulette drum: dreamcast or hd (with GBA pictures for the GBA-only events), gba, or auto (hd when installed, otherwise dreamcast).\nroulette_graphics = %s\n\n"
         "# Look of the screens, menus and HUDs: dreamcast, mobile, or auto (Dreamcast when its art was extracted, otherwise mobile).\npresentation = %s\n\n"
+        "# Mobile screens: phone (large, for small screens), tablet, or auto (phone on screens under 7 inches).\nmobile_layout = %s\n\n"
         "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
         "# With the mobile presentation: draw cats, mice and boards with the Dreamcast 3D models when setup provides them (the Dreamcast presentation always does).\nmodels_3d = %s\n\n"
         "# Open every puzzle group and costume without playing for them: true or false (the original unlocks them by clearing stages).\nunlock_all = %s\n\n"
@@ -143,7 +146,7 @@ inline std::string settingsText(const Settings& s) {
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
-        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle, s.dlcSkin.c_str(),
+        s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.mobileLayout.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle, s.dlcSkin.c_str(),
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;

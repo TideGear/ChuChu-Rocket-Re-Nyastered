@@ -432,8 +432,23 @@ struct App {
     // Presentation (settings.ini "presentation", CCR_PRESENTATION overrides): dcLook = the Dreamcast screens, menus, HUDs, cursors and 3D field; otherwise the mobile ones.
     // Resolved once at start by resolvePresentation(): "auto" takes the Dreamcast look whenever its art was extracted, and either choice falls back to the other when its own art is missing.
     bool dcLook = false, mobileArt = false, dcArt = false;
-    // The mobile games have two layouts: phone (480x320, Android 1.15 and iOS 1.1.2) and tablet (1024x768, HD 1.0). Only some screens have the phone one here, so it is chosen by CCR_LAYOUT=phone until every screen does.
-    bool phoneLayout() const { static const bool want = [] { const char* e = getenv("CCR_LAYOUT"); return e && !strcmp(e, "phone"); }(); return want && !dcLook; }
+    // The mobile games have two layouts: phone (480x320, Android 1.15 and iOS 1.1.2) and tablet (1024x768, HD 1.0). settings.ini "mobile_layout" chooses; "auto" takes the phone one on a screen under 7 inches.
+    bool phoneWanted = false;
+    bool phoneLayout() const { return phoneWanted && !dcLook; }
+    static bool smallScreen(float inches) { return inches > 0 && inches < 7.0f; }
+    static float screenInches() {   // 0 = unknown (a headless run, or a system that does not say)
+        SDL_DisplayMode m; float d = 0, h = 0, v = 0; if (SDL_GetDesktopDisplayMode(0, &m) != 0 || SDL_GetDisplayDPI(0, &d, &h, &v) != 0 || h <= 1 || v <= 1) return 0;
+        const float x = (float)m.w / h, y = (float)m.h / v; return std::sqrt(x * x + y * y);
+    }
+    void resolveLayout() {   // CCR_LAYOUT = phone or tablet: headless checks
+        const char* e = getenv("CCR_LAYOUT"); const std::string want = e && *e ? e : settings.mobileLayout;
+#if defined(__ANDROID__)
+        static const bool small = !SDL_IsTablet();   // the system's own test: a diagonal of 7 inches
+#else
+        static const bool small = smallScreen(screenInches());
+#endif
+        phoneWanted = want == "phone" || (want != "tablet" && small);
+    }
     bool titlePad() const { return padOk && !(phoneLayout() && tbg.tex && tprompt.tex && trocket.tex && tlogo.tex); }
     bool menuPad() const { return padOk && !(phoneLayout() && menuOk); }
     bool vibrationPending = false; OpenControllers* pads = nullptr;   // mobile vibration: an event sets the flag when settings.vibration is on; flushVibration() rumbles the pads once per tick
@@ -445,7 +460,7 @@ struct App {
     // An environment/launcher override (CCR_PRESENTATION, CCR_SOUND_SOURCE) wins until the player changes that row in Options, which clears it.
     static std::string requestedChoice(const char* env, const std::string& setting) { const char* e = getenv(env); const std::string v = e && *e ? e : setting; return v == "dreamcast" || v == "mobile" ? v : "auto"; }
     void resolvePresentation() {
-        std::error_code ec;
+        std::error_code ec; resolveLayout();
         dcArt = dcModeSelect.tex && dcStartup.tex && std::filesystem::exists(root + "/dreamcast/models.bin", ec);
         const std::string want = requestedChoice("CCR_PRESENTATION", settings.presentation);
         dcLook = want == "mobile" ? !mobileArt && dcArt : want == "dreamcast" ? dcArt || !mobileArt : dcArt;
@@ -454,13 +469,14 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortCharEdit, PortRowCount };   // PortCharEdit opens the GBA character editor
+    enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortLayout, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortCharEdit, PortRowCount };   // PortCharEdit opens the GBA character editor
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
+        case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? "Phone" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortRuleSet: { const std::string rs = ruleSetName(st); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
@@ -499,6 +515,7 @@ struct App {
     static const char* portSettingHelp(int i) {
         switch (i) {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
+        case PortLayout: return "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
         case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
         case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA. Editing any rule switches to Custom.";
@@ -527,6 +544,10 @@ struct App {
         Settings& st = settings;
         switch (i) {
         case PortLook: st.presentation = nextChoice(st.presentation, dir); ccrSetEnv("CCR_PRESENTATION", "", 1); resolvePresentation(); models3d.clear(); models3dTried = false; break;
+        case PortLayout: {
+            static constexpr const char* layouts[] = {"auto", "phone", "tablet"}; const int at = st.mobileLayout == "phone" ? 1 : st.mobileLayout == "tablet" ? 2 : 0;
+            st.mobileLayout = layouts[(at + (dir < 0 ? 2 : 1)) % 3]; ccrSetEnv("CCR_LAYOUT", "", 1); resolveLayout(); break;
+        }
         case PortSound: st.soundSource = nextChoice(st.soundSource, dir); ccrSetEnv("CCR_SOUND_SOURCE", "", 1); reloadSounds(); break;
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortRuleSet: {
@@ -5440,7 +5461,7 @@ struct OptionsMode : Screen {
     int barX(int i, int dlcCount) const { return sub == 4 && rows(dlcCount) > 6 ? (i < (rows(dlcCount) + 1) / 2 ? 120 : 567) : px[i]; }
     int barY(int i, int dlcCount) const { const int c = (rows(dlcCount) + 1) / 2; return sub == 4 && rows(dlcCount) > 6 ? 200 + 90 * (i < c ? i : i - c) : py[i]; }
     static int equippedCostume(App& a) { const auto skins = a.costumeSkins(); const auto it = std::find(skins.begin(), skins.end(), a.settings.dlcSkin); return it != skins.end() ? 3 + (int)(it - skins.begin()) : a.dcCharacterStyle(); }
-    static constexpr int PR = App::PortRowCount, PSPLIT = App::PortVibration, PY0 = 173, PPITCH = 66;   // port settings rows (App::portSettingLabel order) on two pages, each in two columns: page 0 the game choices (rows 0-12), page 1 vibration, display and system (13-18)
+    static constexpr int PR = App::PortRowCount, PSPLIT = App::PortLayout, PY0 = 173, PPITCH = 66;   // port settings rows (App::portSettingLabel order) on two pages, each in two columns: page 0 the game choices, page 1 the layout, controller, display and system
     int page = 0;
     static int pageOf(int i) { return i < PSPLIT ? 0 : 1; }
     static int pageFirst(int pg) { return pg == 0 ? 0 : PSPLIT; }
@@ -5592,7 +5613,7 @@ struct OptionsMode : Screen {
                 std::vector<std::string> lines; std::string line, word; const std::string help = sel == App::PortRemap && capture >= 0 ? "Press the controller button for each arrow in turn." : App::portSettingHelp(sel);
                 auto flush = [&]() { if (!word.empty()) { const std::string t = line.empty() ? word : line + " " + word; if (!line.empty() && a.hdTextWidth(t, 0, hs, 1) > room) { lines.push_back(line); line = word; } else line = t; word.clear(); } };
                 for (char ch : help) { if (ch == ' ') flush(); else word += ch; } flush(); if (!line.empty()) lines.push_back(line);
-                const float y0 = page == 0 ? 648.0f : 460.0f;
+                const float y0 = page == 0 ? 648.0f : 526.0f;
                 for (size_t k = 0; k < lines.size(); ++k) a.printString(lines[k], (float)(GW / 2), y0 + (lh + 6.0f) * (float)k, 40, 24, 110, 255, hs, 0, false, 1);
                 char pg[16]; snprintf(pg, sizeof pg, "%d / 2", page + 1); a.printString(pg, (float)(GW / 2), 130.0f, 40, 24, 110, 255, hs, 0, false, 1);
             }

@@ -20,6 +20,7 @@ int main() {
     CHECK(parseSettings("cpu_style = gba").cpuStyle == "gba" && parseSettings("cpu_style = x").cpuStyle == "dreamcast" && r.cpuStyle == "dreamcast");
     CHECK(r.puzzleBoards == "dreamcast" && r.battleBoards == "dreamcast" && parseSettings("puzzle_boards = gba").puzzleBoards == "gba" && parseSettings("battle_boards = x").battleBoards == "dreamcast");
     { Settings s; s.puzzleBoards = "gba"; s.battleBoards = "gba"; const Settings t = parseSettings(settingsText(s)); CHECK(t.puzzleBoards == "gba" && t.battleBoards == "gba"); }
+    { Settings s; s.mobileLayout = "phone"; CHECK(r.mobileLayout == "auto" && parseSettings(settingsText(s)).mobileLayout == "phone" && parseSettings("mobile_layout = tablet").mobileLayout == "tablet" && parseSettings("mobile_layout = x").mobileLayout == "auto"); }
     { Settings s; s.battleNextBoard = "random"; CHECK(r.battleNextBoard == "next" && parseSettings(settingsText(s)).battleNextBoard == "random" && parseSettings("battle_next_board = x").battleNextBoard == "next"); }
     { Settings s; s.battleField = "gba"; CHECK(r.battleField == "dreamcast" && parseSettings(settingsText(s)).battleField == "gba" && parseSettings("battle_field = x").battleField == "dreamcast"); }
     { Settings s; s.battleField = "mobile"; CHECK(parseSettings(settingsText(s)).battleField == "mobile"); }
