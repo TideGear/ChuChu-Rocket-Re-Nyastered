@@ -2850,7 +2850,7 @@ int main(int argc, char** argv) {
             }
         }
         check(secondCellFound, "Battle has another free cell while paused");
-        join.cbutton.button = app.padMap.arrow[0];
+        join.cbutton.button = app.padMap.arrow[1];
         battle.event(app, join);
         check(std::count_if(battle.game.sim.arrows.begin(), battle.game.sim.arrows.end(),
                             [](const auto& arrow) { return arrow.live; }) == arrowCount,
@@ -3621,6 +3621,34 @@ int main(int argc, char** argv) {
                     for (const auto& ar : chTouch.simRef().arrows)
                         if (ar.live && ar.x == tx && ar.y == ty && ar.dir == 3) eastArrow = true;
                     check(eastArrow, "ChallengeMode touch swipe places directional arrow (East)");
+                }
+
+                {   // Mobile Options: rows, sub pages and volume with keys
+                    OptionsMode options; options.phase = 0x12; options.fade = 0;
+                    auto press = [&](SDL_Keycode key) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = key; options.event(app, e); };
+                    press(SDLK_DOWN); check(options.sel == 1, "Down moves to the next Mobile Options row");
+                    press(SDLK_RETURN); check(options.sub == 1, "Enter opens Sounds");
+                    const int music = app.musicVol, effects = app.sfxVol; app.musicVol = 100;
+                    press(SDLK_UP); check(options.slider == 0, "Up selects the music volume");
+                    press(SDLK_RIGHT); check(app.musicVol == 113 && app.sfxVol == effects, "Right raises only the selected volume");
+                    app.musicVol = music;
+                    press(SDLK_ESCAPE); check(options.sub == 0 && options.phase == 0x12, "Escape returns from Sounds to the Mobile Options list");
+                    press(SDLK_UP); check(options.sel == 5, "Up wraps to the last Mobile Options row, not the back arrow");
+                    press(SDLK_ESCAPE); check(options.phase == 0x13 && options.chosen == 7, "Escape leaves Mobile Options");
+                }
+                {   // Mobile Battle: the Pause label is a button, and its menu takes keys
+                    const bool look = app.dcLook; app.dcLook = false;
+                    BattleMode pausing; pausing.lv[0] = -1;
+                    if (check(pausing.load(app.root, 0, 1), "Mobile Battle loads for the pause checks"); !pausing.dcProjection) {
+                        for (int t = 0; t < 600 && pausing.mode != 2; ++t) pausing.tick(app);
+                        auto tap = [&](float x, float y) { auto [wx, wy] = logicalToWin(GW, GH, x, y); tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = wx; tev.button.y = wy; pausing.event(app, tev); };
+                        auto press = [&](SDL_Keycode key) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = key; pausing.event(app, e); };
+                        tap(82.0f, 720.0f); check(pausing.mode == 2 && pausing.paused, "Mobile Battle pauses with a tap on its Pause label");
+                        press(SDLK_RETURN); check(!pausing.paused && !pausing.back, "Enter resumes from the Mobile Battle pause menu");
+                        tap(82.0f, 720.0f); press(SDLK_RIGHT); press(SDLK_RETURN);
+                        check(!pausing.paused && pausing.back, "Right and Enter quit from the Mobile Battle pause menu");
+                    } else check(false, "Mobile Battle has the mobile layout");
+                    app.dcLook = look;
                 }
 
                 GbaCharEditMode gbaEd;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "model3d.hpp"
 #include "roulette_labels.hpp"
 #include "roulette_mesh.hpp"
 #include <SDL.h>
@@ -12,7 +13,7 @@ class RouletteDraw {
     int width_ = 0, height_ = 0;
     RouletteMesh mesh_{};
     std::vector<Uint8> art_, native_, pixels_;
-    bool tried_ = false;
+    bool tried_ = false, changed_ = true;   // changed_: the GPU's copy of art_ is out of date
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> overlay_{nullptr, SDL_DestroyTexture};
 
     bool load(const std::string& base) {
@@ -72,14 +73,21 @@ public:
     void setFaces(const std::string& base, const std::array<const LabelImage*, 8>& faces) {
         if (!tried_) { tried_ = true; load(base); }
         if (native_.empty() || width_ < 364 || height_ < 513) return;
-        art_ = native_;
+        art_ = native_; changed_ = true;
         for (int i = 0; i < 8; ++i) if (faces[i]) RouletteLabels::paint(art_, width_, height_, *faces[i], {14, 1 + 64 * i, 350, 64}, 0);
     }
 
-    void draw(SDL_Renderer* renderer, const std::string& base, const RoulettePose& pose, int width, int height) {
+    // Reads the drum before a battle needs it.
+    void prepare(ModelPack& pack, SDL_Renderer* renderer, const std::string& base) {
         if (!tried_) { tried_ = true; load(base); }
+        if (!art_.empty() && pack.gpu.usable(renderer) && (changed_ || pack.extraTexture < 0)) { pack.setExtraTexture(width_, height_, art_); changed_ = false; }
+    }
+    // The GPU draws the drum where it draws the 3D models; the loop below is the reference.
+    void draw(SDL_Renderer* renderer, ModelPack& pack, const std::string& base, const RoulettePose& pose, int width, int height) {
+        prepare(pack, renderer, base);
         if (art_.empty()) return;
-        if (!overlay_) {
+        const bool gpu = pack.gpu.usable(renderer);
+        if (!gpu && !overlay_) {
             overlay_.reset(SDL_CreateTexture(renderer, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STREAMING,
                                               width, height));
             if (!overlay_) return;
@@ -103,6 +111,21 @@ public:
             const float incidence = (23.5f * ny - 25.5f * nz) * normalScale / lightLength;
             // GLES default material and global ambient with the recorded LIGHT0 diffuse.
             lights[i] = std::min(1.0f, 0.04f + 25.6f * std::max(0.0f, incidence));
+        }
+        if (gpu) {
+            std::vector<ModelPack::SoftTri> triangles;
+            for (size_t i = 0; i < mesh_.indices.size(); i += 3) {
+                const uint16_t* corner = &mesh_.indices[i];
+                if (edge(projected[corner[0]], projected[corner[1]], projected[corner[2]].x, projected[corner[2]].y) <= 0) continue;
+                ModelPack::SoftTri t{}; t.tex = pack.extraTexture; t.translucent = true;
+                for (int k = 0; k < 3; ++k) {
+                    const auto& p = projected[corner[k]]; const auto& vertex = mesh_.vertices[corner[k]];
+                    t.p[k] = {p.x, p.y}; t.iw[k] = p.inverseDepth; t.u[k] = vertex.u * 1024.0f / width_; t.v[k] = vertex.v * 1024.0f / height_; t.light[k] = lights[corner[k]];
+                }
+                triangles.push_back(t);
+            }
+            pack.softRender(renderer, triangles);
+            return;
         }
         const int x0 = std::max(0, static_cast<int>(std::floor(left)));
         const int y0 = std::max(0, static_cast<int>(std::floor(top)));

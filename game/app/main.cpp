@@ -750,7 +750,7 @@ struct App {
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
     int battlePreviewKey = -1;
 
-    std::vector<uint16_t> battlePreviewPixels(int stage, bool team) {
+    bool loadBattlePreview() {
         if (!battlePreviewLoaded) {
             battlePreviewLoaded = true;
             loadBattleBoards(root, battlePreviewStages, gbaBattleBoards());
@@ -758,6 +758,11 @@ struct App {
             for (const auto& entry : std::filesystem::directory_iterator(root + "/ios", error))
                 if (battlePreviewAtlas.load(entry.path() / "ccrpad")) break;
         }
+        return !battlePreviewStages.list.empty() && battlePreviewAtlas.ready();
+    }
+
+    std::vector<uint16_t> battlePreviewPixels(int stage, bool team) {
+        loadBattlePreview();
         if (stage < 0 || stage >= static_cast<int>(battlePreviewStages.list.size())) return {};
         return battlePreviewAtlas.compose(battlePreviewStages.list[stage].st, stage, team);
     }
@@ -769,11 +774,15 @@ struct App {
             battlePreviewTexture.reset();
             const auto pixels = battlePreviewPixels(stage, team);
             if (pixels.empty()) return;
-            battlePreviewTexture.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA4444, SDL_TEXTUREACCESS_STATIC,
+            SDL_RendererInfo info{}; const bool native = SDL_GetRendererInfo(ren, &info) == 0 && std::count(info.texture_formats, info.texture_formats + info.num_texture_formats, (Uint32)SDL_PIXELFORMAT_RGBA4444);
+            std::vector<uint32_t> wide;   // GPUs do not take this format, and SDL's own conversion took 20 ms on a phone
+            if (!native) { wide.reserve(pixels.size()); for (const uint32_t p : pixels) wide.push_back(((p >> 12) | (p & 0xf00) | (p & 0xf0) << 12 | (p & 0xf) << 24) * 17u); }
+            const void* const data = native ? static_cast<const void*>(pixels.data()) : wide.data();
+            battlePreviewTexture.reset(SDL_CreateTexture(ren, native ? SDL_PIXELFORMAT_RGBA4444 : SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC,
                                                          BattlePreviewAtlas::width, BattlePreviewAtlas::height));
             if (!battlePreviewTexture) return;
-            if (SDL_UpdateTexture(battlePreviewTexture.get(), nullptr, pixels.data(),
-                                  BattlePreviewAtlas::width * sizeof(uint16_t)) != 0) {
+            if (SDL_UpdateTexture(battlePreviewTexture.get(), nullptr, data,
+                                  BattlePreviewAtlas::width * static_cast<int>(native ? sizeof(uint16_t) : sizeof(uint32_t))) != 0) {
                 battlePreviewTexture.reset();
                 return;
             }
@@ -4697,7 +4706,7 @@ struct BattleSetupMode : Screen {
     static bool available(App& app) {
         for (int image : {12, 17, 28, 31, 33, 34, 35, 36, 38, 39})
             if (!app.imgSheet(image)) return false;
-        return app.hdFont.tex && !app.battlePreviewPixels(0, false).empty();
+        return app.hdFont.tex && app.loadBattlePreview();
     }
 
     void event(App& app, const SDL_Event& event) override {
@@ -4917,9 +4926,20 @@ struct OptionsMode : Screen {
             if (e.type == SDL_CONTROLLERBUTTONDOWN && capture < 0) { int b = e.cbutton.button; if (b == SDL_CONTROLLER_BUTTON_DPAD_DOWN || b == SDL_CONTROLLER_BUTTON_DPAD_UP) portMove(a, 0, b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? 1 : -1); else if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) portMove(a, b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? 1 : -1, 0); else if (b == SDL_CONTROLLER_BUTTON_LEFTSHOULDER || b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER) setPage(a, b == SDL_CONTROLLER_BUTTON_RIGHTSHOULDER ? 1 : 0); else if (b == SDL_CONTROLLER_BUTTON_A) { a.playSfx(2); portAct(a, sel); } else if (b == SDL_CONTROLLER_BUTTON_B) portBack(a); return; }
             if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT && capture < 0) { float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int h = portHit(lx, ly, a); if (h == 99) portBack(a); else if (h == 98) setPage(a, 1); else if (h >= 0) { if (sel != h && !ccrIsTouchMouse(e)) { sel = h; a.playSfx(0); } else { sel = h; a.playSfx(2); portAct(a, h); } } }
             return; }
-        if (phase == 0x12 && e.type == SDL_KEYDOWN && !e.key.repeat && e.key.keysym.sym == SDLK_ESCAPE) {
-            if (sub != 0) { a.playSfx(3); sub = 0; sel = 0; drag = -1; }
-            else { a.playSfx(3); chosen = 7; fade = 0; phase = 0x13; }
+        if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEMOTION) slider = -1;
+        if (const MenuPress press(e); phase == 0x12 && (press.cancel || press.ok || press.dx || press.dy)) {   // keyboard and controller: like taps on the rows
+            if (press.cancel) {
+                if (sub != 0) { a.playSfx(3); sel = sub == 4 ? 4 : 0; sub = 0; drag = slider = -1; }
+                else { a.playSfx(3); chosen = 7; fade = 0; phase = 0x13; }
+            } else if (sub == 1) {   // the slider that Left and Right move shows its percentage
+                if (press.dy || slider < 0) slider = press.dy > 0 && slider >= 0 ? 1 : 0;
+                else if (press.dx) { int& v = slider == 0 ? a.musicVol : a.sfxVol; v = std::clamp(v + 13 * press.dx, 0, 255); a.saveOptions(); }
+                if (press.dy || slider == 1) a.playSfx(slider == 1 && press.dx ? 1 : 0);
+            } else if (press.dy) {
+                const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0; int to = sel;
+                for (int i = 0; i < N; ++i) { to = (to + press.dy + N) % N; if (shown(to, dlc) && to != back(dlc)) break; }
+                if (to != sel) { sel = to; a.playSfx(0); }
+            } else if (press.ok) choose(a, sel, true);
             return;
         }
         if (phase == 0x12 && sub == 1 && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONUP) && drag >= 0) {   // handleInput param_3 == 1 (move) and 2 (release)
@@ -4934,9 +4954,12 @@ struct OptionsMode : Screen {
             }
             if (hit == 0 || hit == 1) { drag = hit; setVol(a, hit, lx); a.saveOptions(); } else if (hit == 2 || (lx <= 120 && ly >= 680)) { a.playSfx(2); sub = 0; sel = 0; } return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int hit = hitTest(a, lx, ly); if (hit < 0) return;
+        choose(a, hit, ccrIsTouchMouse(e)); }
+    int slider = -1;   // Sounds: the slider that the keyboard or a controller moves
+    void choose(App& a, int hit, bool direct) {
         const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
         int before = sel; if (hit != back(dlc)) sel = hit;
-        if (before != hit && hit != back(dlc) && !ccrIsTouchMouse(e)) { a.playSfx(0); return; }
+        if (before != hit && hit != back(dlc) && !direct) { a.playSfx(0); return; }
         if (sub == 2) {   // HelpOptionsScreen::handleLanguageMenuItemSelection 0x2437c: items 0..5 -> AppData::setLocale + reload the language textures, 6 = back to the main list
             a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 0; return; }
             if (a.langAvailable(hit)) a.setLanguage(hit); else a.playSfx(0x13);   // selected locale files missing (including Japanese with the HD 1.0 assets)
@@ -4953,7 +4976,7 @@ struct OptionsMode : Screen {
         if (hit == back(dlc)) { a.playSfx(2); chosen = 7; fade = 0; phase = 0x13; return; }
         if (hit == 0 && HelpMode::ok(a)) { a.playSfx(2); chosen = 0; fade = 0; phase = 0x13; return; }   // How to Play
         if (hit == 5 && CreditsMode::ok(a)) { a.playSfx(2); chosen = 5; fade = 0; phase = 0x13; return; }   // Credits
-        if (hit == 1) { a.playSfx(2); sub = 1; drag = -1; return; }   // Sounds
+        if (hit == 1) { a.playSfx(2); sub = 1; drag = slider = -1; return; }   // Sounds
         if (hit == 2) { a.playSfx(2); sub = 2; sel = a.lang; return; }   // Language
         if (hit == 3) { a.playSfx(2); sub = 3; sel = 0; capture = -1; return; }   // this port's settings
         if (hit == 4) { a.playSfx(2); sub = 4; sel = a.dcCharacterStyle(); return; }   // Costumes
@@ -5002,7 +5025,7 @@ struct OptionsMode : Screen {
                 char pg[16]; snprintf(pg, sizeof pg, "%d / 2", page + 1); a.printString(pg, (float)(GW / 2), 130.0f, 40, 24, 110, 255, hs, 0, false, 1);
             }
             return; }
-        if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
+        if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag >= 0 ? drag : slider, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
         const auto dlcSkins = sub == 4 ? a.costumeSkins() : std::vector<std::string>{};
         for (int i = 0; i < N; i++) { if (!shown(i, (int)dlcSkins.size())) continue; int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h);
             if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : (dlcSkins[i - 3] == "GBA_CUSTOM" ? std::string("GBA Custom") : ("DLC: " + dlcSkins[i - 3])); const float sc = 0.6667f, lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(px[i] + w / 2), (float)py[i] + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
@@ -8481,18 +8504,18 @@ struct BattleMode : Screen {
         if (paused) {
             paused = false;
             pauseQuit = false;
-            if (dcProjection) a.playSfx(2);
+            a.playSfx(2);
         } else {
             paused = true;
             pauseQuit = false;
-            if (dcProjection) a.playSfx(4);
+            a.playSfx(4);   // Dreamcast 0x8c01a174; mobile PA_PauseController (HD 1.0 0x1f45c)
         }
     }
     void acceptPause(App& a) {
-        if (!paused || !dcProjection) return;
+        if (!paused) return;
         a.playSfx(2);
         paused = false;
-        if (pauseQuit) quitToStages = true;
+        if (pauseQuit) (dcProjection ? quitToStages : back) = true;
         pauseQuit = false;
     }
     std::pair<int, int> cursorCell(int p) const {
@@ -8659,7 +8682,7 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p) {
                 if (padMatches(pads[p], e.cbutton.which)) {
                     const int button = e.cbutton.button;
-                    if (lv[p] < 0 && paused && dcProjection) {
+                    if (lv[p] < 0 && paused) {
                         if (button == SDL_CONTROLLER_BUTTON_DPAD_LEFT || button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                             pauseQuit = !pauseQuit; a.playSfx(0);
                         } else if (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause) acceptPause(a);
@@ -8686,7 +8709,8 @@ struct BattleMode : Screen {
                 return;
             }
         }
-        else if (e.type == SDL_KEYDOWN && paused && dcProjection) {
+        else if (e.type == SDL_KEYDOWN && paused && (dcProjection || (e.key.keysym.sym != SDLK_ESCAPE && e.key.keysym.sym != SDLK_r &&
+                 e.key.keysym.sym != SDLK_LEFTBRACKET && e.key.keysym.sym != SDLK_RIGHTBRACKET))) {   // Mobile keeps the leave, restart and stage keys while paused
             if (e.key.repeat) return;
             const SDL_Keycode k = e.key.keysym.sym;
             if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); }
@@ -8723,7 +8747,8 @@ struct BattleMode : Screen {
             }
             if (!splitScreen && mode == 2 &&
                 (dcProjection ? (lx >= 0.0f && lx < 185.0f && ly >= 40.0f && ly < 210.0f)
-                              : (lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f))) {
+                              : (lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f) ||   // the clock; and the Pause label, with the original's rect 0 (HD 1.0 layout +0x62c..+0x638)
+                                (lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)))) {
                 drag.on = false;
                 togglePause(a);
                 return;
@@ -8996,7 +9021,7 @@ struct BattleMode : Screen {
                 a.models3d.drawDcRoulette(a.ren, *a.models3d.find("roulette"),
                     {field.x(native.x / kCell), field.y(native.z / kCell)}, {GW / 2.0f, GH / 2.0f},
                     field.cell / kCell, native.height, native.angle * (6.283185307179586f / 65536.0f), native.scale);
-            } else a.rouletteDraw.draw(a.ren, a.root + "/ret_all/loc_en/img_99", pose, GW, GH);
+            } else a.rouletteDraw.draw(a.ren, a.models3d, a.root + "/ret_all/loc_en/img_99", pose, GW, GH);
             if (a.headless && getenv("CCR_ROULETTE_DRAW_TRACE"))
                 printf("roulette %d %d %d %d %d %a %a %a %a\n", game.frame, rollTick, roller,
                        cell[0], cell[1], pose.x, pose.y, pose.degrees, pose.scale);
@@ -9431,7 +9456,20 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app; app.syncChallengeSet();
-    if (!app.headless || getenv("CCR_WARM")) app.useModels3d();   // reads the 3D models before the first frame instead of when the first board is drawn
+    if (!app.headless || getenv("CCR_WARM")) {   // read before the first frame instead of when a screen first needs them
+        if (app.useModels3d()) app.models3d.gpu.usable(app.ren);
+        app.rouletteLabels.load(app.root);
+        if (!app.dcLook) {
+            if (app.loadBattlePreview()) app.drawBattlePreview(0, false, {0, 0, 1, 1});   // the board that battle set-up shows first
+            app.rouletteDraw.prepare(app.models3d, app.ren, app.root + "/ret_all/loc_en/img_99");
+            // The first board a GPU draws takes about 20 ms on a phone (texture uploads, shader variants): draw one now into the select screens' preview texture, which they redraw.
+            Stages boards;
+            if (app.models3d.gpu.usable(app.ren) && loadStageSet(app.root, 0, boards) && !boards.list.empty()) {
+                if (!app.ssPrev) { app.ssPrev = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 832, 640); SDL_SetTextureBlendMode(app.ssPrev, SDL_BLENDMODE_BLEND); }
+                SDL_SetRenderTarget(app.ren, app.ssPrev); app.board(boards.list[0].st, 2, 2, {32, 32}); SDL_RenderSetViewport(app.ren, nullptr); SDL_SetRenderTarget(app.ren, nullptr);
+            }
+        }
+    }
     OpenControllers openControllers; openControllers.openExisting(); app.pads = &openControllers;
     std::string start = argc > 1 + shift ? argv[1 + shift] : "STARTUP"; int stageNo = argc > 2 + shift ? atoi(argv[2 + shift]) : 0; uint32_t seed = argc > 3 + shift ? (uint32_t)atoi(argv[3 + shift]) : 1;
     int lv[4] = {-1, 3, 3, 3}; if (argc > 4 + shift) { int k = 1; for (const char* p = argv[4 + shift]; *p && k < 4; ) { lv[k++] = atoi(p); while (*p && *p != ',') p++; if (*p == ',') p++; } }

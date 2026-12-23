@@ -1,6 +1,6 @@
 // GPU version of ModelPack::softRender for SDL's "opengles2" and "opengl" renderers. It draws the same triangles with the same per-pixel rules (depth test on 1/w where the
 // later polygon wins ties, perspective-correct bilinear texturing, screen-linear vertex light that saturates at white, nearest box-filtered mip level) straight into the
-// window, between SDL's own draws. The software rasteriser stays the reference: headless captures and parity checks use it, and so does any draw into a render target.
+// window or a render target (the stage select previews), between SDL's own draws. The software rasteriser stays the reference: headless captures and parity checks use it.
 #pragma once
 #define SDL_USE_BUILTIN_OPENGL_DEFINITIONS
 #include <SDL.h>
@@ -31,16 +31,16 @@ public:
         return want;
     }
     bool usable(SDL_Renderer* ren) {
-        if (!wanted() || SDL_GetRenderTarget(ren)) return false;
+        if (!wanted()) return false;
         SDL_RendererInfo info{};
         if (state == 0 && (!ren || SDL_GetRendererInfo(ren, &info) != 0)) return false;   // no renderer yet: ask again later
-        if (state == 0) state = init(ren) ? 1 : -1;
-        return state == 1;
+        if (state == 0) { if (SDL_GetRenderTarget(ren)) return false; state = init(ren) ? 1 : -1; }
+        return state == 1 && selectTarget(ren);
     }
     void beginFrame() {
-        discard(); batching = 0; cursor = 0; sceneOpen = false;
+        discard(); batching = 0; cursor = 0; sceneOpen = false; target = nullptr;
         if (state != 1) return;
-        if (!gl.IsProgram(program)) { textures.clear(); state = 0; return; }   // a lost context takes every object with it
+        if (!gl.IsProgram(program)) { textures.clear(); targetDepth = 0; targetWorks = true; state = 0; return; }   // a lost context takes every object with it
         clearDepth();   // on 2D screens too: phones free an unused depth buffer, and allocating it again stopped the next 3D screen's first frame for 20 ms
     }
     void endScene() { sceneOpen = false; }
@@ -49,8 +49,8 @@ public:
         discard();
         for (auto& t : textures) stale.push_back(t.second);
         textures.clear();
-        if (state == 1) { deleteStale(); gl.DeleteProgram(program); gl.DeleteBuffers(2, buffers); }
-        stale.clear(); state = 0;
+        if (state == 1) { deleteStale(); gl.DeleteProgram(program); gl.DeleteBuffers(2, buffers); if (targetDepth) gl.DeleteRenderbuffers(1, &targetDepth); }
+        stale.clear(); state = 0; target = nullptr; targetDepth = 0; targetWorks = true;
     }
 
     // Between beginBatch and endBatch the draws are collected and sent together: one upload and one state save for the whole field instead of one per mouse.
@@ -156,7 +156,9 @@ private:
     X(void, BufferData, GLenum, GLsizeiptr, const void*, GLenum) X(void, EnableVertexAttribArray, GLuint) X(void, DisableVertexAttribArray, GLuint) \
     X(void, VertexAttribPointer, GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) X(void, GenTextures, GLsizei, GLuint*) X(void, DeleteTextures, GLsizei, const GLuint*) \
     X(void, BindTexture, GLenum, GLuint) X(void, TexImage2D, GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) X(void, TexParameteri, GLenum, GLenum, GLint) \
-    X(void, GenerateMipmap, GLenum) X(void, PixelStorei, GLenum, GLint) X(void, DrawElements, GLenum, GLsizei, GLenum, const void*)
+    X(void, GenerateMipmap, GLenum) X(void, PixelStorei, GLenum, GLint) X(void, DrawElements, GLenum, GLsizei, GLenum, const void*) \
+    X(void, GenRenderbuffers, GLsizei, GLuint*) X(void, DeleteRenderbuffers, GLsizei, const GLuint*) X(void, BindRenderbuffer, GLenum, GLuint) \
+    X(void, RenderbufferStorage, GLenum, GLenum, GLsizei, GLsizei) X(void, FramebufferRenderbuffer, GLenum, GLenum, GLenum, GLuint) X(GLenum, CheckFramebufferStatus, GLenum)
 #define X(ret, name, ...) ret (GL_APIENTRY* name)(__VA_ARGS__) = nullptr;
         CCR_GL_FUNCTIONS(X)
 #undef X
@@ -174,9 +176,32 @@ private:
     std::map<int, GLuint> textures; std::vector<GLuint> stale; std::vector<Vertex> vertices; std::vector<uint16_t> indices;
     // Opaque triangles of a batch, one bucket per surface (every draw has its own depth slice, so their order does not matter), then the blended ones in drawing order.
     Group solid, ordered; int batching = 0; bool opened = false, strict = false; size_t solidFrom = 0;
-    float kx = 1, ky = 1, low = 0, range = 1, farZ = 1, slice = 0;
+    float kx = 1, ky = 1, top = 1, low = 0, range = 1, farZ = 1, slice = 0;
     const std::vector<std::vector<uint8_t>>* pixels = nullptr; const std::vector<SDL_Point>* sizes = nullptr;
+    SDL_Texture* target = nullptr; GLuint targetDepth = 0; SDL_Point targetSize{0, 0}; bool targetWorks = true; float windowCursor = 0;   // the render target being drawn into (null: the window), and its own depth buffer
 
+    // SDL's render targets have colour only. The first draw into one after a switch attaches a depth buffer and clears it; the window's place in its own depth range is kept meanwhile.
+    bool selectTarget(SDL_Renderer* ren) {
+        SDL_Texture* now = SDL_GetRenderTarget(ren);
+        if (now == target) return true;
+        if (now && !targetWorks) return false;
+        if (!target) windowCursor = cursor;
+        target = nullptr; cursor = windowCursor; sceneOpen = false;
+        if (!now) return true;
+        int w = 0, h = 0; if (SDL_QueryTexture(now, nullptr, nullptr, &w, &h) != 0) return false;
+        SDL_RenderFlush(ren);
+        GLint old = 0; gl.GetIntegerv(GL_RENDERBUFFER_BINDING, &old);
+        if (!targetDepth) { gl.GenRenderbuffers(1, &targetDepth); targetSize = {0, 0}; }
+        gl.BindRenderbuffer(GL_RENDERBUFFER, targetDepth);
+        if (targetSize.x != w || targetSize.y != h) { gl.RenderbufferStorage(GL_RENDERBUFFER, 0x81A6 /* GL_DEPTH_COMPONENT24 */, w, h); targetSize = {w, h}; }
+        gl.BindRenderbuffer(GL_RENDERBUFFER, (GLuint)old);
+        gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, targetDepth);
+        if (gl.CheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            gl.FramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, 0);
+            targetWorks = false; SDL_Log("GPU 3D: no depth buffer for render targets, using the CPU there"); return false;
+        }
+        target = now; clearDepth(); return true;
+    }
     void discard() { vertices.clear(); solid.used = ordered.used = solidFrom = 0; opened = false; }
     bool open(SDL_Renderer* ren, const std::vector<std::vector<uint8_t>>& texels, const std::vector<SDL_Point>& texelSizes) {
         if (opened) return true;
@@ -185,8 +210,8 @@ private:
         GLint view[4]; gl.GetIntegerv(GL_VIEWPORT, view);
         if (view[2] <= 0 || view[3] <= 0) return false;
         float sx = 1, sy = 1; SDL_RenderGetScale(ren, &sx, &sy);
-        kx = 2.0f * sx / view[2]; ky = 2.0f * sy / view[3]; pixels = &texels; sizes = &texelSizes;
-        return opened = true;
+        kx = 2.0f * sx / view[2]; ky = (target ? -2.0f : 2.0f) * sy / view[3]; top = target ? -1.0f : 1.0f; pixels = &texels; sizes = &texelSizes;
+        return opened = true;   // SDL draws a render target upside down (its first row is GL's bottom row), hence the signs of ky and top
     }
     // Depth: one clear per frame. Every separate draw gets its own slice of the depth range, nearer than all earlier ones, so it covers them without another clear;
     // draws inside a depth scene share one slice and are ordered by 1/w. The tiny step per draw keeps "the later polygon wins" for coplanar surfaces.
@@ -200,7 +225,7 @@ private:
     void push(const Corner& c) {
         const float w = 1.0f / c.iw, z = farZ - slice * std::min(1.0f, std::max(0.0f, (c.iw - low) / range));
         // Light is linear on screen, not perspective-correct: carried as light * w and multiplied by the pixel's 1/w (gl_FragCoord.w) in the shader.
-        vertices.push_back({(c.p.x * kx - 1.0f) * w, (1.0f - c.p.y * ky) * w, (2.0f * z - 1.0f) * w, w, c.u, c.v, c.light[0] * w, c.light[1] * w, c.light[2] * w});
+        vertices.push_back({(c.p.x * kx - 1.0f) * w, (top - c.p.y * ky) * w, (2.0f * z - 1.0f) * w, w, c.u, c.v, c.light[0] * w, c.light[1] * w, c.light[2] * w});
     }
     float depthNeeded(bool inScene) const { return !inScene ? kDrawSlice : sceneOpen ? 0.0f : kSceneSlice; }
     // Sends what is waiting when the 16-bit indices run out, or before the depth range is used up and cleared (the waiting triangles were placed in it).

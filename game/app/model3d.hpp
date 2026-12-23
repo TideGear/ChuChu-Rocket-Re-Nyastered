@@ -200,16 +200,22 @@ struct ModelPack {
         boardCache.clear();
         skyCache.clear();
         gpu.clear();
-        models.clear(); cpuPixels.clear(); cpuSize.clear(); mipCache.clear();
+        models.clear(); cpuPixels.clear(); cpuSize.clear(); mipCache.clear(); extraTexture = -1;
     }
     // Replaces the pixels the software rasteriser reads (the battle roulette drum).
     void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); gpu.dropTexture(index); }
+    // A texture that is not part of the pack (the Mobile roulette drum), in the slot after the pack's own. The slot goes away with them.
+    int extraTexture = -1;
+    void setExtraTexture(int w, int h, const std::vector<uint8_t>& rgba) {
+        if (extraTexture < 0) { extraTexture = (int)cpuPixels.size(); cpuPixels.emplace_back(); cpuSize.push_back({0, 0}); }
+        setCpuTexture(extraTexture, w, h, rgba);
+    }
     const Model3D* find(const std::string& n) const { for (const auto& m : models) if (m.name == n) return &m; return nullptr; }
     bool load(SDL_Renderer* ren, const std::string& path) {
         ModelPack loaded;
         if (!loaded.read(ren, path)) return false;
         textures.swap(loaded.textures);
-        models.swap(loaded.models); cpuPixels.swap(loaded.cpuPixels); cpuSize.swap(loaded.cpuSize);
+        models.swap(loaded.models); cpuPixels.swap(loaded.cpuPixels); cpuSize.swap(loaded.cpuSize); extraTexture = -1;
         gpu.clear(); mipCache.clear(); boardCache.clear(); skyCache.clear();   // they hold the previous pack's textures
         return true;
     }

@@ -30,6 +30,7 @@ class BattlePreviewAtlas {
 
 public:
     static constexpr int width = 832, height = 640;
+    bool ready() const { return !pixels_.empty(); }
 
     // HD 1.0 iPad resources 0x11e and 0x11f in the locally extracted ccrpad pack.
     bool load(const std::filesystem::path& pack) {
