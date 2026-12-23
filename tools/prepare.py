@@ -5,7 +5,7 @@ usage: prepare.py --game-files <folder, ZIP archive, disc descriptor, or one fil
 --download-python: when Pillow is missing, create a private virtual environment in the data folder and install Pillow into it (needs python3-venv and internet).
 Prints "progress <0..1> <text>" lines; exits 0 when the cache holds playable stage data, 1 otherwise.
 Needs Python 3.10+ and Pillow (python3 -m pip install pillow, or your distribution's python3-pil / python-pillow package)."""
-import argparse, json, os, shutil, subprocess, sys, threading, uuid
+import argparse, json, os, re, shutil, subprocess, sys, threading, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -38,6 +38,13 @@ def follow(log, out, stop):
             steps = [line.split(' ', 2) for line in lines if line.startswith('step ')]
             if steps: out.write('progress %.3f %s\n' % (0.15 + 0.8 * float(steps[-1][1]), steps[-1][2])); out.flush()
             if last: return
+
+def remove_leftovers(cache):
+    # A setup that was closed part way (a phone does this to background apps) leaves its folder of up to 2 GB. Call only with the lock held.
+    # One with previous-assets may hold the only copy of the player's saves, so it stays.
+    for d in cache.glob('prepare-*'):
+        if re.fullmatch('prepare-[0-9a-f]{32}', d.name) and d.is_dir() and not d.is_symlink() and not (d / 'previous-assets').exists():
+            shutil.rmtree(d, ignore_errors=True)
 
 def main():
     ap = argparse.ArgumentParser()
@@ -78,7 +85,8 @@ def main():
     try:
         import fcntl
         try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError: say('Another setup is already running for this folder.'); return 1
+        except OSError: lock.close(); say('Another setup is already running for this folder.'); return 1
+        remove_leftovers(cache)
     except ImportError: pass
     staging = cache / ('prepare-' + uuid.uuid4().hex)
     published = False

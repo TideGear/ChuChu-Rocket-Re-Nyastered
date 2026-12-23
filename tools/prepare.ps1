@@ -25,6 +25,9 @@ try {
     [IO.Directory]::CreateDirectory($Cache) | Out-Null
     $Cache = (Resolve-Path -LiteralPath $Cache).ProviderPath
     $lock = [IO.File]::Open((Join-Path $Cache 'prepare.lock'), 'OpenOrCreate', 'Write', 'None')
+    # A setup that was closed part way leaves its folder of up to 2 GB. One with previous-assets may hold the only copy of the player's saves, so it stays.
+    Get-ChildItem -LiteralPath $Cache -Directory -Filter 'prepare-*' | Where-Object { $_.Name -match '^prepare-[0-9a-f]{32}$' -and -not ($_.Attributes -band [IO.FileAttributes]::ReparsePoint) -and -not (Test-Path -LiteralPath (Join-Path $_.FullName 'previous-assets')) } |
+        ForEach-Object { Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue }
     Write-Output "progress 0.02 Looking for Python"
     . (Join-Path $PSScriptRoot 'setup-python.ps1')
     $python = Get-SetupPython (Join-Path $root 'local/tools/windows') -NoDownload:(-not $DownloadPython)

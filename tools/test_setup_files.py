@@ -64,6 +64,38 @@ class SetupFiles(unittest.TestCase):
             self.assertEqual((old / 'puzzle_edit' / 'CCRE01.VMS').read_text(), 'my puzzle')
             self.assertTrue((old / 'fresh.bin').is_file()); self.assertFalse((old / 'stale.bin').exists())
 
+    LEFT, SAVES, OTHER = 'prepare-' + 'a' * 32, 'prepare-' + 'b' * 32, 'prepare-notes'
+
+    def leave_folders(self, cache):   # an interrupted setup, one that may hold the only saves, and a folder that is not setup's
+        for name in (self.LEFT, self.SAVES, self.OTHER): (cache / name / 'assets').mkdir(parents=True); (cache / name / 'assets' / 'x.bin').write_text('x')
+        (cache / self.SAVES / 'previous-assets').mkdir()
+
+    def check_folders(self, cache):
+        self.assertEqual(sorted(p.name for p in cache.glob('prepare-*')), [self.SAVES, self.OTHER])
+
+    def test_interrupted_setup_is_removed(self):
+        import prepare
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            cache, game = Path(folder, 'cache'), Path(folder, 'game'); game.mkdir(); self.leave_folders(cache)
+            lock = mock.Mock(LOCK_EX=2, LOCK_NB=4)
+            with mock.patch.dict(sys.modules, {'PIL': mock.Mock(), 'fcntl': lock}), mock.patch.object(subprocess, 'call', return_value=1), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache)]), mock.patch('builtins.print'):
+                lock.flock.side_effect = OSError   # another setup is running: its folder must stay
+                self.assertEqual(prepare.main(), 1); self.assertTrue((cache / self.LEFT).is_dir())
+                lock.flock.side_effect = None
+                self.assertEqual(prepare.main(), 1)
+            self.check_folders(cache)
+
+    @unittest.skipUnless(sys.platform == 'win32', 'Windows setup')
+    def test_interrupted_setup_is_removed_windows(self):
+        with tempfile.TemporaryDirectory() as folder:
+            cache, game, tools = Path(folder, 'cache'), Path(folder, 'game'), Path(folder, 'tools'); game.mkdir(); tools.mkdir(); self.leave_folders(cache)
+            (tools / 'prepare.ps1').write_bytes((TOOLS / 'prepare.ps1').read_bytes())
+            (tools / 'setup-python.ps1').write_text("function Get-SetupPython { throw 'stop here' }")
+            run = subprocess.run(['powershell', '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', str(tools / 'prepare.ps1'), '-GameFiles', str(game), '-Cache', str(cache)], capture_output=True, text=True)
+            self.assertIn('stop here', run.stdout)
+            self.check_folders(cache)
+
 
 if __name__ == '__main__':
     unittest.main()
