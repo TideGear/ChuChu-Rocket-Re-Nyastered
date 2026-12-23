@@ -3362,22 +3362,6 @@ int main(int argc, char** argv) {
             app.battleRandom = saved;
         }
         {
-            const std::string savedMethod = app.settings.controlMethod;
-            const PadMap savedPad = app.padMap;
-            app.settings.controlMethod = "pro";
-            app.padMap = PadMap{};
-            check(app.gameplayPadHint() == "Arrows: Y/A/X/B",
-                  "gameplayPadHint formats pro pad bindings");
-            app.settings.controlMethod = "rotate";
-            check(app.gameplayPadHint() == "Arrows: A (N) / B (S) Rotate",
-                  "gameplayPadHint formats rotate control method");
-            app.settings.controlMethod = "dpad";
-            check(app.gameplayPadHint() == "Arrows: Hold A/B + D-pad",
-                  "gameplayPadHint formats dpad control method");
-            app.settings.controlMethod = savedMethod;
-            app.padMap = savedPad;
-        }
-        {
             std::string ops;
             float fade = 0.0f;
             const int req = playersFlowStep(0x27, 40, 0, 0, 1, 0, 16384.0f, fade, ops);
@@ -3791,6 +3775,14 @@ int main(int argc, char** argv) {
                             puzzle.back = false; cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.cur == 3, "Phone Puzzle result: the controller's A takes Next");
                             cleared(); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(puzzle, puzzle.pad, SDL_CONTROLLER_BUTTON_A); check(puzzle.back, "Phone Puzzle result: the controller reaches Stage Select");
                         } else printf("skipped: phone Puzzle controller checks (no controller)\n");
+                        {   // the pause screen covers the lesson's speech bubble: its buttons take the press, not Continue
+                            PuzzleMode lesson; app.nextStage = -1; check(lesson.load(app.root, 0) && lesson.phoneArt, "Phone Tutorial loads with the phone's screen"); lesson.basics = true; lesson.tut.enabled = true; lesson.tut.reset(-1);
+                            for (int t = 0; t < 200; ++t) lesson.tick(app);
+                            const int text = lesson.tut.text; check(text >= 0, "Phone Tutorial: the first speech bubble is open");
+                            touch(lesson, 50, 610); check(lesson.paused, "Phone Tutorial: a tap on Pause pauses");
+                            touch(lesson, 250, 320); check(!lesson.paused && !lesson.back && lesson.tut.text == text && lesson.tut.a70 <= 0, "Phone Tutorial: a tap on Resume resumes and leaves the bubble alone");
+                            touch(lesson, 50, 610); touch(lesson, 700, 320); check(lesson.back && lesson.tut.a70 <= 0, "Phone Tutorial: a tap on Quit leaves");
+                        }
                         app.stageSet = set; app.testRun = run; app.clrLoaded = loaded; memcpy(app.clr, clr, sizeof clr);
                     }
                     if (app.retReady() && app.ret(0x83)) {

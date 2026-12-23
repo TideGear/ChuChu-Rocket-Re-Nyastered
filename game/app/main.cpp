@@ -501,17 +501,6 @@ struct App {
         default: return "Remap: " + padArrowPrompt(padMap, st.controlMethod);
         }
     }
-    std::string gameplayPadHint() const { return padArrowPrompt(padMap, settings.controlMethod); }
-    void drawGameplayPadHint(bool phone = false) {
-        const std::string hint = gameplayPadHint();
-        const int w = textWidth(hint, 16) + 24;
-        const int left = ((phoneBattle || phone ? kPhW : GW) - w) / 2, top = phoneBattle ? 14 : (phone ? kPhH : GH) - 34;   // the win boxes fill the foot of the phone's pause
-        SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(ren, 12, 16, 28, 210);
-        const SDL_Rect bg{left, top, w, 26};
-        SDL_RenderFillRect(ren, &bg);
-        text(hint, left + 12, top + 5, 16, 235);
-    }
     // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
     static const char* portSettingHelp(int i) {
         switch (i) {
@@ -7172,7 +7161,7 @@ struct PuzzleMode : Screen {
     void drawPhoneScreens(App& a) {   // everything over the board on the iPhone Retina screen
         const bool other = a.stageSet != 0 && !basics, original = !other && cur < 100; const int number = cur % 25 + 1;
         const std::string group = other ? stageGroupName(a.stageSet, cur / 25) : std::string(), title = original || basics ? std::string() : stageTitle(stages.list[(size_t)cur]);
-        const App::Wide& level = a.retText(basics ? 0x1f1 : 0x1ed + std::min(3, cur / 25)); static const App::Wide none; const App::Wide& name = original && !basics ? a.retText(0x231 + cur) : none;
+        const App::Wide& level = a.retText(basics ? 0x1f1 : 0x1ed + std::min(3, cur / 25)); static const App::Wide none; const App::Wide& name = basics ? level : original ? a.retText(0x231 + cur) : none;   // FI_getPuzzleStageName 0x13e34: every lesson is called Tutorial (0x1f1)
         const std::string* groupAt = other ? &group : nullptr; const std::string* titleAt = title.empty() ? nullptr : &title;
         int left[4]; for (int d = 0; d < 4; ++d) left[d] = stock[d] - used(d);
         a.retPuzzleHud(left, number, !phoneIntro());
@@ -7180,7 +7169,7 @@ struct PuzzleMode : Screen {
         if (resultReady()) a.retPuzzleResult(level, groupAt, number, spareArrows, basics && cur % 25 == 2, basics, touchInput ? -1 : basics && cur % 25 == 2 ? 1 : resultChoice, sparkle());
         drawFailureFocus(a);
         if (tut.enabled && tut.text >= 0 && !tutIntro() && !resultReady()) a.retTutorial(a.retText(tut.text + 0x43), tut.a70 > 0, sparkle());   // HD 1.0's lesson texts 0x1be.. are 1.1.2's 0x201..
-        if (paused) { a.retFill(0, 0, App::kPhW, App::kPhH, {0, 0, 0, 0xc0}); a.retPauseBanner(359, !pauseQuit); a.retName(name, titleAt, 50, 320, 0.8f); a.drawGameplayPadHint(true); }
+        if (paused) { a.retFill(0, 0, App::kPhW, App::kPhH, {0, 0, 0, 0xc0}); a.retPauseBanner(359, !pauseQuit); a.retName(name, titleAt, 50, 320, 0.8f); }
         ccrResetLogicalViewport(a.ren);
     }
     bool phonePuzzleHudAvailable(const App& a) const {
@@ -7412,7 +7401,7 @@ struct PuzzleMode : Screen {
     }
     // Input rect 12 (0x12c36: addButtonRect(12, AppData[0] * 0.5 = 512, layout +0x498 = 460), size = layout +8 / +0xc (200 x 40) x layout +0x10 (1.7)): (342, 426)-(682, 494); a press on it calls Tutorial::pressNext (sound 2 on accept).
     bool tutorialNextHit(App& a, const SDL_Event& e) {
-        if (!tut.enabled) return false;
+        if (!tut.enabled || paused) return false;   // the pause screen covers the lesson: its buttons take the press
         if (tutIntro() && tutTicks > 8) { tutTicks = 0x77; return true; }
         float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         const bool inBtn = lx >= 336.0f && lx <= 740.0f && ly >= 412.0f && ly <= 516.0f;
@@ -7635,7 +7624,7 @@ struct PuzzleMode : Screen {
             a.drawFrame5(512, 50, 320);
             if (otherSet) a.drawTitle(stageTitle(stages.list[cur]), 512.0f, 50.0f, 290.0f, 0.8f, 0, 0, {0, 0, 0, 255});
             if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
-            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint(); }
+        }
         ccrResetLogicalViewport(a.ren);
     }
 };
@@ -7675,7 +7664,7 @@ struct ChallengeMode : Screen {
             if (ph == ChallengeGame::Intro) a.retChallengeStart(cur);
             else if (ph == ChallengeGame::Result) a.retChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, pick < 0 ? pick : resultChoice, sparkle());
             else if (ph == ChallengeGame::Failure && failurePanelShown()) a.retChallengeFailed(cur, pick < 0 ? pick : failureChoice, sparkle());
-            if (paused) { a.retChallengePause(cur, !pauseQuit); a.drawGameplayPadHint(true); }
+            if (paused) { a.retChallengePause(cur, !pauseQuit); }
             return;
         }
         auto img = [&](int id, int frame, float x, float y, float scale = 1.0f) { if (Sheet* sh = a.phoneImg(id)) a.blitJoined(*sh, frame, kPhoneX + 2.0f * x, kPhoneY + 2.0f * y, 2.0f * scale); };
@@ -8178,7 +8167,6 @@ struct ChallengeMode : Screen {
             a.hdFrame(5, (int)a.layF(0x65c), (int)a.layF(0x664), (int)a.layF(0x668), 0, 255);
             static const int title[6] = {0x191, 0x194, 0x197, 0x199, 0x19c, 0x19f};
             a.hdPrint(a.hdString(title[std::clamp(cur == 24 ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), 0.0f + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
-            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }
     }
     void finishFailure(App& a) {
@@ -10295,7 +10283,6 @@ struct BattleMode : Screen {
                 }
             }
             a.drawDcPause(-60.0f, 270.0f, pauseQuit);
-            if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
         else if (paused) {
             if (phoneArt) { int reach = 0; if (!(gTime & 0x20)) for (int p = 0; p < (game.teamMode ? 2 : 4); ++p) if (wins[p] == winPoint) reach |= 1 << p; a.retBattlePause(game.teamMode, wins, winPoint, reach, pausedBy, !pauseQuit); }
@@ -10306,7 +10293,6 @@ struct BattleMode : Screen {
                 SDL_RenderFillRect(a.ren, &all);
                 a.drawIpadPauseBanner(!pauseQuit);
             }
-            a.drawGameplayPadHint();
         }
         if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", phoneArt ? 136 : 24, 16, 28, 255);   // phone: on the board, clear of the clock
         }
