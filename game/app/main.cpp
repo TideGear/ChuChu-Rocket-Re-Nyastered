@@ -488,11 +488,12 @@ struct App {
     void drawGameplayPadHint() {
         const std::string hint = gameplayPadHint();
         const int w = textWidth(hint, 16) + 24;
+        const int left = ((phoneBattle ? kPhW : GW) - w) / 2, top = phoneBattle ? 14 : GH - 34;   // the win boxes fill the foot of the phone's pause
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND);
         SDL_SetRenderDrawColor(ren, 12, 16, 28, 210);
-        const SDL_Rect bg{(GW - w) / 2, GH - 34, w, 26};
+        const SDL_Rect bg{left, top, w, 26};
         SDL_RenderFillRect(ren, &bg);
-        text(hint, (GW - w) / 2 + 12, GH - 29, 16, 235);
+        text(hint, left + 12, top + 5, 16, 235);
     }
     // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
     static const char* portSettingHelp(int i) {
@@ -1799,7 +1800,9 @@ struct App {
         for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
     void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retPictures) if (kv.second) SDL_DestroyTexture(kv.second); retPictures.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
+    bool phoneBattle = false;   // while a battle of the phone layout runs: drawImage and layF take the Retina art and its layout table
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
+        if (phoneBattle) { retBattleImage(id, frame, x, y, scale, alpha); return; }
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
         const SDL_Point& sz = sh->sz[frame]; SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(sz.x * scale), (int)std::lround(sz.y * scale)};   // Render::drawImage: the quad is the frame's size shorts (after SetTextureAnchor), the UVs its inset rect
@@ -2085,6 +2088,7 @@ struct App {
         };
         auto rocketCrown = [&](int slot) {
             if (dcScoreCrowns) { drawDcRocketCrown(rockets[slot][0], rockets[slot][1], field); return; }
+            if (phoneBattle) { crown(0, field.x((14.5f * (float)rockets[slot][0] + 19.5f) / kCell), field.y((14.5f * (float)rockets[slot][1] + 3.0f) / kCell), 1); return; }
             const double worldX = 14.5 * rockets[slot][0] + 19.5;
             const float worldY = 14.5f * rockets[slot][1] + 3.0f;
             crown(0, field.x(static_cast<float>(worldX / kCell)), field.y(worldY / kCell), field.scale());
@@ -2094,13 +2098,14 @@ struct App {
             if (!team || !paused) {
                 const float start = team ? 298 + 496 * p : 234 + 192 * p;
                 const float step = team ? 14 : 12;
-                for (int w = 0; w < wins[p]; ++w)
+                if (phoneBattle) for (int w = 0; w < wins[p]; ++w) drawImage(0x67, team ? p + 4 : p, 12 + 14 * w, team ? 148 + 200 * p : 140 + 112 * p, 0, 1.0f, 255);
+                else for (int w = 0; w < wins[p]; ++w)
                     drawImage(0x67, team ? p + 4 : p, start + step * w, team ? 644 : 640, 0, 1.0f, 255);
             }
             if (total == 0) continue;
             const int rank = team ? scores[p] < scores[1 - p] : ranks[p];
-            const float x = team ? 430 + 270 * p : 324 + 192 * p;
-            const float y = team ? 640 : 644;
+            const float x = phoneBattle ? 96 : team ? 430 + 270 * p : 324 + 192 * p;
+            const float y = phoneBattle ? (team ? 144 + 200 * p : 132 + 112 * p) : team ? 640 : 644;
             if (!dcScoreCrowns) crown(rank, x, y, rank == 0 ? 1.3f : 1.0f);
             if (rank == 0) {
                 rocketCrown(p);
@@ -2113,6 +2118,7 @@ struct App {
     void battleCount(int m, int t) {
         static const int tab[7][2] = {{107, 0}, {107, 1}, {107, 2}, {108, 2}, {108, 0}, {108, 1}, {109, 0}};   // table at 0xe76a4 (image id, frame); modes 0..2 = the big 3-2-1 digits, 3..5 = 30 seconds / 1 minute / 2 minutes left, 6 = Round START
         float base = m > 5 ? (float)t * 0.09f : (m <= 2 ? 8.0f + (float)t * -0.13f : 4.0f + (float)t * -0.033f);
+        if (phoneBattle) { drawImage(tab[m][0], tab[m][1], retLayF(0x5c8), retLayF(0x5cc), 0, base * (m <= 2 ? retLayF(0x5d4) : 1.0f) * retLayF(0x5d0), 255); return; }
         drawImage(tab[m][0], tab[m][1], 600.0f, 350.0f, 0, base * 2.0f, 255); }
     // Dreamcast countdown banner task (update 0x8c028d40, draw 0x8c028d90): NJS_SPRITE 0x8c0bc514 at (360, 208) on the 640 x 480 screen, scale age * 0.09 for START (6),
     // 4 - age * 0.033 for the time-left lines (3-5), 8 - age * 0.13 for the 3-2-1 digits (0-2); texanim 0x8c0bc488 sizes 64x64 / 128x64 / 128x32 with pivots (31,31) / (63,31) / (63,15).
@@ -2154,11 +2160,17 @@ struct App {
     }
     void roundPanel(int n, int t) {   // RoundCountDrawPriority: the "Round" label and the two digits of the round number, moving and growing for 75 ticks
         float ft = (float)t; float y = 350.0f + ft * -0.21f;
+        if (phoneBattle) {   // the label 30 left and the digits 30 right of the layout's point
+            const float x = retLayF(0x5a0), top = retLayF(0x5a4), s = ft * 0.02f;
+            retImage(0x79, 1, x - 30 + ft * retLayF(0x5b0), top + ft * retLayF(0x5b4), 0, s * retLayF(0x5a8));
+            retImage(0x91, (n / 10) % 10, x + 30 + ft * retLayF(0x5b8), top + ft * retLayF(0x5bc), 0, s * retLayF(0x5ac)); retImage(0x91, n % 10, x + 30 + ft * retLayF(0x5c0), top + ft * retLayF(0x5c4), 0, s * retLayF(0x5ac));
+            return;
+        }
         drawImage(109, 1, 570.0f + ft * -3.67f, y, 0, ft * 0.04f, 255);
         drawImage(95, (n / 10) % 10, 630.0f + ft * 0.33f, y, 0, ft * 0.08f, 255); drawImage(95, n % 10, 630.0f + ft * 2.4f, y, 0, ft * 0.08f, 255); }
     // iPad layout struct of HD 1.0 (device layout selected in Core::settingsInit; local/cache/assets/hd10_layout.bin, 0x790 bytes: the tables at 0xe7a68 and 0xe81f8 are adjacent)
     std::vector<uint8_t> lay; bool layLoaded = false;
-    float layF(int off) { if (!layLoaded) { layLoaded = true; if (FILE* f = fopen((root + "/hd10_layout.bin").c_str(), "rb")) { lay.resize(0x790); size_t n = fread(lay.data(), 1, lay.size(), f); lay.resize(n); fclose(f); } } float v = 0; if (off + 4 <= (int)lay.size()) memcpy(&v, &lay[off], 4); return v; }
+    float layF(int off) { if (phoneBattle) return retLayF(retLayOffset(off)); if (!layLoaded) { layLoaded = true; if (FILE* f = fopen((root + "/hd10_layout.bin").c_str(), "rb")) { lay.resize(0x790); size_t n = fread(lay.data(), 1, lay.size(), f); lay.resize(n); fclose(f); } } float v = 0; if (off + 4 <= (int)lay.size()) memcpy(&v, &lay[off], 4); return v; }
     // JudgeWinPriority (HD 1.0 0x1c99c): the round / match result screen; scores, dense ranks (0 = best), wins shown (already minus the win of this round while it is being awarded), win point target, reach mask
     // checked against the original with tools/oracle/hd_judge_probe.py (tools/judge_diff.py)
     void judgeWin(const int score[4], const int rank[4], const int wins[4], int roundWinner, int drawFlag, int wp, int reach, bool gameFlag = false) {   // gameFlag = GA_GetGameFlag (set by GA_OnGameFlag for the whole battle)
@@ -2366,7 +2378,7 @@ struct App {
     std::map<std::pair<int, int>, SDL_Texture*> retPictures;
     SDL_Texture* retPicture(int id, int key, int w, int h, const std::vector<RetPart>& parts) {
         const auto it = retPictures.find({id, key}); if (it != retPictures.end()) return it->second;
-        SDL_Texture*& tex = retPictures[{id, key}]; tex = nullptr; SheetData data; if (!readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true)) return tex;
+        SDL_Texture*& tex = retPictures[{id, key}]; tex = nullptr; SheetData data; if (!readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true) && !readSheet(retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), data, true) && !readSheet(retDir + "phone_ret_en/img_" + std::to_string(id), data, true)) return tex;
         std::vector<uint8_t> px((size_t)w * h * 4, 0);
         for (const RetPart& p : parts) {
             if (p.frame < 0 || p.frame >= (int)data.sheet.fr.size()) continue;
@@ -2423,6 +2435,66 @@ struct App {
         if (uiLog) { char t[120]; snprintf(t, sizeof t, "alphafill %.2f %.2f %.2f %.2f %d %d", x, y, w, h, top, bottom); uiLog->push_back(t); return; }
         const SDL_Color a{0, 0, 0, (Uint8)top}, b{0, 0, 0, (Uint8)bottom}; const SDL_Vertex v[6] = {{{x, y}, a, {}}, {{x + w, y}, a, {}}, {{x, y + h}, b, {}}, {{x + w, y}, a, {}}, {{x + w, y + h}, b, {}}, {{x, y + h}, b, {}}};
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_RenderGeometry(ren, nullptr, v, 6, nullptr, 0);
+    }
+    // ---- battles: images, layout, HUD and pause of iOS 1.1.2 (FourBattleGameScreen 0x20e74, TeamBattleGameScreen 0x401e4), called with the slots and layout offsets of HD 1.0
+    std::vector<uint8_t> retLay; bool retLayLoaded = false;
+    float retLayF(int off) {   // the Retina layout struct, by its own offsets
+        if (!retLayLoaded) { retLayLoaded = true; if (FILE* f = fopen((retDir + "phone_ret/layout.bin").c_str(), "rb")) { retLay.resize(0x800); retLay.resize(fread(retLay.data(), 1, retLay.size(), f)); fclose(f); } }
+        float v = 0; if (off >= 0 && off + 4 <= (int)retLay.size()) memcpy(&v, &retLay[(size_t)off], 4); return v;
+    }
+    static constexpr int retLayOffset(int hd) {   // HD 1.0 -> 1.1.2, found by lining up the two iPad tables
+        if (hd == 0x10) return 0x14; if (hd == 0x14) return 0x10;
+        return hd + (hd < 0x50 ? 0 : hd < 0x17c ? 4 : hd < 0x208 ? 0xc : hd < 0x308 ? 0x10 : hd < 0x49c ? 0x14 : hd < 0x590 ? 0x18 : hd < 0x6c4 ? 0x1c : 0x20);
+    }
+    bool retBattleReady() { if (!retReady()) return false; retLayF(0); if (retLay.size() < 0x7a0) return false; for (int id : {0x68, 0x69, 0x6a, 0x6d, 0x70, 0x72, 0x73, 0x74, 0x75, 0x76, 0x77, 0x79, 0x85, 0x86, 0x91, 0x94, 0x95, 0x96}) if (!ret(id)) return false; return true; }
+    void retBattleImage(int id, int frame, float x, float y, float scale, int alpha) {
+        if (id == 0x6a) { if (frame >= 12) { id = 0x76; frame -= 10; } else if (frame >= 8) { id = 0x76; frame -= 8; } else id = 0x75; }
+        else if (id == 0x87 && frame < 4) {   // the winner's band: one white picture in the player's colour
+            static constexpr SDL_Color c[4] = {{0, 96, 179, 255}, {252, 178, 36, 255}, {236, 40, 36, 255}, {4, 166, 100, 255}};
+            RetStyle st; st.c = c[frame & 3]; st.scale = scale; retAnchored(0x94, 0, x, y, st); return;
+        }
+        else if (id >= 0x5d && id <= 0x69) id += 0xb;
+        else if (id == 0x87 || id == 0x88 || id == 0x89 || (id >= 0x90 && id <= 0x92)) id += 0xd;
+        else if (id == 107 || id == 108 || id == 109) id = 0x77 + id - 107;
+        else return;
+        retImage(id, frame, x, y, 0, scale, alpha);
+    }
+    void retBattleHud(bool team, const Scoreboard& score, const int (&level)[4], int seconds, bool showScores) {
+        if (uiLog) { retImage(0x73, 1, 56, 22, 0, 1); for (int k = 0; k < 9; ++k) retImage(0x73, 2, 56, 54.0f + 64.0f * (float)k, 0, 1); retImage(0x73, 3, 56, 614, 0, 1); }
+        else {   // the bar's pieces overlap: one picture, so nothing joins on the screen
+            std::vector<RetPart> parts{{1, 0, 0, 0}}; for (int k = 0; k < 9; ++k) parts.push_back({2, 0, 16 + 64 * k, 0}); parts.push_back({3, 0, 592, 0});
+            if (SDL_Texture* bar = retPicture(0x73, 0, 76, 623, parts)) { const SDL_FRect d{17, 5, 76, 623}; SDL_RenderCopyF(ren, bar, nullptr, &d); }
+        }
+        retImage(0x73, 0, 30, 68, 0, 1);
+        if (team) {
+            for (int t = 0; t < 2; ++t) { retImage(0x70, 4 + t, 58, 228.0f + 200.0f * (float)t, 0, 1); if (level[2 + t] >= 0) retImage(0x73, 4, 58, 278.0f + 200.0f * (float)t, 0, 1, 222); }
+            if (level[1] >= 0) retImage(0x73, 4, 58, 374, 0, 1, 222);
+        } else for (int p = 0; p < 4; ++p) { retImage(0x70, p, 56, 180.0f + 112.0f * (float)p, 0, 1); if (level[p] >= 0) retImage(0x73, 4, 54, 158.0f + 112.0f * (float)p, 0, 1); }
+        retImage(0x73, 5, 54, 600, 0, 1);
+        const int mm = seconds / 60, ss = seconds % 60, digit[4] = {mm % 10, 10, ss / 10, ss % 10}; const float clockX[4] = {38, 54, 62, 78};   // clock2D 0x2095c
+        for (int k = 0; k < 4; ++k) retImage(0x74, digit[k], clockX[k], 64, 0, 0.8f);
+        if (!showScores) return;
+        for (int p = 0; p < (team ? 2 : 4); ++p) {
+            const int v = team ? score.team[p] : score.player[p], d[3] = {v / 100 % 10, v / 10 % 10, v % 10};
+            for (int k = 0; k < 3; ++k) retImage(0x6a, d[k], (team ? 24.0f : 22.0f) + 34.0f * (float)k, team ? 228.0f + 200.0f * (float)p : 190.0f + 112.0f * (float)p, 0, 1);
+        }
+    }
+    void retPauseBanner(float y, bool resume) {   // Render::drawPauseBanner 0x1a2cc about (480, y + 18); the chosen half is frame 2
+        const bool ja = lang == 5;
+        retImage(0x86, 0, 480, y - 137, 0, 1); retImage(0x86, 1, 480, y - 17, 0, 1); retImage(0x86, 2, 480, y + 124, 0, 1);
+        retImage(0x85, 0, 470, y - 1, resume ? 1 : 0, 1);
+        retImage(0x85, resume ? 2 : 1, 254, y - 31, 0, 1); retImage(0x85, resume ? 1 : 2, 686, y - 31, 1, 1);
+        for (int k = 0; k < 2; ++k) retPrint(0, retText(0x1eb + k), k ? 718.0f : 228.0f, y - (ja ? 14.0f : 31.0f), {255, 255, 255, 255}, 1.6f, 0, 0, true);
+    }
+    void retBattlePause(bool team, const int (&wins)[4], int winPoint, int reach, int by, bool resume) {
+        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retPauseBanner(243, resume);
+        for (int p = 0; p < (team ? 2 : 4); ++p) {
+            const float x = team ? 240.0f + 480.0f * (float)p : 120.0f + 240.0f * (float)p, y = team ? 594.0f : 564.0f; const int at = team ? 0x30c + winPoint * 0x14 + p * 0x64 : 0x19c + winPoint * 0x14;
+            retImage(team ? 0x76 : 0x75, team ? p : 2 * p, x, y, 0, 1);
+            for (int k = 0; k <= winPoint; ++k) retImage(0x68, team ? 4 + p : p, x + retLayF(retLayOffset(at + 4 * k)), y + (team ? 4.0f : -30.0f), 0, 1, k < wins[p] ? 255 : 0x22);
+            if (reach >> p & 1) retImage(0x9e, 0, team ? x + retLayF(p ? 0x310 : 0x30c) : x + retLayF(0x20c), y + retLayF(team ? 0x314 : 0x210), 0, 1);
+        }
+        retImage(0x6d, by, 480, team ? 468.0f : 448.0f, 0, 1);
     }
     void retBegin() { if (uiLog) return; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren); }
     void retFade(double timer) { if (timer > 0) retFill(0, 0, kPhW, kPhH, {0, 0, 0, (Uint8)(timer / 500000.0 * 255.0)}); }
@@ -6460,8 +6532,8 @@ struct MenuMode : Screen {
 // The port measures the distance in window pixels and uses the scale 1.0 (unverified).
 struct DragGesture {
     bool on = false, touch = false; int cx = -1, cy = -1; float x0 = 0, y0 = 0; int wx0 = 0, wy0 = 0;
-    bool begin(App& a, const SDL_Event& e, FieldLayout field = {}) {
-        SDL_RenderSetLogicalSize(a.ren, GW, GH);
+    bool begin(App& a, const SDL_Event& e, FieldLayout field = {}, bool phone = false) {
+        phone_ = phone; canvas(a);
         ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x0, &y0);
         cx = static_cast<int>(std::floor((x0 - field.left) / field.cell));
         cy = static_cast<int>(std::floor((y0 - field.top) / field.cell));
@@ -6470,10 +6542,12 @@ struct DragGesture {
         wx0 = e.button.x; wy0 = e.button.y;
         return on;
     }
+    bool phone_ = false;
+    void canvas(App& a) const { SDL_RenderSetLogicalSize(a.ren, phone_ ? App::kPhW : GW, phone_ ? App::kPhH : GH); }
     // returns the direction (0 south, 1 west, 2 north, 3 east) or -1 for a tap
     int end(App& a, const SDL_Event& e) {
         on = false;
-        float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        float lx, ly; canvas(a);
         ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         const float dx = lx - x0, dy = ly - y0;
         if (touch) {
@@ -9291,6 +9365,11 @@ struct BattleMode : Screen {
     std::array<SDL_FPoint, 4> playerTagStart;
     FieldLayout field;
     bool dcProjection = false;
+    bool phoneArt = false;   // the phone layout's battle (960 x 640)
+    int pausedBy = 0;
+    int cw() const { return phoneArt ? App::kPhW : GW; }
+    int ch() const { return phoneArt ? App::kPhH : GH; }
+    struct PhoneScope { App& a; bool was; PhoneScope(App& app, bool on) : a(app), was(app.phoneBattle) { a.phoneBattle = on; } ~PhoneScope() { a.phoneBattle = was; } };
     bool splitScreen = false;
     bool netActive = false;
     std::unique_ptr<ccr::UdpSocket> netSock;
@@ -9389,7 +9468,7 @@ struct BattleMode : Screen {
             pauseQuit = false;
             a.playSfx(2);
         } else {
-            paused = true;
+            paused = true; pausedBy = 0;
             pauseQuit = false;
             a.playSfx(4);   // Dreamcast 0x8c01a174; mobile PA_PauseController (HD 1.0 0x1f45c)
         }
@@ -9435,8 +9514,10 @@ struct BattleMode : Screen {
               const SettingsPaneItems::PadRules* rules = nullptr, int localTeam = -1) {
         if (!loadBattleBoards(root, stages, gApp && gApp->gbaBattleBoards())) return false; cur = stage % (int)stages.list.size(); seed = sd;
         game.teamMode = localTeam < 0 ? getenv("CCR_TEAM") != nullptr : localTeam != 0;
+        if (getenv("CCR_SPLIT")) splitScreen = true;   // headless checks
         dcProjection = gApp && gApp->dcLook && gApp->useModels3d();
-        field = dcProjection ? dcBattleField : FieldLayout{};
+        phoneArt = !dcProjection && gApp && !gApp->dcLook && gApp->retBattleReady();
+        field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
         game.rocketPulseDecay = dcProjection ? 0.05f : 0.0f;
         game.gbaCpu = getenv("CCR_CPU") ? std::string(getenv("CCR_CPU")) == "gba" : (gApp && gApp->settings.cpuStyle == "gba");
         game.rouletteManager = true;
@@ -9513,7 +9594,7 @@ struct BattleMode : Screen {
                 padAim[p] = {(curX[p] + 0.5f) * kCell, (curY[p] + 0.5f) * kCell};
             }
         }
-        constexpr float toNative = 640.0f / GW;
+        const float toNative = 640.0f / (float)cw();
         const float cursorInset = dcProjection ? 0.0f : field.cell / 2.0f;
         for (int p = 0; p < 4; ++p) {
             playerTagStart[p] = {(padAim[p].logicalX(1.0f, field) - cursorInset) * toNative - 130,
@@ -9533,6 +9614,7 @@ struct BattleMode : Screen {
         return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
     }
     void event(App& a, const SDL_Event& e) override {
+        const PhoneScope scope(a, phoneArt);
         if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
         if (e.type == SDL_CONTROLLERBUTTONDOWN) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
@@ -9569,7 +9651,7 @@ struct BattleMode : Screen {
                         if (button == SDL_CONTROLLER_BUTTON_DPAD_LEFT || button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                             pauseQuit = !pauseQuit; a.playSfx(0);
                         } else if (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause) acceptPause(a);
-                    } else if (lv[p] < 0 && button == a.padMap.pause) togglePause(a);
+                    } else if (lv[p] < 0 && button == a.padMap.pause) { togglePause(a); if (paused) pausedBy = p; }
                     else padButton(p, button);
                     return;
                 }
@@ -9610,18 +9692,22 @@ struct BattleMode : Screen {
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             tapped = true;
             float lx = 0, ly = 0;
-            SDL_RenderSetLogicalSize(a.ren, GW, GH);
+            const int GW = cw(), GH = ch(); SDL_RenderSetLogicalSize(a.ren, GW, GH);
             ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
             if (paused) {
                 if (dcProjection) {
                     if (lx >= 195.0f && lx < 475.0f && ly >= 200.0f && ly < 345.0f) { pauseQuit = false; acceptPause(a); }
                     else if (lx >= 550.0f && lx < 855.0f && ly >= 200.0f && ly < 345.0f) { pauseQuit = true; acceptPause(a); }
-                } else if (a.hdPause.tex) {
+                } else if (a.hdPause.tex || phoneArt) {
                     const bool directTap = ccrIsTouchMouse(e);
-                    if (lx >= 128.0f && lx < 403.0f && ly >= 313.0f && ly < 413.0f) {
+                    auto inside = [&](int rect, float x0, float y0, float x1, float y1) {   // phone: Input::checkRect 1 / 2 (layout +0x658), which lie under the Battle banner's buttons, and the buttons themselves
+                        if (phoneArt) { const int at = 0x648 + 0x10 * rect; return lx >= a.retLayF(at) && lx <= a.retLayF(at + 8) && ly >= 158.0f && ly <= a.retLayF(at + 12); }
+                        return lx >= x0 && lx < x1 && ly >= y0 && ly < y1;
+                    };
+                    if (inside(1, 128, 313, 403, 413)) {
                         if (pauseQuit && !directTap) { pauseQuit = false; a.playSfx(0); }
                         else { paused = false; pauseQuit = false; a.playSfx(2); }
-                    } else if (lx >= 590.0f && lx < 881.0f && ly >= 314.0f && ly < 414.0f) {
+                    } else if (inside(2, 590, 314, 881, 414)) {
                         if (!pauseQuit && !directTap) { pauseQuit = true; a.playSfx(0); }
                         else { paused = false; pauseQuit = false; a.playSfx(2); back = true; }
                     }
@@ -9630,7 +9716,7 @@ struct BattleMode : Screen {
             }
             if (!splitScreen && mode == 2 &&
                 (dcProjection ? (lx >= 0.0f && lx < 185.0f && ly >= 40.0f && ly < 210.0f)
-                              : (lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f) ||   // the clock; and the Pause label, with the original's rect 0 (HD 1.0 layout +0x62c..+0x638)
+                              : (phoneArt ? lx >= 0.0f && lx < 118.0f && ly >= 9.0f && ly < 124.0f : lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f) ||   // the clock; and the Pause label, with the original's rect 0 (HD 1.0 layout +0x62c..+0x638)
                                 (lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)))) {
                 drag.on = false;
                 togglePause(a);
@@ -9642,15 +9728,16 @@ struct BattleMode : Screen {
                 paneField.left = (dragPlayer * GW * 0.5f) + field.left * 0.5f;
                 paneField.top = GH * 0.25f + field.top * 0.5f;
                 paneField.cell = field.cell * 0.5f;
-                drag.begin(a, e, paneField);
+                drag.begin(a, e, paneField, phoneArt);
             } else {
                 dragPlayer = 0;
-                drag.begin(a, e, field);
+                drag.begin(a, e, field, phoneArt);
             }
         }
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(dragPlayer, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
     }
     void tick(App& a) override {
+        const PhoneScope scope(a, phoneArt);
         if (back || quitToStages) return;
         tickBattle(a);
         // The iPad camera task switches StarsExec when the final win starts its rocket parade.
@@ -9763,9 +9850,9 @@ struct BattleMode : Screen {
     }
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round
         if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}; int tr[2] = {ts[0] >= ts[1] ? 0 : 1, ts[1] >= ts[0] ? 0 : 1}; for (int p = 0; p < 4; p++) rank[p] = tr[p & 1]; modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
-            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({4 + w, 0, App::dcWinMarkX(true, w, winPoint, k), 620.0f, 340.0f, 1.0f, 0.4f}); else rockets_.push_back({4 + w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
+            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({4 + w, 0, App::dcWinMarkX(true, w, winPoint, k), 620.0f, 340.0f, 1.0f, 0.4f}); else rockets_.push_back({4 + w, 0, x, 620.0f, phoneArt ? 340.0f : 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
         int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int cnt = 0, w = 0; for (int p = 0; p < 4; p++) { int r = 0; for (int q = 0; q < 4; q++) if (sc[q] > sc[p]) { bool dup = false; for (int k = 0; k < q; k++) if (sc[k] == sc[q]) dup = true; if (!dup) r++; } rank[p] = r; if (r == 0) { cnt++; w = p; } }
-        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
+        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); /* FUN_0003bb18: each post-battle rocket departure */ gApp->requestVibration(); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, phoneArt ? 297.0f : 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
     void nextRound() { roundNo++; cur = nextBoard(); restart(); mode = 2; }
     int nextBoard() {   // settings battle_next_board: "next" = GA_SetStageNumber(stage + 1, wrapping to 0); "random" = the GBA rule (0x080213B4): a draw mod the board count, redrawn up to 5 times while it equals the last board (the port's own generator, not the ROM's LCG)
@@ -9773,6 +9860,7 @@ struct BattleMode : Screen {
         int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
     const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
+        const PhoneScope scope(a, phoneArt); const int GW = cw(), GH = ch();   // the canvas of this battle
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
         const int panes = (splitScreen && !dcProjection) ? 2 : 1;
         for (int paneIdx = 0; paneIdx < panes; ++paneIdx) {
@@ -9792,7 +9880,8 @@ struct BattleMode : Screen {
         const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock);
         const int seconds = (left + 59) / 60;
         const bool dcResult = mode >= 4 && a.hasDcResult();
-        if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
+        if (phoneArt) { if (mode < 4) a.retBattleHud(game.teamMode, game.score, lv, seconds, intro > 0 && !game.over); }
+        else if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
@@ -9872,7 +9961,7 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p)
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
-        if (!dcHud && !dcResult) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
+        if (!phoneArt && !dcHud && !dcResult) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
           int mm = seconds / 60, ss = seconds % 60;
           const float y = 84.0f; float x = 78.0f; const float step = 14.0f;
@@ -9921,10 +10010,12 @@ struct BattleMode : Screen {
                 }
                 if (congra) a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0);
             } else {
-            if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, true); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, true);
-            for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
-            for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
-            if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990 (the congratulation rockets, CongraRocketCons, are not ported)
+            const bool panels = !phoneArt || mode == 4 || sub5 < 3;   // 1.1.2 FourBattleLoop 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
+            if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, !phoneArt); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, !phoneArt);   // 1.1.2 lights the new win only from the next round on
+            if (panels) for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
+            if (panels) for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
+            if (congra && phoneArt && game.teamMode) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); for (int k = 0; k < 2; ++k) a.drawImage(0x62, roundWinner + 2 * k, a.retLayF(0x430 + 4 * k), a.retLayF(0x438), 0, 2.0f, 255); }
+            else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990 (the congratulation rockets, CongraRocketCons, are not ported)
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
         if (panes == 1) ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {
@@ -9953,7 +10044,8 @@ struct BattleMode : Screen {
             if (!a.dcLook || a.settings.controlMethod != "pro") a.drawGameplayPadHint();
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
         else if (paused) {
-            if (a.hdPause.tex) {
+            if (phoneArt) { int reach = 0; if (!(gTime & 0x20)) for (int p = 0; p < (game.teamMode ? 2 : 4); ++p) if (wins[p] == winPoint) reach |= 1 << p; a.retBattlePause(game.teamMode, wins, winPoint, reach, pausedBy, !pauseQuit); }
+            else if (a.hdPause.tex) {
                 SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
                 SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0);
                 SDL_Rect all{0, 0, GW, GH};
@@ -9962,7 +10054,7 @@ struct BattleMode : Screen {
             }
             a.drawGameplayPadHint();
         }
-        if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", 24, 16, 28, 255);
+        if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", phoneArt ? 136 : 24, 16, 28, 255);   // phone: on the board, clear of the clock
         }
         if (panes == 2) {
             SDL_RenderSetLogicalSize(a.ren, GW, GH);
