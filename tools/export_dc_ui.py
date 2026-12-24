@@ -538,7 +538,8 @@ def uv_span(tile, sx=255 / 256, sy=255 / 256):
 def char_edit_row(prs_png):
     """The Mode Select row "Character Edit" (label, then its bubble line "Make a character!"), which the disc does not have, put together from its own lettering: C, h, a, t and e of
     "Stage Challenge", r of "Network", c of the Puzzle screen's "Special", "Edit" of "Puzzle Edit"; "Make a" and "!" of "Make a puzzle!" and the Help page's "Change characters".
-    Always from the ENGLISH folder: the other European folders hold the same pictures and the Japanese labels lack most of the kana."""
+    Always from the ENGLISH folder, as the other European folders hold the same pictures; Japanese has its own (char_edit_row_ja)."""
+    if os.path.basename(os.path.normpath(prs_png)) == 'prs_png_ja': return char_edit_row_ja(prs_png)
     folder = os.path.join(os.path.dirname(prs_png), 'prs_png')
     paths = [os.path.join(folder, n + '.png') for n in ('MENU_selectmoji3', 'MENU_selectmoji6', 'MENU_selectmoji5', 'PUZZLE_special', 'MENU_fukidasimoji5', 'HELP3_op01text08')]
     if not all(os.path.isfile(q) for q in paths): return []
@@ -559,6 +560,30 @@ def char_edit_row(prs_png):
     line = Image.new('L', (200, 32)); line.paste(dark(make).crop((7, 0, 73, 32)), (0, 0)); line.paste(word.resize((95, 17), Image.Resampling.LANCZOS), (74, 11)); line.paste(dark(make).crop((142, 0, 147, 32)), (171, 0))
     line = line.crop((0, 0, 176, 32)).resize((152, 32), Image.Resampling.LANCZOS).point(lambda v: min(255, v * 255 // 202))
     bubble = Image.new('RGBA', (256, 32), (255, 255, 255, 0)); bubble.paste((255, 255, 255, 255), (0, 0, 156, 32)); bubble.paste(ink + (255,), (2, 0), line)
+    return [label, bubble]
+
+def char_edit_row_ja(prs_png):
+    """The same row for the Japanese disc folder, from its own lettering: ki of the Puzzle screen's "Cancel", small ya of "Special", ra of the "Crash!!" sign, ku and the long mark of "Network", ta of "Computer",
+    "Edit" of "Puzzle Edit"; its bubble line from "Character" on the Help page and the end of "Make a puzzle!". The letters are narrowed as the disc does in its own long labels."""
+    names = ('PUZZLEMENU_pzleft02', 'PUZZLE_special', 'PLAYERCLEAR_crush', 'MENU_selectmoji6', 'PLAYERCLEAR_namecpu', 'MENU_selectmoji5', 'MENU_fukidasimoji5', 'HELP3_op01text08')
+    paths = [os.path.join(prs_png, n + '.png') for n in names]
+    if not all(os.path.isfile(q) for q in paths): return []
+    cancel, special, crash, network, computer, edit, make, change = (Image.open(q).convert('RGBA') for q in paths)
+    ink = lambda im, dark, light: im.convert('L').point(lambda v: max(0, min(255, (light - v) * 255 // (light - dark))))
+    trim = lambda mask: mask.crop(mask.point(lambda v: 255 if v > 60 else 0).getbbox())
+    if cancel.width == cancel.height: cancel = cancel.transpose(Image.Transpose.TRANSPOSE)
+    crash = crash.convert('RGB').getchannel('G').point(lambda v: max(0, min(255, (v - 55) * 255 // 90)))
+    purple = ink(cancel, 90, 255); computer = ink(computer, 90, 225)
+    letters = [(trim(purple.crop((24, 39, 41, 58))), 15, 19, 7), (trim(ink(special, 0, 255).crop((90, 5, 111, 26))), 11, 14, 12), (trim(crash.crop((19, 3, 33, 20))), 14, 18, 8), (network.getchannel('A').crop((103, 7, 123, 27)), 15, 20, 7),
+               (trim(computer.crop((76, 4, 95, 24))), 14, 19, 7), (network.getchannel('A').crop((90, 7, 102, 27)), 9, 20, 7)]
+    label = Image.new('L', (196, 32)); x = 14
+    for mask, w, h, y in letters:
+        label.paste(mask.resize((w, h), Image.Resampling.LANCZOS), (x, y)); x += w + 1
+    label.paste(edit.getchannel('A').crop((75, 3, 161, 27)).resize((82, 24), Image.Resampling.LANCZOS), (x, 3))
+    label = Image.merge('RGBA', [Image.new('L', label.size, 255)] * 3 + [label])
+    word = ink(change, 80, 255).crop((16, 4, 174, 29)).resize((82, 21), Image.Resampling.LANCZOS); rest = ink(make, 40, 255)
+    line = Image.new('L', (200, 32)); line.paste(word, (2, 8)); line.paste(rest.crop((63, 0, 131, 32)), (86, 0)); line.paste(rest.crop((144, 0, 150, 32)), (156, 0))
+    bubble = Image.new('RGBA', (256, 32), (255, 255, 255, 0)); bubble.paste((255, 255, 255, 255), (0, 0, 152, 32)); bubble.paste((57, 41, 123, 255), (0, 0), line.crop((2, 0, 164, 32)).resize((146, 32), Image.Resampling.LANCZOS))
     return [label, bubble]
 
 def export_dc_char_edit(prs_png, png, out):

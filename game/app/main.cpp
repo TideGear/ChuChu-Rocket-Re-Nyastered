@@ -1004,8 +1004,10 @@ struct App {
     std::string dcTitleForUi(const std::string& localized, const std::string& asciiFallback) const {
         return dcTitleGlyphsAvailable(localized) ? localized : asciiFallback;
     }
+    bool dcJapanese = false;   // the Dreamcast sheets come from the disc's Japanese folder
     void loadDcSheets(const std::string& dir) {
         if (dcRoot.empty()) dcRoot = dir;
+        dcJapanese = dir.find("dc_loc_ja") != std::string::npos;
         loadDcTitles();
         freeSheet(dcModeSelect); loadSheet(dir + "dc_mode_select", dcModeSelect);
         freeSheet(dcChallengeSelect); loadSheet(dir + "dc_challenge_select", dcChallengeSelect);
@@ -5800,6 +5802,10 @@ struct HdMenuMode : Screen {
 struct RetMenuMode : Screen {
     static constexpr int N = 6; int phase = 0xe, sel = 0, wait = 0, chosen = -1, tailFrame = 0, mascot = 0; bool lit = false, leave = false, back = false; double fade = 500000.0, t1 = 0, t2 = 0;
     static int count(App& a) { return HdMenuMode::count(a); }
+    static App::Wide ownLabel(App& a, int it) {   // the two rows of ours; in Japanese with the letters of the phone's Japanese font (glyph + 32), as the disc writes "Puzzle Edit"
+        if (a.lang != 5) return App::wide(it == 5 ? "Puzzle Edit" : "Character Edit");
+        return it == 5 ? App::Wide{130, 131, 129, 193, 169, 170, 192, 126} : App::Wide{289, 135, 290, 165, 163, 125, 193, 169, 170, 192, 126};
+    }
     static int item(App& a, int row) { return HdMenuMode::item(a, row); }
     static int barX(App& a, int i) { return count(a) > N ? RetStair::x(0) + 400 * i / N : RetStair::x(i); }
     static int barY(App& a, int i) { return count(a) > N ? 76 + 79 * i : count(a) == N ? RetStair::y(i) : 100 + 100 * i; }
@@ -5840,7 +5846,7 @@ struct RetMenuMode : Screen {
     void draw(App& a, float) override {
         a.retBegin(); a.retTiles(0x10, 7, 0, -80); a.retQuad(0x16, 0, 22, 6);
         a.retBubble(720, 292, 416, a.retText(a.isTutorialCleared() ? 0x19c : 0x199), 1, tailFrame); a.retBubble(148, 608, 280, a.retText(a.lang == 5 ? 0x194 : 0x19c), 6, 0);
-        for (int i = 0; i < count(a); ++i) { const int it = item(a, i); a.retBar(barX(a, i), barY(a, i), it >= 5 ? App::wide(it == 5 ? "Puzzle Edit" : "Character Edit") : a.retText(0x18e + it), lit && i == sel, mascot, HdMenuMode::locked(a, it) ? 0x80 : 0xff, it >= 5); }
+        for (int i = 0; i < count(a); ++i) { const int it = item(a, i); a.retBar(barX(a, i), barY(a, i), it >= 5 ? ownLabel(a, it) : a.retText(0x18e + it), lit && i == sel, mascot, HdMenuMode::locked(a, it) ? 0x80 : 0xff, it >= 5 && a.lang != 5); }
         if (phase != 0xf) a.retFade(fade);
     }
 };
@@ -6481,6 +6487,9 @@ struct DcModeSelect : Screen {
     static constexpr int y[kCount] = {84, 126, 166, 206, 246, 286, 326, 366, 408};
     static constexpr int labelX[kCount] = {160, 192, 192, 192, 256, 256, 256, 304, 353};
     static constexpr int labelY[kCount] = {84, 128, 168, 208, 248, 288, 328, 368, 417};
+    // Mode Select's sprites have two tables: 0x8c0b6870 (above) and 0x8c0b6730 for Japanese, which differ only in where these labels stand.
+    static constexpr int labelXJa[kCount] = {128, 160, 192, 208, 256, 240, 256, 288, 368};
+    static constexpr int labelYJa[kCount] = {88, 128, 168, 208, 248, 288, 328, 368, 412};
     static constexpr int descriptions[kCount] = {0, 1, 2, 3, 4, 5, 6, 8, 7};
     static constexpr int catFrame(unsigned counter) { return Cat + ((counter % 40) >= 20 ? 1 : 0); } // 0x8c0233e0: counter % 40 selects draw frame 27/28 at 20.
     static constexpr int cursorFrame(unsigned counter) { return (counter / 4) % 12; } // 0x8c023460 shifts the counter right twice, then takes % 12.
@@ -6501,7 +6510,8 @@ struct DcModeSelect : Screen {
     }
     static SDL_Point labelAt(const App& a, int item) {
         const SDL_Point p = rocketAt(a, item);
-        return item == kCharEdit ? SDL_Point{p.x + 18, p.y + 3} : SDL_Point{p.x + labelX[item] - x[item], p.y + labelY[item] - y[item]};
+        if (item == kCharEdit) return a.dcJapanese ? SDL_Point{p.x, p.y + 2} : SDL_Point{p.x + 18, p.y + 3};
+        return {p.x + (a.dcJapanese ? labelXJa : labelX)[item] - x[item], p.y + (a.dcJapanese ? labelYJa : labelY)[item] - y[item]};
     }
     void step(App& a, int by) { const int n = rowCount(a); select(a, itemAt(a, (rowOf(a, selected) + by + n) % n), true); }
     int selected = 1;

@@ -454,6 +454,11 @@ int main(int argc, char** argv) {
         check(netNext && std::string(netNext) == "DC_NET_LOBBY" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "Dreamcast Mode Select Network row routes to DC_NET_LOBBY with cue 2");
 
+        {   // the disc's Japanese label places (sprite table 0x8c0b6730), measured from each rocket
+            const int dx[] = {24, -8, 8, 8, 40, 8, 8, 24, 40}, dy[] = {4, 2, 2, 2, 2, 2, 2, 2, 4}; const bool was = app.dcJapanese; app.dcJapanese = true;
+            for (int item = 0; item < 9; ++item) { if (item == DcModeSelect::kHomepage) continue; const SDL_Point p = DcModeSelect::rocketAt(app, item), l = DcModeSelect::labelAt(app, item); check(l.x - p.x == dx[item] && l.y - p.y == dy[item], "Mode Select's Japanese labels stand where the disc has them"); }
+            app.dcJapanese = was;
+        }
         for (int row = 0; row < DcModeSelect::rowCount(app); ++row) {
             const int item = DcModeSelect::itemAt(app, row);
             check(item != DcModeSelect::kHomepage && DcModeSelect::rowOf(app, item) == row && (item == DcModeSelect::kCharEdit || DcModeSelect::destinations[item]), "every Dreamcast Mode Select row leads somewhere and Homepage is gone");
