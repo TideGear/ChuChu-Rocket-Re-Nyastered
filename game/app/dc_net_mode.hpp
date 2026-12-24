@@ -81,7 +81,7 @@ struct DcNetMode : NetPages {
         SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
         if (window(a)) {
             box(a, 32, 88, 608, 400, kWait); const std::string t = !message.empty() ? message : "Connecting to the server...\nThis may take some time.\nPlease wait..."; const int lines = 1 + (int)std::count(t.begin(), t.end(), '\n'); centred(a, t, 244.0f - 12 * lines, {230, 230, 230, 255});
-            if (art(a)) { if (!message.empty()) put(a, 7, 540, 420); else { const SDL_Rect& r = a.dcNet.fr[6]; const SDL_Rect src{r.x, r.y + 58, r.w, 26}, edge{r.x, r.y, r.w, 4}; const SDL_FRect d{489, 424, (float)r.w, 26}, e{489, 420, (float)r.w, 4}; SDL_RenderCopyF(a.ren, a.dcNet.tex, &src, &d); SDL_RenderCopyF(a.ren, a.dcNet.tex, &edge, &e); } } return;
+            if (art(a)) { if (!message.empty()) put(a, 7, 540, 420); else { const SDL_Rect& r = a.dcNet.fr[6]; const SDL_Rect src{r.x, r.y + 64, r.w, 30}, edge{r.x, r.y, r.w, 4}; const SDL_FRect d{489, 424, (float)r.w, 30}, e{489, 420, (float)r.w, 4}; SDL_RenderCopyF(a.ren, a.dcNet.tex, &src, &d); SDL_RenderCopyF(a.ren, a.dcNet.tex, &edge, &e); } } return;
         }
         if (page == Players && art(a)) { drawPlayers(a); return; } if (page == Players) { page = Servers; a.online.look(true); }
         const auto v = rows(a); const int n = (int)v.size(); sel = std::clamp(sel, 0, std::max(0, n - 1)); if (sel < top) top = sel; if (sel > top + 11) top = sel - 11; top = std::clamp(top, 0, std::max(0, n - 12));
