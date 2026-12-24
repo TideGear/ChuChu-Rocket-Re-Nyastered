@@ -10877,7 +10877,7 @@ int main(int argc, char** argv) {
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
         if (getenv("CCR_UILOG")) { std::vector<std::string> calls; app.uiLog = &calls; mode->draw(app, 1.0f); app.uiLog = nullptr; for (const auto& call : calls) puts(call.c_str()); }   // the drawing calls of the last picture, for comparison with a recording of the original
-        mode.reset(); app.releaseTextures(); SDL_Quit();
+        app.finishSongLoad(); app.stopWarming(); mode.reset(); app.releaseTextures(); SDL_Quit();
         return result;
     }
     if (const char* cap = getenv("CCR_3D_SCALE")) app.models3d.scaleCap = (float)atof(cap);   // pinned raster scale for benchmarks and captures
@@ -10891,7 +10891,7 @@ int main(int argc, char** argv) {
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
         printf("output %dx%d simulated %.0f Hz: %d frames, %ld sim ticks (%.3f s simulated, %.1f ticks/s), draw %.2f ms/frame (%s renderer)\n", ow, oh, hz, frames, ticks, frames / hz, ticks / (frames / hz), drawMs / frames, getenv("CCR_GPU") ? "GPU" : "software");
         if (const char* out = getenv("CCR_OUT")) { SDL_RenderSetLogicalSize(app.ren, 0, 0); SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
-        (void)sec; mode.reset(); app.releaseTextures(); SDL_Quit(); return 0;
+        (void)sec; app.finishSongLoad(); app.stopWarming(); mode.reset(); app.releaseTextures(); SDL_Quit(); return 0;
     }
     if (app.useModels3d()) app.models3d.warm(app.ren);   // load the 3D pack and its GPU textures during startup, not on the first frame of the first 3D screen
     Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0;
