@@ -454,20 +454,20 @@ int main(int argc, char** argv) {
         check(netNext && std::string(netNext) == "DC_NET_LOBBY" && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "Dreamcast Mode Select Network row routes to DC_NET_LOBBY with cue 2");
 
-        DcModeSelect unavailableMenu; unavailableMenu.selected = 7;
-        app.voices.clear(); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; unavailableMenu.event(app, pad);
-        check(unavailableMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
-              "Dreamcast Mode Select unavailable rows still request original confirm cue 2");
+        for (int row = 0; row < DcModeSelect::rowCount(app); ++row) {
+            const int item = DcModeSelect::itemAt(app, row);
+            check(item != DcModeSelect::kHomepage && DcModeSelect::rowOf(app, item) == row && (item == DcModeSelect::kCharEdit || DcModeSelect::destinations[item]), "every Dreamcast Mode Select row leads somewhere and Homepage is gone");
+        }
 
         DcModeSelect heldKeyMenu;
         app.voices.clear(); SDL_Event heldKey{}; heldKey.type = SDL_KEYDOWN; heldKey.key.keysym.sym = SDLK_DOWN;
         heldKeyMenu.event(app, heldKey); heldKey.key.repeat = 1; heldKeyMenu.event(app, heldKey);
         check(heldKeyMenu.selected == 2 && app.voices.size() == 1 && app.voices[0].d == &app.sfx[0],
               "Dreamcast Mode Select ignores repeated keyboard navigation events");
-        DcModeSelect heldConfirmMenu; heldConfirmMenu.selected = 7;
+        DcModeSelect heldConfirmMenu; heldConfirmMenu.selected = 6;
         app.voices.clear(); heldKey.key.repeat = 0; heldKey.key.keysym.sym = SDLK_RETURN; heldConfirmMenu.event(app, heldKey);
         heldKey.key.repeat = 1; heldConfirmMenu.event(app, heldKey);
-        check(heldConfirmMenu.next() == nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
+        check(heldConfirmMenu.next() != nullptr && app.voices.size() == 1 && app.voices[0].d == &app.sfx[2],
               "Dreamcast Mode Select ignores repeated keyboard confirmations");
         SDL_CloseAudioDevice(app.adev); app.adev = 0;
         app.voices = std::move(oldVoices); app.sfx = std::move(oldSfx);
@@ -3360,13 +3360,13 @@ int main(int argc, char** argv) {
                 if (DcModeSelect::charRow(app)) {
                     DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(d.selected == DcModeSelect::kCharEdit, "Mode Select has Character Edit after Puzzle Edit"); key(d, SDLK_RETURN); n = d.next(); check(n && std::string(n) == "MENU_CHAR_EDIT", "and it opens the editor");
                     key(d, SDLK_DOWN); check(d.selected == 6, "Network follows Character Edit"); key(d, SDLK_UP); key(d, SDLK_UP); check(d.selected == 5, "and Up goes back to Puzzle Edit");
-                    d.selected = 8; key(d, SDLK_DOWN); check(d.selected == 0, "Mode Select wraps with ten rows");
-                    for (int i = 0; i < DcModeSelect::rowCount(app); ++i) { const SDL_Point p = DcModeSelect::rocketAt(app, i); float fx = p.x + 100.0f, fy = p.y + 18.0f; int wx, wy; SDL_RenderSetLogicalSize(app.ren, 640, 480); SDL_RenderLogicalToWindow(app.ren, fx, fy, &wx, &wy);
+                    d.selected = 8; key(d, SDLK_DOWN); check(d.selected == 0, "Mode Select wraps from Options to Help");
+                    for (int row = 0; row < DcModeSelect::rowCount(app); ++row) { const int i = DcModeSelect::itemAt(app, row); const SDL_Point p = DcModeSelect::rocketAt(app, i); float fx = p.x + 100.0f, fy = p.y + 18.0f; int wx, wy; SDL_RenderSetLogicalSize(app.ren, 640, 480); SDL_RenderLogicalToWindow(app.ren, fx, fy, &wx, &wy);
                         SDL_Event click{}; click.type = SDL_MOUSEBUTTONDOWN; click.button.button = SDL_BUTTON_LEFT; click.button.x = wx; click.button.y = wy; DcModeSelect c; c.selected = i == 0 ? 1 : 0; c.event(app, click); check(c.selected == i, "a click picks the Mode Select row under it"); }
                 }
                 app.gbaRomFound = false;
                 check(HdMenuMode::count(app) == rows - 1 && HdMenuMode::barY(app, 1) == HdMenuMode::py[1], "Without the GBA game's files the Mobile menu has no Character Edit and its first places");
-                DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(DcModeSelect::rowCount(app) == 9 && d.selected == 6 && DcModeSelect::rocketAt(app, 6).y == DcModeSelect::y[6], "nor has Mode Select");
+                DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(DcModeSelect::rowCount(app) == 8 && d.selected == 6, "nor has Mode Select");
                 app.gbaRomFound = true;
             }
             if (app.dcEditor.tex) {

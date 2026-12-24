@@ -6488,15 +6488,16 @@ struct DcModeSelect : Screen {
     static constexpr const char* destinations[kCount] = {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", "DC_NET_LOBBY", nullptr, "OPTIONS"
     };
-    // Ours: Character Edit (the GBA game's) after Puzzle Edit while the GBA game's files are installed. Item 9 is that row; the disc's nine keep their numbers, and all ten keep the disc's 40 between rows, from a little higher up to a little lower down.
-    static constexpr int kCharEdit = kCount;
+    // Ours: no Homepage (item 7: it opened the Dreamcast's web browser and leads nowhere here; the user's choice, 2026-12-23), and Character Edit (item 9, the GBA game's) after Puzzle Edit
+    // while the GBA game's files are installed. The disc's items keep their numbers; the rows share the room Homepage leaves, 44 apart (46 without Character Edit) where the disc has 40.
+    static constexpr int kHomepage = 7, kCharEdit = kCount;
     static bool charRow(const App& a) { return a.dcCharEdit.tex && a.dcCharEdit.fr.size() >= 4 && a.gbaRomInstalled(); }
-    static int rowCount(const App& a) { return kCount + (charRow(a) ? 1 : 0); }
-    static int itemAt(const App& a, int row) { return !charRow(a) || row < 6 ? row : row == 6 ? kCharEdit : row - 1; }
-    static int rowOf(const App& a, int item) { return !charRow(a) || item < 6 ? item : item == kCharEdit ? 6 : item + 1; }
-    static SDL_Point rocketAt(const App& a, int item) {
-        if (!charRow(a)) return {x[item], y[item]};
-        return {item == kCharEdit ? 248 : item == 6 || item == 7 ? x[item] + 16 : x[item], 73 + 40 * rowOf(a, item)};
+    static int rowCount(const App& a) { return kCount - 1 + (charRow(a) ? 1 : 0); }
+    static int itemAt(const App& a, int row) { if (charRow(a)) { if (row == 6) return kCharEdit; if (row > 6) --row; } return row < kHomepage ? row : row + 1; }
+    static int rowOf(const App& a, int item) { for (int row = 0; row < rowCount(a); ++row) if (itemAt(a, row) == item) return row; return 0; }
+    static SDL_Point rocketAt(const App& a, int item) {   // the disc's stair: 16 to the right per row, Options 64 further
+        const int row = rowOf(a, item); const bool edit = charRow(a);
+        return {item == 0 ? x[0] : item == 8 ? (edit ? 328 : 312) : x[1] + 16 * (row - 1), edit ? 76 + 44 * row : 84 + 46 * row};
     }
     static SDL_Point labelAt(const App& a, int item) {
         const SDL_Point p = rocketAt(a, item);
@@ -6558,8 +6559,8 @@ struct DcModeSelect : Screen {
             ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                                       e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &px, &py);
             bool hitRow = false;
-            for (int i = 0; i < rowCount(a); ++i) {
-                const SDL_Point p = rocketAt(a, i), l = labelAt(a, i);
+            for (int row = 0; row < rowCount(a); ++row) {
+                const int i = itemAt(a, row); const SDL_Point p = rocketAt(a, i), l = labelAt(a, i);
                 const int lx0 = std::min(p.x, l.x) - 12;
                 const int lx1 = std::max(p.x + 220, l.x + 220);
                 if (px >= lx0 && px < lx1 && py >= p.y - 2 && py < p.y + 38) {
@@ -6594,8 +6595,8 @@ struct DcModeSelect : Screen {
         draw(Bubble, 398, 118);
         draw(Controls, 16, 382);
         auto own = [&](int index, int left, int top) { const SDL_Rect& src = a.dcCharEdit.fr[(size_t)index]; const SDL_Rect dst{left, top, src.w, src.h}; SDL_RenderCopy(a.ren, a.dcCharEdit.tex, &src, &dst); };
-        for (int i = 0; i < rowCount(a); ++i) { const SDL_Point p = rocketAt(a, i); draw(i == selected ? YellowRocket : BlueRocket, p.x, p.y); }
-        for (int i = 0; i < rowCount(a); ++i) { const SDL_Point l = labelAt(a, i); if (i == kCharEdit) own(2, l.x, l.y); else draw(Label + i, l.x, l.y); }
+        for (int row = 0; row < rowCount(a); ++row) { const int i = itemAt(a, row); const SDL_Point p = rocketAt(a, i); draw(i == selected ? YellowRocket : BlueRocket, p.x, p.y); }
+        for (int row = 0; row < rowCount(a); ++row) { const int i = itemAt(a, row); const SDL_Point l = labelAt(a, i); if (i == kCharEdit) own(2, l.x, l.y); else draw(Label + i, l.x, l.y); }
         if (selected == kCharEdit) own(3, 419, 125); else draw(Description + descriptions[selected], 419, 125);
         draw(catFrame(++a.dcModeSelectCatDraws), 518, 172);
         const SDL_Point at = rocketAt(a, selected); draw(Cursor + nextCursorFrame(a), at.x - 90, at.y - 16);
