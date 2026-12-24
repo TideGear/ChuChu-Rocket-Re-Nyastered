@@ -26,7 +26,7 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 The owner unplugged the phone on 2026-12-24: do what works without it, and leave the phone items until it is back. It has the build of commit 8991096.
 
 - Phone: the slow frames that are left. The drum's labels are now painted ahead of a roll (not measured on the phone yet). Slow draws also came about 28 to 32 s into one match, near the first golden mouse; the cause is unknown, and the SLOW log lines now name every step of 1 ms or more.
-- Phone: a match in the Mobile look; Blindfold seen on two screens at once; the phone's game appearing in the PC's list; dropping out and rejoining.
+- Phone: a match in the Mobile look; the phone's game appearing in the PC's list; dropping out and rejoining.
 - CCRR folder on the phone: moving existing data there, and loading times against the old place.
 - Before the release: all tests, setup tests, the offline comparison, RecompLauncher with the new package, release notes (`docs/releases/`), then the owner's approval.
 - Never tested: the real internet.
