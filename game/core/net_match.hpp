@@ -62,6 +62,7 @@ public:
     bool draw = false, matchOver = false; uint8_t okMask = 0; int level[4] = {-1, -1, -1, -1};   // level: computer 0..4, -1 a person
     uint32_t boardLcg = 1;
     void start(const MatchBoards* boards, const MatchRules& r, const int lv[4], uint32_t seed) {
+        game.clear();                                   // nothing of an earlier match may stay: the other players may have just started their games
         boards_ = boards; rules = r; rules.clamp(); boardLcg = seed | 1; for (int p = 0; p < 4; ++p) { level[p] = lv[p]; wins[p] = rank[p] = 0; }
         tick = 0; roundNo = 1; matchOver = draw = false; roundWinner = 0; const int n = (int)boards->size();
         board = rules.stage == 24 ? (int)(seed % (uint32_t)std::min(n, 24)) : rules.stage % n;
