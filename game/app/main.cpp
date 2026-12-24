@@ -779,6 +779,16 @@ struct App {
     bool setTutorialCleared() {   // VMU::setTutorialCleared 0x3701c
         loadProgress(); tutDone = 1;
         return saveProgress(); }
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaPictureTex[2]{{nullptr, SDL_DestroyTexture}, {nullptr, SDL_DestroyTexture}}; std::string gbaPictureRoot;
+    SDL_Texture* gbaPicture(bool hand) {   // the GBA game's pencil and pointing hand for Character Edit (gba/*.bin: 16 x 16 RGBA), enlarged four times so that scaling keeps their pixels square; null without a GBA ROM
+        if (gbaPictureRoot != root) for (int k = 0; k < 2; ++k) {
+            gbaPictureRoot = root; auto& tex = gbaPictureTex[k]; tex.reset(); std::string px; constexpr int n = 16, up = 4; if (!readFile(root + (k ? "/gba/hand.bin" : "/gba/pencil.bin"), px) || px.size() != n * n * 4) continue;
+            std::vector<uint8_t> big((size_t)(n * up * n * up * 4)); for (int y = 0; y < n * up; ++y) for (int x = 0; x < n * up; ++x) std::memcpy(&big[(size_t)(y * n * up + x) * 4], &px[(size_t)(y / up * n + x / up) * 4], 4);
+            tex.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, n * up, n * up)); if (!tex) continue;
+            SDL_UpdateTexture(tex.get(), nullptr, big.data(), n * up * 4); SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
+        }
+        return gbaPictureTex[hand].get();
+    }
     // The GBA's Download corner: six ready-made characters (gba/characters.bin). Its pretend home page, in Help, counts each visit (0x08018F90: byte 0x030035BC from 4, up to 10) and opens the corner at 8 (0x0801A3EC), the fourth visit.
     static constexpr uint32_t kDownloadVisits = 4, kMostVisits = 6;
     bool downloadCornerOpen() { loadProgress(); return helpVisits >= kDownloadVisits || settings.unlockAll || getenv("CCR_CLEAR_ALL"); }

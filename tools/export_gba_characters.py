@@ -4,9 +4,13 @@ A record: name (20 halfwords: ASCII - 0x20, then kana), 16 BGR555 colours, four 
 Output: six files of the game's own character format (game/core/gba_char_edit.hpp) one after another: 2 header halfwords (1, 1),
 16 colours, the boxes by rows, and 20 name bytes. The Japanese half of a name, in brackets, is left out: the port's fonts have no kana.
 If the ROM does not match, no file is written, any stale file is removed, and export returns a note."""
-import os, struct, sys
+import hashlib, os, struct, sys
 
 TABLE, RECORD, COUNT, NAME = 0x3119D4, 0x248, 6, 20
+PICTURES = {   # 16x16 OBJ, four 4bpp tiles, not compressed: tiles, palette, SHA-256 of the tiles
+    'pencil.bin': (0x1F9228, 0x1F9BE0, '9eb4a13398fa3ac2ca210c8e6c173a7f92813ced4da954a9ddbd1370e6853e00'),   # Character Edit, Write
+    'hand.bin': (0x310D54, 0x310C34, '2947b4756a0f88072092397dba4a454f303a450eb1cd5a615a7f38ec22d3fba1'),   # the pointer of Help's pretend home page over a button (0x310CD4: its arrow elsewhere)
+}
 
 
 def export(rom_path, out_path):
@@ -44,6 +48,35 @@ def export(rom_path, out_path):
         return fail(str(e))
 
 
+def export_pictures(rom_path, out_dir):
+    """The two sprites above as 16x16 RGBA rows, color 0 see-through. Same rule as export for a ROM that does not match."""
+    try:
+        with open(rom_path, 'rb') as f:
+            rom = f.read()
+    except OSError as e:
+        return str(e)
+    notes = []
+    for name, (at, colors, sha) in PICTURES.items():
+        path, tiles = os.path.join(out_dir, name), rom[at:at + 128]
+        if hashlib.sha256(tiles).hexdigest() != sha or len(rom) < colors + 32:
+            if os.path.exists(path):
+                os.remove(path)
+            notes.append('GBA picture not exported: no %s at 0x%x' % (name, at))
+            continue
+        pal = [bytes((v >> s & 31) * 255 // 31 for s in (0, 5, 10)) for v in struct.unpack_from('<16H', rom, colors)]
+        out = bytearray()
+        for y in range(16):
+            for x in range(16):
+                c = tiles[(y // 8 * 2 + x // 8) * 32 + y % 8 * 4 + x % 8 // 2] >> (4 * (x & 1)) & 15
+                out += pal[c or 1] + bytes((255 if c else 0,))   # see-through parts take the outline's color, not the marker green
+        with open(path + '.tmp', 'wb') as f:
+            f.write(out)
+        os.replace(path + '.tmp', path)
+    return '; '.join(notes) or None
+
+
 if __name__ == '__main__':
     note = export(sys.argv[1], sys.argv[2])
     print(note or 'ok ' + sys.argv[2])
+    if len(sys.argv) > 3:
+        print(export_pictures(sys.argv[1], sys.argv[3]) or 'ok ' + sys.argv[3])

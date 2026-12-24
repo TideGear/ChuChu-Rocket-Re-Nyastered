@@ -229,6 +229,8 @@ def do_gba(src, work, assets, entry):
     import export_gba_characters
     note = export_gba_characters.export(rom_path, os.path.join(out, 'characters.bin'))   # the Download corner's six
     if note: entry['characters_note'] = note
+    note = export_gba_characters.export_pictures(rom_path, out)   # Character Edit's pencil (for when there is no Dreamcast disc) and the Download corner's hand
+    if note: entry['pictures_note'] = note
 
 
 def clear_dreamcast_cache(assets):
