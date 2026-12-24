@@ -9062,6 +9062,10 @@ struct DcBattleSetupMode : Screen {
     }
 };
 
+static void stageJigsaw(App& a) {   // Stage Select's jigsaw: tilemap resource 0x126 (HD ccrpad rec 880), 8 x 6 tiles of 128 px
+    static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};
+    for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.ssBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
+}
 #include "gba_char_edit_mode.hpp"
 
 struct StageSelectMode : Screen {
@@ -9323,8 +9327,7 @@ struct StageSelectMode : Screen {
         if (!a.uiLog) preview(a);
         SDL_RenderSetLogicalSize(a.ren, GW, GH);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
-        static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tilemap resource 0x126 (HD ccrpad rec 880): 8 x 6 tiles of 128 px
-        for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.ssBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
+        stageJigsaw(a);
         a.rtexBox(a.ssHdr, 0, 208, 50);   // slot 0x454 frame a20 (0 = Puzzle)
         for (int k = 0; k < 3; k++) { static const int px[3] = {208, 548, 508}, py[3] = {247, 361, 351}; a.rtexScaled(a.ssPanel, k, (float)px[k], (float)py[k], a.ssPanel.sz[k].x - 2, a.ssPanel.sz[k].y - 2); }   // render 0x10b54 reads each frame's size shorts (+0x14, +0x38, +0x5c), which SetTextureAnchor reduced by 2; frame 2's box is 15 px taller than its size
         for (int i = 0; i < here(); i++) { Item t = item(a, i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)t.x, (float)t.y);

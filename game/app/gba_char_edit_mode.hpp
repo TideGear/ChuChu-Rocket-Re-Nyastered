@@ -188,7 +188,7 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{502, 10, 100, 32} : SDL_Rect{760, 10, 172, 60}; }
     static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{502, 48, 138, 36} : SDL_Rect{760, 72, 172, 60}; }
     static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{502, 230, 138, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
-    static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{40, 86 + 57 * r + r / 2 * 4, 880, 54}; }
+    static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{44, 82 + 58 * r, 872, 58}; }
     static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
     static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
     static SDL_Rect downloadRect(bool open = true) { return open ? SDL_Rect{600, 566, 332, 60} : SDL_Rect{372, 566, 560, 60}; }   // the mobile looks' way into the Download corner, under the files to load
@@ -252,6 +252,13 @@ struct GbaCharEditMode : Screen {
         void fill(float x, float y, float w, float h, SDL_Color c) const {   // edges on whole screen pixels, so that neighbours meet at every window size
             float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); const float l = std::round((x + (float)ox) * sx), t = std::round((y + (float)oy) * sy), wide = std::max(1.0f, std::round((x + w + (float)ox) * sx) - l), high = std::max(1.0f, std::round((y + h + (float)oy) * sy) - t);
             const SDL_FRect d{(l + 0.02f) / sx, (t + 0.02f) / sy, (wide + 0.02f) / sx, (high + 0.02f) / sy}; SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, c.r, c.g, c.b, c.a); SDL_RenderFillRectF(a.ren, &d); }
+        void round(const SDL_FRect& r, float radius, SDL_Color c) const {   // a box with round corners and a soft edge
+            constexpr int n = 8, all = 4 * (n + 1); float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); SDL_Color clear = c; clear.a = 0; SDL_Vertex v[1 + 2 * all]; int index[9 * all]; const float x = r.x + (float)ox, y = r.y + (float)oy; v[0] = {{x + r.w * 0.5f, y + r.h * 0.5f}, c, {}};
+            for (int k = 0; k < all; ++k) { const int q = k / (n + 1); const float at = ((float)q + (float)(k % (n + 1)) / n) * 1.5707963f, u = std::cos(at), w = std::sin(at), mx = q == 0 || q == 3 ? x + r.w - radius : x + radius, my = q < 2 ? y + r.h - radius : y + radius;
+                v[1 + k] = {{mx + u * (radius - 0.5f / sx), my + w * (radius - 0.5f / sy)}, c, {}}; v[1 + all + k] = {{mx + u * (radius + 0.5f / sx), my + w * (radius + 0.5f / sy)}, clear, {}};
+                const int next = (k + 1) % all, i[9] = {0, 1 + k, 1 + next, 1 + k, 1 + all + k, 1 + all + next, 1 + k, 1 + all + next, 1 + next}; std::copy(i, i + 9, index + 9 * k); }
+            SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_RenderGeometry(a.ren, nullptr, v, 1 + 2 * all, index, 9 * all);
+        }
         void fill(const SDL_Rect& r, SDL_Color c) const { fill((float)r.x, (float)r.y, (float)r.w, (float)r.h, c); }
         void rim(const SDL_Rect& r, int t, SDL_Color c) const { fill({r.x - t, r.y - t, r.w + 2 * t, t}, c); fill({r.x - t, r.y + r.h, r.w + 2 * t, t}, c); fill({r.x - t, r.y, t, r.h}, c); fill({r.x + r.w, r.y, t, r.h}, c); }
         void text(const std::string& t, float x, float y, float px, SDL_Color c, float maxW = 900, int align = 0) const {   // y: the line's middle; px: the line's height
@@ -296,7 +303,7 @@ struct GbaCharEditMode : Screen {
     void drawColors(const Pen& p, float px) const {
         const Layout& l = layout(p.s); static constexpr SDL_Color of[3] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}; static constexpr const char* const letter[3] = {"R", "G", "B"};
         const SDL_Rect all{l.bars[0].x, l.bars[0].y, l.bars[2].x + l.bars[2].w - l.bars[0].x, l.bars[0].h}; p.rim(all, 4, kInk); p.fill(all, {0, 0, 0, 255});
-        for (int k = 0; k < 3; ++k) { const SDL_Rect& r = l.bars[k]; const int h = r.h * channelValue(k) / 31; p.fill({r.x, r.y + r.h - h, r.w, h}, of[k]); p.text(letter[k], (float)r.x + (float)r.w * 0.5f, (float)(r.y + r.h) + px * 0.75f, px, tool == Color && k == channel ? kRed : kInk); }
+        for (int k = 0; k < 3; ++k) { const SDL_Rect& r = l.bars[k]; const int h = r.h * channelValue(k) / 31; p.fill({r.x, r.y + r.h - h, r.w, h}, of[k]); const float x = (float)r.x + (float)r.w * 0.5f, y = (float)(r.y + r.h) + px * 0.75f; const bool on = tool == Color && k == channel; if (on) p.round({x - px * 0.42f, y - px * 0.5f, px * 0.84f, px}, 3, kWhite); p.text(letter[k], x, y, px, on ? kRed : kInk); }   // the GBA marks the channel in red on white
     }
     static void arrowLeft(const Pen& p, float x, float y, float r) { const float l = x + (float)p.ox, m = y + (float)p.oy; const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{l, m}, c, {}}, {{l + r, m - r * 0.7f}, c, {}}, {{l + r, m + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
     std::string boxName() const { return "Box " + std::to_string(current() + 1); }
@@ -364,7 +371,7 @@ struct GbaCharEditMode : Screen {
         round(a, BtnA, 226, 453, 28); p.text("/Start Enter", 242, 453, 26, kBlack, 160, 1); p.fill({410, 436, 2, 34}, kPurple); round(a, BtnB, 432, 453, 28); p.text("Go back", 452, 453, 26, kBlack, 120, 1);
     }
     void drawDiscDownload(App& a, const Pen& p) const {   // the GBA's second Download Corner page, with the characters beside their buttons
-        p.fill({0, 0, 640, 480}, {246, 230, 123, 255}); const SDL_Rect sheet{26, 62, 588, 354}, title{42, 14, 260, 38}; p.rim(sheet, 4, kPurple); p.fill(sheet, kWhite); p.rim(title, 4, kPurple); p.fill(title, kWhite); p.text("Download Corner", 172, 33, 30, kPurple, 240);
+        p.fill({0, 0, 640, 480}, {246, 230, 123, 255}); constexpr SDL_Color navy{16, 16, 115, 255}; p.round({22, 58, 596, 362}, 10, navy); p.round({26, 62, 588, 354}, 7, kWhite); p.round({30, 6, 292, 46}, 12, navy); p.round({50, 10, 252, 38}, 9, kWhite); p.text("Download Corner", 176, 29, 32, navy, 236);
         p.text("Please select the character that you wish to download.", 320, 92, 26, kPurple, 560); p.text("(You can download as many times as you wish.)", 320, 124, 26, kPurple, 560);
         for (int n = 0; n < 6; ++n) {
             const SDL_Rect r = originalRect(Disc, n); if (n % 2 == 0) p.text("Sonic Team Original " + std::to_string(n / 2 + 1), 44, (float)r.y + 19, 24, kPurple, 196, 1);
@@ -414,22 +421,23 @@ struct GbaCharEditMode : Screen {
         backArrow(a);
     }
     void drawMobileList(App& a, const Pen& p) const {
-        p.text(prompt(action), 480, 46, 38, kInk);
-        static constexpr SDL_Color orange{238, 156, 17, 255}, pale{189, 230, 222, 255};
-        for (int c = 0; c < Slot::kCharacters; ++c) {   // a character: its mouse over its cat
-            const SDL_Rect up = rowRect(p.s, 2 * c); const SDL_Rect both{up.x + 4, up.y + 1, up.w - 8, 109}; p.rim(both, 4, kInk); p.fill(both, kWhite); p.fill({up.x + 626, both.y, 236, both.h}, pale); p.fill({up.x + 200, up.y + 54, both.x + both.w - up.x - 200, 3}, kInk);
-            p.plate({up.x + 14, up.y + 25, 172, 60}, row / 2 == c ? 3 : 2, "Character " + std::to_string(c + 1), kWhite, 26);
-            for (int k = 0; k < 2; ++k) {
-                const SDL_Rect at = rowRect(p.s, 2 * c + k); const float mid = (float)at.y + 28; p.text(k ? "Cat" : "Mouse", (float)at.x + 212, mid, 28, kInk, 90, 1); const Slot* saved = a.gbaSlot(2 * c + k); if (!saved) continue;
-                p.text(saved->name, (float)at.x + 312, mid, 32, kInk, 300, 1); for (int f = 0; f < Slot::kFrames; ++f) picture(p, *saved, saved->pixels[(size_t)f], {at.x + 632 + 58 * f, at.y + 4, 48, 48}, true);
-            }
+        // arranged as on the GBA: name, the four boxes, Character n over two lines
+        static constexpr SDL_Color orange{238, 156, 17, 255}, teal{106, 230, 230, 255}, tealLine{41, 172, 172, 255}, soft{180, 176, 214, 255}; constexpr int boxes = 508, box = 56, side = 736;
+        p.text(prompt(action), 480, 44, 38, kInk); const SDL_Rect first = rowRect(p.s, 0), all{first.x, first.y, first.w, first.h * Slot::kSlots}; p.rim(all, 4, kInk); p.fill(all, kWhite); p.fill({boxes, all.y, side - boxes, all.h}, teal);
+        for (int r = 0; r < Slot::kSlots; ++r) {
+            const SDL_Rect at = rowRect(p.s, r); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 29;
+            if (r % 2 == 0) { p.fill({at.x, at.y + 57, boxes - at.x, 2}, soft); p.fill({boxes, at.y + 57, side - boxes, 2}, tealLine); p.text("Character", 828, mid + 2, 36, kInk, 164); p.text(std::to_string(r / 2 + 1), 828, mid + 50, 42, kInk); }
+            else if (r + 1 < Slot::kSlots) p.fill({at.x, at.y + 56, at.w, 4}, kInk);
+            p.text(r % 2 ? "Cat" : "Mouse", r % 2 ? 469.0f : 456.0f, mid, 24, {123, 115, 180, 255}, 80); if (!saved) continue;
+            p.text(saved->name, 60, mid, 34, kInk, 350, 1); for (int f = 0; f < Slot::kFrames; ++f) picture(p, *saved, saved->pixels[(size_t)f], {boxes + 2 + box * f, at.y + 5, 48, 48}, true);
         }
-        { const SDL_Rect on = rowRect(p.s, row); p.rim({on.x + 200, on.y + 3, on.w - 206, on.h - 3}, 4, orange); }
+        p.fill({boxes - 4, all.y, 4, all.h}, kInk); p.fill({side - 4, all.y, 4, all.h}, kInk);
+        { const SDL_Rect on = rowRect(p.s, row); p.rim({on.x + 4, on.y + 5, boxes - on.x - 12, on.h - 9}, 4, orange); }
         if (hasDownloads(a)) { const bool open = a.downloadCornerOpen(); p.plate(downloadRect(open), open ? 2 : 5, open ? "Download corner" : "Download corner (Under construction)", open ? kWhite : kInk); }
         backArrow(a);
     }
     void drawMobileDownload(App& a, const Pen& p) const {
-        p.text("Please select the character that you wish to download.", 480, 60, 38, kInk); p.text("(You can download as many times as you wish.)", 480, 108, 32, kInk);
+        p.plate({44, 16, 372, 60}, 5, "Download Corner", kInk, 36); p.text("Please select the character that you wish to download.", 480, 108, 36, kInk); p.text("(You can download as many times as you wish.)", 480, 148, 30, kInk);
         for (int n = 0; n < 6; ++n) {
             const SDL_Rect r = originalRect(p.s, n); if (n % 2 == 0) { const SDL_Rect line{44, r.y - 20, 872, 100}; p.rim(line, 4, kInk); p.fill(line, kWhite); p.text("Sonic Team Original " + std::to_string(n / 2 + 1), 68, (float)r.y + 30, 34, kInk, 310, 1); }
             const Slot& of = a.downloadCharacters()[(size_t)n]; picture(p, of, of.pixels[0], originalPicture(p.s, n), true); p.plate(r, n == original ? 3 : 2, n % 2 ? "Cats" : "Mice", kWhite);
@@ -456,13 +464,13 @@ struct GbaCharEditMode : Screen {
             if (page == Ask) drawDiscQuestion(a, p);
             if (paused) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
             return; }
-        if (s == Phone) { a.retBegin(); a.retTiles(0x1a, 8, 0, 0); }
+        const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite)), jigsaw = (list || page == Name) && (s == Phone || a.ssBg.tex);   // the GBA's files and name lie on the jigsaw: here the mobile game's, from Stage Select
+        if (s == Phone) { a.retBegin(); if (jigsaw) a.retTiles(0x24, 9, 0, 0); else a.retTiles(0x1a, 8, 0, 0); }
         else {
-            SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 250, 246, 150, 255); SDL_RenderClear(a.ren); if (a.opBg.tex) OptionsMode::background(a);
+            SDL_RenderSetLogicalSize(a.ren, GW, GH); if (jigsaw) SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); else SDL_SetRenderDrawColor(a.ren, 250, 246, 150, 255); SDL_RenderClear(a.ren); if (jigsaw) stageJigsaw(a); else if (a.opBg.tex) OptionsMode::background(a);
             if (a.opHdr.tex) { a.rtex(a.opHdr, 0, 208, 40, a.opHdr.fr[0].w, a.opHdr.fr[0].h); const SDL_Rect word{320, 43, 192, 32}; SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderFillRect(a.ren, &word); }   // the title bar with this screen's name over the word "Options"
             p.text("Character Edit", 416.0f - (float)p.ox, 58.0f - (float)p.oy, 28, kInk);
         }
-        const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite));
         if (page == Name) drawMobileName(a, p); else if (page == Download) drawMobileDownload(a, p); else if (list) drawMobileList(a, p); else drawMobileEdit(a, p);
         if (page == Ask) drawMobileQuestion(p);
         if (paused) { p.dim(); if (s == Phone) a.retPauseBanner(359, !pauseQuit); else a.drawIpadPauseBanner(!pauseQuit); }
