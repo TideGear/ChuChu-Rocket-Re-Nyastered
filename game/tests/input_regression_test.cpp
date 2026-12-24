@@ -7,6 +7,37 @@ static void check(bool passed, const char* name) {
     printf("passed: %s\n", name);
 }
 
+// The online screens in both looks: hosting with a name and a password, rules, seats, a friend who joins, starting, leaving; and no text wider than its window. Only this computer's own address is used.
+template<class Mode> static void netPagesLook(App& app, Mode& m, const std::string& look, uint16_t port) {
+    net::Online friendly; { net::Online::Setup s; s.loopback = true; s.ports = {port}; app.online.setup(s); friendly.setup(s); friendly.boards = app.online.boards; friendly.gbaBoards = app.online.gbaBoards; friendly.rom = app.online.rom; friendly.saved.name = "Bea"; }
+    auto key = [&](SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
+    auto fits = [&] { if (!app.dcLook) return true; for (const auto& r : m.rows(app)) { if (r.left.size() + r.right.size() > 22) { printf("too wide: %s %s\n", r.left.c_str(), r.right.c_str()); return false; } size_t from = 0; int lines = 0;
+        while (from <= r.about.size()) { const size_t end = std::min(r.about.find('\n', from), r.about.size()); if (end - from + (lines ? 0 : 6) > 24 || ++lines > 5) { printf("does not fit: %s\n", r.about.c_str()); return false; } from = end + 1; } } return true; };
+    auto until = [&](auto done) { for (int i = 0; i < 4000; ++i) { app.online.tick(); friendly.tick(); m.tick(app); m.draw(app, 1); if (done()) return true; SDL_Delay(1); } return false; };
+    auto pick = [&](int act, int arg = -1) { const auto v = m.rows(app); for (size_t i = 0; i < v.size(); ++i) if (v[i].act == act && (arg < 0 || v[i].arg == arg)) { m.sel = (int)i; key(SDLK_RETURN); return true; } return false; };
+    auto named = [&](const char* what) { return look + ": " + what; };
+    if (m.page == NetPages::Players) key(SDLK_RETURN);
+    check(m.page == NetPages::Servers && fits(), named("the list of games opens").c_str());
+    check(pick(NetPages::HostGame) && m.typing(), named("Host a game asks for a name").c_str()); { SDL_Event e{}; e.type = SDL_TEXTINPUT; strcpy(e.text.text, "X"); m.event(app, e); } check(m.typed() == "ChuChu Rocket!X", named("a keyboard types the name").c_str()); key(SDLK_BACKSPACE); key(SDLK_RETURN);
+    check(m.typing() && m.typed().empty(), named("then for a password").c_str()); { SDL_Event e{}; e.type = SDL_TEXTINPUT; strcpy(e.text.text, "abc"); m.event(app, e); } key(SDLK_RETURN);
+    check(until([&] { return m.page == NetPages::Room && app.online.isHost(); }) && fits(), named("the room opens").c_str());
+    pick(NetPages::OpenRules); const int time = app.online.rules.minutes; bool found = false; { const auto v = m.rows(app); for (size_t i = 0; i < v.size(); ++i) if (v[i].act == NetPages::Rule && v[i].arg == 3) { m.sel = (int)i; found = true; } } key(SDLK_LEFT);
+    const int want = (time - 2 + 3) % 3 + 1; check(found && fits() && until([&] { return app.online.client()->room.rules.minutes == want; }), named("a changed rule reaches the room").c_str()); key(SDLK_ESCAPE);
+    friendly.connect("127.0.0.1:" + std::to_string(port)); check(until([&] { return friendly.lockedRoom != 0; }), named("a friend is asked for the password").c_str()); friendly.joinRoom(friendly.lockedRoom, "abc");
+    check(until([&] { return friendly.stage() == net::Online::Room; }) && friendly.client()->room.rules.minutes == want, named("the friend comes in and has the same rules").c_str());
+    check(until([&] { const auto& q = app.online.client()->room.seats[1]; return q.kind == net::SeatInfo::Person; }) && m.seatName(app, 1) == "Bea" && fits(), named("the friend's name is on seat 2").c_str());
+    pick(NetPages::Side, 2); check(m.page == NetPages::Seat && fits() && pick(NetPages::Cpu, 1), named("a seat can get a computer").c_str()); check(until([&] { const auto& q = app.online.client()->room.seats[2]; return q.kind == net::SeatInfo::Computer && q.level == 1; }), named("and the room shows it").c_str());
+    check(until([&] { return !app.online.client()->busy(); }) && pick(NetPages::Start) && until([&] { return app.online.newMatch() && friendly.client()->matchOn; }), named("Start game starts it for both").c_str());
+    app.online.client()->backToRoom(); friendly.leave(); m.back(app); check(m.page == NetPages::Leave && fits() && pick(NetPages::Out) && until([&] { return app.online.stage() == net::Online::Closed && m.page == NetPages::Servers; }), named("Disconnect closes the game").c_str());
+    app.online.connect("no such address!"); check(until([&] { return !m.message.empty(); }), named("a wrong address gives a message").c_str()); key(SDLK_RETURN); check(m.message.empty() && m.page == NetPages::Servers, named("which A closes").c_str());
+}
+static void netPagesTest(App& app) {
+    const bool look = app.dcLook; const std::string kept = app.settings.presentation; app.readyOnline();
+    app.dcLook = true; if (DcNetMode::available(app)) { DcNetMode m(app); netPagesLook(app, m, "Dreamcast online screens", 21931); }
+    app.dcLook = false; if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, "Mobile online screens", 21941); }
+    app.dcLook = look; app.settings.presentation = kept;
+}
+
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);   // a crash then shows how far the test came
     if (argc != 2) { fprintf(stderr, "usage: input_regression_test <assets>\n"); return 2; }
@@ -3489,41 +3520,9 @@ int main(int argc, char** argv) {
                 std::filesystem::remove_all(gbaDir);
             }
             {
-                BattleSetupMode hostSetup, joinSetup;
-                hostSetup.frame.state = 0x25;
-                joinSetup.frame.state = 0x25;
-                hostSetup.settings.stage = 2;
-                const uint16_t port = hostSetup.startHost("127.0.0.1", 0);
-                check(port != 0, "BattleSetupMode startHost binds UDP socket");
-                const uint16_t jport = joinSetup.startJoin("127.0.0.1", port, "127.0.0.1", 0);
-                check(jport != 0, "BattleSetupMode startJoin binds UDP socket");
-                for (int i = 0; i < 60 && !(hostSetup.netReady && joinSetup.netReady); ++i) {
-                    hostSetup.tick(app);
-                    joinSetup.tick(app);
-                }
-                check(hostSetup.netReady && joinSetup.netReady &&
-                      hostSetup.netSeed == joinSetup.netSeed && hostSetup.netStage == 2 && joinSetup.netStage == 2,
-                      "BattleSetupMode Host/Join UDP lobby handshake syncs seed and stage");
-                BattleMode peer0, peer1;
-                peer0.lv[0] = -1; peer0.lv[1] = -1; peer0.lv[2] = 3; peer0.lv[3] = 3;
-                peer1.lv[0] = -1; peer1.lv[1] = -1; peer1.lv[2] = 3; peer1.lv[3] = 3;
-                peer0.netActive = true; peer0.netSock = std::move(hostSetup.netSock); peer0.netPeer = hostSetup.netPeer;
-                peer1.netActive = true; peer1.netSock = std::move(joinSetup.netSock); peer1.netPeer = joinSetup.netPeer;
-                peer0.netLockstep.start(0, 2, 6);
-                peer1.netLockstep.start(1, 2, 6);
-                check(peer0.load(app.root, hostSetup.netStage, hostSetup.netSeed, &hostSetup.settings.rules, hostSetup.netTeam) &&
-                      peer1.load(app.root, joinSetup.netStage, joinSetup.netSeed, &joinSetup.settings.rules, joinSetup.netTeam),
-                      "Two-peer UDP lockstep BattleMode instances load synced match");
-                for (int t = 0; t < 150; ++t) {
-                    if (t == 125) peer0.place(0, 4, 4, 2);
-                    peer0.tick(app);
-                    peer1.tick(app);
-                }
-                check(peer0.game.frame == peer1.game.frame &&
-                      peer0.game.sim.ents.size() == peer1.game.sim.ents.size() &&
-                      peer0.game.sim.arrows.size() == peer1.game.sim.arrows.size() &&
-                      !peer0.game.sim.arrows.empty(),
-                      "Two-peer UDP lockstep BattleMode stays in lockstep after arrow placement");
+                BattleSetupMode setup; setup.frame.state = 0x25; setup.settings.stage = 2; setup.goOnline(app, true); const char* to = setup.next();
+                check(to && std::string(to) == "NET_HOST" && app.online.rules.stage == 2, "Host on the player screen opens the online screens with the chosen stage");
+                setup.goOnline(app, false); to = setup.next(); check(to && std::string(to) == "NET_JOIN", "Join on the player screen opens the online screens");
             }
             {
                 const std::string stagesPath = app.root + "/battle_stages.bin";
@@ -3621,19 +3620,7 @@ int main(int argc, char** argv) {
                 }
                 check(hasP0 && hasP1, "BattleMode splitScreen routes left/right pane touch/mouse independently to P1 and P2");
 
-                DcNetLobbyMode dcHost, dcJoin;
-                dcHost.stage = 1; dcHost.team = 1;
-                const uint16_t dPort = dcHost.startHost("127.0.0.1", 0);
-                check(dPort != 0, "DcNetLobbyMode startHost binds UDP socket");
-                const uint16_t dJPort = dcJoin.startJoin("127.0.0.1", dPort, "127.0.0.1", 0);
-                check(dJPort != 0, "DcNetLobbyMode startJoin binds UDP socket");
-                for (int i = 0; i < 60 && !(dcHost.netReady && dcJoin.netReady); ++i) {
-                    dcHost.tick(app);
-                    dcJoin.tick(app);
-                }
-                check(dcHost.netReady && dcJoin.netReady &&
-                      dcHost.netSeed == dcJoin.netSeed && dcHost.netStage == 1 && dcJoin.netTeam == 1,
-                      "DcNetLobbyMode Host/Join UDP handshake syncs seed, stage, and team");
+                netPagesTest(app);
             }
 
             DcEditMode ex;

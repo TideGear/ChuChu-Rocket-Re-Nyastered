@@ -271,7 +271,7 @@ struct GbaCharEditMode : Screen {
         }
         float width(const std::string& t, float px) const {   // what text() takes without a limit
             const Sheet* sheet = s == Phone ? a.ret(2) : s == Tablet ? &a.hdFont1 : nullptr; const std::vector<uint8_t>& adv = s == Phone ? a.retWidths[2] : a.hdFontW1; if (!sheet || sheet->box.size() < 92 || adv.size() < 256) return px * 0.5f * (float)t.size();
-            float w = 0; for (const char c : t) w += (float)adv[(uint8_t)c]; return w * px / (float)sheet->box[91].y;
+            const float em = (float)sheet->box[91].y; float w = 0; for (size_t i = 0; i < t.size(); ++i) { const uint8_t c = (uint8_t)t[i]; if (c >= 0x81 && c <= 0x9f && i + 1 < t.size()) { w += em * 0.8f; ++i; } else w += (float)adv[c]; } return w * px / em;
         }
         void dim() const {   // the whole window, with the sides of a wide one
             int w = 0, h = 0; SDL_RenderGetLogicalSize(a.ren, &w, &h); SDL_RenderSetLogicalSize(a.ren, 0, 0); SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0); SDL_RenderFillRect(a.ren, nullptr); SDL_RenderSetLogicalSize(a.ren, w, h);

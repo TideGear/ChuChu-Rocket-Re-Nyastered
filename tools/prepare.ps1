@@ -63,7 +63,7 @@ try {
     if ($oldExists) { $keepFrom = $assets }
     elseif ($Cache -ne (Join-Path $env:APPDATA "ChuChuRocketReNyastered") -and [IO.Directory]::Exists($legacy)) { $keepFrom = $legacy }
     if ($keepFrom) {
-        foreach ($name in 'progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin', 'gba_char_slot1.bin', 'gba_char_slot2.bin', 'gba_char_slot3.bin', 'gba_char_slot4.bin', 'gba_char_slot5.bin', 'gba_char_slot6.bin', 'gba_char_slot7.bin') {
+        foreach ($name in 'progress.bin', 'extra_clears.bin', 'challenge.bin', 'challenge_gba.bin', 'options.bin', 'online.txt', 'settings.ini', 'controls.ini', 'gba_char_slot0.bin', 'gba_char_slot1.bin', 'gba_char_slot2.bin', 'gba_char_slot3.bin', 'gba_char_slot4.bin', 'gba_char_slot5.bin', 'gba_char_slot6.bin', 'gba_char_slot7.bin') {
             $save = Join-Path $keepFrom $name
             if (Test-Path -LiteralPath $save -PathType Leaf) { Copy-Item -LiteralPath $save -Destination $newAssets }
         }

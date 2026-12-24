@@ -497,6 +497,15 @@ def export_dc_editor_keyboard(prs_png, out):
     export_atlas(out, 'dc_editor_keyboard', tiles)
 
 
+def export_dc_net(prs_png, png, out):
+    """The Dreamcast's network screens: frame 0 the "Network" title, 1 "How many players on this Dreamcast?", 2 its Select / Enter / Previous legend, 3-5 the labels "1 player" to "3 players",
+    6 the Select / Enter / Cancel legend, 7 the Enter plate of the message window. Square textures are stored transposed, the others upright."""
+    if not png: return
+    paths = [os.path.join(png, L(n + '.png')) for n in ('NETBATTLETAITLE', 'NEWNETSETUMEI0', 'NETWORKSOUSA0')] + [os.path.join(prs_png, f'NETBATTLE2_newrocketmoji{i}.png') for i in range(3)] + [os.path.join(png, L(n + '.png')) for n in ('PZINFO01', 'PZINFO06')]
+    if not all(os.path.isfile(q) for q in paths): return
+    tiles = [Image.open(q).convert('RGBA') for q in paths]
+    export_atlas(out, 'dc_net', [t.transpose(Image.Transpose.TRANSPOSE) if t.width == t.height else t for t in tiles])
+
 def export_dc_editor(prs_png, out):
     """Puzzle Edit HUD sheets (mode 8), transposed upright like the staff roll strips (the stream's UVs then index them directly): frames 0-4 = EDITOR1_pzedit01a
     (Create / Delete over Load / Save), 01b (Play / Stop over F.F.), 01d (Facing strips), 01e (Set / Delete) and 02 (left panel: Start Exit, L R Functions, tool list),
@@ -667,6 +676,7 @@ def main(prs_png, out, png=None):
     export_dc_editor_files(prs_png, out)
     export_dc_editor_keyboard(prs_png, out)
     export_dc_char_edit(png, out)
+    export_dc_net(prs_png, png, out)
     export_dc_fallback_fonts(out)
     export_challenge_intro(prs_png, out)
     export_challenge_failure(prs_png, out)

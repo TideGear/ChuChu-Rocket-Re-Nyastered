@@ -15,6 +15,7 @@ public:
 
     std::unique_ptr<Line> line; ServerThread server; PortMapper mapper; Finder finder;
     MatchBoards boards, gbaBoards; bool rom = false;
+    MatchRules rules; bool rulesSet = false;            // the rules this player hosts with, kept from room to room
     std::function<PadInput(int local, int tick)> pad;   // the battle screen's; without one nothing is pressed
     int moved = 0;                                      // ticks the match went on in this pass
     int matchSeen = 0;                                  // Client::matchSerial of the match the battle screen shows

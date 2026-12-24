@@ -27,7 +27,7 @@ $deps = if ($DependencyDirectory) { (Resolve-Path -LiteralPath $DependencyDirect
 
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'tools'), (Join-Path $stage 'licenses') | Out-Null
 try {
-    Copy-Item -LiteralPath $exe, (Join-Path (Split-Path -Parent $exe) 'ccr-server.exe'), (Join-Path $root 'recomplauncher.json'), (Join-Path $root 'README.md') -Destination $stage
+    Copy-Item -LiteralPath $exe, (Join-Path (Split-Path -Parent $exe) 'ccr-server.exe'), (Join-Path $root 'recomplauncher.json'), (Join-Path $root 'README.md'), (Join-Path $root 'docs/hosting.md') -Destination $stage
     Copy-Item -LiteralPath (Join-Path $deps 'sdl2-src/LICENSE.txt') -Destination (Join-Path $stage 'licenses/SDL2.txt')
     $vorbis = Get-Content -LiteralPath (Join-Path $deps 'stbvorbis-src/stb_vorbis.c') -Raw
     $license = [regex]::Match($vorbis, '(?s)ALTERNATIVE A - MIT License.*?(?=\r?\n-+\r?\nALTERNATIVE B)')

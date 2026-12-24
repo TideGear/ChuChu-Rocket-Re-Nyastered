@@ -79,7 +79,7 @@ jobs:
         run: |
           name=ChuChuRocketReNyastered-${GITHUB_REF_NAME}-${{ matrix.label }}
           mkdir -p "pkg/$name/tools" "pkg/$name/licenses"
-          cp build/ccr build/ccr-server README.md recomplauncher.json "pkg/$name/"
+          cp build/ccr build/ccr-server README.md docs/hosting.md recomplauncher.json "pkg/$name/"
           while IFS= read -r f; do mkdir -p "pkg/$name/tools/$(dirname "$f")"; cp "tools/$f" "pkg/$name/tools/$f"; done < tools/setup_files.txt
           cp build/_deps/sdl2-src/LICENSE.txt "pkg/$name/licenses/SDL2.txt"
           tar -czf "$name.tar.gz" -C pkg "$name"
