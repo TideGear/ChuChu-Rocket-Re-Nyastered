@@ -5,6 +5,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
+#include <map>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
@@ -14,6 +15,8 @@
 #include <arpa/inet.h>
 #include <cerrno>
 #include <fcntl.h>
+#include <ifaddrs.h>
+#include <net/if.h>
 #include <netdb.h>
 #include <netinet/in.h>
 #include <sys/select.h>
@@ -47,6 +50,19 @@ inline std::string addressText(const Address& a, bool port = true) {   // for th
     return port ? std::string(b) + ":" + std::to_string(a.port) : std::string(b);
 }
 
+// This device's connections that reach a network of their own (Wi-Fi, cable; not a VPN). Only Linux and Android need them: elsewhere the list is empty.
+struct NetCard { unsigned index = 0; uint8_t ip[4] = {}, mask[4] = {}; bool holds(const Address& a) const { for (int i = 0; i < 4; ++i) if ((a.ip[12 + i] ^ ip[i]) & mask[i]) return false; return a.v4(); } };
+inline std::vector<NetCard> netCards() {
+    std::vector<NetCard> r;
+#ifdef __linux__
+    ifaddrs* list = nullptr; if (getifaddrs(&list) != 0) return r;
+    for (ifaddrs* a = list; a; a = a->ifa_next) if (a->ifa_addr && a->ifa_netmask && a->ifa_addr->sa_family == AF_INET && (a->ifa_flags & IFF_UP) && (a->ifa_flags & IFF_BROADCAST) && !(a->ifa_flags & (IFF_LOOPBACK | IFF_POINTOPOINT))) {
+        NetCard c; c.index = if_nametoindex(a->ifa_name); memcpy(c.ip, &((const sockaddr_in*)a->ifa_addr)->sin_addr, 4); memcpy(c.mask, &((const sockaddr_in*)a->ifa_netmask)->sin_addr, 4); if (c.index) r.push_back(c); }
+    freeifaddrs(list);
+#endif
+    return r;
+}
+
 class Udp {
 public:
     Udp() = default; Udp(const Udp&) = delete; Udp& operator=(const Udp&) = delete; ~Udp() { close(); }
@@ -59,26 +75,80 @@ public:
 #ifdef _WIN32
             BOOL no = FALSE; DWORD got = 0; WSAIoctl(s_, _WSAIOW(IOC_VENDOR, 12), &no, sizeof no, nullptr, 0, &got, nullptr, nullptr);   // SIO_UDP_CONNRESET: a closed port elsewhere must not make our reads fail
 #endif
+#ifdef __linux__
+            int on = 1; if (v6) setsockopt(s_, IPPROTO_IPV6, IPV6_RECVPKTINFO, &on, sizeof on); else setsockopt(s_, IPPROTO_IP, IP_PKTINFO, &on, sizeof on);
+#endif
             sockaddr_storage a; Address any; if (loopbackOnly) any = Address::of4(127, 0, 0, 1, port); else if (!v6) any = Address::of4(0, 0, 0, 0, port); any.port = port; const SockLen n = toSock(any, v6_, a);
             if (bind(s_, (sockaddr*)&a, n) == 0) { sockaddr_storage b; SockLen k = sizeof b; if (getsockname(s_, (sockaddr*)&b, &k) == 0) return port_ = fromSock(b).port; } close();
         }
         return 0;
     }
-    void close() { if (s_ != kNoSock) closeSock(s_); s_ = kNoSock; port_ = 0; }
+    void close() {
+        if (s_ != kNoSock) closeSock(s_); s_ = kNoSock; port_ = 0;
+#ifdef __linux__
+        ways_.clear();
+#endif
+    }
     bool good() const { return s_ != kNoSock; }
     uint16_t port() const { return port_; }
-    void send(const Address& to, const std::vector<uint8_t>& d) { if (s_ == kNoSock || (!v6_ && !to.v4())) return; sockaddr_storage a; const SockLen n = toSock(to, v6_, a); sendto(s_, (const char*)d.data(), (int)d.size(), 0, (sockaddr*)&a, n); }
+    void send(const Address& to, const std::vector<uint8_t>& d) { if (s_ == kNoSock || (!v6_ && !to.v4())) return;
+#ifdef __linux__
+        if (sendAlong(to, d)) return;
+#endif
+        sockaddr_storage a; const SockLen n = toSock(to, v6_, a); sendto(s_, (const char*)d.data(), (int)d.size(), 0, (sockaddr*)&a, n); }
+#ifdef __linux__
+    int receive(uint8_t* buffer, int size, Address& from) {
+        if (s_ == kNoSock) return -1; sockaddr_storage a; iovec v{buffer, (size_t)size}; alignas(cmsghdr) char c[256]; msghdr m{}; m.msg_name = &a; m.msg_namelen = sizeof a; m.msg_iov = &v; m.msg_iovlen = 1; m.msg_control = c; m.msg_controllen = sizeof c;
+        const int k = (int)recvmsg(s_, &m, 0); if (k < 0) return k; from = fromSock(a);
+        for (cmsghdr* h = CMSG_FIRSTHDR(&m); h; h = CMSG_NXTHDR(&m, h)) {
+            Way w; if (h->cmsg_level == IPPROTO_IPV6 && h->cmsg_type == IPV6_PKTINFO) { in6_pktinfo p; memcpy(&p, CMSG_DATA(h), sizeof p); w.index = p.ipi6_ifindex; memcpy(w.source.ip, &p.ipi6_addr, 16); }
+            else if (h->cmsg_level == IPPROTO_IP && h->cmsg_type == IP_PKTINFO) { in_pktinfo p; memcpy(&p, CMSG_DATA(h), sizeof p); w.index = (unsigned)p.ipi_ifindex; w.source = Address::of4(0, 0, 0, 0, 0); memcpy(w.source.ip + 12, &p.ipi_spec_dst, 4); }
+            else continue;
+            if (w.source.v4() && w.source.ip[15] == 255) memset(w.source.ip + 12, 0, 4);   // asked by a broadcast: the system picks our address on that connection
+            if (ways_.size() >= 1024 && !ways_.count(key(from))) ways_.clear(); ways_[key(from)] = w;
+        }
+        return k;
+    }
+#else
     int receive(uint8_t* buffer, int size, Address& from) { sockaddr_storage a; SockLen n = sizeof a; const int k = s_ == kNoSock ? -1 : (int)recvfrom(s_, (char*)buffer, size, 0, (sockaddr*)&a, &n); if (k >= 0) from = fromSock(a); return k; }
+#endif
     void broadcast(bool on) { int v = on; setsockopt(s_, SOL_SOCKET, SO_BROADCAST, (const char*)&v, sizeof v); }
     void wait(int ms) { if (s_ == kNoSock) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); return; } fd_set r; FD_ZERO(&r); FD_SET(s_, &r); timeval t{ms / 1000, (ms % 1000) * 1000}; select((int)s_ + 1, &r, nullptr, nullptr, &t); }
     Sock handle() const { return s_; }
 private:
     Sock s_ = kNoSock; bool v6_ = false; uint16_t port_ = 0;
+#ifdef __linux__
+    // Answers leave by the connection their question came in on, and from the address it was sent to. Without this, a phone with a VPN answers players in its own network through the VPN, from an address they
+    // never asked, and a server with several addresses may answer from the wrong one.
+    struct Way { unsigned index = 0; Address source; int tries = 0; }; using Key = std::array<uint8_t, 18>; std::map<Key, Way> ways_;
+    static Key key(const Address& a) { Key k; memcpy(k.data(), a.ip, 16); k[16] = (uint8_t)(a.port >> 8); k[17] = (uint8_t)a.port; return k; }
+    bool sendBy(const Way& w, const Address& to, const std::vector<uint8_t>& d) {
+        sockaddr_storage a; const SockLen n = toSock(to, v6_, a); iovec v{(void*)d.data(), d.size()}; alignas(cmsghdr) char c[64] = {}; msghdr m{}; m.msg_name = &a; m.msg_namelen = n; m.msg_iov = &v; m.msg_iovlen = 1; m.msg_control = c;
+        if (v6_) { in6_pktinfo p{}; p.ipi6_ifindex = w.index; memcpy(&p.ipi6_addr, w.source.ip, 16); m.msg_controllen = CMSG_SPACE(sizeof p); cmsghdr* h = CMSG_FIRSTHDR(&m); h->cmsg_level = IPPROTO_IPV6; h->cmsg_type = IPV6_PKTINFO; h->cmsg_len = CMSG_LEN(sizeof p); memcpy(CMSG_DATA(h), &p, sizeof p); }
+        else { in_pktinfo p{}; p.ipi_ifindex = (int)w.index; memcpy(&p.ipi_spec_dst, w.source.ip + 12, 4); m.msg_controllen = CMSG_SPACE(sizeof p); cmsghdr* h = CMSG_FIRSTHDR(&m); h->cmsg_level = IPPROTO_IP; h->cmsg_type = IP_PKTINFO; h->cmsg_len = CMSG_LEN(sizeof p); memcpy(CMSG_DATA(h), &p, sizeof p); }
+        return sendmsg(s_, &m, 0) >= 0 || errno == EAGAIN || errno == EWOULDBLOCK || errno == ENOBUFS;
+    }
+    bool sendAlong(const Address& to, const std::vector<uint8_t>& d) {   // false: nothing known, send it the usual way
+        Way by; by.source = Address::of4(0, 0, 0, 0, 0);
+        if (to.v4() && to.ip[12] == 255) { bool any = false; for (const NetCard& c : netCards()) { by.index = c.index; any |= sendBy(by, to, d); } return any; }   // a broadcast goes to every network here
+        auto it = ways_.find(key(to)); if (it != ways_.end() && it->second.index) { if (sendBy(it->second, to, d)) return true; ways_.erase(it); return false; }   // that connection is gone
+#ifdef __ANDROID__
+        if (to.v4() && (it == ways_.end() || it->second.tries < 6)) {   // the first packets to a device in one of our own networks go there directly; without an answer the rest follow the VPN
+            if (it == ways_.end()) { if (ways_.size() >= 1024) ways_.clear(); it = ways_.emplace(key(to), Way()).first; } ++it->second.tries;
+            for (const NetCard& c : netCards()) if (c.holds(to)) { by.index = c.index; return sendBy(by, to, d); }
+        }
+#endif
+        return false;
+    }
+#endif
 };
 
 inline Address lanAddress(uint16_t port) {              // this device's address in its own network: the route's source address (connect on UDP sends nothing)
     Address r; if (!netStart()) return r; const Sock s = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP); if (s == kNoSock) return r; sockaddr_storage a; const SockLen n = toSock(Address::of4(192, 0, 2, 1, 9), false, a);
-    if (connect(s, (sockaddr*)&a, n) == 0) { sockaddr_storage b; SockLen k = sizeof b; if (getsockname(s, (sockaddr*)&b, &k) == 0) { r = fromSock(b); r.port = port; } } closeSock(s); return r.ip[12] ? r : Address();
+    if (connect(s, (sockaddr*)&a, n) == 0) { sockaddr_storage b; SockLen k = sizeof b; if (getsockname(s, (sockaddr*)&b, &k) == 0) { r = fromSock(b); r.port = port; } } closeSock(s);
+    const std::vector<NetCard> cards = netCards(); bool own = cards.empty(); for (const NetCard& c : cards) own |= !memcmp(c.ip, r.ip + 12, 4);   // with a VPN the route starts at the VPN's address, which others here cannot reach
+    if (!own) { const auto* i = cards[0].ip; r = Address::of4(i[0], i[1], i[2], i[3], port); }
+    return r.ip[12] ? r : Address();
 }
 
 class Lookup {                                          // "name", "name:port", "1.2.3.4", "[v6]:port"; the name server is asked in the background
