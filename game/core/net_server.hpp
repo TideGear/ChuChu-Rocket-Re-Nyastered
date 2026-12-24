@@ -63,7 +63,7 @@ public:
 private:
     struct Client { uint64_t token = 0; Address address, lan; std::string name; Content content; bool connected = true, ready = false, left = false, loaded = false, back = false, dirty = true; int locals = 1; uint16_t room = 0; int index = 0; uint32_t key = 0;
         double lastHeard = 0, stateSent = -1e9, budget = 600, budgetTime = 0, gameSent = -1e9, clockAt = 0; uint32_t clock = 0; uint16_t rev = 1, ackRev = 0, ping = 0, cmdSeq = 0, page = 0; uint8_t cmdResult = Ok, notice = Ok; uint32_t ack[4] = {}; uint8_t seatAck[4] = {}; uint64_t nonce = 0, newsSent = 0; };
-    struct Match { uint32_t id = 0, seed = 0; double start = 0, made = 0; bool running = false, outOfStep = false; InputLog log[4]; std::vector<SeatChange> changes[4]; int8_t levels[4] = {}; int owner[4] = {-1, -1, -1, -1}; int horizon = 0; uint64_t news = 1; double firstBack = 0;
+    struct Match { uint32_t id = 0, seed = 0; double start = 0, made = 0; bool running = false, outOfStep = false, over = false; InputLog log[4]; std::vector<SeatChange> changes[4]; int8_t levels[4] = {}; int owner[4] = {-1, -1, -1, -1}; int horizon = 0; uint64_t news = 1; double firstBack = 0;
         std::map<uint32_t, uint32_t> hashes;
         bool person(int p) const { return changes[p].empty() ? levels[p] < 0 : changes[p].back().level < 0; } };
     struct Room { uint16_t id = 0; std::string name; bool locked = false; Digest password{}; Client* members[4] = {}; int host = 0; SeatInfo seats[4]; MatchRules rules; std::unique_ptr<Match> match; };
@@ -112,9 +112,10 @@ private:
     void touch(Room& m) { for (Client* c : m.members) if (c) touch(*c); }
     void lobbyChanged() { for (auto& e : clients_) if (!e.second->room) touch(*e.second); }
 
+    void leaveSeats(Room& m, const Client& c) { Match& g = *m.match; for (int p = 0; p < 4; ++p) if (g.owner[p] == c.index && g.person(p)) { const int lv = m.seats[p].level > 4 ? 3 : m.seats[p].level; g.changes[p].push_back({(int)g.log[p].end(), (int8_t)lv}); ++g.news; } }
     void leaveRoom(Client& c, bool onPurpose) {         // its seats: a computer plays on, and the seat stays reserved for a player whose connection broke
         Room* m = roomOf(c); if (!m) return;
-        if (m->match) for (int p = 0; p < 4; ++p) if (m->match->owner[p] == c.index && m->match->person(p)) { Match& g = *m->match; const int lv = m->seats[p].level > 4 ? 3 : m->seats[p].level; g.changes[p].push_back({(int)g.log[p].end(), (int8_t)lv}); ++g.news; }
+        if (m->match) leaveSeats(*m, c);
         if (m->match && !onPurpose) { touch(*m); if (m->host == c.index) newHost(*m); return; }
         for (int p = 0; p < 4; ++p) { if (m->seats[p].kind == SeatInfo::Person && m->seats[p].member == c.index) m->seats[p].kind = SeatInfo::Open; if (m->match && m->match->owner[p] == c.index) m->match->owner[p] = -1; }
         m->members[c.index] = nullptr; c.room = 0; c.ready = false; if (m->host == c.index) newHost(*m); touch(*m); touch(c); lobbyChanged();
@@ -165,7 +166,8 @@ private:
         case CmdReady: { const bool on = r.u8() != 0; if (!r.ok || !m || m->match) return NotAllowed; c.ready = on; touch(*m); return Ok; }
         case CmdStart: { if (!host || m->match) return NotAllowed; for (int i = 0; i < 4; ++i) if (m->members[i] && i != m->host && !m->members[i]->ready) return NotReady; startMatch(*m); return Ok; }
         case CmdKick: { const int member = r.u8(); if (!r.ok || !host || member > 3 || member == c.index || !m->members[member]) return NotAllowed; Client& o = *m->members[member]; leaveRoom(o, true); o.notice = Kicked; return Ok; }
-        case CmdBack: if (!m) return NotAllowed; c.back = true; touch(*m); return Ok;
+        case CmdBack: { const int how = r.u8(); if (!r.ok || how > 2) return NotAllowed; if (!m) return NotAllowed; if (!m->match) return Ok;   // 0: into the running match again, 1: out of it (computers play on), 2: it is over
+            if (how) { if (!c.back) leaveSeats(*m, c); c.back = true; m->match->over |= how == 2; } else { c.back = c.loaded = false; for (int p = 0; p < 4; ++p) { c.ack[p] = 0; c.seatAck[p] = 0; } ++m->match->news; } touch(*m); return Ok; }
         case CmdPage: { const int page = r.u16(); c.page = (uint16_t)page; return Ok; }
         }
         ++counters.bad; return NotAllowed;
@@ -193,8 +195,8 @@ private:
         }
     }
     void runMatch(Room& m) {
-        Match& g = *m.match; bool all = true, any = false, allBack = true; int back = 0, here = 0; for (Client* c : m.members) if (c && c->connected) { any = true; ++here; back += c->back; all &= c->loaded; allBack &= c->back; }
-        if (any && (allBack || (back * 2 > here && g.firstBack && now_ - g.firstBack > 15000) || (g.outOfStep && now_ - g.made > 1000 && back > 0 && now_ - g.firstBack > 5000))) { endMatch(m); return; }
+        Match& g = *m.match; bool all = true, any = false, allBack = true; int back = 0; for (Client* c : m.members) if (c && c->connected) { any = true; back += c->back; all &= c->loaded; allBack &= c->back; }
+        if (any && (allBack || (g.over && g.firstBack && now_ - g.firstBack > 25000) || (g.outOfStep && now_ - g.made > 1000 && back > 0 && now_ - g.firstBack > 5000))) { endMatch(m); return; }
         if (back && !g.firstBack) g.firstBack = now_; if (!back) g.firstBack = 0;
         if (!g.running) { if (any && (all || now_ - g.made > 10000)) { g.running = true; g.start = now_ + 500; ++g.news; } }
         const int now = tickOf(g);
@@ -221,7 +223,7 @@ private:
     void sendState(Client& c) {
         c.dirty = false; c.stateSent = now_; Room* m = roomOf(c); Writer w(State); w.u16(c.rev).u16(c.cmdSeq).u8(c.cmdResult).u8(c.notice).u8(m ? m->match && !c.back ? 2 : 1 : 0);
         if (!m) {
-            const int per = 30, pages = std::max(1, ((int)rooms_.size() + per - 1) / per), page = std::min<int>(c.page, pages - 1); int i = 0, n = std::min(per, (int)rooms_.size() - page * per); w.u16((uint32_t)page).u16((uint32_t)pages).u8((uint32_t)std::max(0, n));
+            const int per = 30, pages = std::max(1, ((int)rooms_.size() + per - 1) / per), page = std::min<int>(c.page, pages - 1); int i = 0, n = std::min(per, (int)rooms_.size() - page * per); w.u16((uint32_t)config.maxRooms).u16((uint32_t)page).u16((uint32_t)pages).u8((uint32_t)std::max(0, n));
             for (auto& e : rooms_) { if (i >= page * per && i < page * per + per) { const Room& o = *e.second; int people = 0; for (auto& s : o.seats) people += s.kind == SeatInfo::Person; w.u16(o.id).u8((o.locked ? 1 : 0) | (o.match ? 2 : 0) | (o.rules.needsRom() ? 4 : 0) | (o.rules.team ? 8 : 0)).u8((uint32_t)people).text(o.name); } ++i; }
         } else {
             w.u16(m->id).u8((uint32_t)c.index).u8((uint32_t)m->host).u8(m->locked ? 1 : 0).text(m->name); uint8_t b[MatchRules::kBytes]; m->rules.write(b); w.bytes(b, sizeof b);

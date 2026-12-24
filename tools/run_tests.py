@@ -27,6 +27,7 @@ def main():
         'rollback_test': [stages],
         'net_server_test': [stages],
         'net_socket_test': [stages],
+        'online_test': [stages],
     }
     failed = 0
     exes = sorted(glob.glob(os.path.join(ROOT, 'build', 'game', '*_test.exe')))

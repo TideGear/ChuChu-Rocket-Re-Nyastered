@@ -44,7 +44,7 @@ jobs:
       - name: Configure
         run: cmake -S game -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake }}
       - name: Build
-        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test net_server_test net_socket_test ccr-server
+        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test net_server_test net_socket_test online_test ccr-server
       - name: Verify macOS binary architecture
         if: runner.os == 'macOS'
         env:
@@ -65,6 +65,7 @@ jobs:
           ./build/net_golden_test
           ./build/net_server_test "" 60
           ./build/net_socket_test ""
+          ./build/online_test ""
           ./build/ccr-server --local-only --run-seconds 1
           ./build/rollback_test
       - name: Damaged packets and floods with memory checks

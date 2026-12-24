@@ -14,7 +14,8 @@ public:
     int delay = 2;                                      // an own arrow takes effect this many ticks after the frame it was made in (it lands on the third tick)
 
     Where where = Idle; Code failure = Ok, answer = Ok, notice = Ok; bool answered = false, reconnecting = false;   // answer: the server's reply to the last command
-    std::vector<RoomLine> rooms; int page = 0, pages = 1; RoomInfo room; RollbackSession session; bool matchOn = false, outOfStep = false, loaded = false;
+    std::vector<RoomLine> rooms; int page = 0, pages = 1, roomLimit = 0; bool listed = false; RoomInfo room; RollbackSession session; bool matchOn = false, outOfStep = false, loaded = false;
+    // roomLimit: 1 = a game somebody hosts at home; listed: the server's list has arrived
     int matchSerial = 0;                                // a new number for every match started or rejoined
     uint64_t token = 0; Address server;
     struct Stats { int stalls = 0, worstStall = 0, sent = 0, got = 0, directHits = 0, bad = 0; } stats;
@@ -37,7 +38,8 @@ public:
     void setReady(bool on) { Writer w; push(w.u8(CmdReady).u8(on)); }
     void start() { Writer w; push(w.u8(CmdStart)); }
     void kick(int member) { Writer w; push(w.u8(CmdKick).u8((uint32_t)member)); }
-    void backToRoom() { Writer w; push(w.u8(CmdBack)); left_ = room.match; matchOn = false; if (where == InMatch) where = InRoom; }
+    void intoMatch() { Writer w; push(w.u8(CmdBack).u8(0)); left_ = 0; }   // back into the running match one has left
+    void backToRoom() { Writer w; push(w.u8(CmdBack).u8(session.confirmed.phase == BattleMatch::MatchOver ? 2 : 1)); left_ = room.match; matchOn = false; if (where == InMatch) where = InRoom; }
     void showPage(int p) { Writer w; push(w.u8(CmdPage).u16((uint32_t)p)); }
     bool busy() const { return !commands_.empty(); }
 
@@ -75,7 +77,7 @@ private:
     uint32_t left_ = 0; std::vector<std::pair<uint32_t, uint32_t>> hashes_; int stall_ = 0; bool clockSet_ = false;
     struct Sample { double at, rtt, offset; }; std::deque<Sample> samples_; double offset_ = 0;   // server tick = now / tick + offset
 
-    void reset() { rooms.clear(); room = RoomInfo(); matchOn = false; outOfStep = false; reconnecting = false; answered = false; failure = answer = notice = Ok; token = 0; resume_ = 0; haveCookie_ = false; commands_.clear(); seq_ = ackRev_ = 0; left_ = 0; samples_.clear(); rtt_ = 0; page = 0; pages = 1; }
+    void reset() { rooms.clear(); room = RoomInfo(); matchOn = false; outOfStep = false; reconnecting = false; answered = false; failure = answer = notice = Ok; token = 0; resume_ = 0; haveCookie_ = false; commands_.clear(); seq_ = ackRev_ = 0; left_ = 0; samples_.clear(); rtt_ = 0; page = 0; pages = 1; roomLimit = 0; listed = false; }
     void fail(Code c) { failure = c; where = Failed; matchOn = false; token = 0; }
     void out(const Address& a, const Writer& w) { ++stats.sent; if (send) send(a, w.b); }
     static uint32_t ms(double now) { return (uint32_t)(int64_t)now; }
@@ -86,8 +88,8 @@ private:
     void onState(Reader& r, double now) {
         const uint16_t rev = r.u16(), cmd = r.u16(); const Code result = (Code)r.u8(), note = (Code)r.u8(); const int place = r.u8(); if (!r.ok) { ++stats.bad; return; }
         if (rev == ackRev_ || (int16_t)(rev - ackRev_) < 0) { if (ackRev_) return; }
-        RoomInfo n; std::vector<RoomLine> list; int pg = 0, pgs = 1;
-        if (!place) { pg = r.u16(); pgs = r.u16(); const int k = r.u8(); for (int i = 0; i < k && r.ok; ++i) { RoomLine l; l.id = r.u16(); const int f = r.u8(); l.locked = f & 1; l.playing = f & 2; l.rom = f & 4; l.team = f & 8; l.people = r.u8(); l.name = r.text(); list.push_back(l); } }
+        RoomInfo n; std::vector<RoomLine> list; int pg = 0, pgs = 1, most = 0;
+        if (!place) { most = r.u16(); pg = r.u16(); pgs = r.u16(); const int k = r.u8(); for (int i = 0; i < k && r.ok; ++i) { RoomLine l; l.id = r.u16(); const int f = r.u8(); l.locked = f & 1; l.playing = f & 2; l.rom = f & 4; l.team = f & 8; l.people = r.u8(); l.name = r.text(); list.push_back(l); } }
         else {
             n.id = r.u16(); n.me = r.u8(); n.host = r.u8(); n.locked = r.u8() != 0; n.name = r.text(); uint8_t b[MatchRules::kBytes]; r.bytes(b, sizeof b); n.rules.read(b);
             for (SeatInfo& s : n.seats) { s.kind = r.u8(); s.member = r.u8(); s.local = r.u8(); s.level = r.u8(); if (s.kind > 2 || s.member > 3 || s.local > 2 || s.level > 4) r.ok = false; }
@@ -96,7 +98,7 @@ private:
         }
         if (!r.ok) { ++stats.bad; return; }
         ackRev_ = rev; notice = note; if (!commands_.empty() && cmd == (uint16_t)(seq_ + 1u)) { ++seq_; commands_.pop_front(); commandSent_ = -1e9; answer = result; answered = true; }
-        if (!place) { rooms = list; page = pg; pages = pgs; room = RoomInfo(); matchOn = false; where = Lobby; return; }
+        if (!place) { rooms = list; page = pg; pages = pgs; roomLimit = most; listed = true; room = RoomInfo(); matchOn = false; where = Lobby; return; }
         const bool fresh = n.match && n.match != room.match; room = n; if (!n.match) { left_ = 0; if (matchOn) matchOn = false; }
         if (n.match && place == 2 && n.match != left_ && (fresh || !matchOn)) beginMatch(now);
         where = matchOn ? InMatch : InRoom;

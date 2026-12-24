@@ -31,6 +31,7 @@
 #include "../core/gba_char_edit.hpp"
 #include "../core/netplay.hpp"
 #include "../core/udp.hpp"
+#include "online.hpp"
 #include "model3d.hpp"
 #include <filesystem>
 #ifdef _WIN32
@@ -428,7 +429,7 @@ struct App {
     uint32_t dcModeSelectCursorDraws = 0; // 0x8c0b6bdc: selected-row effect counter; frame = (counter / 4) % 12.
     bool dcTitleInputGateOpened = false; // Original RAM latch 0x8c0b8ae4: first Title callback opens it at age 72; no reset at menu return.
     StarBackground stars;
-    SDL_Window* win = nullptr; SDL_Renderer* ren = nullptr; std::string root, saveDir; RotatingLog log; PadMap padMap; QuitHold quitHold; DreamcastTitleChord titleChord; Settings settings; ModelPack models3d; bool models3dTried = false, mobileSheetsMissing = false;
+    SDL_Window* win = nullptr; SDL_Renderer* ren = nullptr; std::string root, saveDir; net::Online online; RotatingLog log; PadMap padMap; QuitHold quitHold; DreamcastTitleChord titleChord; Settings settings; ModelPack models3d; bool models3dTried = false, mobileSheetsMissing = false;
     // Presentation (settings.ini "presentation", CCR_PRESENTATION overrides): dcLook = the Dreamcast screens, menus, HUDs, cursors and 3D field; otherwise the mobile ones.
     // Resolved once at start by resolvePresentation(): "auto" takes the Dreamcast look whenever its art was extracted, and either choice falls back to the other when its own art is missing.
     bool dcLook = false, mobileArt = false, dcArt = false;
@@ -584,6 +585,21 @@ struct App {
         default: return;
         }
         saveSettings(); log.write(1, ("setting changed: " + portSettingLabel(i)).c_str());
+    }
+    // Online play needs the board sets of every player to be the same, and knows from the game files here which rules this player can take part in.
+    bool readyOnline() {
+#ifdef __EMSCRIPTEN__
+        return false;                                   // a browser has no UDP
+#else
+        Stages s; if (!loadBattleBoards(root, s, false) || s.list.size() < 24) return false; online.boards.clear(); for (auto& e : s.list) online.boards.push_back(e.st);
+        online.gbaBoards.clear(); if (gbaRomInstalled() && gbaBattleBoardsInstalled(root)) { Stages g; loadBattleBoards(root, g, true); for (auto& e : g.list) online.gbaBoards.push_back(e.st); }
+        online.rom = !online.gbaBoards.empty() && gbaRouletteInstalled(); return true;
+#endif
+    }
+    MatchRules onlineRules(bool team, int stage, int points) {   // this player's own Battle settings, as BattleMode::load reads them offline
+        MatchRules r; const Settings st = rules(); r.dreamcast = dcLook; r.team = team; r.stage = (uint8_t)stage; r.gbaBoards = gbaBattleBoards(); r.minutes = (uint8_t)settings.battleTime; r.speed = (uint8_t)std::clamp(settings.battleSpeed - 1, 0, 4); r.wins = (uint8_t)(points - 1);
+        r.highMice = settings.battleMice != 0; r.rotateOwn = dcLook ? settings.battleArrow != 0 : 1; r.gbaCpu = st.cpuStyle == "gba"; r.gbaCats = st.battleCats == "gba"; r.field = st.battleField == "gba" ? 2 : st.battleField == "dreamcast" ? 0 : 1;
+        r.gbaRoulette = settings.gbaRoulette && gbaRouletteInstalled(); r.randomNext = st.battleNextBoard == "random"; for (int p = 0; p < 4; ++p) r.handicap[p] = (uint8_t)settings.handicap[p]; r.clamp(); return r;
     }
     void saveSettings() { writeTextAtomic(saveDir + "/settings.ini", settingsText(settings)); }
     void setSoundOutput(int output) {
@@ -9442,6 +9458,7 @@ struct BattleMode : Screen {
     bool onBackButton(App& a) override {
         if (mode >= 4) { tapped = true; return true; }
         if (mode == 2) { togglePause(a); return true; }
+        if (online) return true;
         back = true;
         return true;
     }
@@ -9456,11 +9473,12 @@ struct BattleMode : Screen {
     int ch() const { return phoneArt ? App::kPhH : GH; }
     struct PhoneScope { App& a; bool was; PhoneScope(App& app, bool on) : a(app), was(app.phoneBattle) { a.phoneBattle = on; } ~PhoneScope() { a.phoneBattle = was; } };
     bool splitScreen = false;
-    bool netActive = false;
-    std::unique_ptr<ccr::UdpSocket> netSock;
-    ccr::UdpAddr netPeer{};
-    ccr::Lockstep netLockstep;
-    ccr::NetInput pendingNetInput{};
+    // Online: the match runs in the controller's rollback session. `game` is then a copy of the predicted battle, `me` the first player at this device (player 1 offline), who has the mouse, the keyboard and the touch screen.
+    net::Online* online = nullptr; int me = 0, netSerial = 0, netRollbacks = 0, netShown = 0, netStep = 0, clockSeen = 0, viewRound = 0; bool netOk = false, pointerSeen[4] = {}; SDL_Point lastTouch{-1, -1};
+    struct NetCue { int tick, id; }; std::vector<NetCue> netNew, netPlayed; std::deque<PadInput> netQueue[4]; std::vector<SDL_FPoint> slip;
+    const net::Client* line() const { return online && online->client() ? online->client() : nullptr; }
+    bool mine(int p) const { return lv[p] < 0 && (!online || (line() && line()->session.local[p])); }   // a person at this device
+    bool still() const { return paused && !online; }   // an online match goes on behind the Pause window
     Stages stages; int cur = 0; uint32_t seed = 1; int lv[4] = {-1, 3, 3, 3}; BattleGame game; std::vector<std::pair<float, float>> prev; bool paused = false, back = false, pauseQuit = false, quitToStages = false;
     // Mouse and keyboard control player 1. Controller face buttons place arrows.
     // FourBattleLoop (HD 1.0 0x1c2b8) mode 1: a 120-tick intro (the round panel from tick 1 for 75 ticks, the Round START banner at tick 90 for 45 ticks), then play starts
@@ -9513,7 +9531,7 @@ struct BattleMode : Screen {
     }
     std::vector<SDL_GameController*> unassignedPads;
     ~BattleMode() override {
-        if (started && !netActive && !fixedSeed && game.gen && gApp && gApp->battleRandom.live) sessionStream() = game.gen->rng();
+        if (online) unhookMatch(); else if (started && !fixedSeed && game.gen && gApp && gApp->battleRandom.live) sessionStream() = game.gen->rng();
         if (gApp) gApp->stopSong();
         for (auto* pad : pads) if (pad) SDL_GameControllerClose(pad);
         for (auto* pad : unassignedPads) SDL_GameControllerClose(pad);
@@ -9536,14 +9554,10 @@ struct BattleMode : Screen {
         }
     }
     void place(int p, int cx, int cy, int d) {
-        if (p < 0 || p >= 4 || paused || lv[p] >= 0 || intro < 120) return;
+        if (p < 0 || p >= 4 || paused || !mine(p) || intro < 120) return;
         if (!dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending())) return;   /* Core::isRouletteActive -> Input::invalidateArrow: human arrow input is dropped while the wheel spins (Android 0x2bcc0, 0x4a9a8); the simulation keeps running */
         if (d < 0) { d = 0; for (auto& ar : game.sim.arrows) if (ar.live && ar.x == cx && ar.y == cy && ar.owner == p) d = (ar.dir + 1) & 3; }
-        if (netActive) {
-            if (p == netLockstep.me && cx >= 0 && cx < 12 && cy >= 0 && cy < 9)
-                pendingNetInput = {1, (uint8_t)cx, (uint8_t)cy, (uint8_t)(d & 3)};
-            return;
-        }
+        if (online) { if (cx >= 0 && cx < 12 && cy >= 0 && cy < 9 && netQueue[p].size() < 4) { PadInput in; in.setArrow(cx, cy, d); netQueue[p].push_back(in); } return; }
         game.placeArrow(p, cx, cy, d);
     }
     void togglePause(App& a) {
@@ -9572,17 +9586,17 @@ struct BattleMode : Screen {
     }
     bool keyPlayer(const SDL_KeyboardEvent& key) {
         const int direction = arrowKey(key.keysym.sym);
-        if (lv[0] >= 0 || direction < 0) return false;
+        if (!mine(me) || direction < 0) return false;
         if (!paused && !key.repeat) {
             // Mouse steering: every arrow/WASD key places at the pointer, as before. Otherwise the arrow keys move player 1's cursor (KeyCursor) and WASD place on its cell.
-            if (mouseCursor && aim.inside) place(0, aim.cellX(), aim.cellY(), direction);
-            else if (key.keysym.sym == SDLK_w || key.keysym.sym == SDLK_a || key.keysym.sym == SDLK_s || key.keysym.sym == SDLK_d) { mouseCursor = false; place(0, curX[0], curY[0], direction); }
+            if (mouseCursor && aim.inside) place(me, aim.cellX(), aim.cellY(), direction);
+            else if (key.keysym.sym == SDLK_w || key.keysym.sym == SDLK_a || key.keysym.sym == SDLK_s || key.keysym.sym == SDLK_d) { mouseCursor = false; place(me, curX[me], curY[me], direction); }
         }
         return true;
     }
     void padButton(int p, int button) {
-        if (p < 0 || p > 3 || lv[p] >= 0) return;
-        if (p == 0) mouseCursor = false;
+        if (p < 0 || p > 3 || !mine(p)) return;
+        if (p == me) mouseCursor = false;
         const bool aOrBHeld = pads[p] && (SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_B));
         int ownDir = -1;
         for (const auto& ar : game.sim.arrows) if (ar.live && ar.x == curX[p] && ar.y == curY[p] && ar.owner == p) { ownDir = ar.dir; break; }
@@ -9655,21 +9669,26 @@ struct BattleMode : Screen {
     bool fixedSeed = false;   // the attract demo: recorded input for one seed
     bool started = false;   // a round has been played: the next one goes on with its random stream
     ccr::Rng& sessionStream() const { return game.dreamcastRng ? gApp->battleRandom.dreamcast : gApp->battleRandom.mobile; }
-    void restart() {
+    void resetRound() {
         paused = false; pauseQuit = false; quitToStages = false;
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
         mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; cursorTaskPasses = 0; banners.clear();
         for (auto& ph : phrases) { const bool l = ph.prev[0], r = ph.prev[1]; ph = Phrase{}; ph.prev[0] = l; ph.prev[1] = r; } phraseBalloons.clear();   // new tasks each round
         cursorTrails = {};
+    }
+    void restart() {
+        resetRound();
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
         const bool nextRoundOfMatch = started;
         if (nextRoundOfMatch) seed = seed * 1103515245u + 12345u;
-        if (netActive) game.stream.reset();   // both sides derive each round's seed
-        else if (nextRoundOfMatch) game.stream = game.gen->rng();
+        if (nextRoundOfMatch) game.stream = game.gen->rng();
         else if (!fixedSeed && gApp && gApp->battleRandom.live) game.stream = sessionStream();
         started = true;
         game.start(stages.list[cur].st, seed);
+        showRound();
+    }
+    void showRound() {                                  // the screen's part of a round's start
         if (game.dreamcastRng && game.sfx) game.sfx(5);   // FUN_8c027a6c queues ChuSECall(5) during Battle task setup at 0x8c027ada.
         if (dcProjection) {
             // The Dreamcast cursor constructor (0x8c0148c0) starts at the
@@ -9733,11 +9752,12 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p) {
                 if (padMatches(pads[p], e.cbutton.which)) {
                     const int button = e.cbutton.button;
-                    if (lv[p] < 0 && paused) {
+                    if (mode >= 4 && mine(p) && (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause)) tapped = true;   // the results go on with A or Start as well
+                    else if (mine(p) && paused) {
                         if (button == SDL_CONTROLLER_BUTTON_DPAD_LEFT || button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                             pauseQuit = !pauseQuit; a.playSfx(0);
                         } else if (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause) acceptPause(a);
-                    } else if (lv[p] < 0 && button == a.padMap.pause) { togglePause(a); if (paused) pausedBy = p; }
+                    } else if (mine(p) && button == a.padMap.pause) { togglePause(a); if (paused) pausedBy = p; }
                     else padButton(p, button);
                     return;
                 }
@@ -9745,10 +9765,10 @@ struct BattleMode : Screen {
             const auto unassigned = findUnassignedPad(e.cbutton.which);
             if (unassigned == unassignedPads.end()) return;
             for (int p = 0; p < 4; ++p) {
-                if (!pads[p] && lv[p] < 0) {
+                if (!pads[p] && mine(p)) {
                     pads[p] = *unassigned;
                     unassignedPads.erase(unassigned);
-                    if (p == 0) mouseCursor = false;
+                    if (p == me) mouseCursor = false;
                     return;
                 }
             }
@@ -9772,7 +9792,9 @@ struct BattleMode : Screen {
             keyPlayer(e.key);
         }
         else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (k == SDLK_SPACE) { if (!dcProjection || !e.key.repeat) togglePause(a); }
+            if (mode >= 4 && (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) { if (!e.key.repeat) tapped = true; }
+            else if (online) { if (!e.key.repeat && (k == SDLK_SPACE || k == SDLK_ESCAPE)) togglePause(a); }
+            else if (k == SDLK_SPACE) { if (!dcProjection || !e.key.repeat) togglePause(a); }
             else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
             else if (k == SDLK_RIGHTBRACKET) { cur = (cur + 1) % (int)stages.list.size(); restart(); } else if (k == SDLK_LEFTBRACKET) { cur = (cur + (int)stages.list.size() - 1) % (int)stages.list.size(); restart(); } }
         else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
@@ -9816,8 +9838,8 @@ struct BattleMode : Screen {
                 paneField.cell = field.cell * 0.5f;
                 drag.begin(a, e, paneField, phoneArt);
             } else {
-                dragPlayer = 0;
-                drag.begin(a, e, field, phoneArt);
+                dragPlayer = me;
+                drag.begin(a, e, field, phoneArt); if (drag.on) lastTouch = {drag.cx, drag.cy};
             }
         }
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(dragPlayer, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
@@ -9838,7 +9860,131 @@ struct BattleMode : Screen {
         if (game.dreamcastRng && game.sfx) { game.sfx(3); game.sfx(7); }
         else a.playSfx(3);
     }
+    void samplePads(App& a) {
+        const int padIntroTick = std::min(intro + (intro < 120 ? 1 : 0), 120);
+        if (mode == 2 && dcBattleSamplesPad(dcProjection, padIntroTick, intro >= 120,
+                                             game.activeTaskMask(), game.rollPending())) {
+            for (int p = 0; p < 4; ++p) {
+                if (!mine(p) || (!pads[p] && p != me)) continue;   // player 1 can also steer with the keyboard arrows
+                const bool aOrBHeld = pads[p] && (SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_B));
+                if (gbaControlBlocksCursor(a.settings.controlMethod, aOrBHeld)) continue;
+                auto& pointer = padAim[p];
+                pointer.tick(pads[p], p == me ? kb.held : 0);
+                if (p == me && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) { mouseCursor = false; touchInput = false; }
+                curX[p] = pointer.cellX();
+                curY[p] = pointer.cellY();
+            }
+        } else {
+            for (auto& pointer : padAim) { pointer.previousX = pointer.x; pointer.previousY = pointer.y; }
+        }
+    }
+    void tickTrails() {
+        for (int p = 0; p < 4; ++p) {
+            const bool cpuCursor = lv[p] >= 0 && dcProjection;
+            const bool mouse = p == me && mouseCursor && !cpuCursor;
+            const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
+            const float x = cpuCursor ? field.x(cx + 0.5f) : mouse ? aim.x : padAim[p].logicalX(1.0f, field);
+            const float y = cpuCursor ? field.y(cy + 0.5f) : mouse ? aim.y : padAim[p].logicalY(1.0f, field);
+            const bool vis = !(p == me && touchInput && !cpuCursor) && (!online || cpuCursor || mine(p) || pointerSeen[p]) && (cpuCursor || (lv[p] < 0 && (!mouse || aim.inside)));
+            cursorTrails[p].tick(x, y, vis, mouse);
+        }
+    }
+    void tickRockets() {
+        for (auto& rk : rockets_) { if (rk.state == 0) { rk.y -= 2.0f; if (rk.y > rk.tx) { if ((gTime & 7) == 0) smokes_.push_back({rk.x, rk.y, 0}); } else { rk.state = 1; rk.scale = 1.0f; rk.dscale = 0.4f; flashes_.push_back({rk.x + 17.0f, rk.tx + 32.0f, 0.1f, 0.4f}); rk.y = rk.tx; if (gApp) { gApp->playSfx(0x14); } } }
+            else if (rk.state == 1) { if (rk.scale >= 1.0f) { rk.scale += rk.dscale; if (rk.scale >= 4.0f) rk.dscale = -rk.dscale; } else { rk.scale = 1.0f; rk.state = 2; } } }
+        for (auto& s : smokes_) s.n++; smokes_.erase(std::remove_if(smokes_.begin(), smokes_.end(), [&](const Smoke& s) { return s.n > (gApp && gApp->hasDcResult() ? 15 : 8); }), smokes_.end());
+        for (auto& f : flashes_) { if (f.scale < 0.1f) { f.scale = -1.0f; continue; } f.scale += f.delta; if (f.scale >= 1.4f) f.delta = -f.delta; } flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [](const Flash& f) { return f.scale < 0.0f; }), flashes_.end());
+    }
+    void tickMatchOver(App& a) {
+        if (tapped && sub5 >= 1) { playBattleExitSound(a); back = true; }
+        else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
+        else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
+        else if (sub5 == 2) { if (--cnt5 < 0) { sub5 = 3; cnt5 = 0; } }
+        else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } }
+    }
+    // ---- online
+    bool loadOnline(App& a, net::Online& o) {
+        const net::Client* c = o.client(); if (!c || !c->matchOn) return false; online = &o; const MatchRules& r = c->room.rules;
+        if (!loadBattleBoards(a.root, stages, r.gbaBoards)) return false;
+        dcProjection = a.dcLook && a.useModels3d(); phoneArt = !dcProjection && !a.dcLook && a.retBattleReady(); field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
+        winPoint = r.wins; adoptConnectedPads(); hookMatch(); takeMatch(a, 0); return true;
+    }
+    void hookMatch() {
+        net::Client& c = *online->client(); RollbackSession& s = c.session; netSerial = online->matchSeen = c.matchSerial; netShown = s.predicted.tick; netRollbacks = s.rollbacks; clockSeen = 0; viewRound = 0; netNew.clear(); netPlayed.clear(); slip.clear(); netOk = false; for (auto& q : netQueue) q.clear();
+        me = 0; for (int p = 3; p >= 0; --p) if (s.local[p]) me = p;
+        for (BattleMatch* m : {&s.confirmed, &s.predicted}) { m->game.localPlayer = me; m->game.rocketPulseDecay = dcProjection ? 0.05f : 0.0f; }   // only this screen hears its own arrows; the rocket's pulse is only a picture
+        s.onStep = [this](int t) { netStep = t; }; s.predicted.game.sfx = [this](int id) { netNew.push_back({netStep, id}); }; s.predicted.game.vibrate = [this] { netNew.push_back({netStep, -1}); };
+        online->pad = [this](int local, int) { return netPad(local); };
+        game.sfx = [](int id) { if (gApp) gApp->playBattleSfx(id); };
+    }
+    void unhookMatch() { if (online->matchSeen != netSerial) return; if (online->client()) { RollbackSession& s = online->client()->session; s.onStep = nullptr; s.predicted.game.sfx = nullptr; s.predicted.game.vibrate = nullptr; } online->pad = nullptr; }
+    PadInput netPad(int local) {                        // what one person at this device does in this tick
+        PadInput in; int p = 0; while (p < 4 && line()->localIndex(p) != local) ++p; if (p > 3) return in;
+        static const bool plays = gApp->headless && getenv("CCR_NET_PLAY"); if (plays && rand() % 40 == 0) in.setArrow(rand() % 12, rand() % 9, rand() & 3); if (plays && mode == 4) netOk = true;   // headless checks
+        if (!netQueue[p].empty()) { in = netQueue[p].front(); netQueue[p].pop_front(); }
+        if (netOk) in.flags |= PadInput::Ok; if (tauntTriggerHeld[p][0]) in.flags |= PadInput::TriggerL; if (tauntTriggerHeld[p][1]) in.flags |= PadInput::TriggerR;
+        float x = padAim[p].x / kCell, y = padAim[p].y / kCell; bool seen = true;
+        if (p == me && mouseCursor) { seen = aim.inside; x = (aim.x - field.left) / field.cell; y = (aim.y - field.top) / field.cell; }
+        else if (p == me && touchInput) { seen = lastTouch.x >= 0; x = (float)lastTouch.x + 0.5f; y = (float)lastTouch.y + 0.5f; }
+        if (seen) { in.flags |= PadInput::Pointer; in.px = (uint8_t)std::clamp(x / kCols * 256.0f, 0.0f, 255.0f); in.py = (uint8_t)std::clamp(y / kRows * 256.0f, 0.0f, 255.0f); } return in;
+    }
+    void netCues(int tick, bool quiet) {                // a tick that is played again must not sound again, only what the late input changed
+        for (const NetCue& c : netNew) {
+            const bool again = c.tick < netShown; if (quiet || (again && (c.tick < tick - 12 || std::any_of(netPlayed.begin(), netPlayed.end(), [&](const NetCue& o) { return o.id == c.id && std::abs(o.tick - c.tick) <= 8; })))) continue;
+            if (c.id < 0) { if (gApp) gApp->requestVibration(); } else game.sfx(c.id); netPlayed.push_back(c);
+        }
+        netNew.clear(); netShown = std::max(netShown, tick); netPlayed.erase(std::remove_if(netPlayed.begin(), netPlayed.end(), [&](const NetCue& c) { return c.tick < tick - 80; }), netPlayed.end());
+    }
+    void takeMatch(App& a, int moved) {                 // shows the predicted battle as it is now
+        const RollbackSession& s = online->client()->session; const BattleMatch &now = s.predicted, &sure = s.confirmed; const bool quiet = moved > 4; const bool fresh = viewRound != now.roundNo;
+        const std::vector<Entity> old = fresh ? std::vector<Entity>() : game.sim.ents; const auto oldPrev = prev; const int wasIntro = fresh ? 0 : intro, wasNow = fresh ? -1 : game.sim.now; const bool rolled = s.rollbacks != netRollbacks; netRollbacks = s.rollbacks;
+        if (fresh) { viewRound = roundNo = now.roundNo; cur = now.board; resetRound(); clockSeen = now.game.clock > 60 ? now.game.clock : 0; netOk = false; for (int p = 0; p < 4; ++p) wins[p] = now.wins[p]; slip.clear(); }
+        const bool look = a.dcLook; game.copyState(now.game); game.dreamcastRng = look; if (mode < 4) for (int p = 0; p < 4; ++p) lv[p] = now.level[p];
+        if (fresh) { const auto vibrate = game.sfx; if (now.intro > 60) game.sfx = nullptr; showRound(); game.sfx = vibrate; }
+        prev.resize(game.sim.ents.size()); slip.resize(game.sim.ents.size(), SDL_FPoint{0, 0});
+        for (size_t i = 0; i < game.sim.ents.size(); ++i) { // where a late input moved a mouse or cat, it glides to its new place
+            Entity& e = game.sim.ents[i]; SDL_FPoint& d = slip[i]; const bool same = i < old.size() && old[i].alive && e.alive && !old[i].done && old[i].mouse == e.mouse && old[i].type == e.type && !e.rocketIn;
+            if (!same) { d = {0, 0}; prev[i] = {e.x, e.z}; continue; }
+            const float vx = i < oldPrev.size() ? old[i].x - oldPrev[i].first : 0.0f, vz = i < oldPrev.size() ? old[i].z - oldPrev[i].second : 0.0f;
+            if (rolled) { d = {old[i].x + vx * (float)moved - e.x, old[i].z + vz * (float)moved - e.z}; if (std::fabs(d.x) + std::fabs(d.y) > 2.5f * kCell) d = {0, 0}; } else { d.x *= 0.75f; d.y *= 0.75f; } if (std::fabs(d.x) + std::fabs(d.y) < 0.05f) d = {0, 0};
+            e.x += d.x; e.z += d.y; const float jump = std::fabs(old[i].x - e.x) + std::fabs(old[i].z - e.z); prev[i] = jump > 2.5f * kCell ? std::pair<float, float>{e.x, e.z} : std::pair<float, float>{old[i].x, old[i].z};
+        }
+        intro = now.intro; const int steps = std::min(moved, 4); if (dcProjection) for (int k = wasIntro + 1; k <= intro; ++k) if (dcBattleCursorIntroPass(k)) ++cursorTaskPasses;
+        if (!quiet) { if (wasIntro < 1 && intro >= 1 && intro < 60) banners.push_back({1, roundNo, 0, 75}); if (wasIntro < 90 && intro >= 90 && intro < 119) banners.push_back({0, 6, 0, 45}); }
+        netCues(now.tick, quiet); if (intro < 120) return;
+        const bool frozen = game.sim.now == wasNow; if (dcProjection && mode < 4 && battleTaskClassRuns(4, game.activeTaskMask())) cursorTaskPasses += steps;
+        if (mode == 2) while (clockSeen < game.clock) { ++clockSeen; if (!quiet) clockCues(game.roundFrames - clockSeen); }
+        if (mode < 4) mode = now.game.over ? 3 : 2; if (mode == 3) paused = false;
+        mousePose = dcMousePoseClock(!frozen, a.globalTime, mousePose); for (int k = 0; k < std::max(1, steps); ++k) a.stepAngles(game.sim, frozen || moved == 0);
+        if (mode < 4 && sure.roundNo == roundNo && sure.phase >= BattleMatch::Results) {   // the result is shown once it is certain
+            game.copyState(sure.game); game.dreamcastRng = look; for (int p = 0; p < 4; ++p) wins[p] = sure.wins[p]; if (!sure.draw) --wins[sure.roundWinner]; endRound(); paused = false;
+        }
+    }
+    void clockCues(int left) {                          // FB_Exe_GAME checks the BCD time after decrementing it
+        if (left < 0) return;
+        if (game.dreamcastRng && game.sfx) { if (left == 2 * 60 * 60) game.sfx(125); else if (left == 60 * 60) game.sfx(126); else if (left == 30 * 60) game.sfx(127); }
+        if (left % 60 == 0) { const int seconds = left / 60, banner = seconds == 3 ? 2 : seconds == 2 ? 1 : seconds == 1 ? 0 : seconds == 30 ? 3 : seconds == 60 ? 4 : seconds == 120 ? 5 : -1; if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)}); }
+    }
+    void tickOnline(App& a) {
+        const net::Client* c = line(); if (!c || (!c->matchOn && mode < 5)) { back = true; return; }   // the match or the line has ended: the room's screen says why
+        if (c->matchOn && c->matchSerial != netSerial) hookMatch();
+        for (int p = 0; p < 4; ++p) { if (mine(p) || lv[p] >= 0) { pointerSeen[p] = false; continue; }
+            const PadInput in = c->session.shown(p); pointerSeen[p] = (in.flags & PadInput::Pointer) != 0; tauntTriggerHeld[p][0] = (in.flags & PadInput::TriggerL) != 0; tauntTriggerHeld[p][1] = (in.flags & PadInput::TriggerR) != 0; }
+        if (a.dcLook && (mode == 2 || mode == 3)) phraseTick(a);
+        if (dcProjection) ++skyPasses;
+        if (mode >= 4 && loggedMode_ != mode) { loggedMode_ = mode; logRound(a); } else if (mode < 4) loggedMode_ = 0;
+        samplePads(a);
+        for (int p = 0; p < 4; ++p) if (!mine(p) && lv[p] < 0 && pointerSeen[p]) {   // the others' pointers follow softly
+            const PadInput in = c->session.shown(p); PadAim& at = padAim[p]; at.previousX = at.x; at.previousY = at.y; at.x += ((in.px + 0.5f) / 256.0f * kCols * kCell - at.x) * 0.5f; at.y += ((in.py + 0.5f) / 256.0f * kRows * kCell - at.y) * 0.5f; curX[p] = at.cellX(); curY[p] = at.cellY(); }
+        tickTrails();
+        for (auto& bn : banners) bn.tick++; banners.erase(std::remove_if(banners.begin(), banners.end(), [](const Banner& bn) { return bn.tick >= bn.life; }), banners.end());
+        if (mode < 4 || c->session.predicted.roundNo != viewRound) { if (online->moved > 0 || viewRound != c->session.predicted.roundNo) takeMatch(a, online->moved); else for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); ++i) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; }
+        if (intro < 120) return;
+        gTime++; tickRockets();
+        if (mode >= 4) { modeTick++; if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
+    }
     void tickBattle(App& a) { static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
+        if (online) { tickOnline(a); return; }
         if (paused) return;
         if (const char* tt = a.headless ? getenv("CCR_TAUNT") : nullptr) {   // headless checks: "p,side,from,to;..." holds player p's L (0) or R (1) trigger over battle ticks [from, to)
             ++tauntHookTick;
@@ -9849,49 +9995,18 @@ struct BattleMode : Screen {
         if (a.dcLook && (mode == 2 || mode == 3)) phraseTick(a);
         if (dcProjection) ++skyPasses;   // background task 0x8c01f272 runs through the 120-tick intro and freezes with the paused task server
         if (mode >= 4 && loggedMode_ != mode) { loggedMode_ = mode; logRound(a); } else if (mode < 4) loggedMode_ = 0;
-        const int padIntroTick = std::min(intro + (intro < 120 ? 1 : 0), 120);
-        if (mode == 2 && dcBattleSamplesPad(dcProjection, padIntroTick, intro >= 120,
-                                             game.activeTaskMask(), game.rollPending())) {
-            for (int p = 0; p < 4; ++p) {
-                if (lv[p] >= 0 || (!pads[p] && p != 0)) continue;   // player 1 can also steer with the keyboard arrows
-                const bool aOrBHeld = pads[p] && (SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_A) || SDL_GameControllerGetButton(pads[p], SDL_CONTROLLER_BUTTON_B));
-                if (gbaControlBlocksCursor(a.settings.controlMethod, aOrBHeld)) continue;
-                auto& pointer = padAim[p];
-                pointer.tick(pads[p], p == 0 ? kb.held : 0);
-                if (p == 0 && (pointer.x != pointer.previousX || pointer.y != pointer.previousY)) { mouseCursor = false; touchInput = false; }
-                curX[p] = pointer.cellX();
-                curY[p] = pointer.cellY();
-            }
-        } else {
-            for (auto& pointer : padAim) { pointer.previousX = pointer.x; pointer.previousY = pointer.y; }
-        }
-        for (int p = 0; p < 4; ++p) {
-            const bool cpuCursor = lv[p] >= 0 && dcProjection;
-            const bool mouse = p == 0 && mouseCursor && !cpuCursor;
-            const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
-            const float x = cpuCursor ? field.x(cx + 0.5f) : mouse ? aim.x : padAim[p].logicalX(1.0f, field);
-            const float y = cpuCursor ? field.y(cy + 0.5f) : mouse ? aim.y : padAim[p].logicalY(1.0f, field);
-            const bool vis = !(p == 0 && touchInput && !cpuCursor) && (cpuCursor || (lv[p] < 0 && (!mouse || aim.inside)));
-            cursorTrails[p].tick(x, y, vis, mouse);
-        }
+        samplePads(a); tickTrails();
         for (auto& bn : banners) bn.tick++; banners.erase(std::remove_if(banners.begin(), banners.end(), [](const Banner& bn) { return bn.tick >= bn.life; }), banners.end());   // SmpTskDelete when the counter reaches the lifetime
         if (intro < 120) { intro++; if (dcProjection && dcBattleCursorIntroPass(intro)) ++cursorTaskPasses; if (intro == 1) banners.push_back({1, roundNo, 0, 75}); if (intro == 90) banners.push_back({0, 6, 0, 45}); for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; return; }
         if (dcProjection && (mode == 2 || mode == 3) &&
             battleTaskClassRuns(4, game.activeTaskMask())) ++cursorTaskPasses;
         gTime++;
-        for (auto& rk : rockets_) { if (rk.state == 0) { rk.y -= 2.0f; if (rk.y > rk.tx) { if ((gTime & 7) == 0) smokes_.push_back({rk.x, rk.y, 0}); } else { rk.state = 1; rk.scale = 1.0f; rk.dscale = 0.4f; flashes_.push_back({rk.x + 17.0f, rk.tx + 32.0f, 0.1f, 0.4f}); rk.y = rk.tx; if (gApp) { gApp->playSfx(0x14); } } }
-            else if (rk.state == 1) { if (rk.scale >= 1.0f) { rk.scale += rk.dscale; if (rk.scale >= 4.0f) rk.dscale = -rk.dscale; } else { rk.scale = 1.0f; rk.state = 2; } } }
-        for (auto& s : smokes_) s.n++; smokes_.erase(std::remove_if(smokes_.begin(), smokes_.end(), [&](const Smoke& s) { return s.n > (gApp && gApp->hasDcResult() ? 15 : 8); }), smokes_.end());
-        for (auto& f : flashes_) { if (f.scale < 0.1f) { f.scale = -1.0f; continue; } f.scale += f.delta; if (f.scale >= 1.4f) f.delta = -f.delta; } flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [](const Flash& f) { return f.scale < 0.0f; }), flashes_.end());
+        tickRockets();
         if (mode == 2 && game.over) { mode = 3; modeTick = 0; }
         if (mode >= 4) { modeTick++;
             if (mode == 4 && modeTick > 0xf0 && tapped) { tapped = false; nextRound(); }
             else if (mode == 5) {   // FourBattleLoop mode 5 sub-states 0..3 (0x1c5c4): wait for the rocket, 30 ticks, 180 ticks (song 0x11), then the congratulations after 0xf0 ticks; a touch or 0x538 ticks ends
-                if (tapped && sub5 >= 1) { playBattleExitSound(a); back = true; }
-                else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
-                else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
-                else if (sub5 == 2) { if (--cnt5 < 0) { sub5 = 3; cnt5 = 0; } }
-                else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } } }
+                tickMatchOver(a); }
             return; }   // mode 4: JudgeWin until 0xf0 ticks and a touch   // mode 4: JudgeWin until 0xf0 ticks and a touch; mode 5: until a touch (the original waits at most 0x538 ticks)
         if (mode == 3) { modeTick++; if (modeTick > 0x3b) endRound(); }
         for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); i++) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; for (int q = 0; q < 4; q++) { game.humanCell[q][0] = curX[q]; game.humanCell[q][1] = curY[q]; }
@@ -9899,21 +10014,6 @@ struct BattleMode : Screen {
         const int previousClock = game.clock;
         const int simNow = game.sim.now;
         if (mode == 2 || mode == 3) {
-            if (netActive && netSock) {
-                std::vector<uint8_t> pkt;
-                while (netSock->recv(pkt)) netLockstep.receive(pkt);
-                if (netLockstep.needLocal()) {
-                    netLockstep.localInput(pendingNetInput);
-                    pendingNetInput = {};
-                }
-                netSock->send(netPeer, netLockstep.makePacket(1 - netLockstep.me));
-                if (!netLockstep.ready()) return;
-                for (int q = 0; q < netLockstep.players; ++q) {
-                    const ccr::NetInput& in = netLockstep.inputOf(q);
-                    if (in.has) game.placeArrow(q, in.x, in.y, in.dir);
-                }
-                netLockstep.advance();
-            }
             game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
             if (const char* ce = getenv("CCR_CAT_EATEN")) for (Entity& c : game.sim.ents) if (!c.mouse && !c.rocketIn && c.gbaEaten < atoi(ce)) c.gbaEaten = atoi(ce); }   // headless checks: cats that already ate this many (50 = big)
         mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
@@ -9944,7 +10044,7 @@ struct BattleMode : Screen {
     int nextBoard() {   // settings battle_next_board: "next" = GA_SetStageNumber(stage + 1, wrapping to 0); "random" = the GBA rule (0x080213B4): a draw mod the board count, redrawn up to 5 times while it equals the last board (the port's own generator, not the ROM's LCG)
         const int n = (int)stages.list.size(); if (!randomNextBoard || n < 2) return (cur + 1) % n;
         int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
-    const char* next() override { if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
+    const char* next() override { if (online) { const bool out = back || quitToStages; back = quitToStages = false; return out ? "NET_ROOM" : nullptr; } if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         const PhoneScope scope(a, phoneArt); const int GW = cw(), GH = ch();   // the canvas of this battle
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
@@ -9971,14 +10071,14 @@ struct BattleMode : Screen {
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
-        for (int p = 3; p >= 0; --p) if (lv[p] < 0) { humans++; human = p; }
+        for (int p = 3; p >= 0; --p) if (mine(p)) { humans++; human = p; }
         // GBA: the leader's own screen loses its mice and cats. Several players on one screen: a dark patch over every leader's rocket instead (this port's adaptation, docs/combine.md).
         const bool blindSolo = eventKind == GbaBlindfold && humans == 1, blindShared = eventKind == GbaBlindfold && humans != 1;
         auto brackets = [&] { for (int p = 0; p < 4; ++p) {
             if (panes == 2 && p != paneIdx) continue;
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
-            if (!cpuCursor && p == 0 && touchInput) continue;
-            const bool mouse = p == 0 && mouseCursor && !cpuCursor;
+            if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
+            const bool mouse = p == me && mouseCursor && !cpuCursor;
             if ((lv[p] >= 0 && !cpuCursor) || (mouse && !aim.inside)) continue;
             const auto [cpuX, cpuY] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
             const int x = cpuCursor ? cpuX : mouse ? aim.cellX() : curX[p];
@@ -9994,13 +10094,13 @@ struct BattleMode : Screen {
         }
         a.mousePoseOverride = dcProjection ? mousePose : -1;
         { static const int kTeam[4] = {2, 3, 0, 1}; 
-          auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, paused ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
+          auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, still() ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
           auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so neighbours leave no seam
               const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; a.models3d.flushBatch(a.ren); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
           a.hideCharacters = blindSolo && game.blindfolded(human);
           if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
               objects(1);
-              std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (lv[p] < 0 || (!humans && p == 0)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
+              std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (mine(p) || (!humans && p == me)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
               constexpr float edge = 0.4f;   // covers the outer walls
               std::vector<float> xs{-edge, kCols + edge}, ys{-edge, kRows + edge};
               for (const auto& c : lit) for (float d : {-3.0f, 3.0f}) { xs.push_back(std::clamp(c.x + d, -edge, kCols + edge)); ys.push_back(std::clamp(c.y + d, -edge, kRows + edge)); }
@@ -10014,7 +10114,7 @@ struct BattleMode : Screen {
           } else objects(0);
           a.hideCharacters = false;
           if (blindShared) {
-              for (int p = 0; p < 4; ++p) if (game.blindfolded(p)) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
+              for (int p = 0; p < 4; ++p) if (game.blindfolded(p) && (!online || mine(p))) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
         batch.reset();
@@ -10029,12 +10129,12 @@ struct BattleMode : Screen {
         for (int p = 0; p < 4; ++p)
             if (lv[p] < 0 || dcProjection) cursorTrails[p].draw(a, p, field.cell, dcProjection);
         a.flushMarkers();
-        const float cursorAlpha = paused ? 1.0f : alpha;
+        const float cursorAlpha = still() ? 1.0f : alpha;
         for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             if (lv[p] >= 0 && !cpuCursor) continue;
-            if (!cpuCursor && p == 0 && touchInput) continue;
-            if (!cpuCursor && p == 0 && mouseCursor) {
+            if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
+            if (!cpuCursor && p == me && mouseCursor) {
                 if (aim.inside) a.mouseCursorAt(aim.x, aim.y, p, cursorTicks, field.scale());
             } else if (dcProjection) {
                 const auto [cx, cy] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
@@ -10516,6 +10616,7 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app; gTitleReady = [](const std::string& t) { return gApp->dcTitleGlyphsAvailable(t); }; app.syncChallengeSet();
+    { net::Online::Setup s; s.saveFile = app.testRun && !getenv("CCR_TEST_SAVE_DIR") ? "" : app.saveDir + "/online.txt"; s.loopback = app.testRun || app.headless; if (const char* p = getenv("CCR_NET_PORT")) s.ports = {(uint16_t)atoi(p)}; app.online.setup(s); }   // test runs stay on this computer
     if (!app.headless || getenv("CCR_WARM")) {   // read before the first frame instead of when a screen first needs them
         if (app.useModels3d()) app.models3d.gpu.usable(app.ren);
         app.rouletteLabels.load(app.root);
@@ -10579,20 +10680,7 @@ int main(int argc, char** argv) {
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
         else if ((name == "BATTLE" || name == "TEAM_BATTLE") && DcBattleSetupMode::available(app)) { auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; } mode = std::move(m); }
         else if (name == "DC_NET_LOBBY" && DcNetLobbyMode::available(app)) mode = std::make_unique<DcNetLobbyMode>();
-        else if (name == "DC_NET_BATTLE_MATCH") {
-            auto& lobby = static_cast<DcNetLobbyMode&>(*mode);
-            auto battle = std::make_unique<BattleMode>();
-            battle->lv[0] = -1; battle->lv[1] = -1; battle->lv[2] = 0; battle->lv[3] = 0;
-            battle->game.dreamcastRng = true;
-            battle->netActive = true;
-            battle->netSock = std::move(lobby.netSock);
-            battle->netPeer = lobby.netPeer;
-            battle->netLockstep.start(lobby.netRole == DcNetLobbyMode::NetRole::Host ? 0 : 1, 2, 6);
-            const int chosen = lobby.netStage == 24 ? (int)(lobby.netSeed % 24u) : (int)lobby.netStage;
-            if (!battle->load(app.root, chosen, lobby.netSeed, nullptr, lobby.netTeam ? 1 : -1)) { puts("cannot load battle stages"); return false; }
-            for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { SDL_Event event{}; event.type = SDL_CONTROLLERDEVICEADDED; event.cdevice.which = i; battle->event(app, event); }
-            mode = std::move(battle);
-        }
+        else if (name == "NET_MATCH") { auto battle = std::make_unique<BattleMode>(); if (!battle->loadOnline(app, app.online)) { app.online.leave(); return false; } mode = std::move(battle); }
         else if (name == "DC_BATTLE_MATCH") {
             const auto& setup = static_cast<const DcBattleSetupMode&>(*mode);
             auto battle = std::make_unique<BattleMode>();
@@ -10608,15 +10696,7 @@ int main(int argc, char** argv) {
             auto battle = std::make_unique<BattleMode>();
             if (name == "BATTLE_MATCH") {
                 auto& setup = static_cast<BattleSetupMode&>(*mode);
-                if (setup.netReady && setup.netSock) {
-                    battle->lv[0] = -1; battle->lv[1] = -1; battle->lv[2] = 3; battle->lv[3] = 3;
-                    battle->splitScreen = setup.netSplit != 0;
-                    battle->netActive = true;
-                    battle->netSock = std::move(setup.netSock);
-                    battle->netPeer = setup.netPeer;
-                    battle->netLockstep.start(setup.netRole == BattleSetupMode::NetRole::Host ? 0 : 1, 2, 6);
-                    if (!battle->load(app.root, setup.netStage, setup.netSeed, &setup.settings.rules, setup.netTeam)) return false;
-                } else {
+                {
                     const auto& p = setup.players.controls;
                     const int cpu[] = {0, p.d3c, p.d40, p.d44};
                     for (int i = 0; i < 4; ++i) battle->lv[i] = cpu[i] ? setup.players.levels[i] : -1;
@@ -10662,6 +10742,19 @@ int main(int argc, char** argv) {
         else if (HdMenuMode::ok(app) && !(app.phoneLayout() && app.menuOk)) mode = std::make_unique<HdMenuMode>();
         else mode = std::make_unique<MenuMode>();
         return true;
+    };
+    // The network runs whatever screen is open; a match that starts opens the battle. Headless checks: CCR_ONLINE = "host,<people here>,<players to wait for>[,team]" or "join,<people here>" on this computer.
+    const char* onlineTest = getenv("CCR_ONLINE"); double onlineNext = 0; bool onlineAsked = false;
+    auto pumpOnline = [&] {
+        if (onlineTest && app.testRun) {
+            const double now = net::clockMs(); if (onlineNext == 0) { onlineNext = now; app.readyOnline(); const char* c = strchr(onlineTest, ','); app.online.saved.people = c ? atoi(c + 1) : 1; app.online.saved.name = getenv("CCR_NET_NAME") ? getenv("CCR_NET_NAME") : onlineTest[0] == 'h' ? "Anna" : "Ben"; }
+            onlineNext += 1000.0 / 60; if (now > onlineNext + 500) onlineNext = now; while (net::clockMs() < onlineNext) SDL_Delay(1);
+            net::Online& o = app.online; int people = 1, wait = 1; sscanf(onlineTest, "%*[a-z],%d,%d", &people, &wait);
+            if (onlineTest[0] == 'h') { if (!o.client() && !onlineAsked) { onlineAsked = true; o.host("ChuChu Room", getenv("CCR_NET_PASSWORD") ? getenv("CCR_NET_PASSWORD") : "", app.onlineRules(strstr(onlineTest, "team") != nullptr, stageNo, getenv("CCR_WINPOINT") ? atoi(getenv("CCR_WINPOINT")) + 1 : 3)); }
+                else if (o.isHost() && wait && o.stage() == net::Online::Room && !o.client()->busy() && !o.client()->room.match) { int n = 0; for (auto& s : o.client()->room.seats) n += s.kind == net::SeatInfo::Person; bool all = true; for (auto& m : o.client()->room.members) all &= !m.here || m.ready || &m == &o.client()->room.members[o.client()->room.me]; if (n >= wait && all && !o.matchSeen) o.client()->start(); } }
+            else if (onlineTest[0] == 'j' && !o.client() && !onlineAsked) { onlineAsked = true; o.connect("127.0.0.1:" + std::string(getenv("CCR_NET_PORT") ? getenv("CCR_NET_PORT") : "19784")); }
+        }
+        app.online.tick(); if (app.online.newMatch()) enter("NET_MATCH");
     };
     if (const char* bt = getenv("CCR_BUBBLE")) {   // development check: CCR_BUBBLE="x,y,w,flags,p6,alpha|text" prints the draw calls of Render::drawBubble (tools/bubble_diff.py compares them with the original)
         int x, y, w, fl, p6, al; int n = 0; if (sscanf(bt, "%d,%d,%d,%d,%d,%d|%n", &x, &y, &w, &fl, &p6, &al, &n) >= 6 && n > 0) { std::vector<std::string> lg; app.bubbleLog = &lg; app.drawBubble(x, y, w, bt + n, fl, p6, al); for (auto& s : lg) printf("%s\n", s.c_str()); } return 0; }
@@ -10946,7 +11039,7 @@ int main(int argc, char** argv) {
             if (i == keyTick) sendKeys();
             if (i == keyTick2) sendKeys("CCR_KEYS2");
             if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
-            playClicks(i); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
+            playClicks(i); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
         app.models3d.beginFrame();
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
@@ -10959,7 +11052,7 @@ int main(int argc, char** argv) {
         int frames = atoi(getenv("CCR_BENCH")); double hz = getenv("CCR_HZ") ? atof(getenv("CCR_HZ")) : 60.0; double a2 = 0; long ticks = 0;
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
         for (int f = 0; f < frames; f++) {
-            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { if (!clicks.empty()) playClicks(ticks); mode->tick(app); ++app.globalTime; if (const char* nx = clicks.empty() ? nullptr : mode->next()) enter(nx); a2 -= dt; ticks++; }
+            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { if (!clicks.empty()) playClicks(ticks); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = clicks.empty() ? nullptr : mode->next()) enter(nx); a2 -= dt; ticks++; }
             Uint64 d0 = SDL_GetPerformanceCounter(); app.models3d.beginFrame(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
@@ -11025,7 +11118,7 @@ int main(int argc, char** argv) {
         while (acc >= dt) { bool a1 = false, a2 = false;   // controller-only quit: hold the two quit buttons on any pad
             for (SDL_GameController* c : openControllers.devices) { if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitA) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitB)) a1 = a2 = true; }
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }
-            mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
+            pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) { enter(nx); acc = 0; break; } acc -= dt; }   // screens that finish by themselves (fade-outs) are polled after every tick
         app.flushVibration();
         trace.lap(FrameTrace::Ticks);
         app.pumpMusic(mode->music());
