@@ -26,6 +26,7 @@ def main():
         'playthrough_test': [assets],
         'rollback_test': [stages],
         'net_server_test': [stages],
+        'net_socket_test': [stages],
     }
     failed = 0
     exes = sorted(glob.glob(os.path.join(ROOT, 'build', 'game', '*_test.exe')))

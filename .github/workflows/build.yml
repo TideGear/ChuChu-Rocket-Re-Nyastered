@@ -44,7 +44,7 @@ jobs:
       - name: Configure
         run: cmake -S game -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake }}
       - name: Build
-        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test net_server_test
+        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test net_server_test net_socket_test ccr-server
       - name: Verify macOS binary architecture
         if: runner.os == 'macOS'
         env:
@@ -64,6 +64,8 @@ jobs:
           ./build/vms_test /nonexistent
           ./build/net_golden_test
           ./build/net_server_test "" 60
+          ./build/net_socket_test ""
+          ./build/ccr-server --local-only --run-seconds 1
           ./build/rollback_test
       - name: Damaged packets and floods with memory checks
         if: runner.os == 'Linux'
@@ -76,7 +78,7 @@ jobs:
         run: |
           name=ChuChuRocketReNyastered-${GITHUB_REF_NAME}-${{ matrix.label }}
           mkdir -p "pkg/$name/tools" "pkg/$name/licenses"
-          cp build/ccr README.md recomplauncher.json "pkg/$name/"
+          cp build/ccr build/ccr-server README.md recomplauncher.json "pkg/$name/"
           while IFS= read -r f; do mkdir -p "pkg/$name/tools/$(dirname "$f")"; cp "tools/$f" "pkg/$name/tools/$f"; done < tools/setup_files.txt
           cp build/_deps/sdl2-src/LICENSE.txt "pkg/$name/licenses/SDL2.txt"
           tar -czf "$name.tar.gz" -C pkg "$name"
