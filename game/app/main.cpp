@@ -841,6 +841,10 @@ struct App {
     void paintDrumAhead() {                             // GBA roulette: one of the 32 faces a roll may need, each frame, so that no roll has to wait for them
         if (drumShown.empty() || drumBase.w != 256 * kDrumScale || drumFaces.size() >= 32) return; for (int i = 0; i < 32; ++i) if (!drumFaces.count(i / 4 * 16 + 8 + i % 4)) { drumFace(i / 4, 8 + i % 4); return; }
     }
+    void fitLabelsAhead() {                             // the Mobile drum: one label each frame at the size of its face, for the same reason
+        rouletteLabels.load(root); const char* forced = getenv("CCR_ROULETTE_GRAPHICS"); const auto source = rouletteLabels.resolve(forced ? forced : settings.rouletteGraphics); const bool japanese = lang == 5;
+        for (int n = 0; n < RouletteLabels::NameCount; ++n) if (n >= 8 || japanese || source != RouletteLabels::Hd) if (const LabelImage* label = rouletteLabels.image(source, japanese, n)) if (rouletteDraw.fitAhead(label)) return;
+    }
     // Puts the labels of the Roulette Graphics option on the drum that is about to be drawn. A drum whose eight labels are its own is left as it came.
     void prepareRoulette(bool dcModel, int outcome, bool gbaRoulette, int spin) {
         rouletteLabels.load(root);
@@ -1856,7 +1860,8 @@ struct App {
         auto* w = static_cast<ImageWarmer*>(p); SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
         for (auto& image : w->images) {
             if (SDL_AtomicGet(&w->stop)) break;
-            readImage(w->dir, w->locale, image.first, image.second); SDL_AtomicAdd(&w->done, 1);
+            if (image.first >= kWarmRet) readRetImage(w->dir, w->locale, image.first - kWarmRet, image.second); else readImage(w->dir, w->locale, image.first, image.second);
+            SDL_AtomicAdd(&w->done, 1);
         }
         return 0;
     }
@@ -1864,12 +1869,29 @@ struct App {
         SDL_AtomicSet(&warmer.stop, 1); if (warmer.thread) SDL_WaitThread(warmer.thread, nullptr);
         warmer.thread = nullptr; warmer.images.clear(); warmer.next = 0; warmer.started = false; SDL_AtomicSet(&warmer.done, 0); SDL_AtomicSet(&warmer.stop, 0);
     }
+    static constexpr int kWarmRet = 0x10000;   // warmer ids from here on: the phone layout's Retina images
+    static bool readRetSheet(const std::string& base, SheetData& data, bool solidEnds) {
+        if (!readSheet(base, data, true)) return false;
+        if (solidEnds && !data.sheet.fr.empty()) {   // a picture whose left and right ends touch other pieces: its last columns go on past the edge
+            const SDL_Rect& f = data.sheet.fr[0]; auto column = [&](int from, int to) { if (from >= 0 && to >= 0 && from < data.sheet.w && to < data.sheet.w) for (int y = 0; y < data.sheet.h; ++y) memcpy(&data.px[((size_t)y * data.sheet.w + to) * 4], &data.px[((size_t)y * data.sheet.w + from) * 4], 4); };
+            column(f.x, f.x - 1); column(f.x + f.w - 1, f.x + f.w);
+        }
+        spreadEdgeColor(data.px, data.sheet.w, data.sheet.h); return true;
+    }
+    static bool readRetImage(const std::string& dir, const std::string& locale, int id, SheetData& data) {   // locale as in "loc_en"
+        for (const std::string& base : {dir + "phone_ret_" + locale.substr(4) + "/img_" + std::to_string(id), dir + "phone_ret/img_" + std::to_string(id), dir + "phone_ret_en/img_" + std::to_string(id)}) { data = SheetData{}; if (readRetSheet(base, data, id == 0x2e)) return true; }   // 0x2e: the neck between the list and the box
+        data = SheetData{}; return false;
+    }
     void warmImages() {
 #ifndef __EMSCRIPTEN__
         if (dcLook || retDir.empty() || (headless && !getenv("CCR_WARM"))) return;   // headless runs load in place, or like live play with CCR_WARM=1
         if (!warmer.started) {
             warmer.started = true; warmer.dir = retDir; warmer.locale = std::string("loc_") + langDir(lang);
             std::vector<int> ids{28, 35, 38, 34, 36, 29, 12, 17, 39, 33, 31, 30, 104, 115, 105, 119, 158, 128, 154};   // the set-up screens and the Challenge start first
+            if (phoneLayout()) {   // a battle needs all of its images at once (140 ms on a phone), and the signs in the middle of a match
+                std::vector<int> ret{0x77, 0x78, 0x79, 0x91, 0x85, 0x86}; for (int id = 0x68; id <= 0x76; ++id) ret.push_back(id); for (int id = 0x94; id <= 0x9f; ++id) ret.push_back(id);
+                for (int& id : ret) id += kWarmRet; ids.insert(ids.begin(), ret.begin(), ret.end());
+            }
             std::error_code ec;
             for (const std::string& d : {retDir + "img", retDir + warmer.locale}) for (std::filesystem::directory_iterator it(d, ec), end; !ec && it != end; it.increment(ec)) {
                 const std::string name = it->path().filename().string(); int id = -1;
@@ -1880,7 +1902,8 @@ struct App {
         }
         if (warmer.next >= warmer.images.size() || (int)warmer.next >= SDL_AtomicGet(&warmer.done)) return;
         auto& [id, data] = warmer.images[warmer.next++];
-        if (!data.px.empty() && !data.sheet.fr.empty() && !imgCache.count(id)) { Sheet& s = imgCache[id]; s = std::move(data.sheet); makeTextures(data, s); }
+        auto& cache = id >= kWarmRet ? retCache : imgCache; const int key = id >= kWarmRet ? id - kWarmRet : id;
+        if (!data.px.empty() && !data.sheet.fr.empty() && !cache.count(key)) { Sheet& s = cache[key]; s = std::move(data.sheet); makeTextures(data, s); }
         data = SheetData{};
         if (warmer.next == warmer.images.size() && warmer.thread) { SDL_WaitThread(warmer.thread, nullptr); warmer.thread = nullptr; }
 #endif
@@ -2434,19 +2457,9 @@ struct App {
             if (sum[3]) for (int c = 0; c < 3; ++c) p[c] = (uint8_t)(sum[c] / sum[3]);
         }
     }
-    bool loadRetSheet(const std::string& base, Sheet& s, bool solidEnds) {
-        SheetData data; if (!readSheet(base, data, true)) { s = std::move(data.sheet); return false; }
-        if (solidEnds && !data.sheet.fr.empty()) {   // a picture whose left and right ends touch other pieces: its last columns go on past the edge
-            const SDL_Rect& f = data.sheet.fr[0]; auto column = [&](int from, int to) { if (from >= 0 && to >= 0 && from < data.sheet.w && to < data.sheet.w) for (int y = 0; y < data.sheet.h; ++y) memcpy(&data.px[((size_t)y * data.sheet.w + to) * 4], &data.px[((size_t)y * data.sheet.w + from) * 4], 4); };
-            column(f.x, f.x - 1); column(f.x + f.w - 1, f.x + f.w);
-        }
-        spreadEdgeColor(data.px, data.sheet.w, data.sheet.h); s = std::move(data.sheet); makeTextures(data, s); return true;
-    }
     Sheet* ret(int id) {
         auto it = retCache.find(id); if (it != retCache.end()) return it->second.tex ? &it->second : nullptr;
-        Sheet& sheet = retCache[id];
-        for (const std::string& base : {retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), retDir + "phone_ret/img_" + std::to_string(id), retDir + "phone_ret_en/img_" + std::to_string(id)}) { if (loadRetSheet(base, sheet, id == 0x2e)) break;   // 0x2e: the neck between the list and the box
-            freeSheet(sheet); sheet = Sheet{}; }
+        Sheet& sheet = retCache[id]; SheetData data; if (readRetImage(retDir, std::string("loc_") + langDir(lang), id, data)) { sheet = std::move(data.sheet); makeTextures(data, sheet); }
         return sheet.tex ? &sheet : nullptr;
     }
     bool retReady() { if (!phoneLayout()) return false; loadRetTables(); return retMaps[0].w && retMaps[9].w && retTexts.size() > 200 && retWidths[2].size() >= 256 && ret(2) && ret(lang == 5 ? 1 : 0) && ret(0x18) && ret(0x24); }
@@ -9696,10 +9709,11 @@ struct BattleMode : Screen {
         a.prepareRoulette(true, 0, false, 0); if (a.drumWidth != a.drumWarm) { a.drumWarm = a.drumWidth; a.models3d.warm(a.ren); }
     }
     bool loadOnline(App& a, net::Online& o) {
+        gDrawLaps.lap("before the match");
         const net::Client* c = o.client(); if (!c || !c->matchOn) return false; online = &o; const MatchRules& r = c->room.rules;
         if (!loadBattleBoards(a.root, stages, r.gbaBoards)) return false;
         dcProjection = a.dcLook && a.useModels3d(); phoneArt = !dcProjection && !a.dcLook && a.retBattleReady(); field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
-        prepareDrum(a); winPoint = r.wins; adoptConnectedPads(); hookMatch(); takeMatch(a, 0); return true;
+        gDrawLaps.lap("battle pictures"); prepareDrum(a); gDrawLaps.lap("drum"); winPoint = r.wins; adoptConnectedPads(); hookMatch(); takeMatch(a, 0); gDrawLaps.lap("first round"); return true;
     }
     void hookMatch() {
         net::Client& c = *online->client(); RollbackSession& s = c.session; netSerial = online->matchSeen = c.matchSerial; netShown = s.predicted.tick; netRollbacks = s.rollbacks; clockSeen = 0; viewRound = 0; netNew.clear(); netPlayed.clear(); slip.clear(); netOk = ended = false; noticeTicks = 0; std::fill(seatWas, seatWas + 4, 99); for (auto& q : netQueue) q.clear();
@@ -9973,7 +9987,7 @@ struct BattleMode : Screen {
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
-        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome; if (game.gbaRoulette && dcProjection) { a.paintDrumAhead(); gDrawLaps.lap("a drum face"); }
+        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome; if (dcProjection ? game.gbaRoulette : true) { if (dcProjection) a.paintDrumAhead(); else a.fitLabelsAhead(); gDrawLaps.lap("a drum face"); }
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];
             const bool dcDrum = dcProjection && a.models3d.find("roulette");

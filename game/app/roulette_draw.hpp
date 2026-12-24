@@ -5,6 +5,7 @@
 #include "roulette_mesh.hpp"
 #include <SDL.h>
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -15,6 +16,8 @@ class RouletteDraw {
     std::vector<Uint8> art_, native_, pixels_;
     bool tried_ = false, changed_ = true;   // changed_: the GPU's copy of art_ is out of date, all of it
     std::array<const LabelImage*, 8> shown_{}; bool painted_ = false; std::vector<SDL_Rect> parts_;   // the labels on art_, and the rows of it the GPU does not have yet
+    std::map<const LabelImage*, LabelImage> fitted_;   // labels at the size of a face
+    const LabelImage& fit(const LabelImage* label) { LabelImage& o = fitted_[label]; if (!o.ok()) o = resampleLabel(*label, 350, 64); return o; }
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> overlay_{nullptr, SDL_DestroyTexture};
 
     bool load(const std::string& base) {
@@ -70,13 +73,15 @@ class RouletteDraw {
 
 public:
     void reset() { overlay_.reset(); }
+    bool fitAhead(const LabelImage* label) { if (fitted_.count(label)) return false; fit(label); return true; }
     // Labels for the eight faces; null keeps the drum's own.
     void setFaces(const std::string& base, const std::array<const LabelImage*, 8>& faces) {
         if (!tried_) { tried_ = true; load(base); }
         if (native_.empty() || width_ < 364 || height_ < 513) return;
         for (int i = 0; i < 8; ++i) if (!painted_ || faces[i] != shown_[i]) {   // a roll changes two or four of the eight
             const SDL_Rect r{14, 1 + 64 * i, 350, 64}; for (int y = r.y; y < r.y + r.h; ++y) std::copy_n(&native_[((size_t)y * width_ + r.x) * 4], r.w * 4, &art_[((size_t)y * width_ + r.x) * 4]);
-            if (faces[i]) RouletteLabels::paint(art_, width_, height_, *faces[i], {r.x, r.y, r.w, r.h}, 0); parts_.push_back(r);
+            if (faces[i]) { const LabelImage& o = fit(faces[i]); for (int y = 0; y < r.h; ++y) std::copy_n(&o.rgba[(size_t)y * r.w * 4], r.w * 4, &art_[((size_t)(r.y + y) * width_ + r.x) * 4]); }
+            parts_.push_back(r);
         }
         shown_ = faces; painted_ = true;
     }
