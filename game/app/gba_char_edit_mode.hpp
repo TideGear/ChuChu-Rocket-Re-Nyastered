@@ -364,7 +364,7 @@ struct GbaCharEditMode : Screen {
         round(a, BtnA, 226, 453, 28); p.text("/Start Enter", 242, 453, 26, kBlack, 160, 1); p.fill({410, 436, 2, 34}, kPurple); round(a, BtnB, 432, 453, 28); p.text("Go back", 452, 453, 26, kBlack, 120, 1);
     }
     void drawDiscDownload(App& a, const Pen& p) const {   // the GBA's second Download Corner page, with the characters beside their buttons
-        discBackground(a); const SDL_Rect sheet{26, 62, 588, 354}, title{42, 14, 260, 38}; p.rim(sheet, 4, kPurple); p.fill(sheet, kWhite); p.rim(title, 4, kPurple); p.fill(title, kWhite); p.text("Download Corner", 172, 33, 30, kPurple, 240);
+        p.fill({0, 0, 640, 480}, {246, 230, 123, 255}); const SDL_Rect sheet{26, 62, 588, 354}, title{42, 14, 260, 38}; p.rim(sheet, 4, kPurple); p.fill(sheet, kWhite); p.rim(title, 4, kPurple); p.fill(title, kWhite); p.text("Download Corner", 172, 33, 30, kPurple, 240);
         p.text("Please select the character that you wish to download.", 320, 92, 26, kPurple, 560); p.text("(You can download as many times as you wish.)", 320, 124, 26, kPurple, 560);
         for (int n = 0; n < 6; ++n) {
             const SDL_Rect r = originalRect(Disc, n); if (n % 2 == 0) p.text("Sonic Team Original " + std::to_string(n / 2 + 1), 44, (float)r.y + 19, 24, kPurple, 196, 1);
