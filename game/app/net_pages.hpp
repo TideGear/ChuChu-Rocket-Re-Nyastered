@@ -15,7 +15,7 @@ struct NetPages : Screen {
         people = a.online.saved.people; const bool ready = a.readyOnline(); if (!ready) say(t(a, tNoStages)), failed = true;
         if (a.online.stage() == net::Online::Room || a.online.stage() == net::Online::Match) { page = Room; a.online.rules = a.online.client()->room.rules; sentRules = true; } else if (a.online.stage() == net::Online::Rooms) page = Rooms; else if (a.online.stage() != net::Online::Closed || !hasPlayersPage(a)) page = Servers;
         if (!a.online.rulesSet) { a.online.rules = a.onlineRules(false, 24, 3); a.online.rulesSet = true; } a.online.look(page == Servers);
-        if (a.headless) if (const char* p = getenv("CCR_NET_PAGE")) { page = (Page)std::clamp(atoi(p), 0, (int)Warn); if (page >= Person && !a.online.met.empty()) who = a.online.met[0].who; a.online.look(page == Servers); }
+        if (a.headless) if (const char* p = getenv("CCR_NET_PAGE")) { page = (Page)std::clamp(atoi(p), 0, (int)Warn); seat = page == Seat; if (page >= Person && !a.online.met.empty()) who = a.online.met[0].who; a.online.look(page == Servers); }
     }
     ~NetPages() override { if (gApp) gApp->online.look(false); }
     void say(const std::string& text) { message = text; }
@@ -85,7 +85,7 @@ struct NetPages : Screen {
     static constexpr const char* kMetHelp = "Players met\nBlock or report this\nplayer.\n\nPress A to enter";
     void personRows(App& a, std::vector<Row>& v, net::Who w) const {
         const net::Online& o = a.online; const bool is = o.blocked(w); v.push_back({t(a, is ? tUnblock : tBlock), "", Block, 0, is ? "Unblock\nThis player may join\nyour games again.\n\nPress A to change" : "Block\nKeep this player out of\nyour games and hide the\nname.\nPress A to change"});
-        if (o.line && o.line->client.takesReports) v.push_back({t(a, tReport), "", Report, 0, "Report\nTell the owner of the\nserver about this player.\n\nPress A to enter"});
+        if (o.line && o.line->client.takesReports) v.push_back({t(a, tReport), "", Report, 0, "Report\nTell the owner of the\nserver about them.\n\nPress A to enter"});
     }
     static bool ruleOn(const MatchRules& r, int i) { return i == 2 ? r.gbaBoards : i == 8 ? r.gbaRoulette : i == 9 ? r.gbaCats : i == 11 ? r.gbaCpu : i == 12 && r.randomNext; }
     static std::string ruleHelp(int i) {

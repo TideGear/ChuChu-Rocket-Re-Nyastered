@@ -69,6 +69,7 @@ struct DcNetMode : NetPages {
         net::Online& o = a.online; const net::Client* c = o.client(); const Row* r = sel < (int)v.size() ? &v[(size_t)sel] : nullptr;
         if (page == Servers && r && r->act == Found && r->arg < (int)o.finder.found.size()) { const auto& f = o.finder.found[(size_t)r->arg]; return "Players: " + std::to_string(f.players) + "\nPing: " + std::to_string((int)f.ping) + " ms" + (f.sameVersion ? "" : "\n\nThis game has a\ndifferent version."); }
         if (page == Servers) return o.finder.found.empty() ? "Looking for games in\nyour network..." : "Games in your network: " + std::to_string(o.finder.found.size());
+        if (page == Seat && c) return fit(seatName(a, seat), 24) + "\n" + pingText(a, seat); if (page == Reasons) return fit(o.knownName(who), 24);
         if (page == Rooms && c) return "Connected.\nPing: " + std::to_string((int)c->ping()) + " ms";
         if (page == Room && c) { const MatchRules& m = c->room.rules; std::string t = m.team ? "Team Battle" : "4P Battle"; t += ", stage " + ruleValue(a, m, 1) + "\n" + ruleValue(a, m, 3) + ", speed " + ruleValue(a, m, 5) + ", wins " + ruleValue(a, m, 4);
             if (m.needsRom()) t += "\nGBA rules: every player\nneeds the GBA game."; else if (o.hosting()) t += "\nYour address:";
