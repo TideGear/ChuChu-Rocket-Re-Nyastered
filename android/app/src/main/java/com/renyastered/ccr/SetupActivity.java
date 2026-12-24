@@ -174,6 +174,7 @@ public class SetupActivity extends Activity {
     private Runnable afterAccess;
 
     private void requestAccess() {
+        if (Storage.allowed(this)) { afterAccess.run(); return; }   // allowed earlier: nothing to ask Android
         waiting = true;
         if (Build.VERSION.SDK_INT < 30) {
             requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
