@@ -8,7 +8,8 @@ static void check(bool passed, const char* name) {
 }
 
 // The online screens in both looks: hosting with a name and a password, rules, seats, a friend who joins, starting, leaving; and no text wider than its window. Only this computer's own address is used.
-template<class Mode> static void netPagesLook(App& app, Mode& m, const std::string& look, uint16_t port) {
+template<class Mode> static void netPagesLook(App& app, Mode& m, const std::string& look) {
+    uint16_t port = 0; { net::Udp u; port = u.open(0, true); }   // a free port of this run's own
     net::Online friendly; { net::Online::Setup s; s.loopback = true; s.ports = {port}; app.online.setup(s); friendly.setup(s); friendly.boards = app.online.boards; friendly.gbaBoards = app.online.gbaBoards; friendly.rom = app.online.rom; friendly.saved.name = "Bea"; }
     auto key = [&](SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; m.event(app, e); };
     auto fits = [&] { if (!app.dcLook) return true; for (const auto& r : m.rows(app)) { if (r.left.size() + r.right.size() > 22) { printf("too wide: %s %s\n", r.left.c_str(), r.right.c_str()); return false; } size_t from = 0; int lines = 0;
@@ -27,24 +28,26 @@ template<class Mode> static void netPagesLook(App& app, Mode& m, const std::stri
     check(until([&] { return friendly.stage() == net::Online::Room; }) && friendly.client()->room.rules.minutes == want, named("the friend comes in and has the same rules").c_str());
     check(until([&] { const auto& q = app.online.client()->room.seats[1]; return q.kind == net::SeatInfo::Person; }) && m.seatName(app, 1) == "Bea" && fits(), named("the friend's name is on seat 2").c_str());
     pick(NetPages::Side, 2); check(m.page == NetPages::Seat && fits() && pick(NetPages::Cpu, 1), named("a seat can get a computer").c_str()); check(until([&] { const auto& q = app.online.client()->room.seats[2]; return q.kind == net::SeatInfo::Computer && q.level == 1; }), named("and the room shows it").c_str());
-    { MatchRules r = app.online.client()->room.rules; r.wins = 0; app.online.client()->setRules(r); } check(until([&] { return app.online.client()->room.rules.wins == 0; }), named("one win is enough").c_str());
+    { MatchRules r = app.online.client()->room.rules; r.wins = 0; app.online.client()->setRules(r); } until([&] { return !app.online.client()->busy(); }); check(until([&] { const auto& q = app.online.client()->room; bool ready = true; for (int i = 0; i < 4; ++i) ready &= i == q.me || !q.members[i].here || q.members[i].ready; return q.rules.wins == 0 && ready; }), named("one win is enough").c_str());
     check(until([&] { return !app.online.client()->busy(); }) && pick(NetPages::Start) && until([&] { return app.online.newMatch() && friendly.client()->matchOn; }), named("Start game starts it for both").c_str());
-    for (net::Client* c : {app.online.client(), friendly.client()}) for (BattleMatch* b : {&c->session.confirmed, &c->session.predicted}) { check(b->tick < 60, "the match has only begun"); b->game.roundFrames = 60; b->game.score.player[0] = 50; }   // a round of one second, which player 1 wins
-    { BattleMode battle; check(battle.loadOnline(app, app.online), named("the online battle opens").c_str()); bool over = false;
-      for (const double end = net::clockMs() + 9000; !over && net::clockMs() < end; SDL_Delay(4)) { app.online.tick(); friendly.tick(); battle.tick(app); over = battle.mode == 5; }
+    for (net::Client* c : {app.online.client(), friendly.client()}) for (BattleMatch* b : {&c->session.confirmed, &c->session.predicted}) { check(b->tick < 60, "the match has only begun"); b->game.roundFrames = 200; b->game.score.player[0] = 50; }   // a round of three seconds, which player 1 wins
+    { BattleMode battle; check(battle.loadOnline(app, app.online), named("the online battle opens").c_str()); bool over = false; std::vector<int> counted;
+      for (const double end = net::clockMs() + 9000; !over && net::clockMs() < end; SDL_Delay(4)) { app.online.tick(); friendly.tick(); battle.tick(app); over = battle.mode == 5; for (const auto& b : battle.banners) if (b.kind == 0 && b.mode < 3 && (counted.empty() || counted.back() != b.mode)) counted.push_back(b.mode); }
+      check(counted == std::vector<int>{2, 1, 0}, named("the last three seconds are counted 3, 2, 1").c_str());
       check(over && battle.wins[0] == 1 && battle.roundWinner == 0, named("the last round ends in the winner's screen").c_str()); battle.unhookMatch(); }
-    app.online.client()->backToRoom(); friendly.leave(); m.back(app); check(m.page == NetPages::Leave && fits() && pick(NetPages::Out) && until([&] { return app.online.stage() == net::Online::Closed && m.page == NetPages::Servers; }), named("Disconnect closes the game").c_str());
+    app.online.client()->backToRoom(); m.sentRules = false; m.begin(app); { int n = 0; until([&] { return ++n > 150 && !app.online.client()->busy(); }); } check(m.message.empty() && app.online.client()->room.match, named("the host comes back while a friend still looks at the result: no message").c_str());
+    friendly.leave(); m.back(app); check(m.page == NetPages::Leave && fits() && pick(NetPages::Out) && until([&] { return app.online.stage() == net::Online::Closed && m.page == NetPages::Servers; }), named("Disconnect closes the game").c_str());
     app.online.connect("no such address!"); check(until([&] { return !m.message.empty(); }), named("a wrong address gives a message").c_str()); key(SDLK_RETURN); check(m.message.empty() && m.page == NetPages::Servers, named("which A closes").c_str());
 }
 static void netPagesTest(App& app) {
     const bool look = app.dcLook; const std::string kept = app.settings.presentation, art = app.root + "/ret_all/"; app.readyOnline(); app.loadDcSheets(art);
     const auto there = [](const std::string& f) { return std::filesystem::exists(f); };   // these screens are tested wherever their files are
-    app.dcLook = true; check(DcNetMode::available(app) || !there(art + "dc_editor_files.tex.bin") || !there(art + "dc_bios_ansi.tex.bin"), "the Dreamcast online screens are there to test"); if (DcNetMode::available(app)) { DcNetMode m(app); netPagesLook(app, m, "Dreamcast online screens", 21931); }
+    app.dcLook = true; check(DcNetMode::available(app) || !there(art + "dc_editor_files.tex.bin") || !there(art + "dc_bios_ansi.tex.bin"), "the Dreamcast online screens are there to test"); if (DcNetMode::available(app)) { DcNetMode m(app); netPagesLook(app, m, "Dreamcast online screens"); }
     app.dcLook = false; const std::string dir = app.retDir; const bool wanted = app.phoneWanted; app.retDir = art; if (!app.hdFont.tex) app.loadSheet(art + "hd_font0", app.hdFont);
     for (const bool phone : {true, false}) {
         app.phoneWanted = phone; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();
         check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
-        if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens", phone ? 21941 : 21951); }
+        if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens"); }
     }
     app.retDir = dir; app.phoneWanted = wanted;
     app.dcLook = look; app.settings.presentation = kept;

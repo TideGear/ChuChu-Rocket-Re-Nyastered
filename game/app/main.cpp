@@ -2104,7 +2104,8 @@ struct App {
 
     // HD 1.0 iPad renderFourBattleHud and renderTeamBattleHud (-788),
     // followed by score4pb2D or scoreteam2D (-784) before the field (-780).
-    void drawBattleHud(bool team, bool showScores, const Scoreboard& score) {
+    void drawBattleHud(bool team, bool showScores, const Scoreboard& score, const int* lv = nullptr) {   // lv: seats 2 to 4 say "Computer" unless a person plays there
+        const auto computer = [&](int p) { return !lv || lv[p] >= 0; };
         auto panel = [&](int id, int frame, float x, float y, int alpha = 255) {
             if (imgLog || (id != 0x65 && id != 0x68)) {
                 drawImage(id, frame, x, y, 0, 1.0f, alpha);
@@ -2120,15 +2121,15 @@ struct App {
         panel(0x68, 0, 68, 88);
         if (team) {
             panel(0x6a, 8, 374, 685);
-            panel(0x68, 4, 319, 703, 222);
+            if (computer(2)) panel(0x68, 4, 319, 703, 222);
             panel(0x6a, 9, 759, 685);
-            panel(0x68, 4, 815, 704, 222);
-            panel(0x68, 4, 814, 667, 222);
+            if (computer(3)) panel(0x68, 4, 815, 704, 222);
+            if (computer(1)) panel(0x68, 4, 814, 667, 222);
         } else {
             for (int p = 0; p < 4; ++p) {
                 float x = 280 + 192 * p;
                 panel(0x65, p, x, 680);
-                if (p != 0) panel(0x68, 4, x - 1, 658);
+                if (p != 0 && computer(p)) panel(0x68, 4, x - 1, 658);
             }
         }
         panel(0x68, 5, 82, 720);
@@ -9853,7 +9854,7 @@ struct BattleMode : Screen {
         const int seconds = (left + 59) / 60;
         const bool dcResult = mode >= 4 && a.hasDcResult();
         if (phoneArt) { if (mode < 4) a.retBattleHud(game.teamMode, game.score, lv, seconds, intro > 0 && !game.over); }
-        else if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score);
+        else if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score, lv);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
@@ -9903,18 +9904,18 @@ struct BattleMode : Screen {
               for (int p = 0; p < 4; ++p) if (game.blindfolded(p) && (!online || mine(p))) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
-        batch.reset();
+        batch.reset(); gDrawLaps.lap("board");
         a.mousePoseOverride = -1;
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
-        const int taskAge = intro + game.frame;
+        const int taskAge = intro + game.frame; gDrawLaps.lap("scores", a.ren);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);
         if (dcPlayerOverlays) { if (game.teamMode) a.drawDcTeamCrowns(taskAge, game.score); else a.drawDcScoreCrowns(taskAge, game.score, ranks); }
         for (int p = 0; p < 4; ++p)
             if (lv[p] < 0 || dcProjection) cursorTrails[p].draw(a, p, field.cell, dcProjection);
-        a.flushMarkers();
+        gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
         for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
@@ -9952,7 +9953,7 @@ struct BattleMode : Screen {
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
-        int rollTick, roller, outcome;
+        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome;
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];
             const bool dcDrum = dcProjection && a.models3d.find("roulette");
@@ -10173,13 +10174,13 @@ struct FrameTrace {
         return ms(0, SDL_GetPerformanceCounter());
 #endif
     }
-    void begin() { if (on) { cpuMark = cpuMs(); mark = SDL_GetPerformanceCounter(); for (double& p : phase) p = 0; } }
+    void begin() { if (on) { gDrawLaps.on = true; gDrawLaps.begin(); cpuMark = cpuMs(); mark = SDL_GetPerformanceCounter(); for (double& p : phase) p = 0; } }
     void lap(Phase p) { if (on) { const Uint64 t = SDL_GetPerformanceCounter(); phase[p] += ms(mark, t); mark = t; } }
     void end(double interval, float scale) {
         if (!on) return;
         const double w = cpuMs() - cpuMark, late = interval * 1000.0;
         work.push_back(w); intervals.push_back(interval * 1000.0);
-        if (w > 10.0 || late > 25.0) SDL_Log("perf SLOW %s cpu %.1f ms, last interval %.1f; wall: events %.1f ticks %.1f music %.1f draw %.1f present %.1f", screen.c_str(), w, late, phase[Events], phase[Ticks], phase[Music], phase[Draw], phase[Present]);
+        if (w > 10.0 || late > 25.0) SDL_Log("perf SLOW %s cpu %.1f ms, last interval %.1f; wall: events %.1f ticks %.1f music %.1f draw %.1f present %.1f; longest step %s %.1f", screen.c_str(), w, late, phase[Events], phase[Ticks], phase[Music], phase[Draw], phase[Present], gDrawLaps.step, gDrawLaps.most);
         if (work.size() < 120) return;
         double sum = 0, isum = 0; for (double x : work) sum += x; for (double x : intervals) isum += x;
         const size_t lateFrames = (size_t)std::count_if(intervals.begin(), intervals.end(), [](double x) { return x > 20.0; });

@@ -16,6 +16,15 @@
 #include <sys/system_properties.h>
 #endif
 
+// Where a slow frame's drawing time went: the longest step between two laps (only while the performance log is on).
+struct DrawLaps {
+    bool on = false; Uint64 mark = 0; const char* step = ""; double most = 0;
+    void begin() { if (on) { mark = SDL_GetPerformanceCounter(); step = ""; most = 0; } }
+    void lap(const char* name) { if (!on) return; const Uint64 t = SDL_GetPerformanceCounter(); const double ms = 1000.0 * (double)(t - mark) / (double)SDL_GetPerformanceFrequency(); if (ms > most) { most = ms; step = name; } mark = t; }
+    void lap(const char* name, SDL_Renderer* ren) { if (on) { SDL_RenderFlush(ren); lap(name); } }
+};
+inline DrawLaps gDrawLaps;
+
 class GlRaster {
 public:
     // Phones use the GPU unless told otherwise; elsewhere it is opt-in. CCR_GPU_RASTER=0/1, or `adb shell setprop debug.ccr.raster 0` on a phone.
@@ -102,7 +111,7 @@ public:
         if (!opened) return;
         opened = false;
         if (vertices.empty()) return;
-        SDL_RenderFlush(ren);
+        gDrawLaps.lap("collecting"); SDL_RenderFlush(ren); gDrawLaps.lap("2D before 3D");
         GLint oldProgram, oldBuffers[2], oldTexture, blend[6];
         gl.GetIntegerv(GL_CURRENT_PROGRAM, &oldProgram); gl.GetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldBuffers[0]); gl.GetIntegerv(GL_ELEMENT_ARRAY_BUFFER_BINDING, &oldBuffers[1]); gl.GetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
         static const GLenum kBlend[6] = {GL_BLEND_SRC_RGB, GL_BLEND_DST_RGB, GL_BLEND_SRC_ALPHA, GL_BLEND_DST_ALPHA, GL_BLEND_EQUATION_RGB, GL_BLEND_EQUATION_ALPHA};
@@ -119,10 +128,11 @@ public:
         gl.Enable(GL_DEPTH_TEST); gl.DepthFunc(GL_LEQUAL); gl.BlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
         for (auto* group : {&solid, &ordered}) for (size_t i = 0; i < group->used; ++i) {
             const Bucket& b = group->list[i];
-            gl.BindTexture(GL_TEXTURE_2D, texture(b.key)); gl.DepthMask(b.key.depthWrite ? GL_TRUE : GL_FALSE); gl.Uniform1f(opaque, b.key.mode == Opaque ? 1.0f : 0.0f);
+            gDrawLaps.lap("3D setup"); gl.BindTexture(GL_TEXTURE_2D, texture(b.key)); gDrawLaps.lap("3D texture"); gl.DepthMask(b.key.depthWrite ? GL_TRUE : GL_FALSE); gl.Uniform1f(opaque, b.key.mode == Opaque ? 1.0f : 0.0f);
             if (b.key.mode == Opaque) gl.Disable(GL_BLEND);
             else { gl.Enable(GL_BLEND); if (b.key.mode == Add) gl.BlendFuncSeparate(GL_ONE, GL_ONE, GL_ZERO, GL_ONE); else gl.BlendFuncSeparate(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA, GL_ONE, GL_ONE_MINUS_SRC_ALPHA); }
             gl.DrawElements(GL_TRIANGLES, (GLsizei)b.indices.size(), GL_UNSIGNED_SHORT, (const void*)(b.first * sizeof(uint16_t)));
+            gDrawLaps.lap(b.key.mode == Add ? "3D additive" : b.key.mode == Blend ? (b.key.depthWrite ? "3D blend, depth" : "3D blend") : "3D opaque");
         }
         for (int i = 0; i < 3; ++i) gl.DisableVertexAttribArray(kAttrib + i);
         gl.Disable(GL_DEPTH_TEST); gl.DepthMask(GL_TRUE);

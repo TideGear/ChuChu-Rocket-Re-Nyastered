@@ -13,7 +13,7 @@ struct NetPages : Screen {
     std::string t(App& a, int id, const std::string& in = {}) const { return netText(words(a), id, in); }
     void begin(App& a) {
         people = a.online.saved.people; const bool ready = a.readyOnline(); if (!ready) say(t(a, tNoStages)), failed = true;
-        if (a.online.stage() == net::Online::Room || a.online.stage() == net::Online::Match) page = Room; else if (a.online.stage() == net::Online::Rooms) page = Rooms; else if (a.online.stage() != net::Online::Closed || !hasPlayersPage(a)) page = Servers;
+        if (a.online.stage() == net::Online::Room || a.online.stage() == net::Online::Match) { page = Room; a.online.rules = a.online.client()->room.rules; sentRules = true; } else if (a.online.stage() == net::Online::Rooms) page = Rooms; else if (a.online.stage() != net::Online::Closed || !hasPlayersPage(a)) page = Servers;
         if (!a.online.rulesSet) { a.online.rules = a.onlineRules(false, 24, 3); a.online.rulesSet = true; } a.online.look(page == Servers);
         if (a.headless) if (const char* p = getenv("CCR_NET_PAGE")) { page = (Page)std::clamp(atoi(p), 0, (int)Leave); a.online.look(page == Servers); }
     }
@@ -124,7 +124,7 @@ struct NetPages : Screen {
         if (c && c->answered && c->answer != net::Ok) { const net::Code why = c->answer; c->answered = false; if (why == net::NeedsRom || why == net::OtherBoards) { o.rules = c->room.rules; sentRules = true; } if (!o.lockedRoom) { say(t(a, netText(why))); a.playSfx(0x13); } }
         if (s == net::Online::Room) { if (page < Room) { go(Room); a.playSfx(2); o.rules = c->room.rules; sentRules = true; }
             if (c->room.match && (page == Seat || page == Rules)) go(Room);
-            if (o.isHost() && !sentRules && !c->busy()) { sentRules = true; c->setRules(o.rules); } else if (!o.isHost()) { o.rules = c->room.rules; sentRules = true; } }
+            if (o.isHost() && !sentRules && !c->busy() && !c->room.match) { sentRules = true; c->setRules(o.rules); } else if (!o.isHost()) { o.rules = c->room.rules; sentRules = true; } }
         else if (s == net::Online::Rooms && page != Rooms) go(Rooms); else if (s == net::Online::Closed && page > Servers && !a.headless) go(Servers);
         if (c && c->where == net::Client::Lobby && c->notice == net::Kicked && message.empty()) { say(t(a, tKicked)); c->notice = net::Ok; }
     }
