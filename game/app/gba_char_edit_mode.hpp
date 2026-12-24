@@ -285,7 +285,7 @@ struct GbaCharEditMode : Screen {
         for (int y = 0; y < Slot::kSize; ++y) for (int x = 0; x < Slot::kSize;) { const int c = px[(size_t)(y * Slot::kSize + x)]; int n = 1; while (x + n < Slot::kSize && px[(size_t)(y * Slot::kSize + x + n)] == c) ++n; if (c) p.fill((float)r.x + (float)x * k, (float)r.y + (float)y * k, (float)n * k, k, rgb(of.palette[(size_t)c])); x += n; }
     }
     void drawCanvas(const Pen& p) const {
-        const Layout& l = layout(p.s); const int c = l.cell, n = Slot::kSize, size = c * n, u = std::max(1, c / 8); const SDL_Rect all{l.canvas.x, l.canvas.y, size, size + c};
+        const Layout& l = layout(p.s); const int c = l.cell, n = Slot::kSize, size = c * n, u = std::max(1, c / 4); const SDL_Rect all{l.canvas.x, l.canvas.y, size, size + c};
         p.rim({all.x - 5, all.y - 5, all.w + 10, all.h + 10}, p.s == Disc ? 2 : 4, kInk); p.rim(all, 5, kWhite); p.fill({all.x, all.y, size, size}, rgb(slot.palette[0]));
         float sx = 1, sy = 1; SDL_RenderGetScale(p.a.ren, &sx, &sy); const float line = std::max(1.0f, std::floor(sx)) / sx;   // every grid line has the same whole number of screen pixels
         auto grid = [&](float x, float y, float w, float h) { p.fill(std::round((x + (float)p.ox) * sx) / sx - (float)p.ox, std::round((y + (float)p.oy) * sy) / sy - (float)p.oy, w, h, kGrid); };
