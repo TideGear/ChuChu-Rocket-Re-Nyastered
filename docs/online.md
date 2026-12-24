@@ -23,12 +23,11 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 
 ## Still to do
 
-The owner unplugged the phone again on 2026-12-24 at 13:46. Its test app has commit d778385: everything planned for the phone was done with it (verification.md, last lines). The roulette pictures changed after it ("Special!" bubble, Night Time's dark) and were only seen on the PC.
+v2026.12.24 was published on 2026-12-24 with the owner's approval. The test app, its folder, recordings, properties and temporary files are gone from the phone, and the release app is installed.
 
-- Wanted, not required: a look at those two on the phone with a new test build (`adb install -r`). The test app's data has no `gba/special.bin`: run setup again, or copy the file in.
-- Repeat before the release if the game's code changes: tests, setup tests, offline comparison, trial package, GitHub builds. Then ask for the owner's approval.
-- Never tested: the real internet.
-- Afterwards, on the phone: clear the `debug.ccr.norouter` and `debug.ccr.perf` properties; remove `/sdcard/CCRR-test`, `ccr_end.mp4`, `ccr_m1.mp4` and `ccr_m3.mp4` in its Download folder, and `sums.sh`, `s1.txt` to `s3.txt`, `ccr_before.txt` and `l.txt` in `/data/local/tmp` (all made while testing). Then ask the owner about the release app, which is not on the phone; its earlier saves are in `local/online_tools/phone_backup`.
+- Phone: run setup in the release app with the originals in `Download/ChuChu_Originals`, then, with the app stopped, copy the saves from `local/online_tools/phone_backup` into the data folder's `assets` and look at the result. Not while the owner is on a call.
+- Not seen on the phone: the "Special!" bubble and Night Time's dark (PC only).
+- Never tested: the real internet. Watch for reports.
 
 ## Decided by the owner (2026-12-24)
 

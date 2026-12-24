@@ -4,7 +4,7 @@ Keep under 6,000 characters. Start with docs/goal.md, docs/audit.md A–F, docs/
 
 ## Current state
 
-**Current goal: online play. Read `docs/online.md` first**: the goal, what is left, the decisions, the helpers. Published: v2026.12.23.1; the next release needs the owner's approval. Leave `.vscode/`, `local-empty-structure-before-junction/`, and `nul` alone.
+**Current goal: online play. Read `docs/online.md` first**: the goal, what is left, the decisions, the helpers. Published: v2026.12.24 (online play); every release needs the owner's approval. Leave `.vscode/`, `local-empty-structure-before-junction/`, and `nul` alone.
 
 Dreamcast uses static recompilation of `1ST_READ.BIN` since Dec 9. The former Puzzle reimplementation checklist (19/59) is frozen and cannot measure overall progress.
 
