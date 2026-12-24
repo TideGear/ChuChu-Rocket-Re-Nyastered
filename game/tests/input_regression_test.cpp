@@ -899,9 +899,9 @@ int main(int argc, char** argv) {
         app.tutDone = 0;
         check(app.setCleared(1), "Normal 02 clear writes progress successfully");
         std::string savedProgress;
-        std::string expectedProgress(20, '\0'); expectedProgress[0] = '\x02';
+        std::string expectedProgress(24, '\0'); expectedProgress[0] = '\x02';
         check(readFile(progressPath.string(), savedProgress) && savedProgress == expectedProgress,
-              "Normal 02 clear serializes the four clear masks and tutorial word as 02 00 00 00 followed by zeros");
+              "Normal 02 clear serializes the four clear masks, the tutorial word and the visits to Help as 02 00 00 00 followed by zeros");
         {
             App menuApp;
             menuApp.headless = menuApp.menuOk = menuApp.clrLoaded = true;
@@ -3223,6 +3223,38 @@ int main(int argc, char** argv) {
             app.challengeMask = savedChal;
             app.challengeMaskLoaded = savedChalLoaded;
         }
+        {   // every unlock of the original games, earned by clears that are written to disk and read back by a new start
+            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_unlock_test"; fs::remove_all(dir); fs::create_directories(dir); App* const was = gApp; const bool gbaSet = gChallengeGba; gChallengeGba = false;
+            auto fresh = [&](auto&& what) { App one; one.headless = one.menuOk = true; one.root = app.root; one.saveDir = dir.string(); one.settings.unlockAll = false; gApp = &one; what(one); gApp = was; };
+            auto lastStage = [&](App& one) { ChallengeSelectMode disc; HdChallengeSelectMode mobile; disc.progress = mobile.progress = ChallengeMode::loadSave(one.challengeSavePath()); check(disc.finalUnlocked() == mobile.finalAvailable(), "Both looks open Challenge stage 25 together"); return disc.finalUnlocked(); };
+            using Styles = std::vector<int>;
+            fresh([&](App& one) { check(one.maxStage() == 0 && !one.isTutorialCleared() && !lastStage(one) && !one.downloadCornerOpen() && one.dcAvailableCharacterStyles() == Styles({0}), "A new save starts with everything locked");
+                one.settings.unlockAll = true; check(one.maxStage() == 3 && one.isTutorialCleared() && lastStage(one) && one.downloadCornerOpen() && one.dcAvailableCharacterStyles() == Styles({0, 1, 2}), "Unlock All opens every lock in both looks"); });
+            check(!fs::exists(dir / "progress.bin") && !fs::exists(dir / "challenge.bin"), "Unlock All writes no progress");
+            for (int group = 0; group < 4; ++group) {
+                fresh([&](App& one) { for (int i = 0; i < 24; ++i) one.setCleared(group * 25 + i); });
+                fresh([&](App& one) { check(one.maxStage() == std::min(group, 3) && one.dcAvailableCharacterStyles() == Styles({0}), "24 clears in a puzzle group open nothing"); one.setCleared(group * 25 + 24); });
+                fresh([&](App& one) { check(one.maxStage() == std::min(group + 1, 3) && one.dcCostumeUnlocked(2) == (group == 3) && !one.dcCostumeUnlocked(1), "The 25th clear opens the next puzzle group, and Pians after Mania"); });
+            }
+            for (int stage = 0; stage < 25; ++stage) fresh([&](App& one) { check(lastStage(one) == (stage == 24) && !one.dcCostumeUnlocked(1), "Challenge stage 25 opens after stages 1 to 24, and Chao after all 25"); ChallengeMode play; play.cur = stage; play.saveResult(one); });
+            fresh([&](App& one) { check(one.dcAvailableCharacterStyles() == Styles({0, 1, 2}) && !one.isTutorialCleared(), "Both costumes stay open after a new start; the Tutorial is its own lock"); one.setTutorialCleared(); });
+            for (int visit = 1; visit <= 8; ++visit) { fresh([&](App& one) { one.countHelpVisit(); }); fresh([&](App& one) { check(one.downloadCornerOpen() == (visit >= 4) && one.isTutorialCleared() && one.maxStage() == 3, "The Download corner opens on the fourth visit to Help, and the other progress stays"); }); }
+            { std::string all; check(readFile((dir / "progress.bin").string(), all) && all.size() == 24, "progress.bin holds six words"); all.resize(20); std::ofstream((dir / "progress.bin").string(), std::ios::binary) << all; }
+            fresh([&](App& one) { check(one.maxStage() == 3 && one.isTutorialCleared() && !one.downloadCornerOpen(), "progress.bin of an earlier release keeps its clears and the Tutorial"); });
+            fs::remove_all(dir); gChallengeGba = gbaSet;
+        }
+        if (app.downloadCharacters().size() == 6) {   // the GBA's six ready-made characters
+            using CE = GbaCharEditMode; namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_download_test"; fs::remove_all(dir); fs::create_directories(dir);
+            const std::string savedDir = app.saveDir; const bool run = app.testRun, unlock = app.settings.unlockAll; App* const was = gApp; const uint32_t visits = app.helpVisits; app.loadProgress(); app.saveDir = dir.string(); app.testRun = false; app.settings.unlockAll = false; app.helpVisits = 3; gApp = &app; app.forgetGbaSlots();
+            const auto& six = app.downloadCharacters(); std::string names; for (const auto& one : six) names += one.name + " "; check(names == "Cow UFO Balloon Pin Snow Fire ", "The six characters come in the order of the GBA's page");
+            CE ce; auto pad = [&](int b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; ce.event(app, ev); ev.type = SDL_CONTROLLERBUTTONUP; ce.event(app, ev); };
+            ce.slot.paint(0, 3, 3, 5); pad(SDL_CONTROLLER_BUTTON_LEFTSHOULDER); pad(SDL_CONTROLLER_BUTTON_X); check(ce.page == CE::List && ce.hasDownloads(app), "The files to load lead to the Download corner"); pad(SDL_CONTROLLER_BUTTON_X); check(ce.page == CE::List, "The Download corner is closed before the fourth visit");
+            app.helpVisits = 4; pad(SDL_CONTROLLER_BUTTON_X); check(ce.page == CE::Download, "The Download corner opens"); pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT); pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::List && ce.action == CE::Save && ce.row == 1 && !ce.hasDownloads(app), "A picked cat asks for a file, starting on a cat's");
+            pad(SDL_CONTROLLER_BUTTON_B); check(ce.page == CE::Download && !ce.incoming, "Go back returns to the corner"); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); app.forgetGbaSlots(); check(ce.page == CE::Download && app.gbaSlot(1) && app.gbaSlot(1)->name == "Pin" && app.gbaSlot(1)->pixels == six[3].pixels && app.gbaSlot(1)->palette == six[3].palette, "The character is saved under its own name");
+            pad(SDL_CONTROLLER_BUTTON_DPAD_UP); pad(SDL_CONTROLLER_BUTTON_A); check(ce.row == 1, "The next cat starts on the same file"); pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Ask, "A used file asks first"); pad(SDL_CONTROLLER_BUTTON_B); check(ce.page == CE::List && app.gbaSlot(1)->name == "Pin", "No keeps the file"); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Download && app.gbaSlot(1)->name == "UFO", "Yes replaces it");
+            check(ce.slot.pixel(0, 3, 3) == 5 && app.costumeSkinName("GBA_CUSTOM") == "UFO", "The drawing in the editor stays, and the character is a costume"); pad(SDL_CONTROLLER_BUTTON_B); pad(SDL_CONTROLLER_BUTTON_B); check(ce.page == CE::Edit, "Go back twice leads to the editor");
+            app.saveDir = savedDir; app.testRun = run; app.settings.unlockAll = unlock; app.helpVisits = visits; gApp = was; app.forgetGbaSlots(); fs::remove_all(dir);
+        }
         {
             using CE = GbaCharEditMode; CE ce;
             auto send = [&](CE& to, SDL_Keycode sym, bool down = true) { SDL_Event ev{}; ev.type = down ? SDL_KEYDOWN : SDL_KEYUP; ev.key.keysym.sym = sym; to.event(app, ev); };
@@ -3808,6 +3840,8 @@ int main(int argc, char** argv) {
                             tap(edit, CE::toolRect(s, CE::Copy)); tap(edit, CE::buttonRect(s, CE::BtnB)); tap(edit, CE::buttonRect(s, CE::BtnA)); tap(edit, CE::yesRect(s, false)); check(edit.tool == CE::Copy && edit.page == CE::Edit, "Touch Character Edit: No closes the question");
                             const bool run = app.testRun; app.testRun = false; app.forgetGbaSlots(); tap(edit, CE::toolRect(s, CE::File)); tap(edit, CE::buttonRect(s, CE::BtnY)); tap(edit, CE::rowRect(s, 2)); check(edit.page == CE::Name, "Touch Character Edit: a tap on a file opens the name page");
                             tap(edit, CE::keyRect(s, 2, 1)); tap(edit, CE::keyRect(s, 4, 14)); tap(edit, CE::keyRect(s, 0, 14)); tap(edit, CE::keyRect(s, 4, 0)); check(edit.name == "Ba", "Touch Character Edit: the keys type"); tap(edit, CE::keyRect(s, 5, 14)); check(edit.page == CE::Edit && fs::exists(tmp / "gba_char_slot2.bin") && app.costumeSkinName("GBA_CUSTOM2") == "Ba", "Touch Character Edit: Enter writes the file");
+                            if (app.downloadCharacters().size() == 6) { const uint32_t visits = app.helpVisits; app.helpVisits = 4; tap(edit, CE::buttonRect(s, CE::BtnX)); tap(edit, CE::downloadRect()); check(edit.page == CE::Download, "Touch Character Edit: a tap opens the Download corner");
+                                tap(edit, CE::originalRect(s, 4)); tap(edit, CE::rowRect(s, 6)); check(edit.page == CE::Download && app.gbaSlot(6) && app.gbaSlot(6)->name == "Snow", "Touch Character Edit: a tap on Mice, then on a file, saves the character"); tap(edit, CE::backRect(s)); tap(edit, CE::backRect(s)); check(edit.page == CE::Edit, "Touch Character Edit: the red arrow leaves the Download corner"); app.helpVisits = visits; fs::remove(tmp / "gba_char_slot6.bin"); }
                             fs::remove(tmp / "gba_char_slot2.bin"); app.forgetGbaSlots(); app.testRun = run; tap(edit, CE::backRect(s)); check(edit.paused, "Touch Character Edit: the red arrow pauses"); tap(edit, s == CE::Tablet ? SDL_Rect{200, 230, 60, 60} : SDL_Rect{200, 330, 60, 60}); check(!edit.paused && !edit.leave, "Touch Character Edit: Resume"); tap(edit, CE::backRect(s)); tap(edit, s == CE::Tablet ? SDL_Rect{660, 230, 60, 60} : SDL_Rect{660, 330, 60, 60}); check(edit.leave, "Touch Character Edit: Quit leaves");
                         }
                         app.settings.mobileLayout = "phone"; app.resolveLayout();
@@ -3886,6 +3920,10 @@ int main(int argc, char** argv) {
                 const bool gbaLook = app.dcLook; app.dcLook = true; app.resolveLayout();
                 GbaCharEditMode gbaEd; const auto gbaSkin = GbaCharEditMode::skin(app); check(gbaSkin == GbaCharEditMode::Disc, "Character Edit has its Dreamcast look here"); const auto& gbaAt = GbaCharEditMode::layout(gbaSkin);
                 auto gbaTap = [&](float x, float y) { auto [gx, gy] = logicalToWin(640, 480, x, y); tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy; gbaEd.event(app, tev); tev.type = SDL_MOUSEBUTTONUP; gbaEd.event(app, tev); };
+                if (app.downloadCharacters().size() == 6) { using CE = GbaCharEditMode; const uint32_t visits = app.helpVisits; const bool unlock = app.settings.unlockAll; app.settings.unlockAll = false; app.helpVisits = 0; tev.button.which = 0; auto on = [&](const SDL_Rect& r) { gbaTap((float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f); };
+                    on(CE::toolRect(CE::Disc, CE::File)); on(CE::buttonRect(CE::Disc, CE::BtnX)); gbaTap(550, 453); check(gbaEd.page == CE::List && gbaEd.action == CE::Load, "Dreamcast Character Edit: the Download corner is closed at first"); app.helpVisits = 4; gbaTap(550, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: a click opens the Download corner");
+                    on(CE::originalRect(CE::Disc, 5)); check(gbaEd.original == 5 && gbaEd.page == CE::Download, "Dreamcast Character Edit: a first click marks a character"); on(CE::originalRect(CE::Disc, 5)); check(gbaEd.page == CE::List && gbaEd.incoming && gbaEd.incoming->name == "Fire", "Dreamcast Character Edit: a second click picks it");
+                    gbaTap(500, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: Go back under the files returns to the corner"); gbaTap(500, 453); gbaTap(400, 453); check(gbaEd.page == CE::Edit, "Dreamcast Character Edit: Go back leaves the corner and the list"); app.helpVisits = visits; app.settings.unlockAll = unlock; gbaEd = GbaCharEditMode(); }
                 gbaTap((float)gbaAt.canvas.x + 3.5f * (float)gbaAt.cell, (float)gbaAt.canvas.y + 2.5f * (float)gbaAt.cell); check(gbaEd.slot.pixel(0, 3, 2) == 1 && !gbaEd.pencil, "Dreamcast Character Edit: a click paints, without the pencil"); gbaEd.keyboard(app, SDLK_RIGHT, true, false); gbaEd.keyboard(app, SDLK_RIGHT, false, false); check(gbaEd.pencil && gbaEd.cx == 4, "Dreamcast Character Edit: the arrow keys bring the pencil back"); gbaTap(560, 254); check(gbaEd.color == 2, "Dreamcast Character Edit: a click on Y takes the next color"); gbaTap(56, 234); check(gbaEd.tool == GbaCharEditMode::Color, "Dreamcast Character Edit: a click on a tool opens it"); gbaTap(70, 50); check(gbaEd.paused, "Dreamcast Character Edit: a click on Exit pauses"); app.dcLook = gbaLook; app.resolveLayout();
 
                 if (origW > 0 && origH > 0) SDL_SetWindowSize(app.win, origW, origH);

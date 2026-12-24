@@ -21,6 +21,7 @@ export_dc_models.py
 export_dc_solutions.py
 export_dc_ui.py
 export_dlc_stages.py
+export_gba_characters.py
 export_gba_roulette.py
 export_hd_geometry.py
 export_hd_images.py

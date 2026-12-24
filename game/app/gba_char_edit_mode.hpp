@@ -6,7 +6,7 @@
 struct GbaCharEditMode : Screen {
     using Slot = ccr::GbaCharSlot;
     enum Tool { File, Write, Color, Animation, Copy, Tools };
-    enum Page { Edit, List, Ask, Name };
+    enum Page { Edit, List, Ask, Name, Download };
     enum Action { Load, Save, Delete };
     enum Question { AskNew, AskPaste, AskDelete, AskOverwrite };
     enum Button { BtnA, BtnB, BtnX, BtnY };
@@ -16,6 +16,7 @@ struct GbaCharEditMode : Screen {
     Slot slot; std::array<uint8_t, Slot::kSize * Slot::kSize> clip{};
     int cx = 0, cy = 0, box = 0, color = 1, channel = 0, tool = Write, shownBox = 0, animationTicks = 0;
     Page page = Edit; int action = Load, question = AskNew, row = 0;
+    std::optional<Slot> incoming; int original = 0;   // the Download corner: the picked character on its way to a file, and the marked button (row * 2 + cats)
     std::string name; int cursor = 0, keyRow = 1, keyCol = 0, keyPage = 0;
     bool paused = false, pauseQuit = false, leave = false, painting = false, eraser = false, pencil = true; int dragBar = -1;   // pencil: shown while buttons or keys move the cursor, not under a finger or the mouse
     int heldX = 0, heldY = 0, heldTicks = 0; bool heldA = false, heldB = false;
@@ -36,6 +37,13 @@ struct GbaCharEditMode : Screen {
     void changeChannel(App& a, int by) { slot.adjustColor(color, channel, by); a.playSfx(1); }
     void setChannel(int k, int value) { const uint16_t c = slot.palette[(size_t)color]; int v[3] = {c & 31, c >> 5 & 31, c >> 10 & 31}; v[k] = std::clamp(value, 0, 31); slot.setColorRgb5(color, v[0], v[1], v[2]); }
     void ask(App& a, int what) { question = what; page = Ask; release(); a.playSfx(4); }
+    bool hasDownloads(App& a) const { return action == Load && !incoming && a.downloadCharacters().size() == 6; }
+    void openDownloads(App& a) { if (!hasDownloads(a)) return; if (!a.downloadCornerOpen()) { a.playSfx(0x13); return; } page = Download; release(); a.playSfx(2); }
+    void pickOriginal(App& a) { const auto& all = a.downloadCharacters(); if (original >= (int)all.size()) return; incoming = all[(size_t)original]; row = row / 2 * 2 + original % 2; openList(a, Save); }   // starts on a file of its kind
+    void keepOriginal(App& a) {   // straight into the file under its own name, as on the GBA, and back to the corner; the drawing in the editor stays
+        if (!a.saveGbaSlot(row, *incoming)) { page = List; a.playSfx(0x13); return; }
+        incoming.reset(); action = Load; page = Download; a.playSfx(2);
+    }
     void openList(App& a, int what) { action = what; page = List; release(); a.playSfx(2); }
     void press(App& a, int button, bool finger) {   // one of the four action buttons
         if (tool == File) { if (button == BtnA) ask(a, AskNew); else openList(a, fileAction(button)); return; }
@@ -51,11 +59,12 @@ struct GbaCharEditMode : Screen {
         if (question == AskNew) { for (auto& p : slot.pixels) p.fill(0); slot.name.clear(); color = 1; tool = Write; }
         else if (question == AskPaste) slot.pixels[(size_t)box] = clip;
         else if (question == AskDelete) { a.deleteGbaSlot(row); page = Edit; }
+        else if (incoming) keepOriginal(a);
         else openName(a);
     }
     void pickRow(App& a) {
         const Slot* saved = a.gbaSlot(row);
-        if (action == Save) { if (saved) ask(a, AskOverwrite); else { a.playSfx(2); openName(a); } return; }
+        if (action == Save) { if (saved) ask(a, AskOverwrite); else if (incoming) keepOriginal(a); else { a.playSfx(2); openName(a); } return; }
         if (!saved) { a.playSfx(0x13); return; }
         if (action == Delete) { ask(a, AskDelete); return; }
         slot = *saved; page = Edit; a.playSfx(2);
@@ -92,7 +101,7 @@ struct GbaCharEditMode : Screen {
     bool onBackButton(App& a) override { back(a); return true; }
     void back(App& a) {
         if (paused) { paused = pauseQuit = false; a.playSfx(2); return; }
-        if (page == Name) { closeName(List); a.playSfx(3); } else if (page == Ask) answer(a, false); else if (page == List) { page = Edit; a.playSfx(3); }
+        if (page == Name) { closeName(List); a.playSfx(3); } else if (page == Ask) answer(a, false); else if (page == Download) { page = List; a.playSfx(3); } else if (page == List && incoming) { incoming.reset(); action = Load; page = Download; a.playSfx(3); } else if (page == List) { page = Edit; a.playSfx(3); }
         else { paused = true; pauseQuit = false; release(); a.playSfx(4); }
     }
     void quit(App& a) { a.playSfx(2); paused = false; leave = true; }
@@ -105,6 +114,7 @@ struct GbaCharEditMode : Screen {
         if (paused) { if (dx) { pauseQuit = dx > 0; a.playSfx(0); } return; }
         if (page == Name) { moveKey(a, dx, dy); return; }
         if (page == List) { if (dy) { row = (row + dy + Slot::kSlots) % Slot::kSlots; a.playSfx(0); } return; }
+        if (page == Download) { original = dx ? original ^ 1 : (original + 2 * dy + 6) % 6; a.playSfx(0); return; }
         if (page != Edit) return;
         if (tool == Write) move(a, dx, dy);
         else if (tool == Color) { if (dx) { channel = (channel + dx + 3) % 3; a.playSfx(0); } else changeChannel(a, -dy); }
@@ -113,12 +123,13 @@ struct GbaCharEditMode : Screen {
         if (paused) { if (which == BtnA) { if (pauseQuit) quit(a); else back(a); } else if (which == BtnB) back(a); return; }
         if (page == Name) { if (which == BtnA) typeKey(a); else if (which == BtnB) back(a); else if (which == BtnX) backSpace(a); return; }
         if (page == Ask) { if (which == BtnA) answer(a, true); else if (which == BtnB) answer(a, false); return; }
-        if (page == List) { if (which == BtnA) pickRow(a); else if (which == BtnB) back(a); return; }
+        if (page == List) { if (which == BtnA) pickRow(a); else if (which == BtnB) back(a); else if (which == BtnX) openDownloads(a); return; }
+        if (page == Download) { if (which == BtnA) pickOriginal(a); else if (which == BtnB) back(a); return; }
         pencil = true; heldTicks = 0; if (which == BtnA) heldA = true; if (which == BtnB) heldB = true; press(a, which, false);
     }
     void start(App& a) {
         if (paused) { back(a); return; }
-        if (page == Name) save(a); else if (page == List) pickRow(a); else if (page == Edit) back(a);
+        if (page == Name) save(a); else if (page == List) pickRow(a); else if (page == Download) pickOriginal(a); else if (page == Edit) back(a);
     }
     void shoulder(App& a, int by) { if (paused) return; if (page == Name) { keyPage ^= 1; a.playSfx(0); } else if (page == Edit) stepTool(a, by); }
     void event(App& a, const SDL_Event& e) override {
@@ -180,6 +191,9 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{40, 86 + 57 * r + r / 2 * 4, 880, 54}; }
     static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
     static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
+    static SDL_Rect downloadRect() { return {600, 566, 332, 60}; }   // the mobile looks' way into the Download corner, under the files to load
+    static SDL_Rect originalRect(Skin s, int n) { return s == Disc ? SDL_Rect{n % 2 ? 462 : 306, 172 + 76 * (n / 2), 84, 38} : SDL_Rect{n % 2 ? 736 : 476, 206 + 116 * (n / 2), 172, 60}; }   // Mice, Cats
+    static SDL_Rect originalPicture(Skin s, int n) { const SDL_Rect r = originalRect(s, n); return s == Disc ? SDL_Rect{r.x - 58, r.y - 5, 48, 48} : SDL_Rect{r.x - 80, r.y - 2, 64, 64}; }
     static SDL_Rect backRect(Skin s) { return s == Disc ? SDL_Rect{60, 434, 520, 42} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
     const char* label(int button) const {
         static constexpr const char* const text[Tools][4] = {{"Create\nNew", "Delete", "Load", "Save"}, {"Write", "Delete", "", ""}, {"Increase", "Decrease", "", ""}, {"", "", "", ""}, {"Paste\nBox", "Copy\nBox", "", ""}};
@@ -196,8 +210,14 @@ struct GbaCharEditMode : Screen {
         if (paused) { if (!down) return; const int mid = s == Disc ? 320 : 480, top = s == Disc ? 190 : s == Phone ? 296 : 215, high = s == Disc ? 82 : s == Phone ? 134 : 100;   // PuzzleMode's areas
             if (y < top || y >= top + high) return; if (x < mid - (s == Disc ? 26 : 40)) { pauseQuit = false; back(a); } else if (x >= mid + (s == Disc ? 26 : 40)) quit(a); return; }
         if (page == Ask) { if (down) { if (in(yesRect(s, true))) answer(a, true); else if (in(yesRect(s, false))) answer(a, false); } return; }
+        if (page == Download) {
+            if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickOriginal(a); return; }
+            for (int n = 0; n < 6; ++n) if (in(originalRect(s, n)) || in(originalPicture(s, n))) { const bool pick = n == original || ccrIsTouchMouse(e); original = n; if (pick) pickOriginal(a); else a.playSfx(0); return; }
+            return; }
         if (page == List) {
-            if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
+            if (!down) return; if (s != Disc && hasDownloads(a) && in(downloadRect())) { openDownloads(a); return; }
+            if (s == Disc && hasDownloads(a) && y >= 434 && y < 476) { if (x >= 456) openDownloads(a); else if (x >= 322) back(a); else if (x >= 134) pickRow(a); return; }   // the longer line at the bottom
+            if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
             for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { const bool pick = r == row || ccrIsTouchMouse(e); row = r; if (pick) pickRow(a); else a.playSfx(0); return; }
             return; }
         if (page == Name) {
@@ -287,7 +307,7 @@ struct GbaCharEditMode : Screen {
         return {"A character has already been saved", "on this file. If you save on this file", "this character will be overwritten.", "Do you wish to save on this file?"};
     }
     // the Dreamcast look: the GBA's screens with their colors and places, in the disc's lettering, round buttons and background
-    static constexpr SDL_Color kOrange{255, 123, 0, 255}, kPanel{255, 164, 32, 255}, kCream{255, 222, 131, 255}, kSky{197, 230, 246, 255}, kSkyEdge{156, 172, 205, 255}, kPurple{49, 32, 115, 255}, kBar{255, 180, 0, 255}, kBrown{164, 106, 24, 255}, kBlack{0, 0, 0, 255};
+    static constexpr SDL_Color kOrange{255, 123, 0, 255}, kPanel{255, 164, 32, 255}, kCream{255, 222, 131, 255}, kSky{197, 230, 246, 255}, kSkyEdge{156, 172, 205, 255}, kPurple{49, 32, 115, 255}, kBar{255, 180, 0, 255}, kBrown{164, 106, 24, 255}, kClosed{98, 57, 0, 255}, kBlack{0, 0, 0, 255};
     void round(App& a, int button, float x, float y, float d) const {   // a button of the disc's editor sheet, cut out along its edge; x, y: its middle
         static constexpr float at[4][2] = {{30.5f, 63.5f}, {153.5f, 63.5f}, {19.5f, 191.5f}, {142.5f, 191.5f}}; const Sheet& sh = a.dcEditor; int tw = 0, th = 0; SDL_QueryTexture(sh.tex, nullptr, nullptr, &tw, &th); if (tw <= 0 || th <= 0) return;
         constexpr int n = 32; SDL_Vertex v[n + 1]; int index[n * 3]; const float u = (float)sh.fr[0].x + at[button][0], w = (float)sh.fr[0].y + at[button][1]; v[0] = {{x, y}, kWhite, {u / (float)tw, w / (float)th}};
@@ -332,8 +352,26 @@ struct GbaCharEditMode : Screen {
         }
         p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);
         { const SDL_Rect on = rowRect(Disc, row); p.rim({on.x + 2, on.y + 2, boxes - on.x - 6, on.h - 3}, 3, kRed); }
+        if (hasDownloads(a)) {   // the GBA's Download corner is on its Help pages, which the port does not have
+            discBar(p, {6, 434, 628, 38}); cross(p, 26, 453); p.text("Select", 44, 453, 26, kBlack, 84, 1); round(a, BtnA, 152, 453, 28); p.text("/Start Enter", 168, 453, 26, kBlack, 148, 1); round(a, BtnB, 340, 453, 28); p.text("Go back", 358, 453, 26, kBlack, 92, 1);
+            for (const int x : {132, 320, 454}) p.fill({x, 436, 2, 34}, kPurple);
+            round(a, BtnX, 474, 453, 28); if (a.downloadCornerOpen()) p.text("Download corner", 491, 453, 26, kBlack, 140, 1); else { p.text("Download corner", 491, 444, 20, kClosed, 140, 1); p.text("(Under construction)", 491, 462, 20, kClosed, 140, 1); }
+            return; }
+        discFoot(a, p);
+    }
+    void discFoot(App& a, const Pen& p) const {
         discBar(p, {60, 434, 520, 38}); cross(p, 82, 453); p.text("Select", 102, 453, 26, kBlack, 100, 1); p.fill({204, 436, 2, 34}, kPurple);
         round(a, BtnA, 226, 453, 28); p.text("/Start Enter", 242, 453, 26, kBlack, 160, 1); p.fill({410, 436, 2, 34}, kPurple); round(a, BtnB, 432, 453, 28); p.text("Go back", 452, 453, 26, kBlack, 120, 1);
+    }
+    void drawDiscDownload(App& a, const Pen& p) const {   // the GBA's second Download Corner page, with the characters beside their buttons
+        discBackground(a); const SDL_Rect sheet{26, 62, 588, 354}, title{42, 14, 260, 38}; p.rim(sheet, 4, kPurple); p.fill(sheet, kWhite); p.rim(title, 4, kPurple); p.fill(title, kWhite); p.text("Download Corner", 172, 33, 30, kPurple, 240);
+        p.text("Please select the character that you wish to download.", 320, 92, 26, kPurple, 560); p.text("(You can download as many times as you wish.)", 320, 124, 26, kPurple, 560);
+        for (int n = 0; n < 6; ++n) {
+            const SDL_Rect r = originalRect(Disc, n); if (n % 2 == 0) p.text("Sonic Team Original " + std::to_string(n / 2 + 1), 44, (float)r.y + 19, 24, kPurple, 196, 1);
+            const Slot& of = a.downloadCharacters()[(size_t)n]; picture(p, of, of.pixels[0], originalPicture(Disc, n), true);
+            const bool on = n == original; if (on) p.rim(r, 7, kBar); p.rim(r, 3, kPurple); p.fill(r, on ? kBar : SDL_Color{222, 0, 0, 255}); p.text(n % 2 ? "Cats" : "Mice", (float)r.x + 42, (float)r.y + 19, 26, on ? kBlack : kWhite, 78);
+        }
+        discFoot(a, p);
     }
     void drawDiscQuestion(App& a, const Pen& p) const {
         const auto text = questionLines(); const int high = 28 * (int)text.size() + 64; const bool small = text.size() == 2; const SDL_Rect r{small ? 114 : 50, 282 - high, small ? 470 : 510, high};   // beside the tools, or over the file list
@@ -387,6 +425,15 @@ struct GbaCharEditMode : Screen {
             }
         }
         { const SDL_Rect on = rowRect(p.s, row); p.rim({on.x + 200, on.y + 3, on.w - 206, on.h - 3}, 4, orange); }
+        if (hasDownloads(a)) { const bool open = a.downloadCornerOpen(); p.plate(downloadRect(), open ? 2 : 5, "Download corner", open ? kWhite : SDL_Color{33, 32, 110, 110}); if (!open) p.text("(Under construction)", 460, 596, 26, kInk, 250); }
+        backArrow(a);
+    }
+    void drawMobileDownload(App& a, const Pen& p) const {
+        p.text("Please select the character that you wish to download.", 480, 60, 38, kInk); p.text("(You can download as many times as you wish.)", 480, 108, 32, kInk);
+        for (int n = 0; n < 6; ++n) {
+            const SDL_Rect r = originalRect(p.s, n); if (n % 2 == 0) { const SDL_Rect line{44, r.y - 20, 872, 100}; p.rim(line, 4, kInk); p.fill(line, kWhite); p.text("Sonic Team Original " + std::to_string(n / 2 + 1), 68, (float)r.y + 30, 34, kInk, 310, 1); }
+            const Slot& of = a.downloadCharacters()[(size_t)n]; picture(p, of, of.pixels[0], originalPicture(p.s, n), true); p.plate(r, n == original ? 3 : 2, n % 2 ? "Cats" : "Mice", kWhite);
+        }
         backArrow(a);
     }
     void drawMobileQuestion(const Pen& p) const {
@@ -405,7 +452,7 @@ struct GbaCharEditMode : Screen {
         if (s == Disc) {
             SDL_RenderSetLogicalSize(a.ren, 640, 480); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
             const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite));
-            if (page == Name) drawDiscName(a, p); else if (list) drawDiscList(a, p); else drawDiscEdit(a, p);
+            if (page == Name) drawDiscName(a, p); else if (page == Download) drawDiscDownload(a, p); else if (list) drawDiscList(a, p); else drawDiscEdit(a, p);
             if (page == Ask) drawDiscQuestion(a, p);
             if (paused) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
             return; }
@@ -416,7 +463,7 @@ struct GbaCharEditMode : Screen {
             p.text("Character Edit", 416.0f - (float)p.ox, 58.0f - (float)p.oy, 28, kInk);
         }
         const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite));
-        if (page == Name) drawMobileName(a, p); else if (list) drawMobileList(a, p); else drawMobileEdit(a, p);
+        if (page == Name) drawMobileName(a, p); else if (page == Download) drawMobileDownload(a, p); else if (list) drawMobileList(a, p); else drawMobileEdit(a, p);
         if (page == Ask) drawMobileQuestion(p);
         if (paused) { p.dim(); if (s == Phone) a.retPauseBanner(359, !pauseQuit); else a.drawIpadPauseBanner(!pauseQuit); }
     }

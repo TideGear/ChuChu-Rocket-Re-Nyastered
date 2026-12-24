@@ -226,6 +226,9 @@ def do_gba(src, work, assets, entry):
     import export_gba_roulette
     note = export_gba_roulette.export(rom_path, os.path.join(out, 'roulette_labels.tex.bin'))
     if note: entry['roulette_labels_note'] = note
+    import export_gba_characters
+    note = export_gba_characters.export(rom_path, os.path.join(out, 'characters.bin'))   # the Download corner's six
+    if note: entry['characters_note'] = note
 
 
 def clear_dreamcast_cache(assets):

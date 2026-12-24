@@ -593,16 +593,16 @@ struct App {
     }
     void savePadMap() { writeTextAtomic(saveDir + "/controls.ini", padMapText(padMap)); } bool headless = false, quit = false, vsync = true; FILE* audioCapture = nullptr;
     int stageSet = 0;     // puzzle stage group: 0 = the 100 main stages, 1 = the 2,500 further GBA stages
-    uint32_t clr[4] = {0, 0, 0, 0}, tutDone = 0; bool clrLoaded = false;   // VMU puzzle-cleared bits: word = stage / 25, bit = stage % 25 (VMU::isPuzzleCleared 0x37154); persisted in <assets>/progress.bin
+    uint32_t clr[4] = {0, 0, 0, 0}, tutDone = 0, helpVisits = 0; bool clrLoaded = false;   // VMU puzzle-cleared bits: word = stage / 25, bit = stage % 25 (VMU::isPuzzleCleared 0x37154); persisted in <assets>/progress.bin
     uint32_t challengeMask = 0; bool challengeMaskLoaded = false;
     Sheet dcPuzzleResult, dcPuzzleIntro, dcPuzzleSelect, dcPuzzleSaved;
-    void loadProgress() { if (clrLoaded) return; clrLoaded = true; if (FILE* f = fopen((saveDir + "/progress.bin").c_str(), "rb")) { if (fread(clr, 4, 4, f) != 4) memset(clr, 0, sizeof clr); else { uint32_t t = 0; if (fread(&t, 4, 1, f) == 1) tutDone = t; } fclose(f); }   // fifth word: VMU::isTutorialCleared (0x37008, VMU +4); older 16-byte files read as not cleared
+    void loadProgress() { if (clrLoaded) return; clrLoaded = true; if (FILE* f = fopen((saveDir + "/progress.bin").c_str(), "rb")) { if (fread(clr, 4, 4, f) != 4) memset(clr, 0, sizeof clr); else { uint32_t t = 0; if (fread(&t, 4, 1, f) == 1) tutDone = t; if (fread(&t, 4, 1, f) == 1) helpVisits = t; } fclose(f); }   // fifth word: VMU::isTutorialCleared (0x37008, VMU +4); older 16-byte files read as not cleared
         if (getenv("CCR_CLEAR_ALL")) for (int i = 0; i < 4; i++) clr[i] = 0x1ffffff;
         if (const char* g = getenv("CCR_CLEAR_GROUPS")) { const int m = atoi(g); for (int i = 0; i < 4; i++) clr[i] = (m >> i) & 1 ? 0x1ffffff : 0; } }   // headless: bit i clears Puzzle group i
     bool saveProgress() {
         if (testRun) return true;
-        std::vector<uint8_t> data(sizeof clr + sizeof tutDone);
-        memcpy(data.data(), clr, sizeof clr); memcpy(data.data() + sizeof clr, &tutDone, sizeof tutDone);
+        std::vector<uint8_t> data(sizeof clr + sizeof tutDone + sizeof helpVisits);
+        memcpy(data.data(), clr, sizeof clr); memcpy(data.data() + sizeof clr, &tutDone, sizeof tutDone); memcpy(data.data() + sizeof clr + sizeof tutDone, &helpVisits, sizeof helpVisits);   // the sixth word is ours: visits to Help, for the GBA's Download corner
         return writeFileAtomic(saveDir + "/progress.bin", data);
     }
     bool isCleared(int s) { loadProgress(); return s >= 0 && s < 100 && ((clr[s / 25] >> (s % 25)) & 1); }
@@ -779,6 +779,17 @@ struct App {
     bool setTutorialCleared() {   // VMU::setTutorialCleared 0x3701c
         loadProgress(); tutDone = 1;
         return saveProgress(); }
+    // The GBA's Download corner: six ready-made characters (gba/characters.bin). Its pretend home page, in Help, counts each visit (0x08018F90: byte 0x030035BC from 4, up to 10) and opens the corner at 8 (0x0801A3EC), the fourth visit.
+    static constexpr uint32_t kDownloadVisits = 4, kMostVisits = 6;
+    bool downloadCornerOpen() { loadProgress(); return helpVisits >= kDownloadVisits || settings.unlockAll || getenv("CCR_CLEAR_ALL"); }
+    void countHelpVisit() { loadProgress(); if (helpVisits < kMostVisits) { ++helpVisits; if (!saveProgress()) --helpVisits; } }
+    std::vector<ccr::GbaCharSlot> gbaCharacters; std::string gbaCharactersRoot;
+    const std::vector<ccr::GbaCharSlot>& downloadCharacters() {   // Sonic Team Original 1 mice, 1 cats, 2 mice ... or none without a GBA ROM
+        if (gbaCharactersRoot == root) return gbaCharacters;
+        gbaCharactersRoot = root; gbaCharacters.clear(); std::string all; if (!readFile(root + "/gba/characters.bin", all) || all.size() != 6 * ccr::GbaCharSlot::kSerializedBytes) return gbaCharacters;
+        for (size_t at = 0; at < all.size(); at += ccr::GbaCharSlot::kSerializedBytes) { ccr::GbaCharSlot one; if (ccr::GbaCharSlot::deserialize({all.begin() + (ptrdiff_t)at, all.begin() + (ptrdiff_t)(at + ccr::GbaCharSlot::kSerializedBytes)}, one)) gbaCharacters.push_back(one); }
+        return gbaCharacters;
+    }
     int nextStage = -1;   // stage chosen on the stage-select screen (consumed when the puzzle starts)
     Sheet atlas, cat, mouse, gold, digits, crowns, timefont, font;
     BattlePreviewAtlas battlePreviewAtlas;
@@ -8358,7 +8369,7 @@ struct ChallengeSelectMode : Screen {
     static bool available(App& a) {
         return a.dcLook && a.dcChallengeSelect.tex && a.dcChallengeSelect.fr.size() == FrameCount && a.useModels3d();
     }
-    bool finalUnlocked() const { return (progress.mask & kRegularClearMask) == kRegularClearMask; }
+    bool finalUnlocked() const { return (gApp && gApp->settings.unlockAll) || getenv("CCR_CLEAR_ALL") || (progress.mask & kRegularClearMask) == kRegularClearMask; }
     bool load(App& a, int stage) {
         if (!loadChallengeBoards(a.root, stages) || stages.list.size() < kStages)
             return false;
@@ -10602,9 +10613,9 @@ int main(int argc, char** argv) {
             }
             mode = std::move(battle);
         }
-        else if (name == "HELP" && app.dcLook && DcHelpMode::available(app)) mode = std::make_unique<DcHelpMode>();
-        else if (name == "HELP" && HelpMode::ok(app)) mode = std::make_unique<HelpMode>();
-        else if (name == "HELP" && DcHelpMode::available(app)) mode = std::make_unique<DcHelpMode>();
+        else if (name == "HELP" && app.dcLook && DcHelpMode::available(app)) { mode = std::make_unique<DcHelpMode>(); app.countHelpVisit(); }
+        else if (name == "HELP" && HelpMode::ok(app)) { mode = std::make_unique<HelpMode>(); app.countHelpVisit(); }
+        else if (name == "HELP" && DcHelpMode::available(app)) { mode = std::make_unique<DcHelpMode>(); app.countHelpVisit(); }
         else if (name == "CREDITS" && CreditsMode::ok(app)) mode = std::make_unique<CreditsMode>(app);
         else if (name == "DC_EDIT" && app.dcEditor.tex) mode = std::make_unique<DcEditMode>();
         else if ((name == "DC_STAFFROLL" || name == "DC_STAFFROLL_CHAO" || name == "DC_STAFFROLL_PLAIN") && app.dcStaffRoll.tex)
