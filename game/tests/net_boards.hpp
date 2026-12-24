@@ -3,12 +3,12 @@
 #include "../core/net_match.hpp"
 #include <cstdio>
 namespace ccr {
-inline MatchBoards readBattleBoards(const char* path) {
+inline MatchBoards readBattleBoards(const char* path, int source = 2) {   // source 6: the GBA's, in gba/gba_battle.bin
     MatchBoards out; FILE* f = fopen(path, "rb"); if (!f) return out; uint32_t n = 0; if (fread(&n, 4, 1, f) != 1) n = 0;
     for (uint32_t i = 0; i < n; ++i) { uint8_t h[4], walls[237], title[32]; Stage st; if (fread(h, 1, 4, f) != 4 || fread(st.tiles, 1, 108, f) != 108 || fread(walls, 1, 237, f) != 237 || fread(title, 1, 32, f) != 32) break;
         for (int r = 0; r < 10; ++r) for (int c = 0; c < 12; ++c) st.hw[r * 12 + c] = walls[25 * r + c];
         for (int r = 0; r < 9; ++r) for (int c = 0; c < 13; ++c) st.vw[r * 13 + c] = walls[25 * r + 12 + c];
-        if (h[0] == 2) out.push_back(st); }
+        if (h[0] == source) out.push_back(st); }
     fclose(f); return out;
 }
 inline MatchBoards madeUpBoards() {                     // 1-4 rockets, 5-8 generators (south, west, north, east), the outer walls and a few inside

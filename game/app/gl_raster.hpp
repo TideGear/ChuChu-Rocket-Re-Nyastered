@@ -16,11 +16,11 @@
 #include <sys/system_properties.h>
 #endif
 
-// Where a slow frame's drawing time went: the longest step between two laps (only while the performance log is on).
+// Where a slow frame's drawing time went: every step of a millisecond or more between two laps (only while the performance log is on).
 struct DrawLaps {
-    bool on = false; Uint64 mark = 0; const char* step = ""; double most = 0;
-    void begin() { if (on) { mark = SDL_GetPerformanceCounter(); step = ""; most = 0; } }
-    void lap(const char* name) { if (!on) return; const Uint64 t = SDL_GetPerformanceCounter(); const double ms = 1000.0 * (double)(t - mark) / (double)SDL_GetPerformanceFrequency(); if (ms > most) { most = ms; step = name; } mark = t; }
+    bool on = false; Uint64 mark = 0; std::string steps;
+    void begin() { if (on) { mark = SDL_GetPerformanceCounter(); steps.clear(); } }
+    void lap(const char* name) { if (!on) return; const Uint64 t = SDL_GetPerformanceCounter(); const double ms = 1000.0 * (double)(t - mark) / (double)SDL_GetPerformanceFrequency(); if (ms >= 1) { char b[64]; snprintf(b, sizeof b, " %s %.1f,", name, ms); steps += b; } mark = t; }
     void lap(const char* name, SDL_Renderer* ren) { if (on) { SDL_RenderFlush(ren); lap(name); } }
 };
 inline DrawLaps gDrawLaps;

@@ -828,7 +828,19 @@ struct App {
     BattlePreviewAtlas battlePreviewAtlas;
     RouletteDraw rouletteDraw;
     mutable RouletteLabels rouletteLabels;
-    std::string rouletteKey, drumKey, drumShown; RouletteLabels::Faces drumNames{}; LabelImage drumBase; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
+    std::string rouletteKey, drumKey, drumShown; RouletteLabels::Faces drumNames{}; LabelImage drumBase; std::map<int, LabelImage> drumFaces; int drumSource = 0; bool drumJapanese = false; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
+    static constexpr int kDrumScale = 4;                 // room for the sharper HD and GBA labels
+    static SDL_Rect drumFaceRect(int face) { const auto& f = RouletteLabels::kDcFace[face]; const int k = kDrumScale, l = std::max(0, (f.x - 1) * k), t = std::max(0, (f.y - 1) * k); return {l, t, std::min(256 * k, (f.x + f.w + 1) * k) - l, std::min(256 * k, (f.y + f.h + 1) * k) - t}; }
+    const LabelImage& drumFace(int face, int name) {    // one face of the drum with a label that is not its own, painted once
+        LabelImage& o = drumFaces[face * 16 + name]; if (o.ok()) return o;
+        const SDL_Rect r = drumFaceRect(face); const auto& f = RouletteLabels::kDcFace[face]; const int k = kDrumScale; o = LabelImage{r.w, r.h, {}}; o.rgba.reserve((size_t)r.w * r.h * 4);
+        for (int y = r.y; y < r.y + r.h; ++y) { const uint8_t* row = &drumBase.rgba[((size_t)y * drumBase.w + r.x) * 4]; o.rgba.insert(o.rgba.end(), row, row + (size_t)r.w * 4); }
+        if (const LabelImage* label = rouletteLabels.image((RouletteLabels::Source)drumSource, drumJapanese, name)) RouletteLabels::paint(o.rgba, r.w, r.h, RouletteLabels::turn(*label), {f.x * k - r.x, f.y * k - r.y, f.w * k, f.h * k}, k);
+        return o;
+    }
+    void paintDrumAhead() {                             // GBA roulette: one of the 32 faces a roll may need, each frame, so that no roll has to wait for them
+        if (drumShown.empty() || drumBase.w != 256 * kDrumScale || drumFaces.size() >= 32) return; for (int i = 0; i < 32; ++i) if (!drumFaces.count(i / 4 * 16 + 8 + i % 4)) { drumFace(i / 4, 8 + i % 4); return; }
+    }
     // Puts the labels of the Roulette Graphics option on the drum that is about to be drawn. A drum whose eight labels are its own is left as it came.
     void prepareRoulette(bool dcModel, int outcome, bool gbaRoulette, int spin) {
         rouletteLabels.load(root);
@@ -852,15 +864,14 @@ struct App {
         if (!dcModel) { rouletteDraw.setFaces(root + "/ret_all/loc_en/img_99", art); return; }
         if (dcDrum.empty()) { dcDrum = models3d.cpuPixels[texture]; dcDrumSize = models3d.cpuSize[texture]; }
         if (own || dcDrumSize.x != 256 || dcDrumSize.y != 256) { models3d.setCpuTexture(texture, dcDrumSize.x, dcDrumSize.y, dcDrum); drumWidth = dcDrumSize.x; drumShown.clear(); return; }
-        constexpr int k = 4;   // room for the sharper HD and GBA labels
+        constexpr int k = kDrumScale;
         const auto put = [&](LabelImage& on, int i, const LabelImage* label) { const auto& r = RouletteLabels::kDcFace[i]; if (label) RouletteLabels::paint(on.rgba, on.w, on.h, RouletteLabels::turn(*label), {r.x * k, r.y * k, r.w * k, r.h * k}, k); };
-        const std::string usual = key.substr(0, 3); if (drumKey != usual) { drumKey = usual; drumBase = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k); for (int i = 0; i < 8; ++i) if (japanese || source != native) put(drumBase, i, rouletteLabels.image(source, japanese, i)); }   // the drum with its eight usual labels is kept: a roll paints at most two others
+        const std::string usual = key.substr(0, 3); if (drumKey != usual) { drumKey = usual; drumFaces.clear(); drumSource = source; drumJapanese = japanese; drumBase = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k); for (int i = 0; i < 8; ++i) if (japanese || source != native) put(drumBase, i, rouletteLabels.image(source, japanese, i)); }   // the drum with its eight usual labels is kept: a roll paints at most two others
         if (drumShown == usual && models3d.cpuSize[texture].x == drumBase.w && drumWidth == drumBase.w) {   // the drum of an earlier roll: only the faces that differ (all of it took 40 ms on a phone, at every roll)
             for (int i = 0; i < 8; ++i) if (names[i] != drumNames[i]) {
-                const auto& f = RouletteLabels::kDcFace[i]; const int l = std::max(0, (f.x - 1) * k), t = std::max(0, (f.y - 1) * k), r = std::min(drumBase.w, (f.x + f.w + 1) * k), b = std::min(drumBase.h, (f.y + f.h + 1) * k); auto& to = models3d.cpuPixels[texture];
-                for (int y = t; y < b; ++y) std::copy_n(&drumBase.rgba[((size_t)y * drumBase.w + l) * 4], (r - l) * 4, &to[((size_t)y * drumBase.w + l) * 4]);
-                if (names[i] != i && art[i]) RouletteLabels::paint(to, drumBase.w, drumBase.h, RouletteLabels::turn(*art[i]), {f.x * k, f.y * k, f.w * k, f.h * k}, k);
-                models3d.cpuTextureChanged(texture, {l, t, r - l, b - t});
+                const SDL_Rect r = drumFaceRect(i); auto& to = models3d.cpuPixels[texture]; const LabelImage* face = names[i] == i ? nullptr : &drumFace(i, names[i]);
+                for (int y = 0; y < r.h; ++y) std::copy_n(face ? &face->rgba[(size_t)y * r.w * 4] : &drumBase.rgba[((size_t)(r.y + y) * drumBase.w + r.x) * 4], r.w * 4, &to[((size_t)(r.y + y) * drumBase.w + r.x) * 4]);
+                models3d.cpuTextureChanged(texture, r);
             }
             drumNames = names; return;
         }
@@ -9962,12 +9973,12 @@ struct BattleMode : Screen {
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
-        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome;
+        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome; if (game.gbaRoulette && dcProjection) { a.paintDrumAhead(); gDrawLaps.lap("a drum face"); }
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];
             const bool dcDrum = dcProjection && a.models3d.find("roulette");
             a.prepareRoulette(dcDrum, outcome, game.gbaRoulette, (int)game.lastRoll.size());
-            const int stop = RouletteLabels::poseOutcome(outcome);
+            gDrawLaps.lap("drum labels"); const int stop = RouletteLabels::poseOutcome(outcome);
             const auto pose = battleRoulettePose(rollTick, cell[0], cell[1], stop, field.left, field.top, field.cell / kCell);
             // Slot 99 is byte-identical across the five exported iPad language packs.
             if (dcDrum) {
@@ -10189,7 +10200,7 @@ struct FrameTrace {
         if (!on) return;
         const double w = cpuMs() - cpuMark, late = interval * 1000.0;
         work.push_back(w); intervals.push_back(interval * 1000.0);
-        if (w > 10.0 || late > 25.0) SDL_Log("perf SLOW %s cpu %.1f ms, last interval %.1f; wall: events %.1f ticks %.1f music %.1f draw %.1f present %.1f; longest step %s %.1f", screen.c_str(), w, late, phase[Events], phase[Ticks], phase[Music], phase[Draw], phase[Present], gDrawLaps.step, gDrawLaps.most);
+        if (w > 10.0 || late > 25.0) SDL_Log("perf SLOW %s cpu %.1f ms, last interval %.1f; wall: events %.1f ticks %.1f music %.1f draw %.1f present %.1f; steps:%s", screen.c_str(), w, late, phase[Events], phase[Ticks], phase[Music], phase[Draw], phase[Present], gDrawLaps.steps.c_str());
         if (work.size() < 120) return;
         double sum = 0, isum = 0; for (double x : work) sum += x; for (double x : intervals) isum += x;
         const size_t lateFrames = (size_t)std::count_if(intervals.begin(), intervals.end(), [](double x) { return x > 20.0; });

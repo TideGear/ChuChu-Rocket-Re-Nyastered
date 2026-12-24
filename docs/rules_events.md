@@ -79,6 +79,30 @@ Correction: there are 13 outcomes, not 12. The roll (`0x08007c0c`) picks a posit
 - **Night Time**, 11 (`0x08007b88`): display state 5. The board (tiles, walls, arrows, rockets) is black except one rectangle; mice, cats, marks and cursors are still drawn over the black. The rectangle is a 12x12-tile hole (96x96 px = 6x6 cells) in the black layer, set at `0x08006c14`-`0x08006cf0`: scroll x = 16 - 8*x, y = 54 - 8*y of the local player's rocket (`0x03002c68`, half cells). That centres it on that player's own rocket, so each player sees 3 cells each way around their rocket. Seen: rocket 0 at (4,4), hole x 16-112, y to 74.
 Frames and logs: `local/gba_roulette/v/` (the demo ends near frame 3050; ignore later rows).
 
+### All 13 events against the ROM (2026-12-24)
+Read again from the ROM and run in the title demo with each event forced (`tools/oracle/gba_event_probe.py`, one line per change). The GBA counts at 60 frames a second.
+
+| Event | GBA ROM | Port with GBA roulette on |
+|---|---|---|
+| Mouse Mania | 10 s, cats removed | same length |
+| Cat Mania | 10 s, mice removed, one cat for each hole (4 in the demo), replaced when lost (`0x08002000`) | same length, four cats |
+| Speed Up | 10 s, speed x2 (606/404) | **8 s**, x2 (Dreamcast) |
+| Slow Down | 10 s, speed x0.5 (151/101) | **8 s, x0.3** (Dreamcast) |
+| Everybody Move | 1 s, all stopped, clock too; the Dreamcast's own 9 + 5 swap tables (`0x08087baf`, `0x08087bd3`) | same |
+| Place Arrows Again | 3 s, mice, cats and clock stopped | same |
+| Mouse Monopoly | 3 s | **4 s** (Dreamcast) |
+| Cat Attack | 2 s, all stopped; a cat flies to every rocket but the roller's side | **1 s** (Dreamcast) |
+| Special Mouse Mania | 10 s, three 50-point mice and one faster one, speeds 137/186 | same, but see below |
+| Stealing Mania | 10 s, rocket swap at 5 s with 1 s stopped | same |
+| Blindfold the Winner | 10 s, below | same with one player per screen |
+| Kitten Mania | 10 s, up to 64 kittens and one cat | same |
+| Night Time | 10 s, only around the player's own rocket | same with one player per screen |
+
+- **Blindfold** (`0x08007718`): every frame each GBA looks up the rank of its own player (`0x03004014`; in Team Battle, of that player's team). At rank 0 it sets `0x03002c70`, and the mouse (`0x08002d8c`) and cat (`0x080032d8`) routines skip their draw call. Run as each of the four players in turn with player 4 leading: only as player 4 did the draw calls fall to 0 mice and 0 cats. The flag is a local picture switch. Tied leaders all have rank 0, and while every score is 0 every rank is -1 (`0x080060bc`), so nobody is covered.
+- **Shared screens**: only Blindfold and Night Time depend on whose screen it is; the other eleven change the battle for everybody alike. Online, each device decides for the people at it: one person gets the GBA's rule; several get a dark patch over the leader's rocket, or light around each of their own rockets.
+- **One fault found in the port, not changed yet**: after the faster mouse of the special Mouse Mania the ROM moves on to the next hole (`0x08002316` to `0x08002364`); `Generator::gbaFrame` stays at the same hole for one more mouse.
+- The eight shared events keep the Dreamcast's numbers by the decision of 2026-12-16 (`combine.md`: the option adds the five GBA-only events and the weights).
+
 ### The port's GBA roulette option (2026-12-16)
 Options > Settings > GBA roulette, off by default, offered only when the ROM's labels are installed. Rules in `game/core/roulette_gba.hpp`, `battle.hpp`, `generator.hpp`, `sim.hpp`; outcomes 8-12 = special Mouse Mania, Stealing, Blindfold, Kitten, Night Time. `gba_roulette_test` checks the selector against 3,520 cases produced by the ROM's own routine, the rules of the new events, and that the option changes a battle. With the option off, 25 stages x 4 setups give the same battle hash as before the change.
 - Kittens are drawn with the normal cat at 0.6 scale (user decision; no new art).

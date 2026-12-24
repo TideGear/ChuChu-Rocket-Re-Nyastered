@@ -44,12 +44,13 @@ struct Net {                                            // one direction of one 
     template<class F> void drain(double now, F f) { while (!q.empty() && q.begin()->first <= now) { f(q.begin()->second); q.erase(q.begin()); } }
 };
 struct SimResult { int rollbacks = 0, longest = 0, worstWait = 0; double busiest = 0; long replayed = 0, entities = 0, arrows = 0; int points = 0, rounds = 0, screenChecks = 0, screenBad = 0, desyncs = 0; };
+static int forced = -1; static std::map<int, int> rolls;   // forced: every roulette stops there; rolls: how often each outcome came
 static bool sabotage = false;                            // a control: one player's simulation gets a fault, which the hashes must show
 static SimResult simulate(const MatchBoards& boards, MatchRules rules, uint32_t seed, int seconds, double ping, double jitter, double loss, int leaveAt) {
     std::mt19937 r(seed); SimResult out; const int lv[4] = {-1, -1, -1, -1}; constexpr int kDelay = 2;
     RollbackSession s[4]; Net up[4], down[4], direct[4][4]; std::vector<uint32_t> hashes[4]; std::vector<PadInput> store[4]; uint32_t acked[4][4] = {}, serverHas[4] = {};
     for (int p = 0; p < 4; ++p) {
-        bool mine[4] = {p == 0, p == 1, p == 2, p == 3}; s[p].start(&boards, rules, lv, seed, mine); s[p].onHash = [&hashes, &out, &s, p](int, uint32_t h) { hashes[p].push_back(h); out.entities += (long)s[p].confirmed.game.sim.ents.size(); for (const Arrow& a : s[p].confirmed.game.sim.arrows) out.arrows += a.live; int sum = 0; for (int v : s[p].confirmed.game.score.player) sum += v; out.points = std::max(out.points, sum); };
+        bool mine[4] = {p == 0, p == 1, p == 2, p == 3}; s[p].start(&boards, rules, lv, seed, mine); s[p].confirmed.game.forceOutcome = s[p].predicted.game.forceOutcome = forced; s[p].onHash = [&hashes, &out, &s, p](int, uint32_t h) { hashes[p].push_back(h); out.entities += (long)s[p].confirmed.game.sim.ents.size(); for (const Arrow& a : s[p].confirmed.game.sim.arrows) out.arrows += a.live; int sum = 0; for (int v : s[p].confirmed.game.score.player) sum += v; out.points = std::max(out.points, sum); };
         s[p].onStep = [&out](int) { ++out.replayed; };
         up[p] = down[p] = Net{{}, &r, ping / 2, jitter / 2, loss}; for (auto& d : direct[p]) d = Net{{}, &r, ping / 2, jitter / 2, loss};
         for (int k = 0; k < kDelay; ++k) s[p].addOwn(p, PadInput());
@@ -93,7 +94,7 @@ static SimResult simulate(const MatchBoards& boards, MatchRules rules, uint32_t 
         s[p].confirm(0); const int t = s[p].predicted.tick; int have = 1 << 30; for (auto& v : store) have = std::min(have, (int)v.size()); if (have < t) continue;
         const uint32_t screen = s[p].predicted.hash(); s[p].horizon = t; s[p].confirm(); ++out.screenChecks; if (s[p].confirmed.tick != t || s[p].confirmed.hash() != screen) ++out.screenBad;
     }
-    out.rounds = s[0].confirmed.roundNo;
+    out.rounds = s[0].confirmed.roundNo; for (int o : s[0].confirmed.game.lastRoll) ++rolls[o];
     size_t shortest = SIZE_MAX; for (int p = 0; p < 4; ++p) if (p != away) shortest = std::min(shortest, hashes[p].size());
     CHECK(shortest >= (size_t)(kTicks / 60 - 2), "only %d of %d hashes were confirmed", (int)shortest, kTicks / 60);
     for (int p = 0; p < 4; ++p) { for (size_t k = 0; k < std::min(shortest, hashes[p].size()); ++k) if (hashes[p][k] != hashes[0][k]) { ++out.desyncs; if (!sabotage) CHECK(false, "player %d parts from player 1 at tick %d", p + 1, (int)(k + 1) * 60); break; } out.rollbacks += s[p].rollbacks; out.longest = std::max(out.longest, s[p].longest); }
@@ -111,6 +112,16 @@ int main(int argc, char** argv) {
     int k = 0; for (const Case& c : cases) { MatchRules m = k & 1 ? g : r; const SimResult o = simulate(boards, m, 100 + k++, seconds, c.ping, c.jitter, c.loss, c.leave);
         printf("%-46s %5d rollbacks, longest %2d ticks, longest wait %d ticks, busiest frame %.2f ms\n", c.name, o.rollbacks, o.longest, o.worstWait, o.busiest); printf("    %ld ticks played on screens, %ld entities and %ld arrows seen in the hashes, %d points, round %d, %d of %d screens equal\n", o.replayed, o.entities, o.arrows, o.points, o.rounds, o.screenChecks - o.screenBad, o.screenChecks);
         CHECK(o.entities > 1000 && o.arrows > 50 && o.points > 10, "hardly anything happened in this battle"); }
+    // each of the 13 events in turn, with both draws of the cats and in both games; then every value of every rule, one at a time and in random mixes. All at 200 ms with 10% loss.
+    const MatchBoards gba = argc > 1 ? readBattleBoards((std::string(argv[1]).substr(0, std::string(argv[1]).find_last_of("/\\") + 1) + "gba/gba_battle.bin").c_str(), 6) : MatchBoards(); int battles = 0;
+    auto play = [&](MatchRules m, uint32_t seed, int secs) { ++battles; const int before = fails; const SimResult o = simulate(m.gbaBoards && !gba.empty() ? gba : boards, m, seed, secs, 200, 40, 0.10, 0); if (fails != before) { uint8_t b[MatchRules::kBytes]; m.write(b); printf("   ... with the rules"); for (uint8_t v : b) printf(" %d", v); printf(", outcome %d, seed %u\n", forced, seed); } return o; };
+    for (int event = 0; event < 13; ++event) { rolls.clear(); for (int way = 0; way < 4; ++way) { MatchRules m; m.minutes = 1; m.wins = 4; m.highMice = 1; m.gbaRoulette = 1; m.team = way & 1; m.gbaCats = m.gbaCpu = way >> 1; m.field = way & 2; m.gbaBoards = way == 3; forced = event; play(m, 500 + 4 * event + way, 45); } CHECK(rolls[event] > 0 && rolls.size() == 1, "event %d never came", event); } forced = -1;
+    printf("each of the 13 roulette events in 4 battles: no player parted\n"); rolls.clear();
+    auto turn = [](MatchRules& m, int rule, int v) { uint8_t* const f[] = {&m.team, &m.stage, &m.gbaBoards, &m.minutes, &m.speed, &m.wins, &m.highMice, &m.rotateOwn, &m.gbaRoulette, &m.gbaCats, &m.field, &m.gbaCpu, &m.randomNext, &m.handicap[0], &m.handicap[1], &m.handicap[2], &m.handicap[3], &m.dreamcast}; *f[rule] = (uint8_t)v; };
+    static constexpr int lo[18] = {0, 0, 0, 1}, hi[18] = {1, 24, 1, 3, 4, 4, 1, 1, 1, 1, 2, 1, 1, 5, 5, 5, 5, 1}; std::mt19937 any(2026);
+    for (int rule = 0; rule < 18; ++rule) for (int v = lo[rule]; v <= hi[rule]; ++v) { MatchRules m; m.minutes = 1; m.highMice = 1; turn(m, rule, v); play(m, 900 + 30 * rule + v, rule == 3 ? 60 * v + 15 : 30); }
+    for (int i = 0; i < 40; ++i) { MatchRules m; for (int rule = 0; rule < 18; ++rule) turn(m, rule, lo[rule] + (int)(any() % (hi[rule] - lo[rule] + 1))); m.minutes = 1; play(m, 2000 + i, 80); }
+    printf("every value of every rule, and 40 random mixes: %d battles in all, %s GBA boards, %d different events\n", battles, gba.empty() ? "no" : "with", (int)rolls.size());
     sabotage = true; CHECK(simulate(boards, r, 5, seconds, 80, 15, 0.03, 0).desyncs == 1, "a fault in one player's game was not noticed"); sabotage = false;
     printf("rollback: %d boards, %s\n", (int)boards.size(), fails ? "FAILED" : "all passed"); return fails ? 1 : 0;
 }
