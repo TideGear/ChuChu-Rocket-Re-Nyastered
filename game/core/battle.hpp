@@ -46,7 +46,42 @@ inline int battleMusicSong(int event, int normalSong, bool useEventMusic = true)
     return useEventMusic && event >= 0 && event < 4 ? eventSongs[event] : normalSong;
 }
 
+// An owned object that is copied with its owner (std::unique_ptr would forbid copying the battle).
+template<class T> class Boxed {
+    std::unique_ptr<T> p_;
+public:
+    Boxed() = default;
+    Boxed(const Boxed& o) : p_(o.p_ ? std::make_unique<T>(*o.p_) : nullptr) {}
+    Boxed& operator=(const Boxed& o) { if (this != &o) { if (p_ && o.p_) *p_ = *o.p_; else p_ = o.p_ ? std::make_unique<T>(*o.p_) : nullptr; } return *this; }
+    Boxed& operator=(std::unique_ptr<T> p) { p_ = std::move(p); return *this; }
+    void reset(T* p = nullptr) { p_.reset(p); }
+    T* operator->() const { return p_.get(); }
+    T& operator*() const { return *p_; }
+    explicit operator bool() const { return (bool)p_; }
+};
+
 class BattleGame {
+public:
+    BattleGame() = default;
+    BattleGame(const BattleGame&) = delete;            // the hooks point into their own game: use copyState
+    // Takes over another battle's whole state (online play rewinds with it). The sound, vibration and trace hooks stay this game's own.
+    void copyState(const BattleGame& o) {
+        if (this == &o) return;
+        auto keepVibrate = std::move(vibrate); auto keepSfx = std::move(sfx); auto keepTrace = std::move(traceSelector);
+        *this = o;
+        vibrate = std::move(keepVibrate); sfx = std::move(keepSfx); traceSelector = std::move(keepTrace);
+        bindHooks();
+    }
+    void clear() { *this = BattleGame(); }             // a new game: every setting and hook at its default
+    // Online play: a computer player takes a seat during a battle, and gives it back.
+    void takeOver(int p, int level) {
+        cpuLevel[p] = level; gbaType[p] = (uint8_t)(std::min(level, 4) + 1); sim.allocSlot(-2);
+        cpu[p].start(cpuEnv, p, level);
+        if (gbaCpu) { gbaSeat(p); gba::initCpu(gbaEnv, p); }
+    }
+    void handBack(int p) { cpuLevel[p] = -1; if (gbaCpu) gbaEnv.ptype[3 * p] = 0; }
+private:
+    BattleGame& operator=(const BattleGame&) = default;   // only through copyState
 public:
     void setCharaSpeed(float v);   // test harness (defined below)
     bool teamMode = false;                          // Team Battle (GA game type 1): teams are the player parity (0 and 2 against 1 and 3); changes the roulette events' opponents and the rocket shuffle table
@@ -54,7 +89,7 @@ public:
     float puku[4] = {1.0f, 1.0f, 1.0f, 1.0f};
     float rocketPulseDecay = 0.0f; // Dreamcast Battle task 0x8c01c380 uses 0.05.
     static constexpr int kArrowTtl = 600, kArrowSlots = 3;
-    Sim sim; std::unique_ptr<Generator> gen; Scoreboard score; std::unique_ptr<Roulette> roulette;   // table = first 128 draws of a fresh RNG with the battle seed (as verified in roulette_test)
+    Sim sim; Boxed<Generator> gen; Scoreboard score; Boxed<Roulette> roulette;   // table = first 128 draws of a fresh RNG with the battle seed (as verified in roulette_test)
     int frame = 0, clock = 0, roundFrames = 60 * 180;   // clock = frames the round countdown has run: it stops while the roulette wheel task is alive (FourBattleLoop phase 2 counts the timers only when RL_GetRoulette4Status() == 0)
           // round length: setting-dependent in the original (not extracted yet)
     float baseScale = 1.0f;                      // GA_OnGameFlag speed-option multiplier (0.25 with the option unset)
@@ -142,18 +177,15 @@ public:
         if (gbaField) gen->spawnLag = 0;   // the GBA counts a mouse at its spawn (0x08002878), not a frame later
         if (dreamcastRng) gen->rng().seedDreamcast(seed);
         if (stream) gen->rng() = *stream;
-        sim.rnd = [this]() { return gen->rng().next(); };
+        bindHooks();
         // RL_StartRoulette4Manager consumes the first 128 draws, before gameplay.
         if (rouletteManager) roulette.reset(new Roulette(gen->rng()));
         else roulette.reset(new Roulette());
         spawned_ = 0; lastRoll.clear();
         frame = 0; over = false; event = -1; eventLeft = 0; charaSpeed = 1.0f; applySpeed();
         clock = 0; score = Scoreboard(); for (int& r : rank_) r = 0; roll_ = Roll(); evs_.clear(); lastRoller_ = 0; pendingRoll_ = -1; gbaLast_ = -1; gbaMouse_ = gbaCat_ = 1.0f; cpuPuts.clear(); cpuLcg.state = (uint32_t)cpuEnv.globalTime;
-        cpuEnv.sim = &sim; cpuEnv.gameType = 0;
+        cpuEnv.gameType = 0;
         for (int p = 0; p < 4; p++) { cpuEnv.rocketX[p] = sim.rocketPos[p][0]; cpuEnv.rocketY[p] = sim.rocketPos[p][1]; }
-        cpuEnv.rank = [this](int p) { return rankOf(p); };
-        cpuEnv.cursorFree = [this](int) { return cursorLock <= 0; };
-        cpuEnv.putArrow = [this](int pl, int x, int y, int d) { cpuPuts.push_back({frame, pl, x, y, d}); placeArrow(pl, x, y, d); };
         { int nb = 4; for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) nb++; sim.occupyBase(nb); }   // manager tasks (arrows, roulette monitor, rockets, generator) + one task per CPU
         for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) cpu[p].start(cpuEnv, p, cpuLevel[p]);
         if (gbaCpu) gbaStart(seed);
@@ -244,11 +276,21 @@ private:
         }
     }
     void spawnPending(bool fresh) { for (size_t i = spawned_; i < gen->spawns.size(); i++) { const Spawn& s = gen->spawns[i]; sim.spawn(!s.cat, s.mouseType, s.x, s.y, s.dir, fresh); } spawned_ = gen->spawns.size(); }
+    void bindHooks() {
+        sim.rnd = [this]() { return gen->rng().next(); };
+        cpuEnv.sim = &sim;
+        cpuEnv.rank = [this](int p) { return rankOf(p); };
+        cpuEnv.cursorFree = [this](int) { return cursorLock <= 0; };
+        cpuEnv.putArrow = [this](int pl, int x, int y, int d) { cpuPuts.push_back({frame, pl, x, y, d}); placeArrow(pl, x, y, d); };
+    }
     void gbaStart(uint32_t seed) {
         gba::Env& e = gbaEnv; e = gba::Env(); e.lcg = seed * 2654435761u + 1u; e.mode = gbaMode;
-        for (int p = 0; p < 4; p++) { e.ptype[3 * p] = cpuLevel[p] >= 0 ? gbaType[p] : 0; int cx = cpuLevel[p] >= 0 ? sim.rocketPos[p][0] : humanCell[p][0], cy = cpuLevel[p] >= 0 ? sim.rocketPos[p][1] : humanCell[p][1];
-            e.spx[p] = (uint8_t)(cx * 16 + 8); e.spy[p] = (uint8_t)(cy * 16 + 8); e.h8[p] = (uint16_t)(2 * cx + 2); e.hc[p] = (uint16_t)(2 * cy + 2); e.curx[p] = (uint8_t)e.h8[p]; e.cury[p] = (uint8_t)e.hc[p]; }
+        for (int p = 0; p < 4; p++) gbaSeat(p);
         for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) gba::initCpu(e, p);
+    }
+    void gbaSeat(int p) {
+        gba::Env& e = gbaEnv; { e.ptype[3 * p] = cpuLevel[p] >= 0 ? gbaType[p] : 0; int cx = cpuLevel[p] >= 0 ? sim.rocketPos[p][0] : humanCell[p][0], cy = cpuLevel[p] >= 0 ? sim.rocketPos[p][1] : humanCell[p][1];
+            e.spx[p] = (uint8_t)(cx * 16 + 8); e.spy[p] = (uint8_t)(cy * 16 + 8); e.h8[p] = (uint16_t)(2 * cx + 2); e.hc[p] = (uint16_t)(2 * cy + 2); e.curx[p] = (uint8_t)e.h8[p]; e.cury[p] = (uint8_t)e.hc[p]; }
     }
     void gbaSync() {   // fill the ROM's lattice, score/arrow tables and object lists from the simulation
         // the lattice as the ROM builds it at the battle start (0x08000EC0-0x080012A0; diffed against the harness, board 11): walls N/S 0x10 and W/E 0x11,

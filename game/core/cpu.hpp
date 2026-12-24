@@ -95,7 +95,7 @@ private:
             uint32_t f = s.fieldCollision(x, y); if (f & 0xf00) continue;
             int val = s.heat[y * kCols + x]; int d2 = dx * dx + dy * dy; if (d2 != 0) val = val / d2;
             if (enemy ? !(val < best) : !(val > best)) continue;
-            float ang = atan2f((float)(-dx), (float)dy);
+            float ang = det::atan2((float)(-dx), (float)dy);
             int a = (int)((double)ang * 65536.0 / 6.283185307179586);   // matches the original's double arithmetic order
             int d = ((a + 0x8000) >> 14) & 3;
             if (((f & 0xf0000) >> 16 >> d) & 1) continue;

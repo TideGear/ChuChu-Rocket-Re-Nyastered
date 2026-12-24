@@ -24,6 +24,7 @@ def main():
         'challenge_controller_test': [assets],
         'input_regression_test': [assets],
         'playthrough_test': [assets],
+        'rollback_test': [stages],
     }
     failed = 0
     exes = sorted(glob.glob(os.path.join(ROOT, 'build', 'game', '*_test.exe')))

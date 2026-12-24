@@ -3,6 +3,7 @@
 // Units: world units (1 cell = 15.0), one tick = one original logic step (60 Hz). float32 like the original.
 #pragma once
 #include "angle.hpp"
+#include "detmath.hpp"
 #include "mouse_ghost.hpp"
 #include <algorithm>
 #include <array>
@@ -330,7 +331,7 @@ private:
     void strikeArrow(int x, int y) {                   // AR_CatHitArrow -> AR_StrikeArrow
         for (auto& a : arrows) if (a.live && a.x == x && a.y == y) { if (trace) printf("t=%d cat strikes arrow (%d,%d) hit #%d\n", now, x, y, a.hits + 1); if (++a.hits >= breakAt) { a.live = false; arrowsBroken++; if (trace) printf("t=%d cat breaks arrow at (%d,%d)\n", now, x, y); refresh(x, y); } return; }
     }
-    static float njSin(int a) { static float tab[65536]; static bool built = false; if (!built) { for (int i = 0; i < 65536; i++) tab[i] = (float)std::sin((double)(float)((double)i * 6.283184 * 1.52587890625e-05)); built = true; } return tab[a & 0xffff]; }   // njSin table = njSinOrg (sinf of i * 6.283184 / 65536); libm rounding on the original device not verified
+    static float njSin(int a) { static float tab[65536]; static bool built = false; if (!built) { for (int i = 0; i < 65536; i++) tab[i] = (float)det::sin((double)(float)((double)i * 6.283184 * 1.52587890625e-05)); built = true; } return tab[a & 0xffff]; }   // njSin table = njSinOrg (sinf of i * 6.283184 / 65536); libm rounding on the original device not verified
     static float njCos(int a) { return njSin(a + 0x4000); }   // cos table from njCosOrg: cosf of the same argument; cos(x) = sin(x + pi/2) to within the table's rounding (not verified bit for bit)
     void jimeStep(Entity& e) {   // MO_MouseJimeExe (Dreamcast 0x8c019688; iOS 0x1497c)
         if (dreamcastMouseHop) e.height = e.previousHeight = 0.0f;   // the Dreamcast task writes zero to its Y position at 0x8c019816 instead of running the normal hop callback
@@ -340,7 +341,7 @@ private:
             tx = (rocketPos[monopoly][0] + 0.5f) * kCell; tz = (rocketPos[monopoly][1] + 0.5f) * kCell;
             float dx = e.x - tx, dz = e.z - tz; float d = std::sqrt(dx * dx + dz * dz);
             if (d < 2.5f) { events.push_back({Event::MouseRocket, monopoly, e.type, e.slot}); e.done = true; e.reg = false; scheduleFree(&e - ents.data(), now + 1, false); return; }   // arrives: score and puku; original sound trigger is unverified
-            float f = std::atan2(e.x - tx, tz - e.z); int tgt = (int)(long long)(((double)f * 65536.0) / 6.283184);
+            float f = det::atan2(e.x - tx, tz - e.z); int tgt = (int)(long long)(((double)f * 65536.0) / 6.283184);
             e.angle = (int)adjustAngle(e.angle, tgt, 0x400);
         }
         e.x += njSin(e.angle) * -2.5f; e.z += njCos(e.angle) * 2.5f; gridOf(e.x, e.z, e.gx, e.gy); e.reg = false;
