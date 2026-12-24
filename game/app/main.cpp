@@ -6488,7 +6488,7 @@ struct DcModeSelect : Screen {
     static constexpr const char* destinations[kCount] = {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", "DC_NET_LOBBY", nullptr, "OPTIONS"
     };
-    // Ours: Character Edit (the GBA game's) after Puzzle Edit while the GBA game's files are installed. Item 9 is that row; the disc's nine keep their numbers, and all ten stand 38 apart instead of 40.
+    // Ours: Character Edit (the GBA game's) after Puzzle Edit while the GBA game's files are installed. Item 9 is that row; the disc's nine keep their numbers, and all ten keep the disc's 40 between rows, from a little higher up to a little lower down.
     static constexpr int kCharEdit = kCount;
     static bool charRow(const App& a) { return a.dcCharEdit.tex && a.dcCharEdit.fr.size() >= 4 && a.gbaRomInstalled(); }
     static int rowCount(const App& a) { return kCount + (charRow(a) ? 1 : 0); }
@@ -6496,7 +6496,7 @@ struct DcModeSelect : Screen {
     static int rowOf(const App& a, int item) { return !charRow(a) || item < 6 ? item : item == kCharEdit ? 6 : item + 1; }
     static SDL_Point rocketAt(const App& a, int item) {
         if (!charRow(a)) return {x[item], y[item]};
-        return {item == kCharEdit ? 248 : item == 6 || item == 7 ? x[item] + 16 : x[item], 76 + 38 * rowOf(a, item)};
+        return {item == kCharEdit ? 248 : item == 6 || item == 7 ? x[item] + 16 : x[item], 73 + 40 * rowOf(a, item)};
     }
     static SDL_Point labelAt(const App& a, int item) {
         const SDL_Point p = rocketAt(a, item);
@@ -6562,7 +6562,7 @@ struct DcModeSelect : Screen {
                 const SDL_Point p = rocketAt(a, i), l = labelAt(a, i);
                 const int lx0 = std::min(p.x, l.x) - 12;
                 const int lx1 = std::max(p.x + 220, l.x + 220);
-                if (px >= lx0 && px < lx1 && py >= p.y - (charRow(a) ? 1 : 2) && py < p.y + (charRow(a) ? 37 : 38)) {
+                if (px >= lx0 && px < lx1 && py >= p.y - 2 && py < p.y + 38) {
                     if (e.type != SDL_MOUSEMOTION || !ccrIsTouchMouse(e)) select(a, i, true);
                     if (e.type == SDL_MOUSEBUTTONDOWN) confirm(a);
                     hitRow = true;
