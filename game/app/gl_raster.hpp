@@ -49,15 +49,22 @@ public:
     void beginFrame() {
         discard(); batching = 0; cursor = 0; sceneOpen = false; target = nullptr;
         if (state != 1) return;
-        if (!gl.IsProgram(program)) { textures.clear(); targetDepth = 0; targetWorks = true; state = 0; return; }   // a lost context takes every object with it
+        if (!gl.IsProgram(program)) { textures.clear(); patches.clear(); targetDepth = 0; targetWorks = true; state = 0; return; }   // a lost context takes every object with it
         clearDepth();   // on 2D screens too: phones free an unused depth buffer, and allocating it again stopped the next 3D screen's first frame for 20 ms
     }
     void endScene() { sceneOpen = false; }
-    void dropTexture(int index) { for (auto it = textures.begin(); it != textures.end();) if (it->first >> 2 == index) { stale.push_back(it->second); it = textures.erase(it); } else ++it; }
+    // Part of a texture has new pixels (`data`, `width` wide): only that part is sent, just before the texture is drawn with again.
+    void updateTexture(int index, const SDL_Rect& r, const uint8_t* data, int width) {
+        for (const auto& t : textures) if (t.first >> 2 == index) {
+            patches.erase(std::remove_if(patches.begin(), patches.end(), [&](const Patch& p) { return p.id == t.second && SDL_RectEquals(&p.r, &r); }), patches.end());
+            Patch p{t.second, r, {}}; p.data.reserve((size_t)r.w * r.h * 4); for (int y = r.y; y < r.y + r.h; ++y) { const uint8_t* row = data + ((size_t)y * width + r.x) * 4; p.data.insert(p.data.end(), row, row + (size_t)r.w * 4); } patches.push_back(std::move(p));
+        }
+    }
+    void dropTexture(int index) { for (auto it = textures.begin(); it != textures.end();) if (it->first >> 2 == index) { patches.erase(std::remove_if(patches.begin(), patches.end(), [&](const Patch& p) { return p.id == it->second; }), patches.end()); stale.push_back(it->second); it = textures.erase(it); } else ++it; }
     void clear() {
         discard();
         for (auto& t : textures) stale.push_back(t.second);
-        textures.clear();
+        textures.clear(); patches.clear();
         if (state == 1) { deleteStale(); gl.DeleteProgram(program); gl.DeleteBuffers(2, buffers); if (targetDepth) gl.DeleteRenderbuffers(1, &targetDepth); }
         stale.clear(); state = 0; target = nullptr; targetDepth = 0; targetWorks = true;
     }
@@ -165,7 +172,7 @@ private:
     X(void, Uniform1f, GLint, GLfloat) X(void, GenBuffers, GLsizei, GLuint*) X(void, DeleteBuffers, GLsizei, const GLuint*) X(void, BindBuffer, GLenum, GLuint) \
     X(void, BufferData, GLenum, GLsizeiptr, const void*, GLenum) X(void, EnableVertexAttribArray, GLuint) X(void, DisableVertexAttribArray, GLuint) \
     X(void, VertexAttribPointer, GLuint, GLint, GLenum, GLboolean, GLsizei, const void*) X(void, GenTextures, GLsizei, GLuint*) X(void, DeleteTextures, GLsizei, const GLuint*) \
-    X(void, BindTexture, GLenum, GLuint) X(void, TexImage2D, GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) X(void, TexParameteri, GLenum, GLenum, GLint) \
+    X(void, BindTexture, GLenum, GLuint) X(void, TexImage2D, GLenum, GLint, GLint, GLsizei, GLsizei, GLint, GLenum, GLenum, const void*) X(void, TexParameteri, GLenum, GLenum, GLint) X(void, TexSubImage2D, GLenum, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void*) \
     X(void, GenerateMipmap, GLenum) X(void, PixelStorei, GLenum, GLint) X(void, DrawElements, GLenum, GLsizei, GLenum, const void*) \
     X(void, GenRenderbuffers, GLsizei, GLuint*) X(void, DeleteRenderbuffers, GLsizei, const GLuint*) X(void, BindRenderbuffer, GLenum, GLuint) \
     X(void, RenderbufferStorage, GLenum, GLenum, GLsizei, GLsizei) X(void, FramebufferRenderbuffer, GLenum, GLenum, GLenum, GLuint) X(GLenum, CheckFramebufferStatus, GLenum)
@@ -183,6 +190,7 @@ private:
     } gl;
     int state = 0;   // 0 not tried, 1 ready, -1 unavailable (the software rasteriser is used)
     bool desktop = false, sceneOpen = false; int sceneDraws = 0; float cursor = 0, sceneFar = 1; GLuint program = 0, buffers[2] = {}; GLint opaque = -1;
+    struct Patch { GLuint id; SDL_Rect r; std::vector<uint8_t> data; }; std::vector<Patch> patches;
     std::map<int, GLuint> textures; std::vector<GLuint> stale; std::vector<Vertex> vertices; std::vector<uint16_t> indices;
     // Opaque triangles of a batch, one bucket per surface (every draw has its own depth slice, so their order does not matter), then the blended ones in drawing order.
     Group solid, ordered; int batching = 0; bool opened = false, strict = false; size_t solidFrom = 0;
@@ -289,7 +297,11 @@ private:
     }
     GLuint texture(const Key& b) {
         GLuint& id = textures[b.tex * 4 + (b.wrap ? 2 : 0) + (b.mip ? 1 : 0)];
-        if (id) return id;
+        if (id) {
+            bool any = false; for (const Patch& p : patches) if (p.id == id) { if (!any) { gl.BindTexture(GL_TEXTURE_2D, id); gl.PixelStorei(GL_UNPACK_ALIGNMENT, 4); if (desktop) gl.PixelStorei(0x0CF2, 0); } any = true; gl.TexSubImage2D(GL_TEXTURE_2D, 0, p.r.x, p.r.y, p.r.w, p.r.h, GL_RGBA, GL_UNSIGNED_BYTE, p.data.data()); }
+            if (any) { if (b.mip) gl.GenerateMipmap(GL_TEXTURE_2D); patches.erase(std::remove_if(patches.begin(), patches.end(), [&](const Patch& p) { return p.id == id; }), patches.end()); }
+            return id;
+        }
         static const uint8_t white[4] = {255, 255, 255, 255}, black[4] = {0, 0, 0, 255};   // untextured strip, missing texture
         const uint8_t* data = b.tex >= 0 ? (*pixels)[(size_t)b.tex].data() : b.tex == -2 ? white : black; const SDL_Point size = b.tex >= 0 ? (*sizes)[(size_t)b.tex] : SDL_Point{1, 1};
         gl.GenTextures(1, &id); gl.BindTexture(GL_TEXTURE_2D, id);

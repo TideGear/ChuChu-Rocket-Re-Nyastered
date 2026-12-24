@@ -204,6 +204,7 @@ struct ModelPack {
     }
     // Replaces the pixels the software rasteriser reads (the battle roulette drum).
     void setCpuTexture(int index, int w, int h, std::vector<uint8_t> rgba) { cpuPixels[index] = std::move(rgba); cpuSize[index] = {w, h}; mipCache.erase(index); gpu.dropTexture(index); }
+    void cpuTextureChanged(int index, const SDL_Rect& r) { mipCache.erase(index); gpu.updateTexture(index, r, cpuPixels[(size_t)index].data(), cpuSize[(size_t)index].x); }   // part of cpuPixels[index] was painted
     // A texture that is not part of the pack (the Mobile roulette drum), in the slot after the pack's own. The slot goes away with them.
     int extraTexture = -1;
     void setExtraTexture(int w, int h, const std::vector<uint8_t>& rgba) {

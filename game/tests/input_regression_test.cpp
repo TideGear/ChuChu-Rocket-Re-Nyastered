@@ -3671,6 +3671,11 @@ int main(int argc, char** argv) {
                 }
                 check(hasP0 && hasP1, "BattleMode splitScreen routes left/right pane touch/mouse independently to P1 and P2");
 
+                if (app.models3d.find("roulette")) {   // a roll repaints only the faces that differ: the same picture as painting all of it
+                    const Model3D* drum = app.models3d.find("roulette"); const size_t tex = drum->matTex[drum->tris[0].mat]; bool same = true; int rolls = 0;
+                    for (int spin = 0; spin < 40; ++spin) { const int outcome = (spin * 7) % 13; app.prepareRoulette(true, outcome, spin % 9 != 0, spin); const auto quick = app.models3d.cpuPixels[tex]; app.rouletteKey.clear(); app.drumShown.clear(); app.prepareRoulette(true, outcome, spin % 9 != 0, spin); same &= quick == app.models3d.cpuPixels[tex]; ++rolls; }
+                    check(same && rolls == 40, "Roulette drum: painting the faces that differ gives the whole drum");
+                }
                 netPagesTest(app);
             }
 

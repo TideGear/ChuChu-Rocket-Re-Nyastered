@@ -828,7 +828,7 @@ struct App {
     BattlePreviewAtlas battlePreviewAtlas;
     RouletteDraw rouletteDraw;
     mutable RouletteLabels rouletteLabels;
-    std::string rouletteKey, drumKey; LabelImage drumBase; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
+    std::string rouletteKey, drumKey, drumShown; RouletteLabels::Faces drumNames{}; LabelImage drumBase; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
     // Puts the labels of the Roulette Graphics option on the drum that is about to be drawn. A drum whose eight labels are its own is left as it came.
     void prepareRoulette(bool dcModel, int outcome, bool gbaRoulette, int spin) {
         rouletteLabels.load(root);
@@ -851,12 +851,21 @@ struct App {
         }
         if (!dcModel) { rouletteDraw.setFaces(root + "/ret_all/loc_en/img_99", art); return; }
         if (dcDrum.empty()) { dcDrum = models3d.cpuPixels[texture]; dcDrumSize = models3d.cpuSize[texture]; }
-        if (own || dcDrumSize.x != 256 || dcDrumSize.y != 256) { models3d.setCpuTexture(texture, dcDrumSize.x, dcDrumSize.y, dcDrum); drumWidth = dcDrumSize.x; return; }
+        if (own || dcDrumSize.x != 256 || dcDrumSize.y != 256) { models3d.setCpuTexture(texture, dcDrumSize.x, dcDrumSize.y, dcDrum); drumWidth = dcDrumSize.x; drumShown.clear(); return; }
         constexpr int k = 4;   // room for the sharper HD and GBA labels
         const auto put = [&](LabelImage& on, int i, const LabelImage* label) { const auto& r = RouletteLabels::kDcFace[i]; if (label) RouletteLabels::paint(on.rgba, on.w, on.h, RouletteLabels::turn(*label), {r.x * k, r.y * k, r.w * k, r.h * k}, k); };
         const std::string usual = key.substr(0, 3); if (drumKey != usual) { drumKey = usual; drumBase = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k); for (int i = 0; i < 8; ++i) if (japanese || source != native) put(drumBase, i, rouletteLabels.image(source, japanese, i)); }   // the drum with its eight usual labels is kept: a roll paints at most two others
+        if (drumShown == usual && models3d.cpuSize[texture].x == drumBase.w && drumWidth == drumBase.w) {   // the drum of an earlier roll: only the faces that differ (all of it took 40 ms on a phone, at every roll)
+            for (int i = 0; i < 8; ++i) if (names[i] != drumNames[i]) {
+                const auto& f = RouletteLabels::kDcFace[i]; const int l = std::max(0, (f.x - 1) * k), t = std::max(0, (f.y - 1) * k), r = std::min(drumBase.w, (f.x + f.w + 1) * k), b = std::min(drumBase.h, (f.y + f.h + 1) * k); auto& to = models3d.cpuPixels[texture];
+                for (int y = t; y < b; ++y) std::copy_n(&drumBase.rgba[((size_t)y * drumBase.w + l) * 4], (r - l) * 4, &to[((size_t)y * drumBase.w + l) * 4]);
+                if (names[i] != i && art[i]) RouletteLabels::paint(to, drumBase.w, drumBase.h, RouletteLabels::turn(*art[i]), {f.x * k, f.y * k, f.w * k, f.h * k}, k);
+                models3d.cpuTextureChanged(texture, {l, t, r - l, b - t});
+            }
+            drumNames = names; return;
+        }
         LabelImage big = drumBase; for (int i = 0; i < 8; ++i) if (names[i] != i) put(big, i, art[i]);
-        models3d.setCpuTexture(texture, big.w, big.h, std::move(big.rgba)); drumWidth = big.w;
+        models3d.setCpuTexture(texture, big.w, big.h, std::move(big.rgba)); drumWidth = big.w; drumShown = usual; drumNames = names;
     }
     bool gbaPuzzlesInstalled() const { Stages s; return loadStageSet(root, 0, s, true) && s.list.size() >= 100; }
     bool gbaPuzzleMain() const { return settings.puzzleBoards == "gba" && gbaPuzzlesInstalled(); }

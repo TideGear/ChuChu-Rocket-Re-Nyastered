@@ -13,7 +13,8 @@ class RouletteDraw {
     int width_ = 0, height_ = 0;
     RouletteMesh mesh_{};
     std::vector<Uint8> art_, native_, pixels_;
-    bool tried_ = false, changed_ = true;   // changed_: the GPU's copy of art_ is out of date
+    bool tried_ = false, changed_ = true;   // changed_: the GPU's copy of art_ is out of date, all of it
+    std::array<const LabelImage*, 8> shown_{}; bool painted_ = false; std::vector<SDL_Rect> parts_;   // the labels on art_, and the rows of it the GPU does not have yet
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> overlay_{nullptr, SDL_DestroyTexture};
 
     bool load(const std::string& base) {
@@ -73,14 +74,18 @@ public:
     void setFaces(const std::string& base, const std::array<const LabelImage*, 8>& faces) {
         if (!tried_) { tried_ = true; load(base); }
         if (native_.empty() || width_ < 364 || height_ < 513) return;
-        art_ = native_; changed_ = true;
-        for (int i = 0; i < 8; ++i) if (faces[i]) RouletteLabels::paint(art_, width_, height_, *faces[i], {14, 1 + 64 * i, 350, 64}, 0);
+        for (int i = 0; i < 8; ++i) if (!painted_ || faces[i] != shown_[i]) {   // a roll changes two or four of the eight
+            const SDL_Rect r{14, 1 + 64 * i, 350, 64}; for (int y = r.y; y < r.y + r.h; ++y) std::copy_n(&native_[((size_t)y * width_ + r.x) * 4], r.w * 4, &art_[((size_t)y * width_ + r.x) * 4]);
+            if (faces[i]) RouletteLabels::paint(art_, width_, height_, *faces[i], {r.x, r.y, r.w, r.h}, 0); parts_.push_back(r);
+        }
+        shown_ = faces; painted_ = true;
     }
 
     // Reads the drum before a battle needs it.
     void prepare(ModelPack& pack, SDL_Renderer* renderer, const std::string& base) {
         if (!tried_) { tried_ = true; load(base); }
-        if (!art_.empty() && pack.gpu.usable(renderer) && (changed_ || pack.extraTexture < 0)) { pack.setExtraTexture(width_, height_, art_); changed_ = false; }
+        if (!art_.empty() && pack.gpu.usable(renderer) && (changed_ || pack.extraTexture < 0)) { pack.setExtraTexture(width_, height_, art_); changed_ = false; parts_.clear(); }
+        else if (!art_.empty() && pack.gpu.usable(renderer)) { for (const SDL_Rect& r : parts_) { auto& to = pack.cpuPixels[(size_t)pack.extraTexture]; for (int y = r.y; y < r.y + r.h; ++y) std::copy_n(&art_[((size_t)y * width_ + r.x) * 4], r.w * 4, &to[((size_t)y * width_ + r.x) * 4]); pack.cpuTextureChanged(pack.extraTexture, r); } parts_.clear(); }
     }
     // The GPU draws the drum where it draws the 3D models; the loop below is the reference.
     void draw(SDL_Renderer* renderer, ModelPack& pack, const std::string& base, const RoulettePose& pose, int width, int height) {
