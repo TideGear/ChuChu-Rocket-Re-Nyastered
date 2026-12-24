@@ -5735,7 +5735,11 @@ static bool hdChallengeSelectOk(App& a);   // HdChallengeSelectMode::ok, defined
 struct HdMenuMode : Screen {
     int phase = 0xe, sel = 0, chosen = -1; double fade = 500000.0, t1 = 0, t2 = 0; int bubbleFrame = 0, mascot = 0, descKey = -1; bool leave = false;
     static constexpr int N = 6;   // the iPad menu's five, then Puzzle Edit (the Dreamcast's, in the next step of the same stair) when its art is installed
-    static int count(App& a) { return a.dcEditor.tex ? N : N - 1; }
+    static constexpr int CharEdit = N;   // ours too: the GBA game's Character Edit, last, while the GBA game's files are installed. With all seven rows the stair keeps its length and its steps are shorter
+    static int count(App& a) { return N - 1 + (a.dcEditor.tex ? 1 : 0) + (a.gbaRomInstalled() ? 1 : 0); }
+    static int item(App& a, int row) { return row < N - 1 || (row == N - 1 && a.dcEditor.tex) ? row : CharEdit; }
+    static int barX(App& a, int row) { return count(a) > N ? px[0] + (px[N - 1] - px[0]) * row / N : px[row]; }
+    static int barY(App& a, int row) { return count(a) > N ? 151 + 77 * row : py[row]; }
     static constexpr int lab[N] = {0x14d, 0x14e, 0x14f, 0x150, 0x151, -1}, desc[N] = {0x152, 0x153, 0x154, 0x155, 0x156, -1};   // label / description text keys (hdTextMap)
     static constexpr int px[N] = {184, 264, 344, 424, 504, 584}, py[N] = {173, 263, 353, 433, 523, 613};                                                       // table at 0xe6cb4
     static bool ok(App& a) { return a.mnBg.tex && a.mnBars.tex && a.mnMasc.tex && a.mnDeco.tex && a.hdBub9.tex && a.hdFont1.tex && a.hdFont.tex; }
@@ -5763,32 +5767,32 @@ struct HdMenuMode : Screen {
         if (phase != 0xf) return; int hit = -1;
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
-            for (int i = 0; i < count(a) && hit < 0; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) hit = i; }   // inclusive rects, first match
+            for (int i = 0; i < count(a) && hit < 0; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (barX(a, i) <= lx && lx <= barX(a, i) + w && barY(a, i) <= ly && ly <= barY(a, i) + h) hit = i; }   // inclusive rects, first match
             if (hit < 0) return; int before = sel; sel = hit;
             if (before == hit || ccrIsTouchMouse(e)) act(a, hit); else a.playSfx(0); }
         else if (SDL_Keycode k = menuKey(e)) { if (k == SDLK_DOWN) { sel = (sel + 1) % count(a); a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + count(a) - 1) % count(a); a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
-    void act(App& a, int i) {
-        if (locked(a, i)) { a.playSfx(3); return; }
+    void act(App& a, int row) {
+        const int i = item(a, row); if (locked(a, i)) { a.playSfx(3); return; }
         if ((i == 0 && !basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root)) || (i == 4 && !OptionsMode::ok(a))) { a.playSfx(0x13); return; }
         a.playSfx(2); chosen = i; fade = 0; phase = 0x10; }
     void tick(App& a) override {
         if (phase == 0xe) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0xf; } }
         else if (phase == 0xf) { t1 += 16384.0; if (t1 >= 500000.0) { t1 -= 500000.0; bubbleFrame = (bubbleFrame + 1) & 1; } t2 += 16384.0; if (t2 >= 166666.671875) { t2 -= 166666.671875; mascot = (mascot + 1) % 12; } }
         else if (phase == 0x10) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
-    const char* next() override { if (!leave) return nullptr; leave = false; static const char* to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS", "DC_EDIT"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen]; }   // MenuScreen::process: item 2 opens screen 0xb, ChallengeSelectScreen
+    const char* next() override { if (!leave) return nullptr; leave = false; static const char* to[N + 1] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS", "DC_EDIT", "MENU_CHAR_EDIT"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen]; }   // MenuScreen::process: item 2 opens screen 0xb, ChallengeSelectScreen
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         static const int tm[48] = {0,1,2,3,0,0,0,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,28,28,29,30,31,32,33,34,35,34,34,36,37,38,39};   // tilemap resource 0x124 (HD ccrpad rec 878)
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.mnBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
-        descKey = desc[sel];
+        const int chosenItem = item(a, sel); descKey = chosenItem < N ? desc[chosenItem] : -1;
         a.rtex(a.mnDeco, 0, 208, 50, a.mnDeco.fr[0].w, a.mnDeco.fr[0].h);
-        if (sel == 5) a.drawBubble(792, 367, 350, "Create your own puzzles!", 1, bubbleFrame, 255);
+        if (chosenItem >= 5) a.drawBubble(792, 367, 350, chosenItem == 5 ? "Create your own puzzles!" : "Create your own characters!", 1, bubbleFrame, 255);
         else if (descKey >= 0) if (const std::string* d = a.hdString(descKey)) a.drawBubble(792, 367, 350, *d, 1, bubbleFrame, 255);
         if (const std::string* d = a.hdString(0x15b)) a.drawBubble(156, 714, 240, *d, 4, 0, 255);   // "Enjoy ChuChu Rocket!"
-        for (int i = 0; i < count(a); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; int alpha = locked(a, i) ? 0x80 : 0xff;
-            SDL_SetTextureAlphaMod(a.mnBars.tex, (Uint8)alpha); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], w, h); SDL_SetTextureAlphaMod(a.mnBars.tex, 255);
-            static const std::string editLabel = "Puzzle Edit"; if (const std::string* t = i == 5 ? &editLabel : a.hdString(lab[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*t, (float)(px[i] + a.mnBars.box[0].x / 2), (float)py[i] + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }
-            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.w), (float)(py[i] + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); descKey = desc[i]; } }
+        for (int i = 0; i < count(a); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; const int it = item(a, i), bx = barX(a, i), by = barY(a, i); int alpha = locked(a, it) ? 0x80 : 0xff;
+            SDL_SetTextureAlphaMod(a.mnBars.tex, (Uint8)alpha); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h); SDL_SetTextureAlphaMod(a.mnBars.tex, 255);
+            static const std::string editLabel = "Puzzle Edit", charLabel = "Character Edit"; if (const std::string* t = it == CharEdit ? &charLabel : it == 5 ? &editLabel : a.hdString(lab[it])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*t, (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }
+            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 36 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
         if (phase == 0xe || phase == 0x10) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
 };
@@ -5796,15 +5800,17 @@ struct HdMenuMode : Screen {
 struct RetMenuMode : Screen {
     static constexpr int N = 6; int phase = 0xe, sel = 0, wait = 0, chosen = -1, tailFrame = 0, mascot = 0; bool lit = false, leave = false, back = false; double fade = 500000.0, t1 = 0, t2 = 0;
     static int count(App& a) { return HdMenuMode::count(a); }
-    static int barY(App& a, int i) { return count(a) == N ? RetStair::y(i) : 100 + 100 * i; }
+    static int item(App& a, int row) { return HdMenuMode::item(a, row); }
+    static int barX(App& a, int i) { return count(a) > N ? RetStair::x(0) + 400 * i / N : RetStair::x(i); }
+    static int barY(App& a, int i) { return count(a) > N ? 76 + 79 * i : count(a) == N ? RetStair::y(i) : 100 + 100 * i; }
     int music() override { return phase == 0xe ? -1 : 0; }
     void act(App& a, int i) {
-        if (HdMenuMode::locked(a, i)) { a.playSfx(3); return; }
-        chosen = i; fade = 0; phase = 0x10;
+        if (HdMenuMode::locked(a, item(a, i))) { a.playSfx(3); return; }
+        chosen = item(a, i); fade = 0; phase = 0x10;
     }
     void tap(App& a, int i) {
         if (lit && sel == i) { a.playSfx(2); act(a, i); return; }
-        if (HdMenuMode::locked(a, i) || (i == 0 && !HdMenuMode::basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root))) { lit = false; a.playSfx(0x13); return; }
+        if (HdMenuMode::locked(a, item(a, i)) || (i == 0 && !HdMenuMode::basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root))) { lit = false; a.playSfx(0x13); return; }
         sel = i; lit = true; wait = 15; a.playSfx(2);
     }
     void event(App& a, const SDL_Event& e) override {
@@ -5814,11 +5820,11 @@ struct RetMenuMode : Screen {
             if (!std::exchange(lit, true)) { a.playSfx(0); return; }
             if (press.dy) { sel = (sel + press.dy + count(a)) % count(a); a.playSfx(0); return; }
             if ((sel == 0 && !HdMenuMode::basicsAvailable(a)) || (sel == 2 && !challengeBoardsAvailable(a.root))) { a.playSfx(0x13); return; }
-            if (!HdMenuMode::locked(a, sel)) a.playSfx(2);
+            if (!HdMenuMode::locked(a, item(a, sel))) a.playSfx(2);
             act(a, sel); return;
         }
         int px, py; if (e.type != SDL_MOUSEBUTTONDOWN || !a.retPoint(e, px, py)) return;
-        for (int i = 0; i < count(a); ++i) if (px >= RetStair::x(i) && px <= RetStair::x(i) + 335 && py >= barY(a, i) && py <= barY(a, i) + 60) { tap(a, i); return; }
+        for (int i = 0; i < count(a); ++i) if (px >= barX(a, i) && px <= barX(a, i) + 335 && py >= barY(a, i) && py <= barY(a, i) + 60) { tap(a, i); return; }
     }
     void tick(App& a) override {
         t2 += 16384.0; if (t2 >= 166666.671875) { t2 -= 166666.671875; mascot = (mascot + 1) % 12; }
@@ -5829,12 +5835,12 @@ struct RetMenuMode : Screen {
     const char* next() override {
         if (std::exchange(back, false)) return "TITLE";
         if (!std::exchange(leave, false)) return nullptr;
-        static const char* const to[N] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS", "DC_EDIT"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen];
+        static const char* const to[N + 1] = {"BASICS", "STAGES", "CHALLENGE", "BATTLE", "OPTIONS", "DC_EDIT", "MENU_CHAR_EDIT"}; return chosen == 2 && gApp && hdChallengeSelectOk(*gApp) ? "CHALLENGE_SELECT" : to[chosen];
     }
     void draw(App& a, float) override {
         a.retBegin(); a.retTiles(0x10, 7, 0, -80); a.retQuad(0x16, 0, 22, 6);
         a.retBubble(720, 292, 416, a.retText(a.isTutorialCleared() ? 0x19c : 0x199), 1, tailFrame); a.retBubble(148, 608, 280, a.retText(a.lang == 5 ? 0x194 : 0x19c), 6, 0);
-        for (int i = 0; i < count(a); ++i) a.retBar(RetStair::x(i), barY(a, i), i == 5 ? App::wide("Puzzle Edit") : a.retText(0x18e + i), lit && i == sel, mascot, HdMenuMode::locked(a, i) ? 0x80 : 0xff, i == 5);
+        for (int i = 0; i < count(a); ++i) { const int it = item(a, i); a.retBar(barX(a, i), barY(a, i), it >= 5 ? App::wide(it == 5 ? "Puzzle Edit" : "Character Edit") : a.retText(0x18e + it), lit && i == sel, mascot, HdMenuMode::locked(a, it) ? 0x80 : 0xff, it >= 5); }
         if (phase != 0xf) a.retFade(fade);
     }
 };
@@ -6482,6 +6488,21 @@ struct DcModeSelect : Screen {
     static constexpr const char* destinations[kCount] = {
         "HELP", "BATTLE", "TEAM_BATTLE", "CHALLENGE_SELECT", "STAGES", "DC_EDIT", "DC_NET_LOBBY", nullptr, "OPTIONS"
     };
+    // Ours: Character Edit (the GBA game's) after Puzzle Edit while the GBA game's files are installed. Item 9 is that row; the disc's nine keep their numbers, and all ten stand 38 apart instead of 40.
+    static constexpr int kCharEdit = kCount;
+    static bool charRow(const App& a) { return a.dcCharEdit.tex && a.dcCharEdit.fr.size() >= 4 && a.gbaRomInstalled(); }
+    static int rowCount(const App& a) { return kCount + (charRow(a) ? 1 : 0); }
+    static int itemAt(const App& a, int row) { return !charRow(a) || row < 6 ? row : row == 6 ? kCharEdit : row - 1; }
+    static int rowOf(const App& a, int item) { return !charRow(a) || item < 6 ? item : item == kCharEdit ? 6 : item + 1; }
+    static SDL_Point rocketAt(const App& a, int item) {
+        if (!charRow(a)) return {x[item], y[item]};
+        return {item == kCharEdit ? 248 : item == 6 || item == 7 ? x[item] + 16 : x[item], 76 + 38 * rowOf(a, item)};
+    }
+    static SDL_Point labelAt(const App& a, int item) {
+        const SDL_Point p = rocketAt(a, item);
+        return item == kCharEdit ? SDL_Point{p.x + 18, p.y + 3} : SDL_Point{p.x + labelX[item] - x[item], p.y + labelY[item] - y[item]};
+    }
+    void step(App& a, int by) { const int n = rowCount(a); select(a, itemAt(a, (rowOf(a, selected) + by + n) % n), true); }
     int selected = 1;
     unsigned idleTicks = 0;
     const char* destination = nullptr;
@@ -6504,6 +6525,7 @@ struct DcModeSelect : Screen {
 
     void confirm(App& a) {
         a.playSfx(2); // Mode Select update 0x8c022fbc requests cue 2 for every A/Start press before dispatching its table row.
+        if (selected == kCharEdit) { destination = "MENU_CHAR_EDIT"; return; }
         if (!destinations[selected] ||
             (selected == 0 && !HelpMode::ok(a) && !DcHelpMode::available(a)) ||
             (selected == 3 && !challengeBoardsAvailable(a.root)) ||
@@ -6515,8 +6537,8 @@ struct DcModeSelect : Screen {
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             switch (e.key.keysym.sym) {
-            case SDLK_UP: select(a, (selected + kCount - 1) % kCount, true); break;
-            case SDLK_DOWN: select(a, (selected + 1) % kCount, true); break;
+            case SDLK_UP: step(a, -1); break;
+            case SDLK_DOWN: step(a, 1); break;
             case SDLK_RETURN: case SDLK_SPACE: confirm(a); break;
             case SDLK_ESCAPE: destination = "DC_TITLE"; break;   // port-only keyboard exit to the Dreamcast title (the original Mode Select has no back input)
             }
@@ -6524,8 +6546,8 @@ struct DcModeSelect : Screen {
             // Update 0x8c022fbc: Down 0x20 / Up 0x10 move with wrap (cue 0), A|Start (0xc) confirm (cue 2, table 0x8c07f2b4).
             // Draw 0x8c022e76: B (0x2) returns to mode 2 (Title); the idle counter also returns to mode 2 after 1800 ticks.
             switch (e.cbutton.button) {
-            case SDL_CONTROLLER_BUTTON_DPAD_UP: select(a, (selected + kCount - 1) % kCount, true); break;
-            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: select(a, (selected + 1) % kCount, true); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_UP: step(a, -1); break;
+            case SDL_CONTROLLER_BUTTON_DPAD_DOWN: step(a, 1); break;
             case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: confirm(a); break;
             case SDL_CONTROLLER_BUTTON_B: destination = "DC_TITLE"; break;
             }
@@ -6536,10 +6558,11 @@ struct DcModeSelect : Screen {
             ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
                                       e.type == SDL_MOUSEMOTION ? e.motion.y : e.button.y, &px, &py);
             bool hitRow = false;
-            for (int i = 0; i < kCount; ++i) {
-                const int lx0 = std::min(x[i], labelX[i]) - 12;
-                const int lx1 = std::max(x[i] + 220, labelX[i] + 220);
-                if (px >= lx0 && px < lx1 && py >= y[i] - 2 && py < y[i] + 38) {
+            for (int i = 0; i < rowCount(a); ++i) {
+                const SDL_Point p = rocketAt(a, i), l = labelAt(a, i);
+                const int lx0 = std::min(p.x, l.x) - 12;
+                const int lx1 = std::max(p.x + 220, l.x + 220);
+                if (px >= lx0 && px < lx1 && py >= p.y - (charRow(a) ? 1 : 2) && py < p.y + (charRow(a) ? 37 : 38)) {
                     if (e.type != SDL_MOUSEMOTION || !ccrIsTouchMouse(e)) select(a, i, true);
                     if (e.type == SDL_MOUSEBUTTONDOWN) confirm(a);
                     hitRow = true;
@@ -6570,11 +6593,12 @@ struct DcModeSelect : Screen {
         draw(Background, 0, 0);
         draw(Bubble, 398, 118);
         draw(Controls, 16, 382);
-        for (int i = 0; i < kCount; ++i) draw(i == selected ? YellowRocket : BlueRocket, x[i], y[i]);
-        for (int i = 0; i < kCount; ++i) draw(Label + i, labelX[i], labelY[i]);
-        draw(Description + descriptions[selected], 419, 125);
+        auto own = [&](int index, int left, int top) { const SDL_Rect& src = a.dcCharEdit.fr[(size_t)index]; const SDL_Rect dst{left, top, src.w, src.h}; SDL_RenderCopy(a.ren, a.dcCharEdit.tex, &src, &dst); };
+        for (int i = 0; i < rowCount(a); ++i) { const SDL_Point p = rocketAt(a, i); draw(i == selected ? YellowRocket : BlueRocket, p.x, p.y); }
+        for (int i = 0; i < rowCount(a); ++i) { const SDL_Point l = labelAt(a, i); if (i == kCharEdit) own(2, l.x, l.y); else draw(Label + i, l.x, l.y); }
+        if (selected == kCharEdit) own(3, 419, 125); else draw(Description + descriptions[selected], 419, 125);
         draw(catFrame(++a.dcModeSelectCatDraws), 518, 172);
-        draw(Cursor + nextCursorFrame(a), x[selected] - 90, y[selected] - 16);
+        const SDL_Point at = rocketAt(a, selected); draw(Cursor + nextCursorFrame(a), at.x - 90, at.y - 16);
     }
 };
 
@@ -10422,7 +10446,7 @@ int main(int argc, char** argv) {
         }
         else if (name == "BASICS") { auto m = std::make_unique<PuzzleMode>(); app.nextStage = -1; app.stageSet = 0; if (!m->load(app.root, 0)) { printf("cannot load puzzle stages\n"); return false; } m->basics = true; m->tut.enabled = true; m->tut.reset(0); mode = std::move(m); }   // The Basics: Main Menu item 0 starts Puzzle stage 0 with the tutorial flag (MenuScreen 0xf410 writes AppData +0x378)
         else if (name == "STAGES") { auto m = std::make_unique<StageSelectMode>(); if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
-        else if (name == "GBA_CHAR_EDIT") { mode = std::make_unique<GbaCharEditMode>(); }
+        else if (name == "GBA_CHAR_EDIT" || name == "MENU_CHAR_EDIT") { auto m = std::make_unique<GbaCharEditMode>(); if (name == "MENU_CHAR_EDIT") m->home = "MENU"; mode = std::move(m); }
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
         else if ((name == "BATTLE" || name == "TEAM_BATTLE") && DcBattleSetupMode::available(app)) { auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; } mode = std::move(m); }
         else if ((name == "DC_NET_LOBBY" || name == "NET_ROOM" || name == "NET_HOST" || name == "NET_JOIN") && (DcNetMode::available(app) || MobileNetMode::available(app))) {

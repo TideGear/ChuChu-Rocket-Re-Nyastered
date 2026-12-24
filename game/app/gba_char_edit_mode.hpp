@@ -170,7 +170,8 @@ struct GbaCharEditMode : Screen {
         else if (page == Edit && tool == Color && (heldA || heldB)) { ++heldTicks; if (heldTicks >= kRepeatDelay && (heldTicks - kRepeatDelay) % kRepeatEvery == 0) changeChannel(a, heldA ? 1 : -1); }
         if (page == Edit && tool == Animation && ++animationTicks >= kAnimationTicks) { animationTicks = 0; shownBox = (shownBox + 1) % Slot::kFrames; }
     }
-    const char* next() override { return std::exchange(leave, false) ? "OPTIONS" : nullptr; }
+    const char* home = "OPTIONS";   // the screen it was opened from: the Costumes page or settings, or the main menu ("MENU")
+    const char* next() override { return std::exchange(leave, false) ? home : nullptr; }
 
     // ---- layout: the same parts in three canvases
     enum Skin { Disc, Phone, Tablet };

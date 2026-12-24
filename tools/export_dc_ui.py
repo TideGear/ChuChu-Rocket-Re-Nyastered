@@ -535,8 +535,34 @@ def uv_span(tile, sx=255 / 256, sy=255 / 256):
     """Flycast frame 2390 samples every Puzzle HUD sprite over UV 0..0.99609375 (255/256), the bottom panel halves over 95 of 96 rows; resample the tile the same way."""
     return tile.transform(tile.size, Image.Transform.AFFINE, (sx, 0, 0, 0, sy, 0), Image.Resampling.BILINEAR)
 
-def export_dc_char_edit(png, out):
-    """Two small pictures of the disc for Character Edit, which it has no screen for: frame 0 the pencil (PEN, 32 x 32, its point to the left; no screen of the disc is known to use it),
+def char_edit_row(prs_png):
+    """The Mode Select row "Character Edit" (label, then its bubble line "Make a character!"), which the disc does not have, put together from its own lettering: C, h, a, t and e of
+    "Stage Challenge", r of "Network", c of the Puzzle screen's "Special", "Edit" of "Puzzle Edit"; "Make a" and "!" of "Make a puzzle!" and the Help page's "Change characters".
+    Always from the ENGLISH folder: the other European folders hold the same pictures and the Japanese labels lack most of the kana."""
+    folder = os.path.join(os.path.dirname(prs_png), 'prs_png')
+    paths = [os.path.join(folder, n + '.png') for n in ('MENU_selectmoji3', 'MENU_selectmoji6', 'MENU_selectmoji5', 'PUZZLE_special', 'MENU_fukidasimoji5', 'HELP3_op01text08')]
+    if not all(os.path.isfile(q) for q in paths): return []
+    stage, network, edit, special, make, change = (Image.open(q).convert('RGBA') for q in paths)
+    white = lambda mask: Image.merge('RGBA', [Image.new('L', mask.size, 255)] * 3 + [mask])
+    dark = lambda im: im.convert('L').point(lambda v: 255 - v)
+    alpha = lambda im, box: white(im.getchannel('A').crop(box))
+    c = white(dark(special).crop((75, 9, 90, 23)).resize((11, 10), Image.Resampling.LANCZOS))        # drawn larger there: brought down to the labels' small letters
+    edit = white(edit.getchannel('A').crop((95, 9, 139, 22)).resize((41, 12), Image.Resampling.LANCZOS))
+    C, h, a, t, e = (alpha(stage, box) for box in ((88, 4, 100, 16), (101, 4, 113, 16), (114, 4, 127, 16), (33, 4, 43, 16), (140, 4, 152, 16)))
+    r = alpha(network, (108, 5, 117, 15))
+    label = Image.new('RGBA', (256, 32), (255, 255, 255, 0)); x = 0
+    for glyph in (C, h, a, r, a, c, t, e, r):
+        label.paste(glyph, (x, 21 - glyph.height)); x += glyph.width + 1
+    label.paste(edit, (x + 6, 9))
+    ink = (57, 41, 123)                                                                              # the bubble lines' own colour
+    word = dark(change).crop((118, 6, 236, 27)).point(lambda v: v * 200 // 239)
+    line = Image.new('L', (200, 32)); line.paste(dark(make).crop((7, 0, 73, 32)), (0, 0)); line.paste(word.resize((95, 17), Image.Resampling.LANCZOS), (74, 11)); line.paste(dark(make).crop((142, 0, 147, 32)), (171, 0))
+    line = line.crop((0, 0, 176, 32)).resize((152, 32), Image.Resampling.LANCZOS).point(lambda v: min(255, v * 255 // 202))
+    bubble = Image.new('RGBA', (256, 32), (255, 255, 255, 0)); bubble.paste((255, 255, 255, 255), (0, 0, 156, 32)); bubble.paste(ink + (255,), (2, 0), line)
+    return [label, bubble]
+
+def export_dc_char_edit(prs_png, png, out):
+    """Two small pictures of the disc for Character Edit, which it has no screen for, and its Mode Select row (char_edit_row, frames 2 and 3): frame 0 the pencil (PEN, 32 x 32, its point to the left; no screen of the disc is known to use it),
     enlarged 4 times so that it can be turned cleanly, and frame 1 the exclamation mark of the "Connect to the network?" box (NETSETUMEI5), freed from the box's yellow."""
     pen, box = (os.path.join(png or '', LANG + '__' + n + '.png') for n in ('PEN', 'NETSETUMEI5'))
     if not (os.path.exists(pen) and os.path.exists(box)): return
@@ -544,7 +570,7 @@ def export_dc_char_edit(png, out):
     pen.putdata([p if p[3] else (255, 255, 255, 0) for p in pen.getdata()])   # no blue in the see-through part, which filtering would mix in
     mark = Image.open(box).convert('RGBA').crop((9, 8, 46, 46))
     mark.putdata([(0, 0, 0, max(0, 255 - p[0] * 255 // 246)) if p[0] - p[2] > 20 else p for p in mark.getdata()])
-    export_atlas(out, 'dc_char_edit', [pen.resize((pen.width * 4, pen.height * 4), Image.Resampling.NEAREST), mark])
+    export_atlas(out, 'dc_char_edit', [pen.resize((pen.width * 4, pen.height * 4), Image.Resampling.NEAREST), mark, *char_edit_row(prs_png)])
 
 def main(prs_png, out, png=None):
     os.makedirs(out, exist_ok=True)
@@ -675,7 +701,7 @@ def main(prs_png, out, png=None):
     export_dc_editor(prs_png, out)
     export_dc_editor_files(prs_png, out)
     export_dc_editor_keyboard(prs_png, out)
-    export_dc_char_edit(png, out)
+    export_dc_char_edit(prs_png, png, out)
     export_dc_net(prs_png, png, out)
     export_dc_fallback_fonts(out)
     export_challenge_intro(prs_png, out)

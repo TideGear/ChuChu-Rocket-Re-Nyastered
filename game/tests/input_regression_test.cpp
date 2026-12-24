@@ -3351,8 +3351,26 @@ int main(int argc, char** argv) {
                 key(o, SDLK_LEFT); o.genRow = 5; key(o, SDLK_RETURN); check(app.settings.dlcSkin.empty(), "Return to Initial Settings takes the costume off");
                 o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit; key(o, SDLK_RETURN); const char* n = o.next(); check(n && std::string(n) == "GBA_CHAR_EDIT", "Dreamcast settings open Character Edit");
             }
+            if (app.gbaRomInstalled()) {   // Character Edit on the main menus: the last row in the Mobile look, after Puzzle Edit in the Dreamcast look, and gone without the GBA game's files
+                HdMenuMode m; m.phase = 0xf; const int rows = HdMenuMode::count(app); key(m, SDLK_UP); check(m.sel == rows - 1 && HdMenuMode::item(app, m.sel) == HdMenuMode::CharEdit, "Mobile main menu ends with Character Edit");
+                key(m, SDLK_RETURN); m.leave = true; const char* n = m.next(); check(n && std::string(n) == "MENU_CHAR_EDIT", "Mobile Character Edit row opens the editor");
+                check(HdMenuMode::barY(app, rows - 1) + app.mnBars.box[0].y < 768 && HdMenuMode::barX(app, rows - 1) + app.mnBars.box[0].x <= GW, "and stands on the screen");
+                GbaCharEditMode edit; edit.home = "MENU"; edit.leave = true; n = edit.next(); check(n && std::string(n) == "MENU", "Character Edit goes back to the menu it was opened from");
+                GbaCharEditMode costumes; costumes.leave = true; n = costumes.next(); check(n && std::string(n) == "OPTIONS", "and to the costumes when opened from there");
+                if (DcModeSelect::charRow(app)) {
+                    DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(d.selected == DcModeSelect::kCharEdit, "Mode Select has Character Edit after Puzzle Edit"); key(d, SDLK_RETURN); n = d.next(); check(n && std::string(n) == "MENU_CHAR_EDIT", "and it opens the editor");
+                    key(d, SDLK_DOWN); check(d.selected == 6, "Network follows Character Edit"); key(d, SDLK_UP); key(d, SDLK_UP); check(d.selected == 5, "and Up goes back to Puzzle Edit");
+                    d.selected = 8; key(d, SDLK_DOWN); check(d.selected == 0, "Mode Select wraps with ten rows");
+                    for (int i = 0; i < DcModeSelect::rowCount(app); ++i) { const SDL_Point p = DcModeSelect::rocketAt(app, i); float fx = p.x + 100.0f, fy = p.y + 18.0f; int wx, wy; SDL_RenderSetLogicalSize(app.ren, 640, 480); SDL_RenderLogicalToWindow(app.ren, fx, fy, &wx, &wy);
+                        SDL_Event click{}; click.type = SDL_MOUSEBUTTONDOWN; click.button.button = SDL_BUTTON_LEFT; click.button.x = wx; click.button.y = wy; DcModeSelect c; c.selected = i == 0 ? 1 : 0; c.event(app, click); check(c.selected == i, "a click picks the Mode Select row under it"); }
+                }
+                app.gbaRomFound = false;
+                check(HdMenuMode::count(app) == rows - 1 && HdMenuMode::barY(app, 1) == HdMenuMode::py[1], "Without the GBA game's files the Mobile menu has no Character Edit and its first places");
+                DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(DcModeSelect::rowCount(app) == 9 && d.selected == 6 && DcModeSelect::rocketAt(app, 6).y == DcModeSelect::y[6], "nor has Mode Select");
+                app.gbaRomFound = true;
+            }
             if (app.dcEditor.tex) {
-                HdMenuMode m; m.phase = 0xf; key(m, SDLK_UP); check(m.sel == 5, "Mobile main menu has Puzzle Edit as its sixth row"); key(m, SDLK_RETURN); m.leave = true; const char* n = m.next();
+                HdMenuMode m; m.phase = 0xf; for (int up = HdMenuMode::count(app) - 5; up > 0; --up) key(m, SDLK_UP); check(m.sel == 5, "Mobile main menu has Puzzle Edit as its sixth row"); key(m, SDLK_RETURN); m.leave = true; const char* n = m.next();
                 check(n && std::string(n) == "DC_EDIT", "Mobile Puzzle Edit opens the editor");
             }
             { DcHelpMode h; if (DcHelpMode::rows(app) == 10) { key(h, SDLK_UP); key(h, SDLK_RETURN); const char* n = h.next(); check(n && std::string(n) == "BASICS", "Dreamcast Help opens the Tutorial"); } }
@@ -3902,9 +3920,12 @@ int main(int argc, char** argv) {
                         }
                         {
                             RetMenuMode menu; menu.phase = 0xf; app.settings.unlockAll = true; if (!app.dcEditor.tex) app.loadSheet(app.root + "/ret_all/dc_editor", app.dcEditor);
-                            if (menu.count(app) == 6) {
+                            if (app.gbaRomInstalled()) {
+                                const int row = menu.count(app) - 1; RetMenuMode last; last.phase = 0xf; touch(last, (float)last.barX(app, row) + 100, (float)last.barY(app, row) + 30); for (int t = 0; t < 80 && !last.leave; ++t) last.tick(app); const char* to = last.next(); check(to && std::string(to) == "MENU_CHAR_EDIT", "Phone menu: a tap opens Character Edit");
+                            }
+                            if (app.dcEditor.tex) {
                                 key(menu, SDLK_UP); menu.sel = 5; key(menu, SDLK_RETURN); for (int t = 0; t < 80 && !menu.leave; ++t) menu.tick(app); const char* to = menu.next(); check(to && std::string(to) == "DC_EDIT", "Phone menu: Enter opens Puzzle Edit");
-                                RetMenuMode again; again.phase = 0xf; touch(again, (float)RetStair::x(5) + 100, (float)again.barY(app, 5) + 30); for (int t = 0; t < 80 && !again.leave; ++t) again.tick(app); to = again.next(); check(to && std::string(to) == "DC_EDIT", "Phone menu: a tap opens Puzzle Edit");
+                                RetMenuMode again; again.phase = 0xf; touch(again, (float)again.barX(app, 5) + 100, (float)again.barY(app, 5) + 30); for (int t = 0; t < 80 && !again.leave; ++t) again.tick(app); to = again.next(); check(to && std::string(to) == "DC_EDIT", "Phone menu: a tap opens Puzzle Edit");
                             } else printf("skipped: phone Puzzle Edit entry (not installed)\n");
                         }
                         {
