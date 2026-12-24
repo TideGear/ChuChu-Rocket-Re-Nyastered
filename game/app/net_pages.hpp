@@ -57,7 +57,7 @@ struct NetPages : Screen {
             const auto& r = c->room; if (r.match) v.push_back({t(a, tJoinGame), "", Rejoin, 0, "Join the game\nThe others are playing.\nTake your seat again.\n\nPress A to enter"});
             else if (o.isHost()) v.push_back({t(a, tStartGame), "", Start, 0, "Start game\nStart an online game.\nComputers play in open\nseats.\nPress A to start"}); else v.push_back({t(a, tHostStarts), "", None, 0, "Start game\nPlease wait until the\nhost starts the game.", false});
             for (int p = 0; p < 4; ++p) v.push_back({std::to_string(p + 1) + " " + fit(seatName(a, p), 17), r.rules.team ? (p & 1 ? "B" : "A") : "", Side, p, std::string("Player ") + std::to_string(p + 1) + (r.rules.team ? p & 1 ? "\nTeam B: players 2 and 4\n" : "\nTeam A: players 1 and 3\n" : "\n\n") + pingText(a, p) + "\n\nPress A to change"});
-            v.push_back({t(a, tRules), "", OpenRules, 0, std::string("Rules\n") + (o.isHost() ? "Stage, time, speed and\neverything else. They are\nthe same for everyone.\nPress A to change" : "What the host has chosen\nfor this room.\n\nPress A to see")}); v.push_back({t(a, tExit), "", Quit, 0, "Exit\nLeave your current\nlocation.\n\nPress A to exit"});
+            v.push_back({t(a, tRules), "", OpenRules, 0, std::string("Rules\n") + (o.isHost() ? "Stage, time, speed and\nmore. The same rules\ncount for everyone.\nPress A to change" : "What the host has chosen\nfor this room.\n\nPress A to see")}); v.push_back({t(a, tExit), "", Quit, 0, "Exit\nLeave your current\nlocation.\n\nPress A to exit"});
         } else if (page == Seat && c) {
             const auto& r = c->room; const auto& s = r.seats[seat]; int mine = 0; for (const auto& q : r.seats) mine += q.kind == net::SeatInfo::Person && q.member == r.me;
             if (s.kind != net::SeatInfo::Person) { for (int l = 0; l < mine; ++l) v.push_back({mine > 1 ? t(a, tPlayerHere, std::to_string(l + 1)) : t(a, tPlayHere), "", Sit, l, "Player\nTake this place. In Team\nBattle this also chooses\nyour side.\nPress A to enter"});
@@ -67,13 +67,13 @@ struct NetPages : Screen {
         } else if (page == Rules) {
             const MatchRules& r = shownRules(a); for (int i = 0; i < kRules; ++i) if (o.rom || !ruleIsGba(i) || ruleOn(r, i)) v.push_back({ruleName(a, i), ruleValue(a, r, i), Rule, i, "Rules\n" + ruleHelp(i), o.isHost() || !c});
             v.push_back({t(a, tBack), "", Quit, 0, "Exit\nReturn to the room.\n\n\nPress A to exit"});
-        } else if (page == Leave) { v.push_back({t(a, tContinue), "", Stay, 0, "Menu\n\n\n\nPress A to enter"}); v.push_back({t(a, tDisconnect), "", Out, 0, o.hosting() ? "Disconnect\nYou are the host: the\ngame closes for everyone.\n\nPress A to exit" : "Disconnect\nLeave your current\nlocation.\n\nPress A to exit"}); }
+        } else if (page == Leave) { v.push_back({t(a, tContinue), "", Stay, 0, "Menu\n\n\n\nPress A to enter"}); v.push_back({t(a, tDisconnect), "", Out, 0, o.hosting() ? "Disconnect\nYou are the host: this\ncloses it for everyone.\n\nPress A to exit" : "Disconnect\nLeave your current\nlocation.\n\nPress A to exit"}); }
         return v;
     }
     static bool ruleOn(const MatchRules& r, int i) { return i == 2 ? r.gbaBoards : i == 8 ? r.gbaRoulette : i == 9 ? r.gbaCats : i == 11 ? r.gbaCpu : i == 12 && r.randomNext; }
     static std::string ruleHelp(int i) {
         static const char* const h[kRules] = {"4P Battle: everyone for\nthemselves. Team Battle:\n1 and 3 against 2 and 4.", "The first stage.\n? is a surprise.", "The battle stages of the\nGame Boy Advance game.", "The length of a round.", "Rounds to win for the\ngame.", "1 is slow, 5 is fast.", "How often the ? mice\ncome.", "On: turn your own arrows\nby placing again.",
-            "All 13 events of the Game\nBoy Advance roulette.", "How cats grow and what\nthey cost, as on the GBA.", "The speeds of one of the\nversions.", "How the computers think.", "The order of the stages.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest."}; return h[i];
+            "All 13 events of the\nGame Boy Advance game.", "How cats grow and what\nthey cost: as on the GBA\nor not.", "The speeds of one of the\nversions.", "How the computers think.", "The order of the stages.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest."}; return h[i];
     }
     std::string pingText(App& a, int p) const { const auto& r = *room(a); const auto& s = r.seats[p]; if (s.kind != net::SeatInfo::Person) return "A computer plays here."; const auto& m = r.members[s.member]; return !m.connected ? t(a, tGone) : s.member == r.host ? t(a, tHost) : "Ping " + std::to_string(m.ping) + " ms"; }
     const MatchRules& shownRules(App& a) const { const net::RoomInfo* r = room(a); return a.online.isHost() || !r ? a.online.rules : r->rules; }

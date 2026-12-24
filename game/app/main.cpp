@@ -828,7 +828,7 @@ struct App {
     BattlePreviewAtlas battlePreviewAtlas;
     RouletteDraw rouletteDraw;
     mutable RouletteLabels rouletteLabels;
-    std::string rouletteKey; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0;
+    std::string rouletteKey, drumKey; LabelImage drumBase; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
     // Puts the labels of the Roulette Graphics option on the drum that is about to be drawn. A drum whose eight labels are its own is left as it came.
     void prepareRoulette(bool dcModel, int outcome, bool gbaRoulette, int spin) {
         rouletteLabels.load(root);
@@ -853,8 +853,9 @@ struct App {
         if (dcDrum.empty()) { dcDrum = models3d.cpuPixels[texture]; dcDrumSize = models3d.cpuSize[texture]; }
         if (own || dcDrumSize.x != 256 || dcDrumSize.y != 256) { models3d.setCpuTexture(texture, dcDrumSize.x, dcDrumSize.y, dcDrum); drumWidth = dcDrumSize.x; return; }
         constexpr int k = 4;   // room for the sharper HD and GBA labels
-        LabelImage big = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k);
-        for (int i = 0; i < 8; ++i) if (art[i]) { const auto& r = RouletteLabels::kDcFace[i]; RouletteLabels::paint(big.rgba, big.w, big.h, RouletteLabels::turn(*art[i]), {r.x * k, r.y * k, r.w * k, r.h * k}, k); }
+        const auto put = [&](LabelImage& on, int i, const LabelImage* label) { const auto& r = RouletteLabels::kDcFace[i]; if (label) RouletteLabels::paint(on.rgba, on.w, on.h, RouletteLabels::turn(*label), {r.x * k, r.y * k, r.w * k, r.h * k}, k); };
+        const std::string usual = key.substr(0, 3); if (drumKey != usual) { drumKey = usual; drumBase = resampleLabel({256, 256, dcDrum}, 256 * k, 256 * k); for (int i = 0; i < 8; ++i) if (japanese || source != native) put(drumBase, i, rouletteLabels.image(source, japanese, i)); }   // the drum with its eight usual labels is kept: a roll paints at most two others
+        LabelImage big = drumBase; for (int i = 0; i < 8; ++i) if (names[i] != i) put(big, i, art[i]);
         models3d.setCpuTexture(texture, big.w, big.h, std::move(big.rgba)); drumWidth = big.w;
     }
     bool gbaPuzzlesInstalled() const { Stages s; return loadStageSet(root, 0, s, true) && s.list.size() >= 100; }
@@ -9381,6 +9382,7 @@ struct BattleMode : Screen {
         dcProjection = gApp && gApp->dcLook && gApp->useModels3d();
         phoneArt = !dcProjection && gApp && !gApp->dcLook && gApp->retBattleReady();
         field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
+        if (gApp) prepareDrum(*gApp);
         game.rocketPulseDecay = dcProjection ? 0.05f : 0.0f;
         const bool gbaRom = !gApp || gApp->gbaRomInstalled();   // the CCR_ switches need it too
         game.gbaCpu = getenv("CCR_CPU") ? gbaRom && std::string(getenv("CCR_CPU")) == "gba" : (gApp && gApp->rules().cpuStyle == "gba");
@@ -9668,11 +9670,15 @@ struct BattleMode : Screen {
         else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } }
     }
     // ---- online
+    void prepareDrum(App& a) const {                    // the roulette's drum is painted and handed to the GPU before the battle, not when it first appears (90 ms on a phone)
+        if (!dcProjection || !a.models3d.find("roulette") || (a.headless && !getenv("CCR_WARM"))) return;
+        a.prepareRoulette(true, 0, false, 0); if (a.drumWidth != a.drumWarm) { a.drumWarm = a.drumWidth; a.models3d.warm(a.ren); }
+    }
     bool loadOnline(App& a, net::Online& o) {
         const net::Client* c = o.client(); if (!c || !c->matchOn) return false; online = &o; const MatchRules& r = c->room.rules;
         if (!loadBattleBoards(a.root, stages, r.gbaBoards)) return false;
         dcProjection = a.dcLook && a.useModels3d(); phoneArt = !dcProjection && !a.dcLook && a.retBattleReady(); field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
-        winPoint = r.wins; adoptConnectedPads(); hookMatch(); takeMatch(a, 0); return true;
+        prepareDrum(a); winPoint = r.wins; adoptConnectedPads(); hookMatch(); takeMatch(a, 0); return true;
     }
     void hookMatch() {
         net::Client& c = *online->client(); RollbackSession& s = c.session; netSerial = online->matchSeen = c.matchSerial; netShown = s.predicted.tick; netRollbacks = s.rollbacks; clockSeen = 0; viewRound = 0; netNew.clear(); netPlayed.clear(); slip.clear(); netOk = ended = false; noticeTicks = 0; std::fill(seatWas, seatWas + 4, 99); for (auto& q : netQueue) q.clear();
@@ -9758,7 +9764,7 @@ struct BattleMode : Screen {
         tickTrails();
         for (auto& bn : banners) bn.tick++; banners.erase(std::remove_if(banners.begin(), banners.end(), [](const Banner& bn) { return bn.tick >= bn.life; }), banners.end());
         notices(a, *c);
-        if (mode < 4 || c->session.predicted.roundNo != viewRound) { if (online->moved > 0 || viewRound != c->session.predicted.roundNo) takeMatch(a, online->moved); else for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); ++i) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; }
+        if (mode < 4 || c->session.predicted.roundNo != viewRound) { const BattleMatch& sure = c->session.confirmed; if (online->moved > 0 || viewRound != c->session.predicted.roundNo || (sure.roundNo == viewRound && sure.phase >= BattleMatch::Results)) takeMatch(a, online->moved); else for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); ++i) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; }
         if (intro < 120) return;
         gTime++; tickRockets();
         if (mode >= 4) { modeTick++; if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
@@ -10544,7 +10550,7 @@ int main(int argc, char** argv) {
             else if (onlineTest[0] == 'j' && !o.client() && !onlineAsked) { onlineAsked = true; o.connect(getenv("CCR_NET_ADDRESS") ? getenv("CCR_NET_ADDRESS") : "127.0.0.1:" + std::string(getenv("CCR_NET_PORT") ? getenv("CCR_NET_PORT") : "19784")); }
         }
         app.online.tick(); if (app.online.newMatch()) enter("NET_MATCH");
-        if (trace.on) if (net::Client* c = app.online.client()) if (c->matchOn && ++onlineTraced % 120 == 0) SDL_Log("perf net tick %d rollbacks %d longest %d out of step %d", c->session.predicted.tick, c->session.rollbacks, c->session.longest, (int)c->outOfStep);
+        if (trace.on) if (net::Client* c = app.online.client()) if (c->matchOn && ++onlineTraced % 120 == 0) SDL_Log("perf net tick %d sure %d round %d phase %d/%d event %d clock %d wins %d of %d rollbacks %d longest %d out of step %d", c->session.predicted.tick, c->session.confirmed.tick, c->session.confirmed.roundNo, c->session.confirmed.phase, c->session.confirmed.phaseTick, c->session.confirmed.game.musicEventKind(), c->session.confirmed.game.clock, *std::max_element(c->session.confirmed.wins, c->session.confirmed.wins + 4), c->session.confirmed.rules.wins + 1, c->session.rollbacks, c->session.longest, (int)c->outOfStep);
     };
     if (const char* bt = getenv("CCR_BUBBLE")) {   // development check: CCR_BUBBLE="x,y,w,flags,p6,alpha|text" prints the draw calls of Render::drawBubble (tools/bubble_diff.py compares them with the original)
         int x, y, w, fl, p6, al; int n = 0; if (sscanf(bt, "%d,%d,%d,%d,%d,%d|%n", &x, &y, &w, &fl, &p6, &al, &n) >= 6 && n > 0) { std::vector<std::string> lg; app.bubbleLog = &lg; app.drawBubble(x, y, w, bt + n, fl, p6, al); for (auto& s : lg) printf("%s\n", s.c_str()); } return 0; }

@@ -27,14 +27,26 @@ template<class Mode> static void netPagesLook(App& app, Mode& m, const std::stri
     check(until([&] { return friendly.stage() == net::Online::Room; }) && friendly.client()->room.rules.minutes == want, named("the friend comes in and has the same rules").c_str());
     check(until([&] { const auto& q = app.online.client()->room.seats[1]; return q.kind == net::SeatInfo::Person; }) && m.seatName(app, 1) == "Bea" && fits(), named("the friend's name is on seat 2").c_str());
     pick(NetPages::Side, 2); check(m.page == NetPages::Seat && fits() && pick(NetPages::Cpu, 1), named("a seat can get a computer").c_str()); check(until([&] { const auto& q = app.online.client()->room.seats[2]; return q.kind == net::SeatInfo::Computer && q.level == 1; }), named("and the room shows it").c_str());
+    { MatchRules r = app.online.client()->room.rules; r.wins = 0; app.online.client()->setRules(r); } check(until([&] { return app.online.client()->room.rules.wins == 0; }), named("one win is enough").c_str());
     check(until([&] { return !app.online.client()->busy(); }) && pick(NetPages::Start) && until([&] { return app.online.newMatch() && friendly.client()->matchOn; }), named("Start game starts it for both").c_str());
+    for (net::Client* c : {app.online.client(), friendly.client()}) for (BattleMatch* b : {&c->session.confirmed, &c->session.predicted}) { check(b->tick < 60, "the match has only begun"); b->game.roundFrames = 60; b->game.score.player[0] = 50; }   // a round of one second, which player 1 wins
+    { BattleMode battle; check(battle.loadOnline(app, app.online), named("the online battle opens").c_str()); bool over = false;
+      for (const double end = net::clockMs() + 9000; !over && net::clockMs() < end; SDL_Delay(4)) { app.online.tick(); friendly.tick(); battle.tick(app); over = battle.mode == 5; }
+      check(over && battle.wins[0] == 1 && battle.roundWinner == 0, named("the last round ends in the winner's screen").c_str()); battle.unhookMatch(); }
     app.online.client()->backToRoom(); friendly.leave(); m.back(app); check(m.page == NetPages::Leave && fits() && pick(NetPages::Out) && until([&] { return app.online.stage() == net::Online::Closed && m.page == NetPages::Servers; }), named("Disconnect closes the game").c_str());
     app.online.connect("no such address!"); check(until([&] { return !m.message.empty(); }), named("a wrong address gives a message").c_str()); key(SDLK_RETURN); check(m.message.empty() && m.page == NetPages::Servers, named("which A closes").c_str());
 }
 static void netPagesTest(App& app) {
-    const bool look = app.dcLook; const std::string kept = app.settings.presentation; app.readyOnline();
-    app.dcLook = true; if (DcNetMode::available(app)) { DcNetMode m(app); netPagesLook(app, m, "Dreamcast online screens", 21931); }
-    app.dcLook = false; if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, "Mobile online screens", 21941); }
+    const bool look = app.dcLook; const std::string kept = app.settings.presentation, art = app.root + "/ret_all/"; app.readyOnline(); app.loadDcSheets(art);
+    const auto there = [](const std::string& f) { return std::filesystem::exists(f); };   // these screens are tested wherever their files are
+    app.dcLook = true; check(DcNetMode::available(app) || !there(art + "dc_editor_files.tex.bin") || !there(art + "dc_bios_ansi.tex.bin"), "the Dreamcast online screens are there to test"); if (DcNetMode::available(app)) { DcNetMode m(app); netPagesLook(app, m, "Dreamcast online screens", 21931); }
+    app.dcLook = false; const std::string dir = app.retDir; const bool wanted = app.phoneWanted; app.retDir = art; if (!app.hdFont.tex) app.loadSheet(art + "hd_font0", app.hdFont);
+    for (const bool phone : {true, false}) {
+        app.phoneWanted = phone; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();
+        check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
+        if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens", phone ? 21941 : 21951); }
+    }
+    app.retDir = dir; app.phoneWanted = wanted;
     app.dcLook = look; app.settings.presentation = kept;
 }
 
