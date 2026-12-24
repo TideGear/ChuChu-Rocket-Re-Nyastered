@@ -80,6 +80,15 @@ int main(int argc, char** argv) {
             }
             CHECK(moved == 1 && at == 301);
         }
+        {   // the special Mouse Mania has the sound of its "Special!" bubble 30 ticks after the drum stops and no voice; the ordinary one keeps its voice
+            for (int kind : {1, (int)GbaGoldenMice}) {
+                BattleGame g; setup(g, st, seed, true); std::vector<std::pair<int, int>> cues; int tick, who, what;
+                g.sfx = [&](int id) { if (g.rouletteDrawState(tick, who, what)) cues.push_back({tick, id}); };
+                runTo(g, kind); int stop = 0, bubble = 0, voice = 0;
+                for (auto [t, id] : cues) { stop += t == 30 && id == 11; bubble += t == 60 && id == 6; voice += id >= 117 && id <= 124; }
+                CHECK(stop == 1 && voice == (kind == 1) && (kind == 1 || bubble >= 1));
+            }
+        }
         {   // Blindfold and Night Time change only the picture
             for (int kind : {(int)GbaBlindfold, (int)GbaNight}) {
                 BattleGame g; setup(g, st, seed, true); runTo(g, kind);

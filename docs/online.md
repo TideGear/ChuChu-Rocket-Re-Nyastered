@@ -13,7 +13,7 @@ Rock-solid, low-latency online play for 2 to 4 players, with servers anyone can 
 5. **Connecting**: host from inside the game, find games on the same Wi-Fi, or type an address. Room passwords. Try to open the host's router port. Clear messages for connection lost, room full, wrong password and different versions.
 6. **Servers**: a small separate program for Windows, Linux and macOS that needs no game files, with a hosting guide. It survives malformed packets, floods and faked addresses; rooms and players can be limited.
 7. **Interface**: each look uses its original's network art, wording and fonts; positions from the original code or data. Touch, mouse, keyboard and controller. Each screen checked at 1024x768, 1366x768, 1600x900, 2340x1080 and 2560x1440.
-8. **Nothing broken**: offline play matches v2026.12.23.1 exactly, except the special Mouse Mania's order of holes. All tests pass, with new ones for rollback, the server, dropping, rejoining and bad packets.
+8. **Nothing broken**: offline play matches v2026.12.23.1 exactly, except the GBA roulette: the special Mouse Mania's order of holes and its bubble, and Night Time's dark. All tests pass, with new ones for rollback, the server, dropping, rejoining and bad packets.
 9. **Real devices**: a full match between the PC and the phone over Wi-Fi, the phone holding 60 fps with headroom during rollbacks, in the separate test app.
 10. **Ready**: docs updated, work pushed, online builds pass, RecompLauncher still works, release notes written.
 
@@ -23,18 +23,16 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 
 ## Still to do
 
-The owner unplugged the phone on 2026-12-24: do what works without it, and leave the phone items until it is back. It has the build of commit 8991096, which newer builds refuse: first install `local/online_tools/apk_fdf2778/app-debug.apk` (or a newer one from GitHub) with `adb install -r`.
+The owner unplugged the phone again on 2026-12-24 at 13:46. Its test app has commit d778385: everything planned for the phone was done with it (verification.md, last lines). The roulette pictures changed after it ("Special!" bubble, Night Time's dark) and were only seen on the PC.
 
-- Phone: the slow frames that are left. The drum's labels are now painted ahead of a roll (not measured on the phone yet). Slow draws also came about 28 to 32 s into one match, near the first golden mouse; the cause is unknown, and the SLOW log lines now name every step of 1 ms or more.
-- Done between two copies on the PC, still to do with the phone: a match in the Mobile look; the phone's game appearing in the PC's list; dropping out and rejoining.
-- CCRR folder on the phone: moving existing data there, and loading times against the old place.
-- Before the release: everything that needs no phone is done for commit fdf2778 (tests, setup tests, offline comparison, trial package, release notes, GitHub builds). Repeat it if the game's code changes, then ask for the owner's approval.
+- Wanted, not required: a look at those two on the phone with a new test build (`adb install -r`). The test app's data has no `gba/special.bin`: run setup again, or copy the file in.
+- Repeat before the release if the game's code changes: tests, setup tests, offline comparison, trial package, GitHub builds. Then ask for the owner's approval.
 - Never tested: the real internet.
-- Afterwards: clear the phone's `debug.ccr.norouter` and `debug.ccr.perf` properties, `/sdcard/CCRR-test`, and `ccr_end.mp4`, `ccr_m1.mp4`, `ccr_m3.mp4` in its Download folder (all made while testing). The release app is not on the phone; its earlier saves are in `local/online_tools/phone_backup`.
+- Afterwards, on the phone: clear the `debug.ccr.norouter` and `debug.ccr.perf` properties; remove `/sdcard/CCRR-test`, `ccr_end.mp4`, `ccr_m1.mp4` and `ccr_m3.mp4` in its Download folder, and `sums.sh`, `s1.txt` to `s3.txt`, `ccr_before.txt` and `l.txt` in `/data/local/tmp` (all made while testing). Then ask the owner about the release app, which is not on the phone; its earlier saves are in `local/online_tools/phone_backup`.
 
 ## Decided by the owner (2026-12-24)
 
-The GBA roulette's eight shared events keep the Dreamcast's lengths and speeds; the GBA's own are in `rules_events.md`, "All 13 events against the ROM". The special Mouse Mania follows the ROM's order of holes, the one wanted difference from v2026.12.23.1 in offline play.
+The GBA roulette's eight shared events keep the Dreamcast's lengths and speeds; the GBA's own are in `rules_events.md`, "All 13 events against the ROM". Wanted differences from v2026.12.23.1 in offline play, all in the GBA roulette: the special Mouse Mania follows the ROM's order of holes and shows its "Special!" bubble, and Night Time hides mice and cats in the dark.
 
 ## Helpers on the owner's PC (`local/online_tools`, not in the repo; run from the project folder)
 

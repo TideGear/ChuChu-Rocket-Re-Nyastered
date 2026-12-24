@@ -42,7 +42,7 @@ inline int battleMusicEventKind(int visibleRollOutcome, int activeEvent) {
 
 inline int battleMusicSong(int event, int normalSong, bool useEventMusic = true) {
     static constexpr int eventSongs[4] = {6, 5, 3, 4};
-    if (event == GbaGoldenMice) event = 1;   // the ROM shows and announces it as Mouse Mania
+    if (event == GbaGoldenMice) event = 1;   // the ROM has a tune of its own for it (0x14), which is not in the Dreamcast or mobile music: Mouse Mania's is the nearest
     return useEventMusic && event >= 0 && event < 4 ? eventSongs[event] : normalSong;
 }
 
@@ -521,7 +521,7 @@ private:
         ++roll_.elapsed;
         // HD 1.0 RL_RouletteExec. The task is registered on elapsed 0 and first executes on 1.
         if (sfx) {
-            constexpr int voice[GbaOutcomeCount] = {119, 120, 117, 118, 122, 121, 123, 124, 120, -1, -1, -1, -1};   // the last four have no Dreamcast or mobile voice clip; the ROM has none for them either
+            constexpr int voice[GbaOutcomeCount] = {119, 120, 117, 118, 122, 121, 123, 124, 6, -1, -1, -1, -1};   // special Mouse Mania: no voice in the ROM but its "Special!" bubble (0x08006F45), 30 ticks after the drum stops, with the sound of a 50-point mouse arriving. The last four have no voice clip; the ROM has none either
             if (roll_.elapsed == 1) sfx(10);
             if (roll_.elapsed == 31) sfx(11);
             if (roll_.elapsed == 61 && voice[roll_.outcome] >= 0) sfx(voice[roll_.outcome]);

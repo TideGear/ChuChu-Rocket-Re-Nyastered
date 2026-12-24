@@ -802,15 +802,16 @@ struct App {
     bool setTutorialCleared() {   // VMU::setTutorialCleared 0x3701c
         loadProgress(); tutDone = 1;
         return saveProgress(); }
-    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaPictureTex[2]{{nullptr, SDL_DestroyTexture}, {nullptr, SDL_DestroyTexture}}; std::string gbaPictureRoot;
-    SDL_Texture* gbaPicture(bool hand) {   // the GBA game's pencil and pointing hand for Character Edit (gba/*.bin: 16 x 16 RGBA), enlarged four times so that scaling keeps their pixels square; null without a GBA ROM
-        if (gbaPictureRoot != root) for (int k = 0; k < 2; ++k) {
-            gbaPictureRoot = root; auto& tex = gbaPictureTex[k]; tex.reset(); std::string px; constexpr int n = 16, up = 4; if (!readFile(root + (k ? "/gba/hand.bin" : "/gba/pencil.bin"), px) || px.size() != n * n * 4) continue;
-            std::vector<uint8_t> big((size_t)(n * up * n * up * 4)); for (int y = 0; y < n * up; ++y) for (int x = 0; x < n * up; ++x) std::memcpy(&big[(size_t)(y * n * up + x) * 4], &px[(size_t)(y / up * n + x / up) * 4], 4);
-            tex.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, n * up, n * up)); if (!tex) continue;
-            SDL_UpdateTexture(tex.get(), nullptr, big.data(), n * up * 4); SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> gbaPictureTex[3]{{nullptr, SDL_DestroyTexture}, {nullptr, SDL_DestroyTexture}, {nullptr, SDL_DestroyTexture}}; std::string gbaPictureRoot;
+    SDL_Texture* gbaPicture(int which) {   // the GBA game's pencil (0) and pointing hand (1) for Character Edit and the special Mouse Mania's "Special!" bubble (2) (gba/*.bin: 16 x 16 RGBA, the bubble 64 x 32), enlarged four times so that scaling keeps their pixels square; null without a GBA ROM
+        if (gbaPictureRoot != root) for (int k = 0; k < 3; ++k) {
+            static const char* const files[3] = {"/gba/pencil.bin", "/gba/hand.bin", "/gba/special.bin"}; const int w = k == 2 ? 64 : 16, h = k == 2 ? 32 : 16; constexpr int up = 4;
+            gbaPictureRoot = root; auto& tex = gbaPictureTex[k]; tex.reset(); std::string px; if (!readFile(root + files[k], px) || px.size() != (size_t)(w * h * 4)) continue;
+            std::vector<uint8_t> big((size_t)(w * up * h * up * 4)); for (int y = 0; y < h * up; ++y) for (int x = 0; x < w * up; ++x) std::memcpy(&big[(size_t)(y * w * up + x) * 4], &px[(size_t)(y / up * w + x / up) * 4], 4);
+            tex.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w * up, h * up)); if (!tex) continue;
+            SDL_UpdateTexture(tex.get(), nullptr, big.data(), w * up * 4); SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(tex.get(), SDL_ScaleModeLinear);
         }
-        return gbaPictureTex[hand].get();
+        return gbaPictureTex[which].get();
     }
     // The GBA's Download corner: six ready-made characters (gba/characters.bin). Its pretend home page, in Help, counts each visit (0x08018F90: byte 0x030035BC from 4, up to 10) and opens the corner at 8 (0x0801A3EC), the fourth visit.
     static constexpr uint32_t kDownloadVisits = 4, kMostVisits = 6;
@@ -890,7 +891,7 @@ struct App {
     std::string challengeSavePath() const { return saveDir + (gChallengeGba ? "/challenge_gba.bin" : "/challenge.bin"); }
     uint32_t dreamcastChallengeMask() { if (!gChallengeGba) return challengeClearedMask(); uint32_t m = 0; if (FILE* f = fopen((saveDir + "/challenge.bin").c_str(), "rb")) { if (fread(&m, 4, 1, f) != 1) m = 0; fclose(f); } return m; }
     bool gbaRouletteInstalled() { rouletteLabels.load(root); return rouletteLabels.has(RouletteLabels::Gba); }
-    int fieldPass = 0;              // drawFieldObjects: 0 everything, 1 rockets only, 2 everything but rockets
+    unsigned rocketsInDark = 0;     // Night Time: bit per player whose rocket is in the dark, so its crown on the board is left out
     bool hideCharacters = false;    // GBA Blindfold the Winner: mice and cats are not drawn, their 50 and ? marks are
     Stages battlePreviewStages;
     bool battlePreviewLoaded = false;
@@ -2203,6 +2204,7 @@ struct App {
             else blit(crowns, rank, x, y, scale);
         };
         auto rocketCrown = [&](int slot) {
+            if (rocketsInDark >> slot & 1) return;
             if (dcScoreCrowns) { drawDcRocketCrown(rockets[slot][0], rockets[slot][1], field); return; }
             if (phoneBattle) { crown(0, field.x((14.5f * (float)rockets[slot][0] + 19.5f) / kCell), field.y((14.5f * (float)rockets[slot][1] + 3.0f) / kCell), 1); return; }
             const double worldX = 14.5 * rockets[slot][0] + 19.5;
@@ -3226,7 +3228,7 @@ struct App {
         for (const FieldObject& object : fieldObjects) {
             const float x = field.x(object.x / kCell), z = field.y(object.z / kCell);
             size_t i = object.index;
-            if ((fieldPass == 1 && !object.rocket) || (fieldPass == 2 && object.rocket) || (hideCharacters && object.ghost)) continue;
+            if (hideCharacters && object.ghost) continue;
             if (object.ghost) {
                 const auto& ghost = sim.effects[i];
                 if (headless && getenv("CCR_ENT_TRACE"))
@@ -9906,7 +9908,7 @@ struct BattleMode : Screen {
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
             if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
         } };
-        if (!night && !blindShared) brackets();
+        if (!blindShared) brackets();
         std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
         for (auto& ar : game.sim.arrows) if (ar.live) {
@@ -9915,13 +9917,14 @@ struct BattleMode : Screen {
         }
         a.mousePoseOverride = dcProjection ? mousePose : -1;
         { static const int kTeam[4] = {2, 3, 0, 1}; 
-          auto objects = [&](int pass) { a.fieldPass = pass; a.drawFieldObjects(game.sim, prev, still() ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); a.fieldPass = 0; };
+          auto objects = [&] { a.drawFieldObjects(game.sim, prev, still() ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); };
           auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so neighbours leave no seam
               const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; a.models3d.flushBatch(a.ren); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
-          a.hideCharacters = blindSolo && game.blindfolded(human);
-          if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
-              objects(1);
+          a.hideCharacters = blindSolo && game.blindfolded(human); a.rocketsInDark = 0;
+          if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; only the pointers show over it (sprites of layer 0; mice, cats, signs and the frames on the cells are on layer 2, the black on layer 1)
+              objects(); batch.reset(); a.flushMarkers(); batch.emplace(a.models3d, a.ren);
               std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (mine(p) || (!humans && p == me)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
+              for (int p = 0; p < 4; ++p) if (std::none_of(lit.begin(), lit.end(), [&](const SDL_FPoint& c) { return std::fabs(game.sim.rocketPos[p][0] + 0.5f - c.x) < 3.0f && std::fabs(game.sim.rocketPos[p][1] + 0.5f - c.y) < 3.0f; })) a.rocketsInDark |= 1u << p;
               constexpr float edge = 0.4f; const float left = phoneArt ? 11.0f / 70.0f : edge;   // covers the outer walls; the phone layout's score boxes and Pause begin right beside the wall
               std::vector<float> xs{-left, kCols + edge}, ys{-edge, kRows + edge};
               for (const auto& c : lit) for (float d : {-3.0f, 3.0f}) { xs.push_back(std::clamp(c.x + d, -left, kCols + edge)); ys.push_back(std::clamp(c.y + d, -edge, kRows + edge)); }
@@ -9931,10 +9934,9 @@ struct BattleMode : Screen {
                   const float mx = (xs[x] + xs[x + 1]) / 2, my = (ys[y] + ys[y + 1]) / 2;
                   if (std::none_of(lit.begin(), lit.end(), [&](const SDL_FPoint& c) { return std::fabs(mx - c.x) < 3.0f && std::fabs(my - c.y) < 3.0f; })) black(xs[x], ys[y], xs[x + 1], ys[y + 1]);
               }
-              objects(2); brackets(); a.flushBrackets(field);
-          } else objects(0);
+          } else objects();
           a.hideCharacters = false;
-          if (blindShared) {
+          if (blindShared) { batch.reset(); a.flushMarkers(); batch.emplace(a.models3d, a.ren);
               for (int p = 0; p < 4; ++p) if (game.blindfolded(p) && (!online || mine(p))) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
@@ -9987,7 +9989,7 @@ struct BattleMode : Screen {
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
-        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome; if (dcProjection ? game.gbaRoulette : true) { if (dcProjection) a.paintDrumAhead(); else a.fitLabelsAhead(); gDrawLaps.lap("a drum face"); }
+        gDrawLaps.lap("cursors, tags, banners", a.ren); int rollTick, roller, outcome; if (dcProjection ? game.gbaRoulette : true) { if (dcProjection) a.paintDrumAhead(); else a.fitLabelsAhead(); if (game.gbaRoulette) a.gbaPicture(2); gDrawLaps.lap("a drum face"); }
         if (game.rouletteDrawState(rollTick, roller, outcome)) {
             const auto& cell = game.sim.rocketPos[roller];
             const bool dcDrum = dcProjection && a.models3d.find("roulette");
@@ -10001,6 +10003,10 @@ struct BattleMode : Screen {
                     {field.x(native.x / kCell), field.y(native.z / kCell)}, {GW / 2.0f, GH / 2.0f},
                     field.cell / kCell, native.height, native.angle * (6.283185307179586f / 65536.0f), native.scale);
             } else a.rouletteDraw.draw(a.ren, a.models3d, a.root + "/ret_all/loc_en/img_99", pose, GW, GH);
+            // The ROM's "Special!" bubble (0x08006F45: OBJ 64 x 32 at 160, 38; the GBA board starts at 40, 1 with 16-pixel cells), from 30 ticks after the drum stops until the event starts. The Dreamcast drum's name is larger and higher: there the tail's tip is moved to the same place above it.
+            if (outcome == GbaGoldenMice && rollTick >= 60) if (SDL_Texture* bubble = a.gbaPicture(2)) {
+                const float px = field.cell / 16.0f; const SDL_FRect to{field.x(dcDrum ? 8.5f : 7.5f), field.y(dcDrum ? 1.7f : 37.0f / 16.0f), 64.0f * px, 32.0f * px};
+                SDL_RenderCopyF(a.ren, bubble, nullptr, &to); }
             if (a.headless && getenv("CCR_ROULETTE_DRAW_TRACE"))
                 printf("roulette %d %d %d %d %d %a %a %a %a\n", game.frame, rollTick, roller,
                        cell[0], cell[1], pose.x, pose.y, pose.degrees, pose.scale);

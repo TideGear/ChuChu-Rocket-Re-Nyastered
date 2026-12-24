@@ -1,4 +1,4 @@
-"""Very small GBA frame renderer for debugging the harness (mode 0 text backgrounds + sprites, no blending/windows/affine)."""
+"""Very small GBA frame renderer for debugging the harness (mode 0 text backgrounds + sprites with their layer priorities, no blending/windows/affine)."""
 import struct
 from PIL import Image
 
@@ -22,7 +22,36 @@ def render(g):
         cnt = r16(IO + 8 + 2 * bg); prio = cnt & 3; cb = ((cnt >> 2) & 3) * 0x4000; c256 = bool(cnt & 0x80); sb = ((cnt >> 8) & 31) * 0x800; size = (cnt >> 14) & 3
         hs = r16(IO + 0x10 + 4 * bg) & 0x1ff; vs = r16(IO + 0x12 + 4 * bg) & 0x1ff
         layers.append((prio, bg, cb, c256, sb, size, hs, vs))
+    objs = {}                                             # the first sprite in OAM wins a pixel; its own priority then decides against the backgrounds (a sprite goes over a background of the same priority)
+    if dispcnt & 0x1000:
+        oam = bytes(uc.mem_read(0x07000000, 0x400)); obj_tiles_base = 0x10000
+        for i in range(127, -1, -1):
+            a0, a1, a2 = struct.unpack_from('<HHH', oam, i * 8)
+            if (a0 >> 8) & 3 in (2, 3): continue
+            shape = (a0 >> 14) & 3; sz = (a1 >> 14) & 3
+            dims = {0: [(8, 8), (16, 16), (32, 32), (64, 64)], 1: [(16, 8), (32, 8), (32, 16), (64, 32)], 2: [(8, 16), (8, 32), (16, 32), (32, 64)]}.get(shape)
+            if not dims: continue
+            sw, sh = dims[sz]; y0 = a0 & 255; x0 = a1 & 511; x0 -= 512 if x0 >= 240 else 0; y0 -= 256 if y0 >= 160 else 0
+            c256 = bool(a0 & 0x2000); tile = a2 & 0x3ff; pb = (a2 >> 12) & 15; hf = a1 & 0x1000; vf = a1 & 0x2000; onedim = bool(dispcnt & 0x40)
+            level = (a2 >> 10) & 3
+            for yy in range(sh):
+                for xx in range(sw):
+                    sx = (sw - 1 - xx) if hf else xx; sy = (sh - 1 - yy) if vf else yy
+                    tx, ty = sx // 8, sy // 8
+                    t = tile + (ty * (sw // 8) + tx) * (2 if c256 else 1) if onedim else tile + ty * 32 + tx * (2 if c256 else 1)
+                    o = obj_tiles_base + t * 32 + (sy % 8) * (8 if c256 else 4) + ((sx % 8) if c256 else (sx % 8) // 2)
+                    if c256: o = obj_tiles_base + t * 32 + (sy % 8) * 8 + (sx % 8)
+                    if o >= len(vram) + 0x8000: continue
+                    b = bytes(uc.mem_read(0x06000000 + o, 1))[0] if o < 0x18000 else 0
+                    idx = b if c256 else ((b >> 4) if sx & 1 else (b & 15))
+                    X, Y = x0 + xx, y0 + yy
+                    if idx and 0 <= X < 240 and 0 <= Y < 160: objs[X, Y] = (level, rgb(pal[256 + (idx if c256 else pb * 16 + idx)]))
+    def sprites(level):
+        for at, (l, c) in objs.items():
+            if l == level: px[at] = c
+    drawn = 3
     for prio, bg, cb, c256, sb, size, hs, vs in sorted(layers, key=lambda l: (-l[0], -l[1])):
+        while drawn > prio: sprites(drawn); drawn -= 1
         w = 256 if size in (0, 2) else 512; h = 256 if size in (0, 1) else 512
         for y in range(160):
             for x in range(240):
@@ -39,28 +68,7 @@ def render(g):
                     if o >= len(vram): continue
                     v = vram[o]; idx = (v >> 4) if tx & 1 else (v & 15)
                     if idx: px[x, y] = rgb(pal[pb * 16 + idx])
-    if dispcnt & 0x1000:
-        oam = bytes(uc.mem_read(0x07000000, 0x400)); obj_tiles_base = 0x10000
-        for i in range(127, -1, -1):
-            a0, a1, a2 = struct.unpack_from('<HHH', oam, i * 8)
-            if (a0 >> 8) & 3 in (2, 3): continue
-            shape = (a0 >> 14) & 3; sz = (a1 >> 14) & 3
-            dims = {0: [(8, 8), (16, 16), (32, 32), (64, 64)], 1: [(16, 8), (32, 8), (32, 16), (64, 32)], 2: [(8, 16), (8, 32), (16, 32), (32, 64)]}.get(shape)
-            if not dims: continue
-            sw, sh = dims[sz]; y0 = a0 & 255; x0 = a1 & 511; x0 -= 512 if x0 >= 240 else 0; y0 -= 256 if y0 >= 160 else 0
-            c256 = bool(a0 & 0x2000); tile = a2 & 0x3ff; pb = (a2 >> 12) & 15; hf = a1 & 0x1000; vf = a1 & 0x2000; onedim = bool(dispcnt & 0x40)
-            for yy in range(sh):
-                for xx in range(sw):
-                    sx = (sw - 1 - xx) if hf else xx; sy = (sh - 1 - yy) if vf else yy
-                    tx, ty = sx // 8, sy // 8
-                    t = tile + (ty * (sw // 8) + tx) * (2 if c256 else 1) if onedim else tile + ty * 32 + tx * (2 if c256 else 1)
-                    o = obj_tiles_base + t * 32 + (sy % 8) * (8 if c256 else 4) + ((sx % 8) if c256 else (sx % 8) // 2)
-                    if c256: o = obj_tiles_base + t * 32 + (sy % 8) * 8 + (sx % 8)
-                    if o >= len(vram) + 0x8000: continue
-                    b = bytes(uc.mem_read(0x06000000 + o, 1))[0] if o < 0x18000 else 0
-                    idx = b if c256 else ((b >> 4) if sx & 1 else (b & 15))
-                    X, Y = x0 + xx, y0 + yy
-                    if idx and 0 <= X < 240 and 0 <= Y < 160: px[X, Y] = rgb(pal[256 + (idx if c256 else pb * 16 + idx)])
+    while drawn >= 0: sprites(drawn); drawn -= 1
     return img
 
 if __name__ == '__main__':
