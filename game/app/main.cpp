@@ -9908,9 +9908,9 @@ struct BattleMode : Screen {
           if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; mice, cats, marks and cursors are drawn over the black
               objects(1);
               std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (mine(p) || (!humans && p == me)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
-              constexpr float edge = 0.4f;   // covers the outer walls
-              std::vector<float> xs{-edge, kCols + edge}, ys{-edge, kRows + edge};
-              for (const auto& c : lit) for (float d : {-3.0f, 3.0f}) { xs.push_back(std::clamp(c.x + d, -edge, kCols + edge)); ys.push_back(std::clamp(c.y + d, -edge, kRows + edge)); }
+              constexpr float edge = 0.4f; const float left = phoneArt ? 11.0f / 70.0f : edge;   // covers the outer walls; the phone layout's score boxes and Pause begin right beside the wall
+              std::vector<float> xs{-left, kCols + edge}, ys{-edge, kRows + edge};
+              for (const auto& c : lit) for (float d : {-3.0f, 3.0f}) { xs.push_back(std::clamp(c.x + d, -left, kCols + edge)); ys.push_back(std::clamp(c.y + d, -edge, kRows + edge)); }
               std::sort(xs.begin(), xs.end()); std::sort(ys.begin(), ys.end());
               for (size_t y = 0; y + 1 < ys.size(); ++y) for (size_t x = 0; x + 1 < xs.size(); ++x) {
                   if (xs[x + 1] - xs[x] < 1e-4f || ys[y + 1] - ys[y] < 1e-4f) continue;

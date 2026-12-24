@@ -212,10 +212,10 @@
     "{data}/assets/extra_clears.bin",
     "{data}/assets/challenge_gba.bin",
     "{data}/assets/gba_char_slot*.bin",
-    "{data}/assets/online.txt",
     "{data}/assets/puzzle_edit",
     "{data}/assets/imports",
     "{data}/assets/settings.ini",
-    "{data}/assets/controls.ini"
+    "{data}/assets/controls.ini",
+    "{data}/assets/online.txt"
   ]
 }

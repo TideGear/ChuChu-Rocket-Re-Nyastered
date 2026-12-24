@@ -117,7 +117,8 @@ class LauncherSaves(unittest.TestCase):
     def test_every_save_is_listed(self):
         import fnmatch, prepare
         saves = json.loads((TOOLS.parent / 'recomplauncher.json').read_text(encoding='utf-8'))['saves']
-        self.assertEqual(saves[:3], ['{data}/assets/progress.bin', '{data}/assets/challenge.bin', '{data}/assets/options.bin'])   # the order of the first releases
+        released = ['progress.bin', 'challenge.bin', 'options.bin', 'extra_clears.bin', 'challenge_gba.bin', 'gba_char_slot*.bin', 'puzzle_edit', 'imports', 'settings.ini', 'controls.ini']   # v2026.12.23.1: new saves go after these
+        self.assertEqual(saves[:len(released)], ['{data}/assets/' + n for n in released])
         for name in [*prepare.SAVE_FILES, *(d for d in prepare.SAVE_FOLDERS if d != 'logs')]:
             self.assertTrue(any(fnmatch.fnmatchcase('{data}/assets/' + name, s) for s in saves), name)
 

@@ -26,7 +26,7 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 The owner unplugged the phone on 2026-12-24: do what works without it, and leave the phone items until it is back. It has the build of commit 8991096.
 
 - Phone: the slow frames that are left. The drum's labels are now painted ahead of a roll (not measured on the phone yet). Slow draws also came about 28 to 32 s into one match, near the first golden mouse; the cause is unknown, and the SLOW log lines now name every step of 1 ms or more.
-- Phone: a match in the Mobile look; the phone's game appearing in the PC's list; dropping out and rejoining.
+- Done between two copies on the PC, still to do with the phone: a match in the Mobile look; the phone's game appearing in the PC's list; dropping out and rejoining.
 - CCRR folder on the phone: moving existing data there, and loading times against the old place.
 - Before the release: all tests, setup tests, the offline comparison, RecompLauncher with the new package, release notes (`docs/releases/`), then the owner's approval.
 - Never tested: the real internet.
@@ -39,6 +39,7 @@ The GBA roulette's eight shared events keep the Dreamcast's lengths and speeds; 
 ## Helpers on the owner's PC (`local/online_tools`, not in the repo; run from the project folder)
 
 - `shot.sh` (phone picture), `tap.sh x y` (taps in a 1200-wide picture), `play.sh seconds` (random arrows), `wifi.sh name ticks [delay,jitter,loss]` (a hidden PC copy joins the phone's game; the address is masked), `pair.sh` / `pair2.sh` (two hidden PC copies), `n/c.sh` (captures of the online pages), `v2026.12.23.1/` (the released build, for the offline comparison).
+- `back.sh name look-layout away|back`: a guest leaves in the match, and comes back; with `JOIN=find` it picks the game from the nearby games. `CCR_ONLINE` also takes `find,1` and `back,1`.
 - `py -3.12 local/perf_continue/content/same.py <released ccr.exe> <new ccr.exe> <folder>` compares 32 offline frames.
 - Test switches: `CCR_NET_ADDRESS`, `CCR_NET_TROUBLE=delay,jitter,loss`, `CCR_NET_NO_ROUTER`, `CCR_NET_PAGE`, `CCR_ONLINE`, `CCR_PERF=1`. Never start `ccr.exe` without `CCR_SHOT`, `CCR_BENCH` or `CCR_HEADLESS`: it opens a window.
 - Building fails with "Permission denied" while a hidden copy of `ccr.exe` runs. Run only one copy of `input_regression_test` at a time: copies share a temporary folder.
