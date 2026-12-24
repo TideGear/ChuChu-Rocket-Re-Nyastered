@@ -13,7 +13,7 @@ Rock-solid, low-latency online play for 2 to 4 players, with servers anyone can 
 5. **Connecting**: host from inside the game, find games on the same Wi-Fi, or type an address. Room passwords. Try to open the host's router port. Clear messages for connection lost, room full, wrong password and different versions.
 6. **Servers**: a small separate program for Windows, Linux and macOS that needs no game files, with a hosting guide. It survives malformed packets, floods and faked addresses; rooms and players can be limited.
 7. **Interface**: each look uses its original's network art, wording and fonts; positions from the original code or data. Touch, mouse, keyboard and controller. Each screen checked at 1024x768, 1366x768, 1600x900, 2340x1080 and 2560x1440.
-8. **Nothing broken**: offline play matches v2026.12.23.1 exactly. All tests pass, with new ones for rollback, the server, dropping, rejoining and bad packets.
+8. **Nothing broken**: offline play matches v2026.12.23.1 exactly, except the special Mouse Mania's order of holes. All tests pass, with new ones for rollback, the server, dropping, rejoining and bad packets.
 9. **Real devices**: a full match between the PC and the phone over Wi-Fi, the phone holding 60 fps with headroom during rollbacks, in the separate test app.
 10. **Ready**: docs updated, work pushed, online builds pass, RecompLauncher still works, release notes written.
 
@@ -32,9 +32,9 @@ The owner unplugged the phone on 2026-12-24: do what works without it, and leave
 - Never tested: the real internet.
 - Afterwards: clear the phone's `debug.ccr.norouter` and `debug.ccr.perf` properties, `/sdcard/CCRR-test`, and `ccr_end.mp4`, `ccr_m1.mp4`, `ccr_m3.mp4` in its Download folder (all made while testing). The release app is not on the phone; its earlier saves are in `local/online_tools/phone_backup`.
 
-## Question open for the owner
+## Decided by the owner (2026-12-24)
 
-The GBA roulette's eight shared events use the Dreamcast's numbers, as decided on 2026-12-16 (`combine.md`). The GBA's differ; the table is in `rules_events.md`, "All 13 events against the ROM". Changing them, and the golden-mouse hole order found there, changes offline play with GBA roulette on, which point 8 forbids without the owner's word.
+The GBA roulette's eight shared events keep the Dreamcast's lengths and speeds; the GBA's own are in `rules_events.md`, "All 13 events against the ROM". The special Mouse Mania follows the ROM's order of holes, the one wanted difference from v2026.12.23.1 in offline play.
 
 ## Helpers on the owner's PC (`local/online_tools`, not in the repo; run from the project folder)
 

@@ -10559,7 +10559,7 @@ int main(int argc, char** argv) {
         else mode = std::make_unique<MenuMode>();
         return true;
     };
-    // The network runs whatever screen is open; a match that starts opens the battle. Headless checks: CCR_ONLINE = "host,<people here>,<players to wait for>[,team]" or "join,<people here>" on this computer.
+    // The network runs whatever screen is open; a match that starts opens the battle. Headless checks: CCR_ONLINE = "host,<people here>,<players to wait for>[,team]" "join,<people here>", "find,<people here>" (the first game of the list of nearby games) or "back,1" (the seat in the last match) on this computer.
     const char* onlineTest = getenv("CCR_ONLINE"); double onlineNext = 0; bool onlineAsked = false; unsigned onlineTraced = 0;
     auto pumpOnline = [&] {
         if (onlineTest && app.testRun) {
@@ -10568,6 +10568,8 @@ int main(int argc, char** argv) {
             net::Online& o = app.online; int people = 1, wait = 1; sscanf(onlineTest, "%*[a-z],%d,%d", &people, &wait);
             if (onlineTest[0] == 'h') { if (!o.client() && !onlineAsked) { onlineAsked = true; o.host("ChuChu Room", getenv("CCR_NET_PASSWORD") ? getenv("CCR_NET_PASSWORD") : "", app.onlineRules(strstr(onlineTest, "team") != nullptr, stageNo, getenv("CCR_WINPOINT") ? atoi(getenv("CCR_WINPOINT")) + 1 : 3)); }
                 else if (o.isHost() && wait && o.stage() == net::Online::Room && !o.client()->busy() && !o.client()->room.match) { int n = 0; for (auto& s : o.client()->room.seats) n += s.kind == net::SeatInfo::Person; bool all = true; for (auto& m : o.client()->room.members) all &= !m.here || m.ready || &m == &o.client()->room.members[o.client()->room.me]; if (n >= wait && all && !o.matchSeen) o.client()->start(); } }
+            else if (onlineTest[0] == 'f' && !o.client() && !onlineAsked) { o.look(true); if (!o.finder.found.empty()) { SDL_Log("perf net found \"%s\", players %d", o.finder.found[0].name.c_str(), o.finder.found[0].players); onlineAsked = true; o.connect(o.finder.found[0].address); } }
+            else if (onlineTest[0] == 'b' && !o.client() && !onlineAsked) { onlineAsked = true; SDL_Log("perf net seat kept %d", (int)o.canReturn()); if (o.canReturn()) o.comeBack(); }
             else if (onlineTest[0] == 'j' && !o.client() && !onlineAsked) { onlineAsked = true; o.connect(getenv("CCR_NET_ADDRESS") ? getenv("CCR_NET_ADDRESS") : "127.0.0.1:" + std::string(getenv("CCR_NET_PORT") ? getenv("CCR_NET_PORT") : "19784")); }
         }
         app.online.tick(); if (app.online.newMatch()) enter("NET_MATCH");

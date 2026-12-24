@@ -38,6 +38,13 @@ int main(int argc, char** argv) {
         {   // golden Mouse Mania: only golden mice, generators - 1 of type 1 and one of type 3
             BattleGame g; setup(g, st, seed, true); runTo(g, GbaGoldenMice); g.tick();
             const int gens = (int)g.sim.gens.size(); int len = 1;
+            {   // the ROM in its demo (tools/oracle/gba_event_probe.py's battle, four holes): the faster mouse from hole 3, golden ones from 2, 1 and 0, all in one frame; later the turn goes on from where it stopped
+                std::vector<GenCell> cells; for (const auto& c : g.sim.gens) cells.push_back({c.x, c.y, c.dir});
+                Generator turn(cells, 1); turn.startGba(Generator::GbaGolden); turn.frame(1);
+                CHECK((int)turn.spawns.size() == gens); for (int i = 0; i < (int)turn.spawns.size(); ++i) { const auto& s = turn.spawns[i]; const auto& c = cells[gens - 1 - i]; CHECK(s.mouseType == (i ? 1 : MouseGolden3) && s.x == c.x && s.y == c.y && s.dir == c.dir); }
+                turn.frame(2); CHECK((int)turn.spawns.size() == gens);
+                if (gens == 4) { const int hole[4] = {3, 2, 1, 0}; turn.gbaGolden3 = 0; turn.frame(3); turn.gbaGolden = 1; turn.frame(4); turn.gbaGolden3 = 0; turn.frame(5); CHECK(turn.spawns.size() == 8); for (int i = 0; i < 4; ++i) CHECK(turn.spawns[4 + i].x == cells[hole[i]].x && turn.spawns[4 + i].y == cells[hole[i]].y && turn.spawns[4 + i].mouseType == (i == 0 || i == 3 ? MouseGolden3 : 1)); }
+            }
             CHECK(g.sim.mouseSpeed == 1.5f * (137.0f / 303.0f) && g.sim.catSpeed == 186.0f / 202.0f);
             while (g.activeEventKind() == GbaGoldenMice) {
                 CHECK(count(g, false, 0) == 0 && count(g, true, 0) == 0 && count(g, true, 2) == 0);

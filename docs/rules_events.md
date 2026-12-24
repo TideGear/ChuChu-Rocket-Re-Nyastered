@@ -92,7 +92,7 @@ Read again from the ROM and run in the title demo with each event forced (`tools
 | Place Arrows Again | 3 s, mice, cats and clock stopped | same |
 | Mouse Monopoly | 3 s | **4 s** (Dreamcast) |
 | Cat Attack | 2 s, all stopped; a cat flies to every rocket but the roller's side | **1 s** (Dreamcast) |
-| Special Mouse Mania | 10 s, three 50-point mice and one faster one, speeds 137/186 | same, but see below |
+| Special Mouse Mania | 10 s, three 50-point mice and one faster one, speeds 137/186 | same |
 | Stealing Mania | 10 s, rocket swap at 5 s with 1 s stopped | same |
 | Blindfold the Winner | 10 s, below | same with one player per screen |
 | Kitten Mania | 10 s, up to 64 kittens and one cat | same |
@@ -100,7 +100,7 @@ Read again from the ROM and run in the title demo with each event forced (`tools
 
 - **Blindfold** (`0x08007718`): every frame each GBA looks up the rank of its own player (`0x03004014`; in Team Battle, of that player's team). At rank 0 it sets `0x03002c70`, and the mouse (`0x08002d8c`) and cat (`0x080032d8`) routines skip their draw call. Run as each of the four players in turn with player 4 leading: only as player 4 did the draw calls fall to 0 mice and 0 cats. The flag is a local picture switch. Tied leaders all have rank 0, and while every score is 0 every rank is -1 (`0x080060bc`), so nobody is covered.
 - **Shared screens**: only Blindfold and Night Time depend on whose screen it is; the other eleven change the battle for everybody alike. Online, each device decides for the people at it: one person gets the GBA's rule; several get a dark patch over the leader's rocket, or light around each of their own rockets.
-- **One fault found in the port, not changed yet**: after the faster mouse of the special Mouse Mania the ROM moves on to the next hole (`0x08002316` to `0x08002364`); `Generator::gbaFrame` stays at the same hole for one more mouse.
+- **Special Mouse Mania's holes** (fixed the same day): the ROM runs the last hole's task first, and both kinds of mouse pass the turn on (`0x08002316` to `0x08002364`), so with four holes all four mice come out in one frame, the faster one from hole 3 and the others from 2, 1 and 0. The port let out one a frame and used hole 3 twice. Holes are numbered row by row in both.
 - The eight shared events keep the Dreamcast's numbers by the decision of 2026-12-16 (`combine.md`: the option adds the five GBA-only events and the weights).
 
 ### The port's GBA roulette option (2026-12-16)

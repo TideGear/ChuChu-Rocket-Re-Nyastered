@@ -51,13 +51,16 @@ public:
 private:
     void gbaFrame(int f) {
         const int n = (int)cells_.size();
-        for (int i = 0; i < n; i++) {
+        if (gbaMode == GbaGolden) for (int i = n - 1; i >= 0; i--) {   // 0x080022a4: one type 3 and n - 1 golden mice alive. The ROM runs the last hole's task first, and either mouse passes the turn on, so all of them come out in one frame
+            if (i != gbaRotation) continue;
+            if (gbaGolden3 == 0) { put(f, false, cells_[i], MouseGolden3); gbaGolden3++; }
+            else if (gbaGolden < n - 1) { put(f, false, cells_[i], 1); gbaGolden++; cnt1++; }
+            else continue;
+            if (--gbaRotation < 0) gbaRotation = n - 1;
+        }
+        else for (int i = 0; i < n; i++) {
             const GenCell& g = cells_[i];
-            if (gbaMode == GbaGolden) {                                // one type 3 and n - 1 golden mice alive, the generators taking turns
-                if (i != gbaRotation) continue;
-                if (gbaGolden3 == 0) { put(f, false, g, MouseGolden3); gbaGolden3++; }
-                else if (gbaGolden < n - 1) { put(f, false, g, 1); gbaGolden++; cnt1++; if (--gbaRotation < 0) gbaRotation = n - 1; }
-            } else if (gbaMode == GbaKitten) {
+            if (gbaMode == GbaKitten) {
                 bool cat = !catOut && timer > 299;
                 if (!cat) {
                     if (gbaKittens >= gbaroulette::kCap || draw15() > gbaroulette::kKitten) continue;

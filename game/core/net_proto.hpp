@@ -7,7 +7,7 @@
 namespace ccr { namespace net {
 
 constexpr uint8_t kProtocol = 1;                        // changes with the packets
-constexpr uint32_t kSimId = 0x730eeda6;                 // changes with the battle's rules: the golden test (net_golden_test) knows the right value
+constexpr uint32_t kSimId = 0x4ff1b534;                 // changes with the battle's rules: the golden test (net_golden_test) knows the right value
 constexpr uint16_t kDefaultPort = 19784;
 constexpr size_t kMaxPacket = 1200, kNameMax = 16;      // under every common MTU
 
