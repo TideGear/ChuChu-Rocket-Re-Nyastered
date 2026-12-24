@@ -13,12 +13,12 @@ What each original game locks, how the port follows it, and where it is saved. R
 
 Open from the start in the originals and in the port: the mobile versions' extra puzzles (`StageSelectScreen::changeLevel` has no clear test for them), the GBA's 2,500 User puzzles, Puzzle Edit, Character Edit, all battle boards, handicaps and events. Puzzle Edit cannot be reached in Android 1.15 or iOS 1.1.2 ([combine.md](combine.md)). Add-on costumes and puzzle packs were downloads; the port offers them when their files are set up.
 
-Content needs its source files: puzzle sets, GBA boards, GBA roulette events, the Download corner and Character Edit are closed until setup has read the version they come from (settings rows say "No ROM"); Puzzle Edit needs the Dreamcast disc. Unlock All does not change this. Characters drawn before stay saved. `input_regression_test` checks it with an empty asset folder.
+Content needs its source files: puzzle sets, GBA boards, GBA roulette events, the GBA's battle rules (CPU, cats, field, random next board, the GBA rule set), the Download corner and Character Edit are closed until setup has read the version they come from (settings rows say "No ROM"); Puzzle Edit needs the Dreamcast disc. Unlock All does not change this. Characters drawn before stay saved. `input_regression_test` checks it with an empty asset folder.
 
 **Unlock All** (Options > Settings, `unlock_all`) opens every row of the table. It writes no progress, so the locks return when it is off, and a costume that is locked again is not worn.
 
 **Saves** (`input_regression_test` earns every unlock through these files and reads them back with a new start):
-- `progress.bin`: four words of cleared puzzles, the Tutorial, and visits to Help (new in 2026.12.24; a shorter file from an earlier release reads as 0 visits).
+- `progress.bin`: four words of cleared puzzles, the Tutorial, and visits to Help (new in 2026.12.23.1; a shorter file from an earlier release reads as 0 visits).
 - `challenge.bin`, `challenge_gba.bin`: the cleared stages and 25 best times. Chao looks at `challenge.bin` only.
 - `extra_clears.bin`: cleared puzzles outside the main 100. `gba_char_slot0.bin` to `7.bin`: characters. `settings.ini`: the costume worn.
 

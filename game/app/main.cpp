@@ -480,11 +480,11 @@ struct App {
         case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? phoneArtInstalled ? "Phone" : "Phone (No Art)" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
-        case PortRuleSet: { const std::string rs = ruleSetName(st); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
-        case PortCpu: return "Battle CPU: " + std::string(st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
-        case PortBattleCats: return std::string("Battle Cats: ") + (st.battleCats == "gba" ? "GBA" : "DC/Mobile");
-        case PortBattleField: return std::string("Battle Field: ") + (st.battleField == "gba" ? "GBA" : st.battleField == "mobile" ? "Mobile" : "Dreamcast");
-        case PortNextBoard: return std::string("Next Board: ") + (st.battleNextBoard == "random" ? "Random (GBA)" : "Next");   // the board of the next battle round
+        case PortRuleSet: { const std::string rs = ruleSetName(rules()); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
+        case PortCpu: return "Battle CPU: " + std::string(!gbaRomInstalled() ? "DC/Mobile (No ROM)" : st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
+        case PortBattleCats: return std::string("Battle Cats: ") + (!gbaRomInstalled() ? "DC/Mobile (No ROM)" : st.battleCats == "gba" ? "GBA" : "DC/Mobile");
+        case PortBattleField: return std::string("Battle Field: ") + (rules().battleField == "gba" ? "GBA" : st.battleField == "mobile" ? "Mobile" : "Dreamcast");
+        case PortNextBoard: return std::string("Next Board: ") + (!gbaRomInstalled() ? "Next (No ROM)" : st.battleNextBoard == "random" ? "Random (GBA)" : "Next");   // the board of the next battle round
         case PortGbaRoulette: return std::string("GBA Roulette: ") + (!rouletteLabels.has(RouletteLabels::Gba) ? "No ROM" : st.gbaRoulette ? "On" : "Off");
         case PortRouletteArt: { const auto s = rouletteLabels.resolve(st.rouletteGraphics); return std::string("Roulette Art: ") + (s == RouletteLabels::Gba ? "GBA Only" : s == RouletteLabels::Hd ? "HD + GBA" : "DC + GBA"); }
         case PortPuzzleBoards: return std::string("Puzzle 100: ") + (!gbaPuzzlesInstalled() ? "DC/Mobile (No ROM)" : st.puzzleBoards == "gba" ? "GBA" : "DC/Mobile");
@@ -508,12 +508,12 @@ struct App {
         case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1 or 1.1.2. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
         case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
-        case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA. Editing any rule switches to Custom.";
-        case PortCpu: return "Battle computer players: the Dreamcast/mobile AI, or the GBA's AI and its skill types.";
+        case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA (needs the GBA ROM). Editing any rule switches to Custom.";
+        case PortCpu: return "Battle computer players: the Dreamcast/mobile AI, or the GBA's AI and its skill types (needs the GBA ROM).";
         case PortGbaRoulette: return "Battle roulette: add the GBA's five extra events and its odds (needs the GBA ROM).";
-        case PortBattleCats: return "DC/Mobile: a cat in a rocket takes a third of the mice. GBA: cats grow after 50 mice and take half.";
-        case PortBattleField: return "Top speed is 4x on Dreamcast and 2x on Mobile. GBA uses whole tiles and caps mice at 64.";
-        case PortNextBoard: return "Next: each round uses the following board. Random (GBA): a random board each round.";
+        case PortBattleCats: return "DC/Mobile: a cat in a rocket takes a third of the mice. GBA (needs the ROM): cats grow after 50 mice and take half.";
+        case PortBattleField: return "Top speed is 4x on Dreamcast and 2x on Mobile. GBA (needs the ROM) uses whole tiles and caps mice at 64.";
+        case PortNextBoard: return "Next: each round uses the following board. Random (GBA, needs the ROM): a random board each round.";
         case PortRouletteArt: return "Which pictures label the events on the battle roulette wheel.";
         case PortUnlock: return "Open every puzzle group and costume without earning them first.";
         case PortPuzzleBoards: return "Puzzle mode's main 100 boards: the DC/Mobile set or the GBA's (needs the GBA ROM).";
@@ -525,7 +525,7 @@ struct App {
         case PortVsync: return "Wait for the display refresh, which stops tearing.";
         case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
         case PortLog: return "How much goes into logs/ccr.log: 0 nothing, 1 sessions and results, 2 also every screen.";
-        case PortCharEdit: if (!characterEditOpen()) return "From the GBA game. Set up your GBA ROM to use it."; return "Draw your own character, like on the GBA. It then appears with the costumes.";
+        case PortCharEdit: if (!gbaRomInstalled()) return "From the GBA game. Set up your GBA ROM to use it."; return "Draw your own character, like on the GBA. It then appears with the costumes.";
         default: return "Choose which controller buttons place the down, left, up and right arrows.";
         }
     }
@@ -542,24 +542,24 @@ struct App {
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortRuleSet: {
             static constexpr const char* presets[] = {"dreamcast", "mobile", "gba"};
-            const std::string cur = ruleSetName(st);
-            const int idx = cur == "mobile" ? 1 : cur == "gba" ? 2 : 0;
-            const std::string next = cur == "custom" ? (dir < 0 ? "gba" : "dreamcast") : presets[(idx + (dir < 0 ? 2 : 1)) % 3];
+            const std::string cur = ruleSetName(rules());
+            const int idx = cur == "mobile" ? 1 : cur == "gba" ? 2 : 0, count = gbaRomInstalled() ? 3 : 2;
+            const std::string next = cur == "custom" ? (dir < 0 ? presets[count - 1] : "dreamcast") : presets[(idx + (dir < 0 ? count - 1 : 1)) % count];
             const bool hasGba = gbaRouletteInstalled() && gbaPuzzlesInstalled() && gbaBattleBoardsInstalled(root) && gbaChallengeInstalled(root);
             applyRuleSet(st, next, hasGba);
             syncChallengeSet();
             battlePreviewLoaded = false; battlePreviewStages.list.clear(); battlePreviewKey = -1;
             break;
         }
-        case PortCpu: st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
-        case PortBattleCats: st.battleCats = st.battleCats == "gba" ? "dreamcast" : "gba"; break;
+        case PortCpu: if (!gbaRomInstalled()) return; st.cpuStyle = st.cpuStyle == "gba" ? "dreamcast" : "gba"; break;
+        case PortBattleCats: if (!gbaRomInstalled()) return; st.battleCats = st.battleCats == "gba" ? "dreamcast" : "gba"; break;
         case PortBattleField: {
             static constexpr const char* fields[] = {"dreamcast", "mobile", "gba"};
-            const int index = st.battleField == "gba" ? 2 : st.battleField == "mobile" ? 1 : 0;
-            st.battleField = fields[(index + (dir < 0 ? 2 : 1)) % 3];
+            const std::string now = rules().battleField; const int index = now == "gba" ? 2 : now == "mobile" ? 1 : 0, count = gbaRomInstalled() ? 3 : 2;
+            st.battleField = fields[(index + (dir < 0 ? count - 1 : 1)) % count];
             break;
         }
-        case PortNextBoard: st.battleNextBoard = st.battleNextBoard == "random" ? "next" : "random"; break;
+        case PortNextBoard: if (!gbaRomInstalled()) return; st.battleNextBoard = st.battleNextBoard == "random" ? "next" : "random"; break;
         case PortGbaRoulette: if (!gbaRouletteInstalled()) return; st.gbaRoulette = !st.gbaRoulette; break;
         case PortRouletteArt: {   // only the label sets that are installed
             static const char* const names[] = {"dreamcast", "hd", "gba"};
@@ -710,14 +710,15 @@ struct App {
     static int gbaSkinCharacter(const std::string& skin) { if (skin == "GBA_CUSTOM") return 0; if (skin.size() == 11 && skin.compare(0, 10, "GBA_CUSTOM") == 0 && skin[10] >= '2' && skin[10] <= '4') return skin[10] - '1'; return -1; }
     static std::string gbaCharacterSkin(int i) { return i ? "GBA_CUSTOM" + std::to_string(i + 1) : std::string("GBA_CUSTOM"); }
     std::string gbaSlotPath(int i) const { return saveDir + "/gba_char_slot" + std::to_string(i) + ".bin"; }
-    // Character Edit is the GBA game's, so it needs the GBA ROM's files. Characters drawn before stay on disk and among the costumes.
+    // What only the GBA game has needs the GBA ROM's files: its rules (below) and Character Edit. Characters drawn before stay on disk and among the costumes.
     mutable std::string gbaRomRoot; mutable bool gbaRomFound = false;
-    bool characterEditOpen() const {
+    bool gbaRomInstalled() const {
         if (gbaRomRoot != root) { std::error_code ec; gbaRomRoot = root; gbaRomFound = std::filesystem::exists(root + "/gba/gba_stages.bin", ec); }
         return gbaRomFound;
     }
-    std::string characterEditLabel() const { return characterEditOpen() ? "Character Edit" : "Character Edit (No ROM)"; }
-    bool enterCharacterEdit(int sound) { const bool open = characterEditOpen(); if (!open) playSfx(0x13); else if (sound >= 0) playSfx(sound); return open; }
+    Settings rules() const { return gbaRomInstalled() ? settings : withoutGbaRules(settings); }   // the rule choices in force; a saved GBA choice waits for the ROM
+    std::string characterEditLabel() const { return gbaRomInstalled() ? "Character Edit" : "Character Edit (No ROM)"; }
+    bool enterCharacterEdit(int sound) { const bool open = gbaRomInstalled(); if (!open) playSfx(0x13); else if (sound >= 0) playSfx(sound); return open; }
     void forgetGbaSlots() { gbaSlotsRead = false; gbaCharTexKey.clear(); }
     const ccr::GbaCharSlot* gbaSlot(int i) const {   // a saved character, or null for an empty file
         if (!gbaSlotsRead || gbaSlotsDir != saveDir) {
@@ -6025,7 +6026,7 @@ struct RetOptionsMode : Screen {
             else if (sel < listRows() - 1 && !a.uiLog) a.drawSkinPortrait({664, 354, 140, 140}, pose);
         } else {
             static constexpr const char* const kDir[4] = {"down", "left", "up", "right"}; const auto [name, value] = split(sel); const bool open = sel == App::PortCharEdit;
-            a.retPrint(2, App::wide(capture >= 0 ? std::string("Press for ") + kDir[capture] : open ? std::string(a.characterEditOpen() ? "Open" : "No ROM") : value), 556, 188, ink, 0.75f, 1, 360);
+            a.retPrint(2, App::wide(capture >= 0 ? std::string("Press for ") + kDir[capture] : open ? std::string(a.gbaRomInstalled() ? "Open" : "No ROM") : value), 556, 188, ink, 0.75f, 1, 360);
             float y = 306; for (const auto& line : a.retWrap(App::wide(capture >= 0 ? "Press the controller button for each arrow in turn." : a.portSettingHelp(sel)), 2, 330, 0.5f)) { a.retPrint(2, line, 566, y, {255, 255, 255, 255}, 0.5f, 1); y += 36; }
         }
         if (sub == Settings || sel == listRows() - 1) a.retQuad(0x18, 1, 876, 556);
@@ -9603,11 +9604,12 @@ struct BattleMode : Screen {
         phoneArt = !dcProjection && gApp && !gApp->dcLook && gApp->retBattleReady();
         field = dcProjection ? dcBattleField : phoneArt ? App::phoneField : FieldLayout{};
         game.rocketPulseDecay = dcProjection ? 0.05f : 0.0f;
-        game.gbaCpu = getenv("CCR_CPU") ? std::string(getenv("CCR_CPU")) == "gba" : (gApp && gApp->settings.cpuStyle == "gba");
+        const bool gbaRom = !gApp || gApp->gbaRomInstalled();   // the CCR_ switches need it too
+        game.gbaCpu = getenv("CCR_CPU") ? gbaRom && std::string(getenv("CCR_CPU")) == "gba" : (gApp && gApp->rules().cpuStyle == "gba");
         game.rouletteManager = true;
-        game.gbaRoulette = getenv("CCR_GBA_ROULETTE") ? atoi(getenv("CCR_GBA_ROULETTE")) != 0 : gApp && gApp->settings.gbaRoulette && gApp->gbaRouletteInstalled();
-        game.gbaCatGrowth = game.gbaCatHit = getenv("CCR_BATTLE_CATS") ? std::string(getenv("CCR_BATTLE_CATS")) == "gba" : gApp && gApp->settings.battleCats == "gba";   // GBA cats (settings battle_cats)
-        const std::string battleField = getenv("CCR_BATTLE_FIELD") ? getenv("CCR_BATTLE_FIELD") : gApp ? gApp->settings.battleField : "dreamcast";
+        game.gbaRoulette = getenv("CCR_GBA_ROULETTE") ? gbaRom && atoi(getenv("CCR_GBA_ROULETTE")) != 0 : gApp && gApp->settings.gbaRoulette && gApp->gbaRouletteInstalled();
+        game.gbaCatGrowth = game.gbaCatHit = getenv("CCR_BATTLE_CATS") ? gbaRom && std::string(getenv("CCR_BATTLE_CATS")) == "gba" : gApp && gApp->rules().battleCats == "gba";   // GBA cats (settings battle_cats)
+        std::string battleField = getenv("CCR_BATTLE_FIELD") ? getenv("CCR_BATTLE_FIELD") : gApp ? gApp->rules().battleField : "dreamcast"; if (battleField == "gba" && !gbaRom) battleField = "dreamcast";
         game.gbaField = battleField == "gba";
         game.sim.gbaCells = false;
         game.mouseFactor = 1.5f;  // Reusing a BattleMode after the GBA field must restore continuous movement.
@@ -9638,7 +9640,7 @@ struct BattleMode : Screen {
         if (localTeam < 0) if (const char* h = getenv("CCR_HUMANS")) { int n = std::max(1, std::min(4, atoi(h))); for (int p = 0; p < 4; p++) lv[p] = p < n ? -1 : (lv[p] < 0 ? 3 : lv[p]); }   // CCR_HUMANS=1..4 human players, the rest CPU
         for (int p = 0; p < 4; p++) game.setCpu(p, lv[p]);
         for (int p = 0; p < 4; p++) if (lv[p] >= 0) game.gbaType[p] = (uint8_t)(std::min(lv[p], 4) + 1);   // GBA CPU skill per player from the set-up choice: Weak 1, Hates Cats 2, Loves Mice 3, Tough 4, Random 5 (the ROM's Skill grid, gba_notes.md; Start Immediately gives every CPU 1)
-        randomNextBoard = getenv("CCR_NEXT_BOARD") ? std::string(getenv("CCR_NEXT_BOARD")) == "random" : gApp && gApp->settings.battleNextBoard == "random"; boardLcg = sd | 1;
+        randomNextBoard = getenv("CCR_NEXT_BOARD") ? gbaRom && std::string(getenv("CCR_NEXT_BOARD")) == "random" : gApp && gApp->rules().battleNextBoard == "random"; boardLcg = sd | 1;
         game.sfx = [this](int id) {
             if (!gApp) return;
             if (gApp->headless && (id == 10 || id == 11 || id == 13 || (id >= 117 && id <= 124)) &&

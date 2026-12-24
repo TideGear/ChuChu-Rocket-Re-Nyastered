@@ -3,10 +3,10 @@ plugins {
     id("com.chaquo.python")
 }
 
-// Releases take their version from the tag (CCR_VERSION=v2026.12.23) and are signed with the project's private key, which only CI and its owner have.
+// Releases take their version from the tag (CCR_VERSION=v2026.12.23, or v2026.12.23.1 to .9 for a second release on one day) and are signed with the project's private key, which only CI and its owner have.
 // The debug key in this folder is public: it signs test builds, which install next to the release under their own application id.
 def ccrVersion = (System.getenv("CCR_VERSION") ?: "").replaceFirst("^v", "")
-def ccrDate = ccrVersion ==~ /\d{4}\.\d{1,2}\.\d{1,2}/ ? ccrVersion.split("\\.").collect { it as int } : null
+def ccrDate = ccrVersion ==~ /\d{4}\.\d{1,2}\.\d{1,2}(\.[1-9])?/ ? ccrVersion.split("\\.").collect { it as int } : null
 def releaseKey = System.getenv("CCR_KEYSTORE")
 
 android {
@@ -17,7 +17,7 @@ android {
         applicationId = "com.renyastered.ccr"
         minSdk = 24
         targetSdk = 34
-        versionCode = ccrDate ? ((ccrDate[0] * 100 + ccrDate[1]) * 100 + ccrDate[2]) * 10 : 1
+        versionCode = ccrDate ? ((ccrDate[0] * 100 + ccrDate[1]) * 100 + ccrDate[2]) * 10 + (ccrDate.size() > 3 ? ccrDate[3] : 0) : 1
         versionName = ccrDate ? ccrVersion : "dev"
         manifestPlaceholders = [appLabel: "ChuChu Rocket! Re-Nyastered"]
         ndk {

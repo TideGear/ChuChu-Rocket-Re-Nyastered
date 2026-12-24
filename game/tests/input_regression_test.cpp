@@ -3038,6 +3038,7 @@ int main(int argc, char** argv) {
         app.portSettingChange(App::PortRuleSet, 1);
         check(ruleSetName(app.settings) == "mobile" && app.settings.battleField == "mobile",
               "Rule Set cycles Dreamcast -> Mobile");
+        if (app.gbaRomInstalled()) {
         app.portSettingChange(App::PortRuleSet, 1);
         check(app.settings.cpuStyle == "gba" && app.settings.battleField == "gba" &&
               app.settings.battleNextBoard == "random" && app.settings.battleCats == "gba",
@@ -3045,6 +3046,7 @@ int main(int argc, char** argv) {
         app.portSettingChange(App::PortBattleCats, 1);
         check(ruleSetName(app.settings) == "custom",
               "Rule Set switches to Custom when a single rule row changes");
+        }
         app.settings = savedRules;
         app.saveSettings();
 
@@ -3304,8 +3306,13 @@ int main(int argc, char** argv) {
             { const std::string rom = app.root; const std::filesystem::path none = std::filesystem::temp_directory_path() / "ccr_no_sources"; std::filesystem::create_directories(none); app.root = none.string(); app.rouletteLabels = RouletteLabels(); DcOptionsMode o; o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit;   // nothing was set up: no version's content is offered
               key(o, SDLK_RETURN); check(!o.next() && app.characterEditLabel() == "Character Edit (No ROM)", "Without the GBA ROM Character Edit is closed and says so");
               check(app.downloadCharacters().empty() && !app.gbaPicture(true) && !app.gbaPicture(false) && !app.gbaPuzzlesInstalled() && !gbaBattleBoardsInstalled(app.root) && !gbaChallengeInstalled(app.root) && !app.gbaRouletteInstalled(), "Without the GBA ROM none of its characters, pictures, boards or roulette events are offered");
-              for (const int set : {0, 1, 2, 4, 5}) { Stages found; check(!loadStageSet(app.root, set, found), "Without its source files a puzzle set is not offered"); }
-              app.root = rom; app.rouletteLabels = RouletteLabels(); std::filesystem::remove_all(none); check(app.characterEditOpen() && app.gbaPuzzlesInstalled() && app.gbaRouletteInstalled(), "With the GBA ROM they are"); }
+                { const Settings mine = app.settings; applyRuleSet(app.settings, "gba"); const Settings now = app.rules();
+                  check(now.cpuStyle == "dreamcast" && now.battleField == "dreamcast" && now.battleCats == "dreamcast" && now.battleNextBoard == "next" && ruleSetName(now) == "dreamcast" && app.settings.cpuStyle == "gba", "Without the GBA ROM a saved GBA rule set plays by the Dreamcast's rules and stays saved");
+                  for (const int row : {App::PortCpu, App::PortBattleCats, App::PortNextBoard}) { app.portSettingChange(row, 1); check(app.portSettingLabel(row).find("No ROM") != std::string::npos, "Without the GBA ROM a GBA rule row says so"); } check(app.settings.cpuStyle == "gba" && app.settings.battleCats == "gba" && app.settings.battleNextBoard == "random", "and does not change");
+                  app.settings.battleField = "dreamcast"; app.portSettingChange(App::PortBattleField, 1); check(app.settings.battleField == "mobile", "Battle Field goes to Mobile"); app.portSettingChange(App::PortBattleField, 1); check(app.settings.battleField == "dreamcast", "Battle Field skips the GBA without its ROM");
+                  applyRuleSet(app.settings, "dreamcast"); app.portSettingChange(App::PortRuleSet, 1); app.portSettingChange(App::PortRuleSet, 1); check(ruleSetName(app.settings) == "dreamcast", "Rule Set skips the GBA without its ROM"); app.portSettingChange(App::PortRuleSet, -1); check(ruleSetName(app.settings) == "mobile", "in both directions"); app.settings = mine; }
+                for (const int set : {0, 1, 2, 4, 5}) { Stages found; check(!loadStageSet(app.root, set, found), "Without its source files a puzzle set is not offered"); }
+              app.root = rom; app.rouletteLabels = RouletteLabels(); std::filesystem::remove_all(none); check(app.gbaRomInstalled() && app.gbaPuzzlesInstalled() && app.gbaRouletteInstalled(), "With the GBA ROM they are"); }
             if (app.dcOptions.fr.size() >= 10 && !app.costumeSkins().empty()) {
                 DcOptionsMode o; o.page = 0; o.genRow = 0; o.genCharacter = 0; app.settings.characterStyle = 0; app.settings.dlcSkin.clear();
                 key(o, SDLK_LEFT); check(app.settings.dlcSkin == app.costumeSkins().back(), "Dreamcast Character row reaches the Download costumes");

@@ -14,7 +14,7 @@ struct GbaCharSlot {
     static constexpr int kSize = 16;    // 16x16 indexed pixels
     static constexpr int kColors = 16;  // 4-bit palette (RGB555)
     static constexpr int kNameBytes = 20;
-    static constexpr size_t kUnnamedBytes = 4 + kColors * 2 + kFrames * kSize * kSize / 2;   // files of releases before 2026.12.24
+    static constexpr size_t kUnnamedBytes = 4 + kColors * 2 + kFrames * kSize * kSize / 2;   // files of releases before 2026.12.23.1
     static constexpr size_t kSerializedBytes = kUnnamedBytes + kNameBytes;
 
     std::array<uint16_t, 2> header{0xFFFFu, 0xFFFFu};   // 0x080173AA: both 0xFFFF = empty slot

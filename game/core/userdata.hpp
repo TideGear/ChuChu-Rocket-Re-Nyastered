@@ -63,6 +63,13 @@ inline void applyRuleSet(Settings& s, const std::string& preset, bool gbaRomInst
     s.battleNextBoard = "next"; s.battleCats = "dreamcast"; s.gbaRoulette = false;
     s.puzzleBoards = "dreamcast"; s.battleBoards = "dreamcast"; s.challengeBoards = "dreamcast";
 }
+inline Settings withoutGbaRules(Settings s) {   // the same settings where the GBA ROM is not set up: the GBA's choices fall back to the defaults
+    if (s.cpuStyle == "gba") s.cpuStyle = "dreamcast";
+    if (s.battleField == "gba") s.battleField = "dreamcast";
+    if (s.battleCats == "gba") s.battleCats = "dreamcast";
+    s.battleNextBoard = "next"; s.gbaRoulette = false; s.puzzleBoards = s.battleBoards = s.challengeBoards = "dreamcast";
+    return s;
+}
 inline std::string trim(std::string s) { const char* w = " \t\r\n"; s.erase(0, s.find_first_not_of(w)); const size_t e = s.find_last_not_of(w); s.erase(e == std::string::npos ? 0 : e + 1); return s; }
 inline bool parseBool(const std::string& v, bool def) { std::string t; for (char c : v) t += (char)tolower((unsigned char)c); if (t == "1" || t == "true" || t == "yes" || t == "on") return true; if (t == "0" || t == "false" || t == "no" || t == "off") return false; return def; }
 inline Settings parseSettings(const std::string& text) {
