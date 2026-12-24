@@ -80,11 +80,26 @@ class SetupFiles(unittest.TestCase):
             cache, game = Path(folder, 'cache'), Path(folder, 'game'); game.mkdir(); self.leave_folders(cache)
             lock = mock.Mock(LOCK_EX=2, LOCK_NB=4)
             with mock.patch.dict(sys.modules, {'PIL': mock.Mock(), 'fcntl': lock}), mock.patch.object(subprocess, 'call', return_value=1), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache)]), mock.patch('builtins.print'):
-                lock.flock.side_effect = OSError   # another setup is running: its folder must stay
+                lock.flock.side_effect = BlockingIOError   # another setup is running: its folder must stay
                 self.assertEqual(prepare.main(), 1); self.assertTrue((cache / self.LEFT).is_dir())
                 lock.flock.side_effect = None
                 self.assertEqual(prepare.main(), 1)
             self.check_folders(cache)
+
+    def test_folder_without_file_locks(self):   # Android's shared storage: the lock is taken in the temporary folder instead
+        import errno, prepare
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            cache, temp = Path(folder, 'cache'), Path(folder, 'temp'); cache.mkdir(); temp.mkdir(); tried = []
+            def flock(f, how):
+                tried.append(Path(f.name).parent)
+                if tried[-1] == cache: raise OSError(errno.ENOSYS, 'Function not implemented')
+                if held: raise BlockingIOError
+            lock = mock.Mock(LOCK_EX=2, LOCK_NB=4, flock=flock)
+            with mock.patch.dict(sys.modules, {'fcntl': lock}), mock.patch.object(tempfile, 'gettempdir', return_value=str(temp)):
+                held = False; got = prepare.take_lock(cache); self.assertEqual(Path(got.name).parent, temp); got.close(); self.assertEqual(tried, [cache, temp])
+                held = True; self.assertEqual(prepare.take_lock(cache), 'busy')
+                lock.flock = mock.Mock(side_effect=OSError(errno.ENOSYS, 'Function not implemented')); self.assertIsNone(prepare.take_lock(cache))
 
     @unittest.skipUnless(sys.platform == 'win32', 'Windows setup')
     def test_interrupted_setup_is_removed_windows(self):

@@ -5,7 +5,7 @@ usage: prepare.py --game-files <folder, ZIP archive, disc descriptor, or one fil
 --download-python: when Pillow is missing, create a private virtual environment in the data folder and install Pillow into it (needs python3-venv and internet).
 Prints "progress <0..1> <text>" lines; exits 0 when the cache holds playable stage data, 1 otherwise.
 Needs Python 3.10+ and Pillow (python3 -m pip install pillow, or your distribution's python3-pil / python-pillow package)."""
-import argparse, json, os, re, shutil, subprocess, sys, threading, uuid
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -46,6 +46,18 @@ def remove_leftovers(cache):
         if re.fullmatch('prepare-[0-9a-f]{32}', d.name) and d.is_dir() and not d.is_symlink() and not (d / 'previous-assets').exists():
             shutil.rmtree(d, ignore_errors=True)
 
+def take_lock(cache):
+    # One setup per data folder. Returns the open lock file, 'busy' when another setup holds it, or None when nothing here can be locked.
+    # Android's shared storage (the CCRR folder) has no file locks ("Function not implemented"): the lock is then in the app's own temporary folder.
+    import fcntl
+    for path in (cache / 'prepare.lock', Path(tempfile.gettempdir()) / ('ccrr-prepare-%s.lock' % hashlib.sha256(str(cache).encode()).hexdigest()[:16])):
+        try: lock = open(path, 'w')
+        except OSError: continue
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB); return lock
+        except BlockingIOError: lock.close(); return 'busy'
+        except OSError: lock.close()
+    return None
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--game-files', default=os.environ.get('CCR_SETUP_GAME_FILES'))
@@ -81,13 +93,10 @@ def main():
             say('progress 0.1 Pillow installed; continuing')
             return subprocess.call([str(venv / 'bin' / 'python'), str(Path(__file__).resolve()), '--game-files', str(game), '--cache', str(cache)] + (['--download-python'] if a.download_python else []), env=dict(os.environ, CCR_PREPARE_VENV='1'))
         say('Pillow is missing. Enable "Download Python and Pillow if needed" (setup then installs Pillow into a private environment; needs python3-venv and internet), or install your distribution package (python3-pil / python-pillow), then run setup again.'); return 1
-    lock = open(cache / 'prepare.lock', 'w')
-    try:
-        import fcntl
-        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except OSError: lock.close(); say('Another setup is already running for this folder.'); return 1
-        remove_leftovers(cache)
-    except ImportError: pass
+    try: lock = take_lock(cache)
+    except ImportError: lock = None
+    if lock == 'busy': say('Another setup is already running for this folder.'); return 1
+    if lock is not None: remove_leftovers(cache)
     staging = cache / ('prepare-' + uuid.uuid4().hex)
     published = False
     try:
@@ -140,7 +149,7 @@ def main():
     finally:
         recoverable = (not published) and (staging / 'previous-assets').exists()
         if staging.exists() and not recoverable: shutil.rmtree(staging, ignore_errors=True)
-        lock.close()
+        if lock is not None: lock.close()
 
 if __name__ == '__main__':
     code = main()

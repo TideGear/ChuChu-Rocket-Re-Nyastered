@@ -9,7 +9,7 @@ namespace ccr { namespace net {
 
 class Online {
 public:
-    struct Setup { std::string saveFile; bool loopback = false; std::vector<uint16_t> ports; };   // loopback: tests and captures never touch the real network
+    struct Setup { std::string saveFile; bool loopback = false; std::vector<uint16_t> ports; bool router = true; Line::Trouble trouble; };   // loopback: tests and captures never touch the real network; router: ask it to open the port
     struct Saved { std::string name = "Player", address, game = "ChuChu Rocket!"; int people = 1; uint64_t token = 0; Address server; long long when = 0; } saved;
     enum Stage { Closed, LookingUp, Connecting, Rooms, Room, Match, Failed };
 
@@ -42,7 +42,7 @@ public:
     bool host(const std::string& name, const std::string& password, const MatchRules& rules) {   // a server for one room, for as long as its owner stays
         leave(); ServerConfig c; c.name = name; c.maxRooms = 1; c.maxPlayers = 12; c.maxPerAddress = 6; const uint16_t first = setup_.ports.empty() ? kDefaultPort : setup_.ports[0];
         const uint16_t port = server.start(c, first, setup_.loopback, 3); if (!port) { failure_ = NoNetwork; return false; }
-        if (!setup_.loopback) mapper.start(port);
+        if (!setup_.loopback && setup_.router) mapper.start(port);
         make_ = true; makeName_ = name; makePassword_ = password; makeRules_ = rules; saved.game = name; begin(Address::of4(127, 0, 0, 1, port)); save(); return failure_ == Ok;
     }
     bool connect(const std::string& text) {             // "name", "name:port" or an address
@@ -94,7 +94,7 @@ private:
     Setup setup_; std::unique_ptr<Lookup> lookup_; bool looking_ = false, entering_ = false, make_ = false, alone_ = false, inside_ = false; Code failure_ = Ok; std::string makeName_, makePassword_; MatchRules makeRules_;
     void forget() { if (saved.token) { saved.token = 0; save(); } }
     void begin(const Address& a, uint64_t resume = 0) {
-        line = std::make_unique<Line>(); if (!line->open(setup_.loopback)) { line.reset(); server.stop(); mapper.stop(); failure_ = NoNetwork; return; }
+        line = std::make_unique<Line>(); line->trouble = setup_.trouble; if (!line->open(setup_.loopback)) { line.reset(); server.stop(); mapper.stop(); failure_ = NoNetwork; return; }
         Client& c = line->client; c.name = saved.name; c.boards = &boards; c.gbaBoards = &gbaBoards; c.content.rom = rom && !gbaBoards.empty(); c.content.boards = boardsHash(boards); c.content.gbaBoards = gbaBoards.empty() ? 0 : boardsHash(gbaBoards);
         entering_ = true; c.connect(a, clockMs(), resume);
     }

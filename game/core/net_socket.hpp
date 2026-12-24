@@ -4,6 +4,7 @@
 #include "net_server.hpp"
 #include <atomic>
 #include <chrono>
+#include <cstdlib>
 #include <mutex>
 #include <thread>
 #ifdef _WIN32
@@ -136,13 +137,24 @@ private:
 class Line {                                            // a player's connection: the client and its socket
 public:
     Client client; Lookup lookup;
-    Line() { client.send = [this](const Address& to, const std::vector<uint8_t>& d) { udp_.send(to, d); }; }
+    struct Trouble { int delay = 0, jitter = 0, loss = 0; } trouble;   // for tests over a real network: every packet, sent or received, waits this many ms (one way) or is lost (percent)
+    Line() { client.send = [this](const Address& to, const std::vector<uint8_t>& d) { if (!held(true, to, d.data(), d.size())) udp_.send(to, d); }; }
     bool open(bool loopbackOnly = false) { if (udp_.good()) return true; if (!udp_.open(0, loopbackOnly)) return false; client.lan = loopbackOnly ? Address() : lanAddress(udp_.port()); return true; }
     void close() { client.disconnect(clockMs()); udp_.close(); }
-    template<class Pad> int frame(Pad pad) { const double now = clockMs(); uint8_t b[2048]; Address from; for (int k = 0, n; k < 2000 && (n = udp_.receive(b, sizeof b, from)) >= 0; ++k) client.receive(from, b, (size_t)n, now); return client.frame(clockMs(), pad); }
+    template<class Pad> int frame(Pad pad) { const double now = clockMs(); uint8_t b[2048]; Address from; for (int k = 0, n; k < 2000 && (n = udp_.receive(b, sizeof b, from)) >= 0; ++k) if (!held(false, from, b, (size_t)n)) client.receive(from, b, (size_t)n, now); release(now); return client.frame(clockMs(), pad); }
     uint16_t port() const { return udp_.port(); }
     void wait(int ms) { udp_.wait(ms); }
 private:
+    struct Held { double at; bool out; Address who; std::vector<uint8_t> data; }; std::vector<Held> held_;
+    bool held(bool out, const Address& who, const uint8_t* d, size_t n) {
+        if (!trouble.delay && !trouble.jitter && !trouble.loss) return false;
+        if (std::rand() % 100 >= trouble.loss) held_.push_back({clockMs() + trouble.delay + (trouble.jitter ? std::rand() % (trouble.jitter + 1) : 0), out, who, std::vector<uint8_t>(d, d + n)});
+        return true;
+    }
+    void release(double now) {
+        std::vector<Held> due; for (size_t i = 0; i < held_.size();) if (held_[i].at <= now) { due.push_back(std::move(held_[i])); held_.erase(held_.begin() + (std::ptrdiff_t)i); } else ++i;
+        for (Held& h : due) if (h.out) udp_.send(h.who, h.data); else client.receive(h.who, h.data.data(), h.data.size(), now);
+    }
     Udp udp_;
 };
 } } // namespace ccr::net

@@ -10397,7 +10397,12 @@ int main(int argc, char** argv) {
         }
     }
     if (!app.init()) return 2; gApp = &app; gTitleReady = [](const std::string& t) { return gApp->dcTitleGlyphsAvailable(t); }; app.syncChallengeSet();
-    { net::Online::Setup s; s.saveFile = app.testRun && !getenv("CCR_TEST_SAVE_DIR") ? "" : app.saveDir + "/online.txt"; s.loopback = app.testRun || app.headless; if (const char* p = getenv("CCR_NET_PORT")) s.ports = {(uint16_t)atoi(p)}; app.online.setup(s); }   // test runs stay on this computer
+    { net::Online::Setup s; s.saveFile = app.testRun && !getenv("CCR_TEST_SAVE_DIR") ? "" : app.saveDir + "/online.txt"; s.loopback = app.testRun || app.headless; if (const char* p = getenv("CCR_NET_PORT")) s.ports = {(uint16_t)atoi(p)};
+      if (getenv("CCR_NET_ADDRESS")) s.loopback = false; if (const char* t = getenv("CCR_NET_TROUBLE")) sscanf(t, "%d,%d,%d", &s.trouble.delay, &s.trouble.jitter, &s.trouble.loss); s.router = !getenv("CCR_NET_NO_ROUTER");
+#ifdef __ANDROID__
+      char v[PROP_VALUE_MAX] = {}; if (__system_property_get("debug.ccr.norouter", v) > 0 && v[0] == '1') s.router = false;   // tests on a phone: `adb shell setprop debug.ccr.norouter 1`
+#endif
+      app.online.setup(s); }   // test runs stay on this computer, except one told to join another by CCR_NET_ADDRESS
     if (!app.headless || getenv("CCR_WARM")) {   // read before the first frame instead of when a screen first needs them
         if (app.useModels3d()) app.models3d.gpu.usable(app.ren);
         app.rouletteLabels.load(app.root);
@@ -10528,7 +10533,7 @@ int main(int argc, char** argv) {
         return true;
     };
     // The network runs whatever screen is open; a match that starts opens the battle. Headless checks: CCR_ONLINE = "host,<people here>,<players to wait for>[,team]" or "join,<people here>" on this computer.
-    const char* onlineTest = getenv("CCR_ONLINE"); double onlineNext = 0; bool onlineAsked = false;
+    const char* onlineTest = getenv("CCR_ONLINE"); double onlineNext = 0; bool onlineAsked = false; unsigned onlineTraced = 0;
     auto pumpOnline = [&] {
         if (onlineTest && app.testRun) {
             const double now = net::clockMs(); if (onlineNext == 0) { onlineNext = now; app.readyOnline(); const char* c = strchr(onlineTest, ','); app.online.saved.people = c ? atoi(c + 1) : 1; app.online.saved.name = getenv("CCR_NET_NAME") ? getenv("CCR_NET_NAME") : onlineTest[0] == 'h' ? "Anna" : "Ben"; }
@@ -10536,9 +10541,10 @@ int main(int argc, char** argv) {
             net::Online& o = app.online; int people = 1, wait = 1; sscanf(onlineTest, "%*[a-z],%d,%d", &people, &wait);
             if (onlineTest[0] == 'h') { if (!o.client() && !onlineAsked) { onlineAsked = true; o.host("ChuChu Room", getenv("CCR_NET_PASSWORD") ? getenv("CCR_NET_PASSWORD") : "", app.onlineRules(strstr(onlineTest, "team") != nullptr, stageNo, getenv("CCR_WINPOINT") ? atoi(getenv("CCR_WINPOINT")) + 1 : 3)); }
                 else if (o.isHost() && wait && o.stage() == net::Online::Room && !o.client()->busy() && !o.client()->room.match) { int n = 0; for (auto& s : o.client()->room.seats) n += s.kind == net::SeatInfo::Person; bool all = true; for (auto& m : o.client()->room.members) all &= !m.here || m.ready || &m == &o.client()->room.members[o.client()->room.me]; if (n >= wait && all && !o.matchSeen) o.client()->start(); } }
-            else if (onlineTest[0] == 'j' && !o.client() && !onlineAsked) { onlineAsked = true; o.connect("127.0.0.1:" + std::string(getenv("CCR_NET_PORT") ? getenv("CCR_NET_PORT") : "19784")); }
+            else if (onlineTest[0] == 'j' && !o.client() && !onlineAsked) { onlineAsked = true; o.connect(getenv("CCR_NET_ADDRESS") ? getenv("CCR_NET_ADDRESS") : "127.0.0.1:" + std::string(getenv("CCR_NET_PORT") ? getenv("CCR_NET_PORT") : "19784")); }
         }
         app.online.tick(); if (app.online.newMatch()) enter("NET_MATCH");
+        if (trace.on) if (net::Client* c = app.online.client()) if (c->matchOn && ++onlineTraced % 120 == 0) SDL_Log("perf net tick %d rollbacks %d longest %d out of step %d", c->session.predicted.tick, c->session.rollbacks, c->session.longest, (int)c->outOfStep);
     };
     if (const char* bt = getenv("CCR_BUBBLE")) {   // development check: CCR_BUBBLE="x,y,w,flags,p6,alpha|text" prints the draw calls of Render::drawBubble (tools/bubble_diff.py compares them with the original)
         int x, y, w, fl, p6, al; int n = 0; if (sscanf(bt, "%d,%d,%d,%d,%d,%d|%n", &x, &y, &w, &fl, &p6, &al, &n) >= 6 && n > 0) { std::vector<std::string> lg; app.bubbleLog = &lg; app.drawBubble(x, y, w, bt + n, fl, p6, al); for (auto& s : lg) printf("%s\n", s.c_str()); } return 0; }
