@@ -8,6 +8,7 @@ static void check(bool passed, const char* name) {
 }
 
 int main(int argc, char** argv) {
+    setvbuf(stdout, nullptr, _IONBF, 0);   // a crash then shows how far the test came
     if (argc != 2) { fprintf(stderr, "usage: input_regression_test <assets>\n"); return 2; }
     SDL_setenv("SDL_VIDEODRIVER", "dummy", 1);
     SDL_setenv("SDL_AUDIODRIVER", "dummy", 1);
@@ -3299,6 +3300,12 @@ int main(int argc, char** argv) {
                 check(named, "every GBA puzzle has a name");
             }
             if (loadStageSet(app.root, 5, extra)) check(extra.list.size() == 400 && stageTitle(extra.list[0]) == "Go around", "the mobile versions' 16 further puzzle groups load");
+            if (app.gbaPuzzlesInstalled())
+            { const std::string rom = app.root; const std::filesystem::path none = std::filesystem::temp_directory_path() / "ccr_no_sources"; std::filesystem::create_directories(none); app.root = none.string(); app.rouletteLabels = RouletteLabels(); DcOptionsMode o; o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit;   // nothing was set up: no version's content is offered
+              key(o, SDLK_RETURN); check(!o.next() && app.characterEditLabel() == "Character Edit (No ROM)", "Without the GBA ROM Character Edit is closed and says so");
+              check(app.downloadCharacters().empty() && !app.gbaPicture(true) && !app.gbaPicture(false) && !app.gbaPuzzlesInstalled() && !gbaBattleBoardsInstalled(app.root) && !gbaChallengeInstalled(app.root) && !app.gbaRouletteInstalled(), "Without the GBA ROM none of its characters, pictures, boards or roulette events are offered");
+              for (const int set : {0, 1, 2, 4, 5}) { Stages found; check(!loadStageSet(app.root, set, found), "Without its source files a puzzle set is not offered"); }
+              app.root = rom; app.rouletteLabels = RouletteLabels(); std::filesystem::remove_all(none); check(app.characterEditOpen() && app.gbaPuzzlesInstalled() && app.gbaRouletteInstalled(), "With the GBA ROM they are"); }
             if (app.dcOptions.fr.size() >= 10 && !app.costumeSkins().empty()) {
                 DcOptionsMode o; o.page = 0; o.genRow = 0; o.genCharacter = 0; app.settings.characterStyle = 0; app.settings.dlcSkin.clear();
                 key(o, SDLK_LEFT); check(app.settings.dlcSkin == app.costumeSkins().back(), "Dreamcast Character row reaches the Download costumes");
@@ -3931,8 +3938,7 @@ int main(int argc, char** argv) {
             }
         }
     }
-    app.models3d.clear();
-    app.rouletteDraw.reset();
+    app.releaseTextures();
     SDL_JoystickDetachVirtual(device);
     SDL_DestroyRenderer(app.ren); app.ren = nullptr;
     SDL_DestroyWindow(app.win); app.win = nullptr;

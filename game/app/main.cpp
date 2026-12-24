@@ -497,12 +497,12 @@ struct App {
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
         case PortLog: snprintf(b, sizeof b, "Log Detail: %d", st.logLevel); return b;
-        case PortCharEdit: return "Character Edit";
+        case PortCharEdit: return characterEditLabel();
         default: return "Remap: " + padArrowPrompt(padMap, st.controlMethod);
         }
     }
     // One plain sentence per row, shown under the settings list on both pages: what the choice changes.
-    static const char* portSettingHelp(int i) {
+    const char* portSettingHelp(int i) const {
         switch (i) {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
         case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1 or 1.1.2. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
@@ -525,7 +525,7 @@ struct App {
         case PortVsync: return "Wait for the display refresh, which stops tearing.";
         case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
         case PortLog: return "How much goes into logs/ccr.log: 0 nothing, 1 sessions and results, 2 also every screen.";
-        case PortCharEdit: return "Draw your own character, like on the GBA. It then appears with the costumes.";
+        case PortCharEdit: if (!characterEditOpen()) return "From the GBA game. Set up your GBA ROM to use it."; return "Draw your own character, like on the GBA. It then appears with the costumes.";
         default: return "Choose which controller buttons place the down, left, up and right arrows.";
         }
     }
@@ -710,6 +710,14 @@ struct App {
     static int gbaSkinCharacter(const std::string& skin) { if (skin == "GBA_CUSTOM") return 0; if (skin.size() == 11 && skin.compare(0, 10, "GBA_CUSTOM") == 0 && skin[10] >= '2' && skin[10] <= '4') return skin[10] - '1'; return -1; }
     static std::string gbaCharacterSkin(int i) { return i ? "GBA_CUSTOM" + std::to_string(i + 1) : std::string("GBA_CUSTOM"); }
     std::string gbaSlotPath(int i) const { return saveDir + "/gba_char_slot" + std::to_string(i) + ".bin"; }
+    // Character Edit is the GBA game's, so it needs the GBA ROM's files. Characters drawn before stay on disk and among the costumes.
+    mutable std::string gbaRomRoot; mutable bool gbaRomFound = false;
+    bool characterEditOpen() const {
+        if (gbaRomRoot != root) { std::error_code ec; gbaRomRoot = root; gbaRomFound = std::filesystem::exists(root + "/gba/gba_stages.bin", ec); }
+        return gbaRomFound;
+    }
+    std::string characterEditLabel() const { return characterEditOpen() ? "Character Edit" : "Character Edit (No ROM)"; }
+    bool enterCharacterEdit(int sound) { const bool open = characterEditOpen(); if (!open) playSfx(0x13); else if (sound >= 0) playSfx(sound); return open; }
     void forgetGbaSlots() { gbaSlotsRead = false; gbaCharTexKey.clear(); }
     const ccr::GbaCharSlot* gbaSlot(int i) const {   // a saved character, or null for an empty file
         if (!gbaSlotsRead || gbaSlotsDir != saveDir) {
@@ -847,6 +855,11 @@ struct App {
     Stages battlePreviewStages;
     bool battlePreviewLoaded = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
+    void releaseTextures() {   // before the renderer goes: whatever App would otherwise free after it
+        for (auto& t : dlcSkinTex) t.reset();
+        for (auto& t : gbaPictureTex) t.reset();
+        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); rouletteDraw.reset(); models3d.clear();
+    }
     int battlePreviewKey = -1;
 
     bool loadBattlePreview() {
@@ -5624,7 +5637,7 @@ struct OptionsMode : Screen {
         if (dCol > 0 && col == 1 && page == 0) { setPage(a, 1); return; }
         if (dCol < 0 && col == 0 && page == 1) { setPage(a, 0); sel = pageFirst(0) + pageCol(0) + std::min(row, pageEnd(0) - pageFirst(0) - pageCol(0) - 1); return; }
         if (dCol) col ^= 1; const int rows = col == 0 ? c : n - c; row = std::min(row, rows - 1); row = (row + dRow + rows) % rows; sel = f + col * c + row; a.playSfx(0); }
-    void portAct(App& a, int i, int dir = 1) { if (i == App::PortCharEdit) { charEdit = true; return; } if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
+    void portAct(App& a, int i, int dir = 1) { if (i == App::PortCharEdit) { charEdit = a.enterCharacterEdit(-1); return; } if (i == App::PortRemap) { capture = 0; return; } a.portSettingChange(i, dir); }   // sound list: 0 music, 1 sfx, 2 back (the vibration row exists only when AppData[0x685] is set)
     int drag = -1; static constexpr int SX = 303, SY0 = 245, SPITCH = 45, SW = 234, DW = 232;   // SW: the hit and drag width (+0xa3c = the slider frame's box, 234); DW: the drawn width (its anchored size, 232)
     int sliderX(App& a) { int w = 0; for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) w = std::max(w, a.hdTextWidth(*s, 0, 1.0f)); return SX + w; }   // initSoundMenuItems: item x = 303 + the widest label
     int music() override { return phase == 0x11 ? -1 : 5; }
@@ -5697,7 +5710,7 @@ struct OptionsMode : Screen {
             return; }
         if (sub == 4) {
             a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 4; return; }
-            if (hit == 3 + dlc) { charEdit = true; return; }
+            if (hit == 3 + dlc) { charEdit = a.enterCharacterEdit(-1); return; }
             if (hit < 3) {
                 if (a.dcCostumeUnlocked(hit)) { a.settings.characterStyle = hit; a.settings.dlcSkin.clear(); a.saveSettings(); } else a.playSfx(0x13);
             } else {
@@ -5753,7 +5766,7 @@ struct OptionsMode : Screen {
             if (page == 0) a.rtex(a.ssArrows, 1, (float)(GW - bw), (float)(768 - bh), bw, bh);   // to the second page (the sheet's right arrow)
             {   // what the selected row changes, in up to two centred lines between the arrows
                 const float hs = 0.5f, room = (float)(GW - 2 * bw - 40), lh = (float)a.hdFont1.box[91].y * hs;
-                std::vector<std::string> lines; std::string line, word; const std::string help = sel == App::PortRemap && capture >= 0 ? "Press the controller button for each arrow in turn." : App::portSettingHelp(sel);
+                std::vector<std::string> lines; std::string line, word; const std::string help = sel == App::PortRemap && capture >= 0 ? "Press the controller button for each arrow in turn." : a.portSettingHelp(sel);
                 auto flush = [&]() { if (!word.empty()) { const std::string t = line.empty() ? word : line + " " + word; if (!line.empty() && a.hdTextWidth(t, 0, hs, 1) > room) { lines.push_back(line); line = word; } else line = t; word.clear(); } };
                 for (char ch : help) { if (ch == ' ') flush(); else word += ch; } flush(); if (!line.empty()) lines.push_back(line);
                 const float y0 = page == 0 ? 648.0f : 526.0f;
@@ -5765,7 +5778,7 @@ struct OptionsMode : Screen {
         const auto dlcSkins = sub == 4 ? a.costumeSkins() : std::vector<std::string>{};
         const int dlc = (int)dlcSkins.size();
         for (int i = 0; i < rows(dlc); i++) { if (!shown(i, dlc)) continue; const int bx = barX(i, dlc), by = barY(i, dlc); int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h);
-            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? std::string("Character Edit") : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? a.characterEditLabel() : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(bx + w / 2 + o.x), (float)(by + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
@@ -5922,8 +5935,8 @@ struct RetOptionsMode : Screen {
         if (sel != before) { capture = -1; if (sub == Costumes) wear(a, sel); }
     }
     void change(App& a, int dir) {   // the plate, the box and the right arrow: change the selected setting, or open its page
-        if (sub == Costumes) { if (sel == listRows() - 1) { a.playSfx(2); charEdit = true; } return; }
-        if (sel == App::PortCharEdit) { a.playSfx(2); charEdit = true; }
+        if (sub == Costumes) { if (sel == listRows() - 1) charEdit = a.enterCharacterEdit(2); return; }
+        if (sel == App::PortCharEdit) charEdit = a.enterCharacterEdit(2);
         else if (sel == App::PortRemap) { a.playSfx(2); capture = capture < 0 ? 0 : -1; }
         else { a.playSfx(1); a.portSettingChange(sel, dir); }
     }
@@ -5999,7 +6012,7 @@ struct RetOptionsMode : Screen {
         a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
         static constexpr int kText[3] = {0x1ed, 0x1a3, 0x1a4}; const float size = ja ? 1.5f : 0.75f; const int font = ja ? 0 : 2;
         auto split = [&](int row) { const std::string s = a.portSettingLabel(row); const size_t at = s.find(": "); return at == std::string::npos ? std::pair<std::string, std::string>{s, ""} : std::pair<std::string, std::string>{s.substr(0, at), s.substr(at + 2)}; };
-        auto costume = [&](int row) { return row < 3 + (int)skins.size() ? a.costumeSkinName(skins[(size_t)row - 3]) : std::string("Character Edit"); };
+        auto costume = [&](int row) { return row < 3 + (int)skins.size() ? a.costumeSkinName(skins[(size_t)row - 3]) : a.characterEditLabel(); };
         a.drawRetList(list, listRows(), pitch(a), 0, 0, [&](int i, float y) {
             if (sub == Settings) a.retPrint(2, App::wide(split(i).first), 60, y, ink, 0.75f, 1, 390);
             else if (i < 3) a.retPrint(font, a.retText(kText[i]), 96, y, {0, 0, 0, (Uint8)(costumeOpen(a, i) ? 255 : 100)}, size, 1);
@@ -6012,8 +6025,8 @@ struct RetOptionsMode : Screen {
             else if (sel < listRows() - 1 && !a.uiLog) a.drawSkinPortrait({664, 354, 140, 140}, pose);
         } else {
             static constexpr const char* const kDir[4] = {"down", "left", "up", "right"}; const auto [name, value] = split(sel); const bool open = sel == App::PortCharEdit;
-            a.retPrint(2, App::wide(capture >= 0 ? std::string("Press for ") + kDir[capture] : open ? std::string("Open") : value), 556, 188, ink, 0.75f, 1, 360);
-            float y = 306; for (const auto& line : a.retWrap(App::wide(capture >= 0 ? "Press the controller button for each arrow in turn." : App::portSettingHelp(sel)), 2, 330, 0.5f)) { a.retPrint(2, line, 566, y, {255, 255, 255, 255}, 0.5f, 1); y += 36; }
+            a.retPrint(2, App::wide(capture >= 0 ? std::string("Press for ") + kDir[capture] : open ? std::string(a.characterEditOpen() ? "Open" : "No ROM") : value), 556, 188, ink, 0.75f, 1, 360);
+            float y = 306; for (const auto& line : a.retWrap(App::wide(capture >= 0 ? "Press the controller button for each arrow in turn." : a.portSettingHelp(sel)), 2, 330, 0.5f)) { a.retPrint(2, line, 566, y, {255, 255, 255, 255}, 0.5f, 1); y += 36; }
         }
         if (sub == Settings || sel == listRows() - 1) a.retQuad(0x18, 1, 876, 556);
     }
@@ -6185,7 +6198,7 @@ struct DcOptionsMode : Screen {
     void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
         if (portCapture >= 0) return;
-        if (portRow == App::PortCharEdit) { if (d > 0) { a.playSfx(1); charEdit = true; } return; }
+        if (portRow == App::PortCharEdit) { if (d > 0) charEdit = a.enterCharacterEdit(1); return; }
         if (portRow == App::PortRemap) { if (d > 0) { portCapture = 0; a.playSfx(1); } return; }
         a.portSettingChange(portRow, d); a.playSfx(0);
     }
@@ -6494,7 +6507,7 @@ struct DcOptionsMode : Screen {
             SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
             for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
             {   // what the selected row changes: up to three lines of 48 BIOS characters
-                const std::string help = (portRow == App::PortRemap || portRow == App::PortControlMethod) ? std::string(App::portSettingHelp(portRow)) + " " + padArrowPrompt(a.padMap, a.settings.controlMethod) + "." : App::portSettingHelp(portRow); std::string line, word; int n = 0;
+                const std::string help = (portRow == App::PortRemap || portRow == App::PortControlMethod) ? std::string(a.portSettingHelp(portRow)) + " " + padArrowPrompt(a.padMap, a.settings.controlMethod) + "." : a.portSettingHelp(portRow); std::string line, word; int n = 0;
                 auto put = [&](const std::string& t) { if (n < 3) drawText(a, t, 32, kPortHelpY + 24 * n); ++n; };
                 for (size_t k = 0; k <= help.size(); ++k) { if (k == help.size() || help[k] == ' ') { const std::string t = line.empty() ? word : line + " " + word; if (t.size() > 48 && !line.empty()) { put(line); line = word; } else line = t; word.clear(); } else word += help[k]; }
                 if (!line.empty()) put(line);
@@ -10936,7 +10949,7 @@ int main(int argc, char** argv) {
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
         if (getenv("CCR_UILOG")) { std::vector<std::string> calls; app.uiLog = &calls; mode->draw(app, 1.0f); app.uiLog = nullptr; for (const auto& call : calls) puts(call.c_str()); }   // the drawing calls of the last picture, for comparison with a recording of the original
-        mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit();
+        mode.reset(); app.releaseTextures(); SDL_Quit();
         return result;
     }
     if (const char* cap = getenv("CCR_3D_SCALE")) app.models3d.scaleCap = (float)atof(cap);   // pinned raster scale for benchmarks and captures
@@ -10950,7 +10963,7 @@ int main(int argc, char** argv) {
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);
         printf("output %dx%d simulated %.0f Hz: %d frames, %ld sim ticks (%.3f s simulated, %.1f ticks/s), draw %.2f ms/frame (%s renderer)\n", ow, oh, hz, frames, ticks, frames / hz, ticks / (frames / hz), drawMs / frames, getenv("CCR_GPU") ? "GPU" : "software");
         if (const char* out = getenv("CCR_OUT")) { SDL_RenderSetLogicalSize(app.ren, 0, 0); SDL_Surface* s = SDL_CreateRGBSurfaceWithFormat(0, ow, oh, 32, SDL_PIXELFORMAT_ARGB8888); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, s->pixels, s->pitch); SDL_SaveBMP(s, out); SDL_FreeSurface(s); }
-        (void)sec; mode.reset(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
+        (void)sec; mode.reset(); app.releaseTextures(); SDL_Quit(); return 0;
     }
     if (app.useModels3d()) app.models3d.warm(app.ren);   // load the 3D pack and its GPU textures during startup, not on the first frame of the first 3D screen
     Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0;
@@ -11039,7 +11052,7 @@ int main(int argc, char** argv) {
 #else
     while (!app.quit) frame();
 #endif
-    app.log.write(1, "session end"); app.finishSongLoad(); app.stopWarming(); mode.reset(); openControllers.closeAll(); app.battlePreviewTexture.reset(); app.rouletteDraw.reset(); app.models3d.clear(); SDL_Quit(); return 0;
+    app.log.write(1, "session end"); app.finishSongLoad(); app.stopWarming(); mode.reset(); openControllers.closeAll(); app.releaseTextures(); SDL_Quit(); return 0;
 }
 #ifdef __ANDROID__
 extern "C" __attribute__((visibility("default"))) int SDL_main(int argc, char** argv) { return main(argc, argv); }
