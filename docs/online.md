@@ -23,12 +23,12 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 
 ## Still to do
 
-The owner unplugged the phone on 2026-12-24: do what works without it, and leave the phone items until it is back. It has the build of commit 8991096.
+The owner unplugged the phone on 2026-12-24: do what works without it, and leave the phone items until it is back. It has the build of commit 8991096, which newer builds refuse: first install `local/online_tools/apk_fdf2778/app-debug.apk` (or a newer one from GitHub) with `adb install -r`.
 
 - Phone: the slow frames that are left. The drum's labels are now painted ahead of a roll (not measured on the phone yet). Slow draws also came about 28 to 32 s into one match, near the first golden mouse; the cause is unknown, and the SLOW log lines now name every step of 1 ms or more.
 - Done between two copies on the PC, still to do with the phone: a match in the Mobile look; the phone's game appearing in the PC's list; dropping out and rejoining.
 - CCRR folder on the phone: moving existing data there, and loading times against the old place.
-- Before the release: all tests, setup tests, the offline comparison, RecompLauncher with the new package, release notes (`docs/releases/`), then the owner's approval.
+- Before the release: everything that needs no phone is done for commit fdf2778 (tests, setup tests, offline comparison, trial package, release notes, GitHub builds). Repeat it if the game's code changes, then ask for the owner's approval.
 - Never tested: the real internet.
 - Afterwards: clear the phone's `debug.ccr.norouter` and `debug.ccr.perf` properties, `/sdcard/CCRR-test`, and `ccr_end.mp4`, `ccr_m1.mp4`, `ccr_m3.mp4` in its Download folder (all made while testing). The release app is not on the phone; its earlier saves are in `local/online_tools/phone_backup`.
 
