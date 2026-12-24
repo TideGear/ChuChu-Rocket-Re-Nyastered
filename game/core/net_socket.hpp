@@ -190,18 +190,20 @@ private:
 class ServerThread {                                    // a server with its own socket and thread, so that a slow frame of the game never holds the others up
 public:
     std::function<void(const std::string&)> log; std::atomic<int> players{0}, rooms{0}; std::atomic<uint64_t> bad{0}, dropped{0}, packets{0};
+    std::function<void(Server&)> prepare;               // on the server's thread, before the first packet
+    void ask(const std::string& line, std::function<void(const std::string&)> answer) { std::lock_guard<std::mutex> hold(askLock_); asked_.push_back({line, std::move(answer)}); }   // Server::admin; the answer comes on the server's thread
     ~ServerThread() { stop(); }
     uint16_t start(const ServerConfig& c, uint16_t port, bool loopbackOnly = false, int tries = 1) {
         stop(); uint16_t got = 0; for (int i = 0; i < tries && !got; ++i) got = udp_.open(port ? (uint16_t)(port + i) : (uint16_t)0, loopbackOnly); if (!got) return 0;
-        running_ = true; thread_ = std::thread([this, c] { Server s(c); s.log = log; s.send = [this](const Address& to, const std::vector<uint8_t>& d) { udp_.send(to, d); }; uint8_t b[2048]; Address from;
-            while (running_) { udp_.wait(3); double now = clockMs(); for (int k = 0, n; k < 4000 && (n = udp_.receive(b, sizeof b, from)) >= 0; ++k) s.receive(from, b, (size_t)n, now); s.update(clockMs()); players = s.players(); rooms = s.rooms(); bad = s.counters.bad; dropped = s.counters.dropped; packets = s.counters.packets; } s.close(); });
+        running_ = true; thread_ = std::thread([this, c] { Server s(c); s.log = log; if (prepare) prepare(s); s.send = [this](const Address& to, const std::vector<uint8_t>& d) { udp_.send(to, d); }; uint8_t b[2048]; Address from;
+            while (running_) { udp_.wait(3); double now = clockMs(); for (int k = 0, n; k < 4000 && (n = udp_.receive(b, sizeof b, from)) >= 0; ++k) s.receive(from, b, (size_t)n, now); s.update(clockMs()); std::vector<Asked> asked; { std::lock_guard<std::mutex> hold(askLock_); asked.swap(asked_); } for (Asked& q : asked) q.answer(s.admin(q.line)); players = s.players(); rooms = s.rooms(); bad = s.counters.bad; dropped = s.counters.dropped; packets = s.counters.packets; } s.close(); });
         return got;
     }
     void stop() { running_ = false; if (thread_.joinable()) thread_.join(); udp_.close(); players = rooms = 0; }
     bool active() const { return running_; }
     uint16_t port() const { return udp_.port(); }
 private:
-    Udp udp_; std::thread thread_; std::atomic<bool> running_{false};
+    Udp udp_; std::thread thread_; std::atomic<bool> running_{false}; struct Asked { std::string line; std::function<void(const std::string&)> answer; }; std::vector<Asked> asked_; std::mutex askLock_;
 };
 
 class Line {                                            // a player's connection: the client and its socket

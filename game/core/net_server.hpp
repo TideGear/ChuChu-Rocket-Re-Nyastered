@@ -227,6 +227,7 @@ private:
         case CmdBack: { const int how = r.u8(); if (!r.ok || how > 2) return NotAllowed; if (!m) return NotAllowed; if (!m->match) return Ok;   // 0: into the running match again, 1: out of it (computers play on), 2: it is over
             if (how) { if (!c.back) leaveSeats(*m, c); c.back = true; m->match->over |= how == 2; } else { c.back = c.loaded = false; for (int p = 0; p < 4; ++p) { c.ack[p] = 0; c.seatAck[p] = 0; } ++m->match->news; } touch(*m); return Ok; }
         case CmdReport: { const Who who = r.u64(); const int why = r.u8(); return r.ok ? report(c, who, why) : NotAllowed; }
+        case CmdLetIn: { const Who who = r.u64(); if (!r.ok || !host) return NotAllowed; m->keptOut.erase(std::remove_if(m->keptOut.begin(), m->keptOut.end(), [who](const Seen& s) { return s.who == who; }), m->keptOut.end()); return Ok; }   // the host has changed their mind
         case CmdPage: { const int page = r.u16(); c.page = (uint16_t)page; return Ok; }
         }
         ++counters.bad; return NotAllowed;

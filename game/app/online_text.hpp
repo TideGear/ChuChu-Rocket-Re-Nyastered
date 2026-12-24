@@ -9,6 +9,7 @@ enum NetText {
     tHost, tGone, tYourAddress, tToInternet, tOnlyNetwork, tAskingRouter, tGbaNeeded, tLooking, tFound, tConnecting,
     tAskRoom, tAskNewPassword, tAskPassword, tAskName, tAskAddress, tSymbols, tCancel, tOk, tWaiting, tLineLost, tHasLeft, tIsBack,
     tNoAnswer, tLostConnection, tRoomFull, tWrongPassword, tServerFull, tTooManyHere, tBadVersion, tNoSuchRoom, tPlaying, tNeedsRom, tOtherBoards, tKicked, tNotReady, tTooManyRooms, tServerClosed, tBadAddress, tNoNetwork, tSeatTaken, tOutOfStep, tNotNow, tNoStages,
+    tMyAddress, tShown, tHidden, tAddressHelp, tPlayersMet, tNobodyMet, tBlock, tUnblock, tBlocked, tBlockHelp, tReport, tReported, tWhyName, tWhySpoil, tWhyElse, tKeepOut, tJoinAnyway, tBlockedThere, tBanned, tTooFast, tOtherName,
     NetTexts };
 inline const char* const kNetText[NetTexts][6] = {
     {"Host a game", "Héberger une partie", "Ospita una partita", "Spiel hosten", "Crear una partida", "ゲームを ひらく"},
@@ -95,7 +96,7 @@ inline const char* const kNetText[NetTexts][6] = {
     {"This room no longer exists.", "Ce salon n'existe plus.", "Questa stanza non esiste più.", "Diesen Raum gibt es nicht mehr.", "Esta sala ya no existe.", "この へやは もう ありません。"},
     {"A game is being played there.\nPlease wait, and try again later.", "Une partie est en cours.\nRéessayez plus tard.", "È in corso una partita.\nRiprova più tardi.", "Dort läuft gerade ein Spiel.\nBitte später noch einmal versuchen.", "Hay una partida en curso.\nInténtalo más tarde.", "いま ゲームを しています。\nあとで もういちど ためしてください。"},
     {"This room uses rules or stages of the\nGame Boy Advance game.\nEvery player needs its files.", "Ce salon utilise le jeu Game Boy Advance.\nChaque joueur doit avoir ses fichiers.", "Questa stanza usa il gioco Game Boy Advance.\nOgni giocatore deve avere i suoi file.", "Dieser Raum nutzt das Game-Boy-Advance-Spiel.\nJeder Spieler braucht dessen Dateien.", "Esta sala usa el juego de Game Boy Advance.\nCada jugador necesita sus archivos.", "この へやは ゲームボーイアドバンスの\nゲームを つかいます。\nみんなに その ファイルが いります。"},
-    {"The battle stages of your game files are\nnot the same as the host's.", "Vos étapes de bataille ne sont pas\nles mêmes que celles de l'hôte.", "I tuole fasi di battaglia non sono\nuguali a quelli dell'host.", "Deine Kampf-Stages sind nicht\ndie gleichen wie beim Host.", "Tus fases de batalla no son\niguales a las del anfitrión.", "ホストと バトルステージが\nちがいます。"},
+    {"The battle stages of your game files are\nnot the same as the host's.", "Vos étapes de bataille ne sont pas\nles mêmes que celles de l'hôte.", "Le tue fasi di battaglia non sono\nuguali a quelle dell'host.", "Deine Kampf-Stages sind nicht\ndie gleichen wie beim Host.", "Tus fases de batalla no son\niguales a las del anfitrión.", "ホストと バトルステージが\nちがいます。"},
     {"The host has removed you from the room.", "L'hôte vous a exclu du salon.", "L'host ti ha espulso dalla stanza.", "Der Host hat dich aus dem Raum entfernt.", "El anfitrión te ha expulsado de la sala.", "ホストに へやから はずされました。"},
     {"Not everyone is in the room yet.\nPlease wait.", "Tout le monde n'est pas encore là.\nVeuillez patienter.", "Non ci sono ancora tutti.\nAttendere.", "Es sind noch nicht alle im Raum.\nBitte warten.", "Aún no están todos en la sala.\nEspera.", "まだ みんなが そろって いません。\nおまちください。"},
     {"The server has no space for another room.", "Le serveur n'a plus de place\npour un autre salon.", "Il server non ha posto\nper un'altra stanza.", "Auf dem Server ist kein Platz\nfür einen weiteren Raum.", "El servidor no tiene sitio\npara otra sala.", "これいじょう へやを つくれません。"},
@@ -106,6 +107,27 @@ inline const char* const kNetText[NetTexts][6] = {
     {"The players' games no longer matched.\nThe game was ended.", "Les parties ne correspondaient plus.\nLa partie est terminée.", "Le partite non coincidevano più.\nLa partita è finita.", "Die Spiele stimmten nicht mehr überein.\nDas Spiel wurde beendet.", "Las partidas ya no coincidían.\nLa partida ha terminado.", "ゲームの ないようが あわなくなり、\nおわりに しました。"},
     {"This is not possible now.", "Impossible pour le moment.", "Ora non è possibile.", "Das geht jetzt nicht.", "Ahora no es posible.", "いまは できません。"},
     {"Online play is not possible here:\nthe battle stages are missing.", "Jeu en ligne impossible :\nil manque les étapes de bataille.", "Gioco online impossibile:\nmancano le fasi di battaglia.", "Online-Spiel nicht möglich:\nDie Kampf-Stages fehlen.", "No se puede jugar online:\nfaltan las fases de batalla.", "バトルステージが ないので\nオンラインで あそべません。"},
+    {"My address", "Mon adresse", "Il mio indirizzo", "Meine Adresse", "Mi dirección", "じぶんの アドレス"},
+    {"Shown", "Visible", "Visibile", "Sichtbar", "Visible", "みせる"},
+    {"Hidden", "Masquée", "Nascosto", "Verborgen", "Oculta", "かくす"},
+    {"Hidden: only the server\nsees your address.\nMoves take a little longer.", "Masquée : seul le serveur\nvoit votre adresse. Les coups\nprennent un peu plus de temps.", "Nascosto: solo il server vede\nil tuo indirizzo. Le mosse\nsono un po' più lente.", "Verborgen: Nur der Server\nsieht deine Adresse. Züge\ndauern etwas länger.", "Oculta: solo el servidor ve\ntu dirección. Las jugadas\ntardan un poco más.", "かくすと サーバーだけが\nアドレスを みます。\nすこし おそく なります。"},
+    {"Players met", "Joueurs croisés", "Giocatori incontrati", "Getroffene Spieler", "Jugadores conocidos", "であった プレイヤー"},
+    {"Nobody yet", "Personne", "Ancora nessuno", "Noch niemand", "Nadie aún", "まだ いません"},
+    {"Block", "Bloquer", "Blocca", "Blockieren", "Bloquear", "ブロックする"},
+    {"Unblock", "Débloquer", "Sblocca", "Freigeben", "Desbloquear", "ブロックを やめる"},
+    {"Blocked", "Bloqué", "Bloccato", "Blockiert", "Bloqueado", "ブロック"},
+    {"A blocked player cannot\njoin your games, and you\ndo not see the name.", "Un joueur bloqué ne peut pas\nrejoindre vos parties, et\nvous ne voyez pas son nom.", "Un giocatore bloccato non può\nentrare nelle tue partite e\nnon ne vedi il nome.", "Blockierte Spieler können\ndeinen Spielen nicht beitreten,\nund du siehst ihren Namen nicht.", "Un jugador bloqueado no puede\nentrar en tus partidas y\nno ves su nombre.", "ブロックした プレイヤーは\nあなたの ゲームに はいれず、\nなまえも みえません。"},
+    {"Report", "Signaler", "Segnala", "Melden", "Denunciar", "つうほうする"},
+    {"Thank you. The report was sent\nto the owner of this server.", "Merci. Le signalement a été envoyé\nau responsable du serveur.", "Grazie. La segnalazione è stata\ninviata al gestore del server.", "Danke. Die Meldung ging an den\nBetreiber dieses Servers.", "Gracias. La denuncia se ha enviado\nal responsable del servidor.", "ありがとう。 サーバーの\nかんりしゃに おくりました。"},
+    {"Bad name", "Nom offensant", "Nome offensivo", "Anstößiger Name", "Nombre ofensivo", "なまえが わるい"},
+    {"Spoils the game", "Gâche la partie", "Rovina la partita", "Stört das Spiel", "Estropea la partida", "ゲームの じゃまを する"},
+    {"Something else", "Autre chose", "Altro", "Etwas anderes", "Otra cosa", "そのほか"},
+    {"Keep out", "Exclure et interdire", "Espelli e blocca l'accesso", "Aussperren", "Expulsar y no admitir", "もう いれない"},
+    {"Join anyway", "Entrer quand même", "Entra lo stesso", "Trotzdem beitreten", "Entrar igualmente", "それでも はいる"},
+    {"A player you blocked\nis in this room.", "Un joueur que vous avez\nbloqué est dans ce salon.", "Un giocatore che hai bloccato\nè in questa stanza.", "Ein Spieler, den du blockiert\nhast, ist in diesem Raum.", "Un jugador que bloqueaste\nestá en esta sala.", "ブロックした プレイヤーが\nこの へやに います。"},
+    {"You cannot join. The host or\nthe server has kept you out.", "Accès refusé par l'hôte\nou par le serveur.", "Accesso negato dall'host\no dal server.", "Kein Zutritt: Der Host oder\nder Server hat dich ausgesperrt.", "Acceso denegado por el anfitrión\no por el servidor.", "ホストか サーバーが\nあなたの さんかを ことわりました。"},
+    {"Too many tries.\nPlease wait a moment.", "Trop de tentatives.\nPatientez un instant.", "Troppi tentativi.\nAttendi un momento.", "Zu viele Versuche.\nBitte kurz warten.", "Demasiados intentos.\nEspera un momento.", "なんども ためしすぎです。\nすこし まってください。"},
+    {"Please choose another name.", "Choisissez un autre nom.", "Scegli un altro nome.", "Bitte einen anderen Namen wählen.", "Elige otro nombre.", "べつの なまえに してください。"},
 };
 // UTF-8 to what drawTitle() draws: Latin-1, and Shift-JIS for kana and full-width marks.
 inline std::string netLetters(const char* s) {
@@ -125,5 +147,5 @@ inline int netText(net::Code c) {
     using namespace net; switch (c) {
     case NoAnswer: return tNoAnswer; case LostConnection: return tLostConnection; case RoomFull: return tRoomFull; case WrongPassword: return tWrongPassword; case ServerFull: return tServerFull; case TooManyHere: return tTooManyHere; case BadVersion: return tBadVersion;
     case NoSuchRoom: return tNoSuchRoom; case Playing: return tPlaying; case NeedsRom: return tNeedsRom; case OtherBoards: return tOtherBoards; case Kicked: return tKicked; case NotReady: return tNotReady; case TooManyRooms: return tTooManyRooms; case ServerClosed: return tServerClosed;
-    case BadAddress: return tBadAddress; case NoNetwork: return tNoNetwork; case SeatTaken: return tSeatTaken; case OutOfStep: return tOutOfStep; default: return tNotNow; }
+    case BadAddress: return tBadAddress; case NoNetwork: return tNoNetwork; case SeatTaken: return tSeatTaken; case OutOfStep: return tOutOfStep; case Banned: return tBanned; case TooFast: return tTooFast; default: return tNotNow; }
 }

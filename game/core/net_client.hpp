@@ -42,6 +42,7 @@ public:
     void setReady(bool on) { Writer w; push(w.u8(CmdReady).u8(on)); }
     void start() { Writer w; push(w.u8(CmdStart)); }
     void kick(int member, bool keepOut = false) { Writer w; push(w.u8(CmdKick).u8((uint32_t)member).u8(keepOut)); }
+    void letIn(Who who) { Writer w; push(w.u8(CmdLetIn).u64(who)); }
     void report(Who who, Reason why) { Writer w; push(w.u8(CmdReport).u64(who).u8(why)); }
     void intoMatch() { Writer w; push(w.u8(CmdBack).u8(0)); left_ = 0; }   // back into the running match one has left
     void backToRoom() { Writer w; push(w.u8(CmdBack).u8(session.confirmed.phase == BattleMatch::MatchOver ? 2 : 1)); left_ = room.match; matchOn = false; if (where == InMatch) where = InRoom; }

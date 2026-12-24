@@ -14,7 +14,7 @@ constexpr size_t kMaxPacket = 1200, kNameMax = 16;      // under every common MT
 enum Type : uint8_t { Info = 1, InfoReply, Hello, Challenge, Connect, Accept, Reject, Ping, Pong, Command, State, Input, Game, Direct, Bye };
 enum Code : uint8_t { Ok = 0, BadVersion, ServerFull, TooManyHere, NoAnswer, LostConnection, RoomFull, WrongPassword, NoSuchRoom, Playing, NeedsRom, OtherBoards, Kicked, NotAllowed, SeatTaken, NotReady,
     TooManyRooms, OutOfStep, ServerClosed, BadAddress, NoNetwork, Banned, TooFast };
-enum Cmd : uint8_t { CmdCreate = 1, CmdJoin, CmdLeave, CmdSeat, CmdComputer, CmdRules, CmdReady, CmdStart, CmdKick, CmdBack, CmdPage, CmdReport };
+enum Cmd : uint8_t { CmdCreate = 1, CmdJoin, CmdLeave, CmdSeat, CmdComputer, CmdRules, CmdReady, CmdStart, CmdKick, CmdBack, CmdPage, CmdReport, CmdLetIn };
 enum Reason : uint8_t { BadName = 0, Spoiling, SomethingElse, Reasons };   // of a report
 
 // ---- SHA-256 (FIPS 180-4): address cookies and room passwords

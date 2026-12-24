@@ -111,8 +111,9 @@ struct MobileNetMode : NetPages {
     std::string about(App& a) const {                   // the right-hand panel
         net::Online& o = a.online; const net::Client* c = o.client(); const auto v = rows(a); const Row* r = sel < (int)v.size() ? &v[(size_t)sel] : nullptr;
         if (page == Servers && r && r->act == Found && r->arg < (int)o.finder.found.size()) { const auto& f = o.finder.found[(size_t)r->arg]; return t(a, tPlayer) + ": " + std::to_string(f.players) + "/4\nPing: " + std::to_string((int)f.ping) + " ms" + (f.sameVersion ? "" : "\n" + t(a, tUpdate)); }
+        if ((page == Servers && r && r->act == HideMine)) return t(a, tAddressHelp); if (page == Warn) return t(a, tBlockedThere); if (page == Met || page == Person || (page == Servers && r && r->act == OpenMet)) return t(a, tBlockHelp); if (page == Reasons) return o.knownName(who);
         if (page == Servers) return o.finder.found.empty() ? t(a, tLooking) : t(a, tFound, std::to_string(o.finder.found.size()));
-        if (page == Rooms && c) return "Ping: " + std::to_string((int)c->ping()) + " ms"; if (page == Seat && c) return seatName(a, seat); if (page == Leave && c) { std::string s = c->room.name; for (int k = 0; k < 4; ++k) s += "\n" + std::to_string(k + 1) + "  " + seatName(a, k); return s; } return "";
+        if (page == Rooms && c) return "Ping: " + std::to_string((int)c->ping()) + " ms"; if (page == Seat && c) return seatName(a, seat) + (r && r->act == Block ? "\n\n" + t(a, tBlockHelp) : ""); if (page == Leave && c) { std::string s = c->room.name; for (int k = 0; k < 4; ++k) s += "\n" + std::to_string(k + 1) + "  " + seatName(a, k); return s; } return "";
     }
     std::string roomInfo(App& a) const {                // under the four players: how to reach the host, and what the game needs
         net::Online& o = a.online; const net::Client* c = o.client(); if (!c) return ""; const MatchRules& m = c->room.rules; std::string s;
