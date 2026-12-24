@@ -132,6 +132,10 @@ jobs:
           while IFS= read -r f; do mkdir -p "$out/$(dirname "$f")"; cp "tools/$f" "$out/$f"; done < tools/setup_files.txt
           cp tools/setup_files.txt "$out/"
           touch android/app/src/main/python/ccr_tools/__init__.py
+      - name: Moving the game data to the CCRR folder
+        run: |
+          javac -d move android/app/src/main/java/com/renyastered/ccr/FolderMove.java android/FolderMoveTest.java
+          java -cp move com.renyastered.ccr.FolderMoveTest
       - name: Build the test APK
         working-directory: android
         run: gradle assembleDebug

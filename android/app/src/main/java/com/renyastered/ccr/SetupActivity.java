@@ -1,6 +1,8 @@
 package com.renyastered.ccr;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ActivityNotFoundException;
 import android.content.ClipData;
 import android.content.ComponentName;
 import android.content.Intent;
@@ -8,10 +10,12 @@ import android.content.res.ColorStateList;
 import android.database.Cursor;
 import android.graphics.Color;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
+import android.provider.Settings;
 import android.view.ContextThemeWrapper;
 import android.view.Gravity;
 import android.view.View;
@@ -40,7 +44,10 @@ public class SetupActivity extends Activity {
     static final String AGAIN = "again";   // the game is already set up
     private static final int REQ_PICK_FILES = 1001;
     private static final int REQ_PICK_FOLDER = 1002;
+    private static final int REQ_STORAGE = 1003;
     private TextView statusView;
+    private TextView desc;
+    private boolean asking = false, waiting = false;   // asking: the question about the CCRR folder is shown; waiting: the system's permission page is open
     private Button folderButton;
     private Button pickButton;
     private Button laterButton;
@@ -71,7 +78,7 @@ public class SetupActivity extends Activity {
         title.setGravity(Gravity.CENTER);
         root.addView(title);
 
-        TextView desc = new TextView(this);
+        desc = new TextView(this);
         final boolean again = getIntent().getBooleanExtra(AGAIN, false);
         desc.setText(again ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles. Select the folder with all of your ChuChu Rocket! files; it replaces what was set up before. Your progress and settings are kept."
             : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).");
@@ -142,6 +149,95 @@ public class SetupActivity extends Activity {
         root.addView(working);
 
         setContentView(root);
+        if (Storage.mustAsk(this)) askFolder();
+    }
+
+    // The first question: may the game keep its data in the CCRR folder?
+    private void askFolder() {
+        asking = true;
+        final CharSequence filesText = desc.getText(), filesStatus = statusView.getText();
+        final int later = laterButton.getVisibility();
+        String folder = Storage.publicBase(this).getName();
+        desc.setText(Storage.chosenPublic(this)
+            ? "Your game data is in the " + folder + " folder, but Android no longer lets the game open it. Please allow access to all files again."
+            : "The game can keep its data in a folder named " + folder + " at the top of your phone's storage. You can then see it in any file manager, copy it, and keep it when the app is removed.\n\n"
+                + "Android calls this permission \"All files access\". The game uses only its own folder.");
+        statusView.setText(Storage.chosenPublic(this) ? "Without it, the game starts again from the app's own folder; nothing in " + folder + " is deleted." : "Without it, the data stays in the app's own folder, as before.");
+        folderButton.setText("Allow");
+        folderButton.setOnClickListener(v -> requestAccess());
+        pickButton.setText("Not Now");
+        pickButton.setOnClickListener(v -> { Storage.choose(this, false); folderDone(filesText, filesStatus, later); });
+        laterButton.setVisibility(View.GONE);
+        afterAccess = () -> useFolder(filesText, filesStatus, later);
+    }
+
+    private Runnable afterAccess;
+
+    private void requestAccess() {
+        waiting = true;
+        if (Build.VERSION.SDK_INT < 30) {
+            requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_STORAGE);
+            return;
+        }
+        try {
+            startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + getPackageName())));
+        } catch (ActivityNotFoundException e) {
+            startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION));
+        }
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (asking && waiting) {
+            waiting = false;
+            if (Storage.allowed(this)) afterAccess.run();
+        }
+    }
+
+    // Moves what the app's own folder holds; a folder left by an earlier installation is used as it is.
+    private void useFolder(CharSequence filesText, CharSequence filesStatus, int later) {
+        final File from = Storage.privateBase(this), to = Storage.publicBase(this);
+        if (Storage.chosenPublic(this) || !CcrActivity.hasAssets(from)) {
+            to.mkdirs();
+            try { new File(to, ".nomedia").createNewFile(); } catch (java.io.IOException ignored) {}
+            Storage.choose(this, true);
+            folderDone(filesText, filesStatus, later);
+            return;
+        }
+        stepText = "Moving your game data to " + to.getName();
+        startWork();
+        new Thread(() -> {
+            String problem = null;
+            try {
+                FolderMove.copy(from, to, done -> stepDone = done);
+                Storage.choose(this, true);   // from here on the new folder counts
+                FolderMove.clear(from);
+            } catch (Throwable t) {
+                problem = t.getMessage() != null ? t.getMessage() : t.toString();
+                FolderMove.deleteTree(new File(to, ".moving"));
+            }
+            final String failed = problem;
+            runOnUiThread(() -> {
+                endWork(failed == null ? "" : "The data could not be moved and stays where it was:\n" + failed);
+                showPickers();
+                if (failed == null) folderDone(filesText, filesStatus, later);
+            });
+        }).start();
+    }
+
+    // On to the game, or to choosing the game files.
+    private void folderDone(CharSequence filesText, CharSequence filesStatus, int later) {
+        asking = false;
+        File base = Storage.base(this);
+        if (CcrActivity.hasAssets(base)) { startGame(); return; }   // it offers new files itself
+        desc.setText(filesText);
+        statusView.setText(filesStatus);
+        folderButton.setText("Select Game Folder");
+        folderButton.setOnClickListener(v -> openFolderPicker());
+        pickButton.setText("Select Files");
+        pickButton.setOnClickListener(v -> openPicker());
+        laterButton.setVisibility(later);
     }
 
     private void startWork() {
@@ -333,8 +429,7 @@ public class SetupActivity extends Activity {
     }
 
     private void runImport(List<Uri> uris, List<String> names) {
-        File base = getExternalFilesDir(null);
-        if (base == null) base = getFilesDir();
+        File base = Storage.base(this);
         File tmpDir = new File(base, "import_tmp");
         File logFile = new File(base, "setup.log");
         deleteTree(tmpDir);

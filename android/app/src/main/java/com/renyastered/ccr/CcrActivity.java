@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.pm.ShortcutInfo;
 import android.content.pm.ShortcutManager;
 import android.graphics.drawable.Icon;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.system.Os;
@@ -25,7 +26,7 @@ public class CcrActivity extends SDLActivity {
             || new File(assetsDir, "mobile_puzzles.bin").isFile();
     }
 
-    static final int SETUP_VERSION = 1;   // the number tools/extract_all.py writes to assets/setup_version.txt
+    static final int SETUP_VERSION = 2;   // the number tools/extract_all.py writes to assets/setup_version.txt
     static boolean started = false;       // the game has run in this process, so new files need a new process
 
     private static int setupVersion(File base) {
@@ -64,10 +65,7 @@ public class CcrActivity extends SDLActivity {
 
     @Override
     protected String[] getArguments() {
-        File base = getExternalFilesDir(null);
-        if (base == null) {
-            base = getFilesDir();
-        }
+        File base = Storage.base(this);
         File assetsDir = new File(base, "assets");
         assetsDir.mkdirs();
         return new String[] { assetsDir.getAbsolutePath() };
@@ -140,11 +138,8 @@ public class CcrActivity extends SDLActivity {
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
         }
-        File base = getExternalFilesDir(null);
-        if (base == null) {
-            base = getFilesDir();
-        }
-        if (!hasAssets(base) || offerSetup(base)) {
+        File base = Storage.base(this);
+        if (Storage.mustAsk(this) || !hasAssets(base) || offerSetup(base)) {
             startActivity(new Intent(this, SetupActivity.class).putExtra(SetupActivity.AGAIN, hasAssets(base)));
             finish();
             super.onCreate(savedInstanceState);
@@ -166,5 +161,21 @@ public class CcrActivity extends SDLActivity {
     protected void onResume() {
         super.onResume();
         requestSteady60Hz();
+        try {   // without this lock many phones do not hear other devices look for a game on the same Wi-Fi
+            if (wifi == null) {
+                wifi = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("ccr");
+                wifi.setReferenceCounted(false);
+            }
+            wifi.acquire();
+        } catch (RuntimeException ignored) {   // a device without Wi-Fi
+        }
+    }
+
+    private WifiManager.MulticastLock wifi;
+
+    @Override
+    protected void onPause() {
+        if (wifi != null && wifi.isHeld()) wifi.release();
+        super.onPause();
     }
 }
