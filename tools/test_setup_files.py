@@ -97,5 +97,15 @@ class SetupFiles(unittest.TestCase):
             self.check_folders(cache)
 
 
+class LauncherSaves(unittest.TestCase):
+    """RecompLauncher backs up and syncs only what recomplauncher.json lists, and matches backups to entries by position."""
+    def test_every_save_is_listed(self):
+        import fnmatch, prepare
+        saves = json.loads((TOOLS.parent / 'recomplauncher.json').read_text(encoding='utf-8'))['saves']
+        self.assertEqual(saves[:3], ['{data}/assets/progress.bin', '{data}/assets/challenge.bin', '{data}/assets/options.bin'])   # the order of the first releases
+        for name in [*prepare.SAVE_FILES, *(d for d in prepare.SAVE_FOLDERS if d != 'logs')]:
+            self.assertTrue(any(fnmatch.fnmatchcase('{data}/assets/' + name, s) for s in saves), name)
+
+
 if __name__ == '__main__':
     unittest.main()

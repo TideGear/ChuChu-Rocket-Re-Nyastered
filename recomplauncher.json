@@ -3,6 +3,11 @@
   "format": 1,
   "name": "ChuChu Rocket! Re-Nyastered",
   "repo": "TideGear/ChuChu-Rocket-Re-Nyastered",
+  "system": {
+    "windows": { "version": "10" },
+    "linux": { "glibc": "2.34" },
+    "macos": { "version": "15" }
+  },
   "inputs": [
     {
       "id": "game",
@@ -203,6 +208,13 @@
   "saves": [
     "{data}/assets/progress.bin",
     "{data}/assets/challenge.bin",
-    "{data}/assets/options.bin"
+    "{data}/assets/options.bin",
+    "{data}/assets/extra_clears.bin",
+    "{data}/assets/challenge_gba.bin",
+    "{data}/assets/gba_char_slot*.bin",
+    "{data}/assets/puzzle_edit",
+    "{data}/assets/imports",
+    "{data}/assets/settings.ini",
+    "{data}/assets/controls.ini"
   ]
 }
