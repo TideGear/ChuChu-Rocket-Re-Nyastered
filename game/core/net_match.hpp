@@ -152,8 +152,7 @@ public:
         Stream& d = seat_[p].direct; if (first > d.end()) { d.v.clear(); d.base = first; }
         for (int k = 0; k < n; ++k) if (first + k == d.end()) { if (!seat_[p].real.has(first + k)) note(p, first + k, in[k]); d.v.push_back(in[k]); }
     }
-    void addSeatChange(int p, size_t index, SeatChange c) { auto& l = seat_[p].changes; if (index != l.size() || (!l.empty() && c.tick < l.back().tick)) return; l.push_back(c); if (c.tick < predicted.tick) dirty_ = true;
-        if (c.level < 0) { Stream& r = seat_[p].real; while (r.end() < (uint32_t)c.tick) r.v.push_back(PadInput()); seat_[p].own.v.clear(); seat_[p].own.base = r.end(); seat_[p].direct.v.clear(); seat_[p].direct.base = r.end(); } }
+    void addSeatChange(int p, size_t index, SeatChange c) { auto& l = seat_[p].changes; if (index != l.size() || (!l.empty() && c.tick < l.back().tick)) return; l.push_back(c); if (c.tick < predicted.tick) dirty_ = true; }   // the server's own record covers the ticks a computer played (as "nothing pressed")
     bool canAdvance() const { return predicted.tick < confirmed.tick + kMaxAhead; }
     int confirmableTick() const { return horizon; }
     void confirm(int budget = 1 << 30) {                // steps the confirmed game as far as the server's word goes, and replays the prediction if it was wrong

@@ -44,7 +44,7 @@ jobs:
       - name: Configure
         run: cmake -S game -B build -G Ninja -DCMAKE_BUILD_TYPE=Release ${{ matrix.cmake }}
       - name: Build
-        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test
+        run: cmake --build build --target ccr userdata_test padmap_test vms_test net_golden_test rollback_test net_server_test
       - name: Verify macOS binary architecture
         if: runner.os == 'macOS'
         env:
@@ -63,7 +63,13 @@ jobs:
           ./build/padmap_test
           ./build/vms_test /nonexistent
           ./build/net_golden_test
+          ./build/net_server_test "" 60
           ./build/rollback_test
+      - name: Damaged packets and floods with memory checks
+        if: runner.os == 'Linux'
+        run: |
+          g++ -O1 -g -std=c++17 -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -o net_server_checked game/tests/net_server_test.cpp
+          ./net_server_checked "" 30
       - name: Check that the packages carry every file setup uses
         run: python3 tools/test_setup_files.py
       - name: Package
