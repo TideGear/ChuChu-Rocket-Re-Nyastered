@@ -191,7 +191,7 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{40, 86 + 57 * r + r / 2 * 4, 880, 54}; }
     static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
     static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
-    static SDL_Rect downloadRect() { return {600, 566, 332, 60}; }   // the mobile looks' way into the Download corner, under the files to load
+    static SDL_Rect downloadRect(bool open = true) { return open ? SDL_Rect{600, 566, 332, 60} : SDL_Rect{372, 566, 560, 60}; }   // the mobile looks' way into the Download corner, under the files to load
     static SDL_Rect originalRect(Skin s, int n) { return s == Disc ? SDL_Rect{n % 2 ? 462 : 306, 172 + 76 * (n / 2), 84, 38} : SDL_Rect{n % 2 ? 736 : 476, 206 + 116 * (n / 2), 172, 60}; }   // Mice, Cats
     static SDL_Rect originalPicture(Skin s, int n) { const SDL_Rect r = originalRect(s, n); return s == Disc ? SDL_Rect{r.x - 58, r.y - 5, 48, 48} : SDL_Rect{r.x - 80, r.y - 2, 64, 64}; }
     static SDL_Rect backRect(Skin s) { return s == Disc ? SDL_Rect{60, 434, 520, 42} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
@@ -215,7 +215,7 @@ struct GbaCharEditMode : Screen {
             for (int n = 0; n < 6; ++n) if (in(originalRect(s, n)) || in(originalPicture(s, n))) { const bool pick = n == original || ccrIsTouchMouse(e); original = n; if (pick) pickOriginal(a); else a.playSfx(0); return; }
             return; }
         if (page == List) {
-            if (!down) return; if (s != Disc && hasDownloads(a) && in(downloadRect())) { openDownloads(a); return; }
+            if (!down) return; if (s != Disc && hasDownloads(a) && in(downloadRect(a.downloadCornerOpen()))) { openDownloads(a); return; }
             if (s == Disc && hasDownloads(a) && y >= 434 && y < 476) { if (x >= 456) openDownloads(a); else if (x >= 322) back(a); else if (x >= 134) pickRow(a); return; }   // the longer line at the bottom
             if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
             for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { const bool pick = r == row || ccrIsTouchMouse(e); row = r; if (pick) pickRow(a); else a.playSfx(0); return; }
@@ -425,7 +425,7 @@ struct GbaCharEditMode : Screen {
             }
         }
         { const SDL_Rect on = rowRect(p.s, row); p.rim({on.x + 200, on.y + 3, on.w - 206, on.h - 3}, 4, orange); }
-        if (hasDownloads(a)) { const bool open = a.downloadCornerOpen(); p.plate(downloadRect(), open ? 2 : 5, "Download corner", open ? kWhite : SDL_Color{33, 32, 110, 110}); if (!open) p.text("(Under construction)", 460, 596, 26, kInk, 250); }
+        if (hasDownloads(a)) { const bool open = a.downloadCornerOpen(); p.plate(downloadRect(open), open ? 2 : 5, open ? "Download corner" : "Download corner (Under construction)", open ? kWhite : kInk); }
         backArrow(a);
     }
     void drawMobileDownload(App& a, const Pen& p) const {
