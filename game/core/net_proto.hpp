@@ -13,8 +13,9 @@ constexpr size_t kMaxPacket = 1200, kNameMax = 16;      // under every common MT
 
 enum Type : uint8_t { Info = 1, InfoReply, Hello, Challenge, Connect, Accept, Reject, Ping, Pong, Command, State, Input, Game, Direct, Bye };
 enum Code : uint8_t { Ok = 0, BadVersion, ServerFull, TooManyHere, NoAnswer, LostConnection, RoomFull, WrongPassword, NoSuchRoom, Playing, NeedsRom, OtherBoards, Kicked, NotAllowed, SeatTaken, NotReady,
-    TooManyRooms, OutOfStep, ServerClosed, BadAddress, NoNetwork };
-enum Cmd : uint8_t { CmdCreate = 1, CmdJoin, CmdLeave, CmdSeat, CmdComputer, CmdRules, CmdReady, CmdStart, CmdKick, CmdBack, CmdPage };
+    TooManyRooms, OutOfStep, ServerClosed, BadAddress, NoNetwork, Banned, TooFast };
+enum Cmd : uint8_t { CmdCreate = 1, CmdJoin, CmdLeave, CmdSeat, CmdComputer, CmdRules, CmdReady, CmdStart, CmdKick, CmdBack, CmdPage, CmdReport };
+enum Reason : uint8_t { BadName = 0, Spoiling, SomethingElse, Reasons };   // of a report
 
 // ---- SHA-256 (FIPS 180-4): address cookies and room passwords
 inline std::array<uint8_t, 32> sha256(const std::vector<uint8_t>& in) {
@@ -112,9 +113,16 @@ inline uint32_t boardsHash(const MatchBoards& b) { uint32_t h = 2166136261u; aut
 inline Digest passwordHash(const std::string& password) { std::vector<uint8_t> v; const std::string s = "ChuChu Rocket! room:" + password; v.assign(s.begin(), s.end()); return sha256(v); }
 inline Digest passwordProof(const Digest& hash, uint64_t token) { std::vector<uint8_t> v(hash.begin(), hash.end()); for (int i = 0; i < 8; ++i) v.push_back((uint8_t)(token >> (8 * i))); return sha256(v); }
 
-struct RoomLine { uint16_t id = 0; uint8_t people = 0, seats = 4; bool locked = false, playing = false, rom = false, team = false; std::string name; };
+// Who a player is, without accounts: each device makes up a secret once and shows servers a hash of it (PlayerId), and servers show other players a hash of that (Who). Blocks, bans and reports go
+// by it. Nobody can pass for somebody else with what other players see, but a new secret makes a new player: a server's bans therefore cover the address for a time as well.
+using PlayerId = std::array<uint8_t, 16>; using Who = uint64_t;
+inline PlayerId playerId(const std::string& secret) { const std::string s = "ccr player:" + secret; const Digest d = sha256(std::vector<uint8_t>(s.begin(), s.end())); PlayerId r; memcpy(r.data(), d.data(), 16); return r; }
+inline Who whoIs(const PlayerId& id) { const Digest d = sha256(std::vector<uint8_t>(id.begin(), id.end())); Who w = 0; for (int i = 0; i < 8; ++i) w |= (Who)d[i] << (8 * i); return w ? w : 1; }
+
+struct RoomLine { std::vector<uint32_t> who;   // the low halves of the people's Who, to warn of blocked ones
+     uint16_t id = 0; uint8_t people = 0, seats = 4; bool locked = false, playing = false, rom = false, team = false; std::string name; };
 struct SeatInfo { enum Kind : uint8_t { Open = 0, Person = 1, Computer = 2 }; uint8_t kind = Open, member = 0, local = 0, level = 3; };   // an open seat is played by a computer of `level` when the match starts
-struct MemberInfo { bool here = false, ready = false, connected = false, rom = false; uint16_t ping = 0; std::string name; Address address; uint32_t key = 0; };
+struct MemberInfo { bool here = false, ready = false, connected = false, rom = false; uint16_t ping = 0; std::string name; Address address; uint32_t key = 0; Who who = 0; };
 struct RoomInfo { uint16_t id = 0; uint8_t me = 0, host = 0; bool locked = false; std::string name; MatchRules rules; SeatInfo seats[4]; MemberInfo members[4]; uint32_t match = 0, seed = 0; int8_t levels[4] = {-1, -1, -1, -1}; };
 
 } } // namespace ccr::net

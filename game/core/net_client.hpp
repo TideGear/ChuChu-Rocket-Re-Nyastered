@@ -1,6 +1,8 @@
 // The player's side of online play: finds its way into a server, a room and a match, keeps the match clock, and feeds the rollback session. No sockets here (see net_socket.hpp).
 #pragma once
 #include "net_proto.hpp"
+#include "net_words.hpp"
+#include <map>
 namespace ccr { namespace net {
 
 class Client {
@@ -8,9 +10,11 @@ public:
     enum Where { Idle, Connecting, Lobby, InRoom, InMatch, Failed };
     std::function<void(const Address&, const std::vector<uint8_t>&)> send;
     std::function<void(int, uint32_t)> onHash;          // tests
-    std::string name; Content content; Address lan;     // lan: this device's own address in its network, for a direct connection to a neighbour
+    std::string name; Content content; PlayerId id{}; Address lan;     // lan: this device's own address in its network, for a direct connection to a neighbour
     const MatchBoards *boards = nullptr, *gbaBoards = nullptr;
     bool direct = true;                                 // send inputs straight to the other players as well as through the server
+    bool hide = false;                                  // the other players never get this device's address (the server always sees it): everything goes through the server
+    bool takesReports = false, relayOnly = false;       // what the server said about itself
     int delay = 2;                                      // an own arrow takes effect this many ticks after the frame it was made in (it lands on the third tick)
 
     Where where = Idle; Code failure = Ok, answer = Ok, notice = Ok; bool answered = false, reconnecting = false;   // answer: the server's reply to the last command
@@ -37,7 +41,8 @@ public:
     void setRules(const MatchRules& r) { Writer w; w.u8(CmdRules); uint8_t b[MatchRules::kBytes]; r.write(b); push(w.bytes(b, sizeof b)); }
     void setReady(bool on) { Writer w; push(w.u8(CmdReady).u8(on)); }
     void start() { Writer w; push(w.u8(CmdStart)); }
-    void kick(int member) { Writer w; push(w.u8(CmdKick).u8((uint32_t)member)); }
+    void kick(int member, bool keepOut = false) { Writer w; push(w.u8(CmdKick).u8((uint32_t)member).u8(keepOut)); }
+    void report(Who who, Reason why) { Writer w; push(w.u8(CmdReport).u64(who).u8(why)); }
     void intoMatch() { Writer w; push(w.u8(CmdBack).u8(0)); left_ = 0; }   // back into the running match one has left
     void backToRoom() { Writer w; push(w.u8(CmdBack).u8(session.confirmed.phase == BattleMatch::MatchOver ? 2 : 1)); left_ = room.match; matchOn = false; if (where == InMatch) where = InRoom; }
     void showPage(int p) { Writer w; push(w.u8(CmdPage).u16((uint32_t)p)); }
@@ -50,7 +55,7 @@ public:
         ++stats.got;
         if (type == Reject) { const uint64_t nonce = r.u64(); const Code c = (Code)r.u8(); if (r.ok && (nonce == nonce_ || c == ServerClosed || (nonce == 0 && token == 0))) fail(c); return; }
         if (type == Challenge) { if (r.u64() != nonce_ || !r.bytes(cookie_, 16) || token) return; haveCookie_ = true; sent_ = -1e9; lastHeard_ = now; return; }
-        if (type == Accept) { const uint64_t nonce = r.u64(), t = r.u64(); r.addr(); if (!r.ok || nonce != nonce_ || token) return; const bool same = resume_ == t; token = t; reconnecting = false; lastHeard_ = now; if (!same) { commands_.clear(); room = RoomInfo(); matchOn = false; } seq_ = 0; ackRev_ = 0; if (where == Connecting) where = Lobby; return; }
+        if (type == Accept) { const uint64_t nonce = r.u64(), t = r.u64(); r.addr(); const uint8_t about = r.u8(); if (!r.ok || nonce != nonce_ || token) return; const bool same = resume_ == t; token = t; takesReports = about & 1; relayOnly = about & 2; reconnecting = false; lastHeard_ = now; if (!same) { commands_.clear(); room = RoomInfo(); matchOn = false; } seq_ = 0; ackRev_ = 0; if (where == Connecting) where = Lobby; return; }
         if (!token) return;
         lastHeard_ = now;
         if (type == Pong) { echo(r.u32(), now); }
@@ -64,7 +69,7 @@ public:
         if (token && now - lastHeard_ > 5000) { resume_ = token; token = 0; reconnecting = true; nonce_ = random64(); haveCookie_ = false; began_ = now; sent_ = -1e9; }   // the line broke: try to come back with the same seat
         if (!token) {
             if (now - began_ > (reconnecting ? 40000 : 8000)) { fail(reconnecting ? LostConnection : NoAnswer); return 0; }
-            if (now - sent_ > 400) { sent_ = now; Writer w(haveCookie_ ? Connect : Hello); w.u64(nonce_); if (haveCookie_) { w.bytes(cookie_, 16).u64(resume_).u8(content.rom).u32(content.boards).u32(content.gbaBoards).text(name).addr(lan); } else w.u32(kSimId); w.pad(64); out(server, w); }
+            if (now - sent_ > 400) { sent_ = now; Writer w(haveCookie_ ? Connect : Hello); w.u64(nonce_); if (haveCookie_) { w.bytes(cookie_, 16).u64(resume_).u8((content.rom ? 1 : 0) | (hide ? 2 : 0)).u32(content.boards).u32(content.gbaBoards).text(name).addr(hide ? Address() : lan).bytes(id.data(), id.size()); } else w.u32(kSimId); w.pad(64); out(server, w); }
         } else {
             if (!commands_.empty() && now - commandSent_ > 200 + rtt_) { commandSent_ = now; Writer w = head(Command, now); w.u16(seq_ + 1u).bytes(commands_.front().data(), commands_.front().size()); out(server, w); }
             if (now - pinged_ > (matchOn ? 1000 : 250)) { pinged_ = now; Writer w = head(Ping, now); out(server, w); }
@@ -78,6 +83,8 @@ private:
     struct Sample { double at, rtt, offset; }; std::deque<Sample> samples_; double offset_ = 0;   // server tick = now / tick + offset
 
     void reset() { rooms.clear(); room = RoomInfo(); matchOn = false; outOfStep = false; reconnecting = false; answered = false; failure = answer = notice = Ok; token = 0; resume_ = 0; haveCookie_ = false; commands_.clear(); seq_ = ackRev_ = 0; left_ = 0; samples_.clear(); rtt_ = 0; page = 0; pages = 1; roomLimit = 0; listed = false; }
+    NameFilter words_; std::map<std::string, bool> known_;
+    std::string shown(const std::string& s, const char* instead) { auto i = known_.find(s); if (i == known_.end()) { if (known_.size() > 200) known_.clear(); i = known_.emplace(s, words_.bad(s)).first; } return i->second ? instead : s; }   // a server that lets bad names through changes nothing here
     void fail(Code c) { failure = c; where = Failed; matchOn = false; token = 0; }
     void out(const Address& a, const Writer& w) { ++stats.sent; if (send) send(a, w.b); }
     static uint32_t ms(double now) { return (uint32_t)(int64_t)now; }
@@ -89,11 +96,11 @@ private:
         const uint16_t rev = r.u16(), cmd = r.u16(); const Code result = (Code)r.u8(), note = (Code)r.u8(); const int place = r.u8(); if (!r.ok) { ++stats.bad; return; }
         if (rev == ackRev_ || (int16_t)(rev - ackRev_) < 0) { if (ackRev_) return; }
         RoomInfo n; std::vector<RoomLine> list; int pg = 0, pgs = 1, most = 0;
-        if (!place) { most = r.u16(); pg = r.u16(); pgs = r.u16(); const int k = r.u8(); for (int i = 0; i < k && r.ok; ++i) { RoomLine l; l.id = r.u16(); const int f = r.u8(); l.locked = f & 1; l.playing = f & 2; l.rom = f & 4; l.team = f & 8; l.people = r.u8(); l.name = r.text(); list.push_back(l); } }
+        if (!place) { most = r.u16(); pg = r.u16(); pgs = r.u16(); const int k = r.u8(); for (int i = 0; i < k && r.ok; ++i) { RoomLine l; l.id = r.u16(); const int f = r.u8(); l.locked = f & 1; l.playing = f & 2; l.rom = f & 4; l.team = f & 8; l.people = r.u8(); const int who = f >> 4 & 7; if (who > 4) r.ok = false; for (int j = 0; j < who && r.ok; ++j) l.who.push_back(r.u32()); l.name = shown(r.text(), "ChuChu Rocket!"); list.push_back(l); } }
         else {
-            n.id = r.u16(); n.me = r.u8(); n.host = r.u8(); n.locked = r.u8() != 0; n.name = r.text(); uint8_t b[MatchRules::kBytes]; r.bytes(b, sizeof b); n.rules.read(b);
+            n.id = r.u16(); n.me = r.u8(); n.host = r.u8(); n.locked = r.u8() != 0; n.name = shown(r.text(), "ChuChu Rocket!"); uint8_t b[MatchRules::kBytes]; r.bytes(b, sizeof b); n.rules.read(b);
             for (SeatInfo& s : n.seats) { s.kind = r.u8(); s.member = r.u8(); s.local = r.u8(); s.level = r.u8(); if (s.kind > 2 || s.member > 3 || s.local > 2 || s.level > 4) r.ok = false; }
-            for (MemberInfo& m : n.members) { const int f = r.u8(); m.here = f & 1; m.ready = f & 2; m.connected = f & 4; m.rom = f & 8; if (!m.here) continue; m.ping = r.u16(); m.name = r.text(); m.address = r.addr(); m.key = r.u32(); }
+            for (MemberInfo& m : n.members) { const int f = r.u8(); m.here = f & 1; m.ready = f & 2; m.connected = f & 4; m.rom = f & 8; if (!m.here) continue; m.ping = r.u16(); m.name = shown(r.text(), "Player"); m.address = r.addr(); m.key = r.u32(); m.who = r.u64(); }
             n.match = r.u32(); n.seed = r.u32(); for (int8_t& l : n.levels) { l = (int8_t)r.u8(); if (l < -1 || l > 4) r.ok = false; } if (n.me > 3 || n.host > 3) r.ok = false;
         }
         if (!r.ok) { ++stats.bad; return; }
@@ -142,7 +149,7 @@ private:
             Writer w = head(Input, now); w.u32(room.match).u8(loaded); for (int p = 0; p < 4; ++p) w.u32(session.committed(p)); for (int p = 0; p < 4; ++p) w.u8((uint32_t)session.seatChanges(p)); w.u8((uint32_t)hashes_.size()); for (auto& h : hashes_) w.u32(h.first).u32(h.second);
             Writer own; int n = 0; for (int p = 0; p < 4; ++p) if (session.local[p]) { const uint32_t first = session.committed(p), end = std::max(first, session.ownEnd(p)); ++n; own.u8((uint32_t)p).u32(first); const size_t at = own.b.size(); own.u16(0); encodeInputs(own, first, end, 300, [&](uint32_t t) { return session.ownAt(p, t); }); const size_t k = own.b.size() - at - 2; own.b[at] = (uint8_t)k; own.b[at + 1] = (uint8_t)(k >> 8); }
             w.u8((uint32_t)n).bytes(own.b.data(), own.b.size()); out(server, w);
-            if (direct && n) for (int i = 0; i < 4; ++i) { const MemberInfo& m = room.members[i]; if (i == room.me || !m.here || !m.connected || !m.address.valid()) continue; Writer d(Direct); d.u32(room.match).u32(room.members[room.me].key).u8((uint32_t)n).bytes(own.b.data(), own.b.size()); out(m.address, d); }
+            if (direct && !hide && n) for (int i = 0; i < 4; ++i) { const MemberInfo& m = room.members[i]; if (i == room.me || !m.here || !m.connected || !m.address.valid()) continue; Writer d(Direct); d.u32(room.match).u32(room.members[room.me].key).u8((uint32_t)n).bytes(own.b.data(), own.b.size()); out(m.address, d); }
         }
         return moved;
     }
