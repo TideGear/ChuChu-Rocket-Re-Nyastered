@@ -9,7 +9,7 @@ struct GbaEndingMode : Screen {
 
     static const GbaHelpMode::Data& data(App& a) {
         static std::string root; static GbaHelpMode::Data d; if (root == a.root) return d;
-        root = a.root; d.start = 0x350a38; d.all.clear(); if (!readFile(a.root + "/gba/ending.bin", d.all) || d.all.size() != 0x380518 - 0x350a38) d.all.clear();
+        root = a.root; d.start = 0x350a38; d.all.clear(); if (!readFile(a.root + "/gba/ending.bin", d.all) || d.all.size() != 0x380518 - 0x350a38 + 0x8718c - 0x84174) d.all.clear();
         return d;
     }
     static bool available(App& a) { return !data(a).all.empty(); }
@@ -83,4 +83,26 @@ struct GbaEndingMode : Screen {
         clear(a, cardPixels[0]); if (page) SDL_RenderCopy(a.ren, page.get(), nullptr, nullptr);
     }
     void draw(App& a, float) override { const auto& d = data(a); if (d.all.empty()) return; if (!card) drawRoll(a, d); else if (kind == All2500) drawCard(a, d); else drawWords(a, d); }
+};
+
+// The cat behind the battle's "Congratulations!": SELECT makes it look out from behind the sign, up, right, down or left; the rays are in front of it as well (0x08003FC0, set up by 0x08004078).
+struct GbaSignCat {
+    int count = 0, side = 0; GbaHelpMode::Texture tex{nullptr, SDL_DestroyTexture}; int made = -1;
+    void press(App& a, int random) { if (count || !GbaEndingMode::available(a)) return; side = random & 3; count = 0x50; }   // only when it is back
+    void tick() { if (count > 0) --count; }
+    float reach() const { return std::min({30, 0x50 - count, count}) / 30.0f; }   // 30 ticks out, 20 still, 30 back
+    void draw(App& a, const SDL_FRect& letters) {   // call it before the sign; letters: the sign's lettering on the screen, 186 x 24 dots on the GBA; the cat's 32 x 32 square starts in the middle and ends 18 dots past the letters
+        if (!count) return;
+        SDL_Texture* own = a.ensureGbaCharTexture() ? a.gbaCatTex.get() : nullptr; const float dot = letters.w / 186.0f, half = 16 * dot;   // a drawn character has its own cat there (0x08087B00)
+        if (!own && !tex) {
+            const GbaHelpMode::Data& all = GbaEndingMode::data(a); if (all.all.empty()) return;
+            GbaHelpMode::Data d; d.start = 0x84174; d.all = all.all.substr(0x380518 - 0x350a38); const std::vector<uint8_t> t = d.unpack(0x8626c); if (t.size() < 5120 + 512) return;
+            std::vector<uint32_t> px(32 * 32, 0); for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) { const int two = t[(size_t)(5120 + (y / 8 * 4 + x / 8) * 32 + y % 8 * 4 + x % 8 / 2)], k = x & 1 ? two >> 4 : two & 15; if (k) px[(size_t)(y * 32 + x)] = d.color(0x84174u + 2u * (uint32_t)k); }
+            GbaHelpMode::fill(a, tex, px, 32, 32); SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
+        }
+        const float mx = letters.x + letters.w / 2, my = letters.y + letters.h / 2, go = reach() * (18 * dot + (side & 1 ? letters.w : letters.h) / 2);
+        const float x = mx + (side == 1 ? go : side == 3 ? -go : 0), y = my + (side == 2 ? go : side == 0 ? -go : 0);
+        const int k = ccr::GbaCharSlot::kSize; const SDL_Rect first{0, 0, k, k}; const SDL_FRect to{x - half, y - half, 2 * half, 2 * half};
+        SDL_RenderCopyExF(a.ren, own ? own : tex.get(), own ? &first : nullptr, &to, side * 90.0, nullptr, SDL_FLIP_NONE);
+    }
 };

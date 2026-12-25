@@ -1,4 +1,4 @@
-"""Very small GBA frame renderer for debugging the harness (mode 0 text backgrounds + sprites with their layer priorities, no blending/windows/affine)."""
+"""Very small GBA frame renderer for debugging the harness (text and turned backgrounds of modes 0 to 2, sprites with their layer priorities; no blending or windows)."""
 import struct
 from PIL import Image
 
@@ -27,16 +27,22 @@ def render(g):
         oam = bytes(uc.mem_read(0x07000000, 0x400)); obj_tiles_base = 0x10000
         for i in range(127, -1, -1):
             a0, a1, a2 = struct.unpack_from('<HHH', oam, i * 8)
-            if (a0 >> 8) & 3 in (2, 3): continue
+            turned = (a0 >> 8) & 1; twice = turned and (a0 >> 9) & 1
+            if not turned and (a0 >> 9) & 1: continue
             shape = (a0 >> 14) & 3; sz = (a1 >> 14) & 3
             dims = {0: [(8, 8), (16, 16), (32, 32), (64, 64)], 1: [(16, 8), (32, 8), (32, 16), (64, 32)], 2: [(8, 16), (8, 32), (16, 32), (32, 64)]}.get(shape)
             if not dims: continue
             sw, sh = dims[sz]; y0 = a0 & 255; x0 = a1 & 511; x0 -= 512 if x0 >= 240 else 0; y0 -= 256 if y0 >= 160 else 0
             c256 = bool(a0 & 0x2000); tile = a2 & 0x3ff; pb = (a2 >> 12) & 15; hf = a1 & 0x1000; vf = a1 & 0x2000; onedim = bool(dispcnt & 0x40)
             level = (a2 >> 10) & 3
-            for yy in range(sh):
-                for xx in range(sw):
-                    sx = (sw - 1 - xx) if hf else xx; sy = (sh - 1 - yy) if vf else yy
+            bw, bh = (2 * sw, 2 * sh) if twice else (sw, sh)
+            if turned: pa, pb_, pc, pd = (struct.unpack_from('<h', oam, ((a1 >> 9) & 31) * 32 + 6 + 8 * k)[0] for k in range(4))
+            for yy in range(bh):
+                for xx in range(bw):
+                    if turned:
+                        sx = ((pa * (xx - bw // 2) + pb_ * (yy - bh // 2)) >> 8) + sw // 2; sy = ((pc * (xx - bw // 2) + pd * (yy - bh // 2)) >> 8) + sh // 2
+                        if not (0 <= sx < sw and 0 <= sy < sh): continue
+                    else: sx = (sw - 1 - xx) if hf else xx; sy = (sh - 1 - yy) if vf else yy
                     tx, ty = sx // 8, sy // 8
                     t = tile + (ty * (sw // 8) + tx) * (2 if c256 else 1) if onedim else tile + ty * 32 + tx * (2 if c256 else 1)
                     o = obj_tiles_base + t * 32 + (sy % 8) * (8 if c256 else 4) + ((sx % 8) if c256 else (sx % 8) // 2)
@@ -52,6 +58,18 @@ def render(g):
     drawn = 3
     for prio, bg, cb, c256, sb, size, hs, vs in sorted(layers, key=lambda l: (-l[0], -l[1])):
         while drawn > prio: sprites(drawn); drawn -= 1
+        if mode and bg >= 2:                              # a turned background: one byte a map entry, 256 colours
+            io = lambda o, n: int.from_bytes(bytes(uc.mem_read(IO + o + (bg - 2) * 16, n)), 'little')
+            half = lambda o: io(o, 2) - ((io(o, 2) & 0x8000) << 1); full = lambda o: ((io(o, 4) & 0xfffffff) ^ 0x8000000) - 0x8000000
+            pa, pb, pc, pd, rx, ry = half(0x20), half(0x22), half(0x24), half(0x26), full(0x28), full(0x2c); n = 128 << size; wrap = r16(IO + 8 + 2 * bg) & 0x2000
+            for y in range(160):
+                for x in range(240):
+                    X = (rx + pa * x + pb * y) >> 8; Y = (ry + pc * x + pd * y) >> 8
+                    if wrap: X %= n; Y %= n
+                    elif not (0 <= X < n and 0 <= Y < n): continue
+                    idx = vram[cb + vram[sb + Y // 8 * (n // 8) + X // 8] * 64 + Y % 8 * 8 + X % 8]
+                    if idx: px[x, y] = rgb(pal[idx])
+            continue
         w = 256 if size in (0, 2) else 512; h = 256 if size in (0, 1) else 512
         for y in range(160):
             for x in range(240):

@@ -145,11 +145,21 @@ class GBA:
             src, dst, ctl = self._vfold(r[0]), self._vfold(r[1]), r[2]; n = (ctl & 0x1fffff + 7) & ~7 if False else ((ctl & 0x1fffff) + 7) & ~7
             if ctl & (1 << 24): uc.mem_write(dst, bytes(uc.mem_read(src, 4)) * n)
             else: uc.mem_write(dst, bytes(uc.mem_read(src, n * 4)))
+        elif num == 0x0E:                                # BgAffineSet: s32 x, y (8 fraction bits), s16 screen x, y, scale x, y, u16 angle -> s16 pa..pd, s32 dx, dy
+            import math
+            for k in range(r[2]):
+                x, y, sx, sy, zx, zy, an = struct.unpack('<iihhhhH', bytes(uc.mem_read(r[0] + 20 * k, 18))); t = (an >> 8) * math.pi / 128; pa, pb, pc, pd = round(zx * math.cos(t)), round(-zx * math.sin(t)), round(zy * math.sin(t)), round(zy * math.cos(t))
+                uc.mem_write(r[1] + 16 * k, struct.pack('<hhhhii', pa, pb, pc, pd, x - pa * sx - pb * sy, y - pc * sx - pd * sy))
+        elif num == 0x0F:                                # ObjAffineSet: s16 scale x, y, u16 angle, padding -> pa, pb, pc, pd, each r3 bytes on
+            import math
+            for k in range(r[2]):
+                zx, zy, an = struct.unpack('<hhH', bytes(uc.mem_read(r[0] + 8 * k, 6))); t = (an >> 8) * math.pi / 128
+                for j, v in enumerate((zx * math.cos(t), -zx * math.sin(t), zy * math.sin(t), zy * math.cos(t))): uc.mem_write(r[1] + r[3] * (4 * k + j), struct.pack('<h', max(-32768, min(32767, round(v)))))
         elif num in (0x11, 0x12):                        # LZ77UnComp
             self._lz77(r[0], r[1])
         elif num in (0x14, 0x15):                        # RLUnComp
             self._rl(r[0], r[1])
-        elif num in (0x00, 0x01, 0x03, 0x1F, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x10, 0x13, 0x16, 0x17, 0x18, 0x0D, 0x0E, 0x0F): self.unknown[num] = self.unknown.get(num, 0) + 1
+        elif num in (0x00, 0x01, 0x03, 0x1F, 0x19, 0x1A, 0x1B, 0x1C, 0x1D, 0x1E, 0x10, 0x13, 0x16, 0x17, 0x18, 0x0D): self.unknown[num] = self.unknown.get(num, 0) + 1
         else: self.unknown[num] = self.unknown.get(num, 0) + 1
     @staticmethod
     def _s32(u): u &= 0xffffffff; return u - (1 << 32) if u & 0x80000000 else u

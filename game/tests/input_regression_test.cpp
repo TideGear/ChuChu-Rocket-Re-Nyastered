@@ -2775,6 +2775,17 @@ int main(int argc, char** argv) {
         four.tickBattle(app);
         check(app.vibrationPending && four.congra, "congratulations requests rumble with the banner");
         app.flushVibration();
+        if (GbaEndingMode::available(app)) {   // the GBA's cat behind the sign
+            SDL_Event tab{}; tab.type = SDL_KEYDOWN; tab.key.keysym.sym = SDLK_TAB;
+            four.event(app, tab); check(four.signCat.count == 0, "the sign's cat waits until the sign has its size");
+            for (int k = 0; k < 8; ++k) four.tickBattle(app);
+            four.event(app, tab); check(four.signCat.count == 0x50 && !four.back, "Tab calls the cat behind the sign");
+            for (int k = 0; k < 30; ++k) four.tickBattle(app); check(four.signCat.reach() == 1.0f, "the cat is out after 30 ticks");
+            const int side = four.signCat.side; for (int k = 0; k < 20; ++k) four.tickBattle(app); check(four.signCat.reach() == 1.0f, "the cat stays 20 ticks");
+            four.event(app, tab); check(four.signCat.count == 30 && four.signCat.side == side, "it does not start again before it is back");
+            for (int k = 0; k < 30; ++k) four.tickBattle(app); check(four.signCat.count == 0 && four.congra, "the cat is back behind the sign");
+            printf("passed: GBA cat behind the congratulations sign\n");
+        }
 
         BattleMode battle;
         check(battle.load(app.root, 0, 1), "Team Battle result rocket load");

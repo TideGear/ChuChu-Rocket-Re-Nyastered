@@ -9901,7 +9901,7 @@ struct BattleMode : Screen {
     // Mouse and keyboard control player 1. Controller face buttons place arrows.
     // FourBattleLoop (HD 1.0 0x1c2b8) mode 1: a 120-tick intro (the round panel from tick 1 for 75 ticks, the Round START banner at tick 90 for 45 ticks), then play starts
     // FourBattleLoop modes 3..5 (0x1c3c2..): 3 round end (60 ticks), 4 between rounds (result screen, next round after 240 ticks and a touch), 5 match over
-    int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0;   // winPoint: GetWinPoint (initial data value 2)
+    int mode = 2, modeTick = 0, wins[4] = {0, 0, 0, 0}, winPoint = 2, roundWinner = 0, drawFlag = 0, gTime = 0, rank[4] = {0, 0, 0, 0}; bool tapped = false, matchOver = false, congra = false; int sub5 = 0, cnt5 = 0; GbaSignCat signCat;   // winPoint: GetWinPoint (initial data value 2)
     // ResultRocket tasks (0x1fe24 Cons, 0x1ff58 Exec, 0x1fcf8 Draw; smoke 0x1fe10 / flash 0x1fdc8): the win icon rises from y = 620 (2 per tick) to 361, pulses (scale 1 -> 4 -> 1) and settles
     struct Rocket { int player, state; float x, y, tx, scale, dscale; }; std::vector<Rocket> rockets_; struct Smoke { float x, y; int n; }; std::vector<Smoke> smokes_; struct Flash { float x, y, scale, delta; }; std::vector<Flash> flashes_;
     bool randomNextBoard = false; uint32_t boardLcg = 1; int intro = 0, roundNo = 1, skyPasses = 0, mousePose = 0, cursorTaskPasses = 0; struct Banner { int kind, mode, tick, life; }; std::vector<Banner> banners;
@@ -10095,7 +10095,7 @@ game.sfx = [this](int id) {
     ccr::Rng& sessionStream() const { return game.dreamcastRng ? gApp->battleRandom.dreamcast : gApp->battleRandom.mobile; }
     void resetRound() {
         paused = false; pauseQuit = false; quitToStages = false;
-        sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
+        sub5 = 0; cnt5 = 0; congra = false; signCat.count = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
         mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; cursorTaskPasses = 0; banners.clear();
         for (auto& ph : phrases) { const bool l = ph.prev[0], r = ph.prev[1]; ph = Phrase{}; ph.prev[0] = l; ph.prev[1] = r; } phraseBalloons.clear();   // new tasks each round
         cursorTrails = {}; after = {};
@@ -10182,7 +10182,8 @@ game.sfx = [this](int id) {
             for (int p = 0; p < 4; ++p) {
                 if (padMatches(pads[p], e.cbutton.which)) {
                     const int button = e.cbutton.button;
-                    if (mode >= 4 && mine(p) && (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause)) tapped = true;   // the results go on with A or Start as well
+                    if (mode >= 4 && button == SDL_CONTROLLER_BUTTON_BACK) signButton(a);
+                    else if (mode >= 4 && mine(p) && (button == SDL_CONTROLLER_BUTTON_A || button == a.padMap.pause)) tapped = true;   // the results go on with A or Start as well
                     else if (mine(p) && paused) {
                         if (button == SDL_CONTROLLER_BUTTON_DPAD_LEFT || button == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) {
                             pauseQuit = !pauseQuit; a.playSfx(0);
@@ -10222,7 +10223,8 @@ game.sfx = [this](int id) {
             keyPlayer(e.key);
         }
         else if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
-            if (mode >= 4 && (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) { if (!e.key.repeat) tapped = true; }
+            if (mode >= 4 && k == SDLK_TAB) { if (!e.key.repeat) signButton(a); }
+            else if (mode >= 4 && (k == SDLK_RETURN || k == SDLK_KP_ENTER || k == SDLK_SPACE)) { if (!e.key.repeat) tapped = true; }
             else if (online) { if (!e.key.repeat && (k == SDLK_SPACE || k == SDLK_ESCAPE)) togglePause(a); }
             else if (k == SDLK_SPACE) { if (!dcProjection || !e.key.repeat) togglePause(a); }
             else if (k == SDLK_r) restart(); else if (k == SDLK_ESCAPE) back = true;
@@ -10379,7 +10381,9 @@ game.sfx = [this](int id) {
         if (!team) a.fieldImage(0x62, roundWinner, base, y, 0, 2.0f);
         else for (int k = 0; k < 2; ++k) a.fieldImage(0x62, roundWinner + 2 * k, a.layF(0x414 + 4 * k), y, 0, 2.0f);
     }
+    void signButton(App& a) { if (congra && cnt5 >= 0xf0 + 7) signCat.press(a, rand()); }   // Tab or Back/SELECT, with the GBA ROM
     void tickMatchOver(App& a) {
+        signCat.tick();
         if (tapped && sub5 >= 1) { playBattleExitSound(a); back = true; }
         else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
         else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
@@ -10488,7 +10492,10 @@ game.sfx = [this](int id) {
         gTime++; tickRockets(); tickAfter(a);
         if (mode >= 4) { modeTick++; if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
     }
-    void tickBattle(App& a) { static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
+    void tickBattle(App& a) {
+        static const char* const sign = a.headless ? getenv("CCR_CONGRA") : nullptr;
+        if (sign) { static bool once = false; if (!once) { once = true; intro = 120; mode = 5; sub5 = 3; cnt5 = 0xef; } if (cnt5 == 0xfe) signCat.press(a, atoi(sign)); }   // captures: the sign after the match, with the cat on side 0 to 3
+        static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
         if (online) { tickOnline(a); return; }
         if (paused) return;
         if (const char* tt = a.headless ? getenv("CCR_TAUNT") : nullptr) {   // headless checks: "p,side,from,to;..." holds player p's L (0) or R (1) trigger over battle ticks [from, to)
@@ -10716,13 +10723,14 @@ game.sfx = [this](int id) {
                 for (auto& f : flashes_) a.dcResultSprite(a.dcBattleResult, App::DcrBurst, f.x - 128.0f * f.scale, f.y - 64.0f * f.scale, f.scale, {204, 204, 204, 178}, SDL_BLENDMODE_ADD);
                 for (auto& rk : rockets_) a.dcWinMark(rk.player + 1, rk.x + 14.0f - 14.0f * rk.scale, rk.y + 19.0f - 19.0f * rk.scale, rk.scale);
                 }
-                if (congra) a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0);
+                if (congra) { signCat.draw(a, {117, 248, 792, 104}); a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0); }
             } else {
             const bool panels = mode == 4 || sub5 < 3;   // FourBattleLoop, iPad 0x1c664 and iPhone 1.1.2 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
             if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, !phoneArt); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, !phoneArt);   // 1.1.2 lights the new win only from the next round on
             if (panels) for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
             if (panels) for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
             if (mode == 5 && sub5 == 3 && cnt5 <= 0xf0 + 30) drawCongraRockets(a);
+            if (congra) signCat.draw(a, {a.layF(0x208) - 250, a.layF(0x20c) - 37, 494, 62});
             if (congra && phoneArt && game.teamMode) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); for (int k = 0; k < 2; ++k) a.drawImage(0x62, roundWinner + 2 * k, a.retLayF(0x430 + 4 * k), a.retLayF(0x438), 0, 2.0f, 255); }
             else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }

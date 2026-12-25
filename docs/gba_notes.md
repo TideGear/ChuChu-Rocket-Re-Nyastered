@@ -160,3 +160,8 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 - Then 0x0801B694: a swinging cat with the words about Hard, Special or Mania, or the card for the 2500 puzzles, which comes out of a mosaic. After Mania and after Challenge nothing follows. The ROM goes back to its logos.
 - The maps at file offset 0x36BAF4-0x3705F3 belong to an earlier arrangement of the same pages; no code reads them.
 - The port: `game/app/gba_ending_mode.hpp`, pictures from `gba/ending.bin` (`tools/export_gba_ending.py`). It follows the GBA's boards (Puzzle 100: GBA, Challenge: GBA, the 2500 puzzles); the other versions' boards keep their own endings. Esc or Android's Back go past the roll (not in the ROM).
+
+## The cat behind "Congratulations!" (disassembly and emulator, 2026-12-25)
+
+- On the last screen of a match (0x08005D34, 0x08005F38), once the sign has its size (0x03002CD4 at 2 or more), SELECT calls a cat out from behind it (object 0x08004078, 0x08003FC0): up, right, down or left at random, its head outward, 30 ticks out, 20 still, 30 back. The next press counts only when it is back. It makes no sound, and the whole sign, rays included, is in front of it. A drawn cat takes its place when a drawn character is in use.
+- The port: `GbaSignCat` in `game/app/gba_ending_mode.hpp`, every look, with the ROM installed: Tab, or Back/SELECT on a controller. Its picture follows the ending's in `gba/ending.bin`.
