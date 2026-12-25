@@ -40,6 +40,40 @@ class SetupFiles(unittest.TestCase):
         for word, kept in (('name', prepare.SAVE_FILES), ('dir', prepare.SAVE_FOLDERS)):
             self.assertEqual(tuple(re.findall(r"'([^']+)'", re.search(r'foreach \(\$%s in ([^)]*)\)' % word, windows)[1])), kept)
 
+    def test_setup_leaves_every_file_the_game_reads(self):
+        """extract_all.py --only-needed removes the unpacked archives; what the game opens in those folders must stay."""
+        from extract_all import needed, remove_working_files
+        code = '\n'.join(p.read_text(encoding='utf-8', errors='replace') for folder in ('app', 'core') for p in sorted((TOOLS.parent / 'game' / folder).glob('*.[ch]pp')))
+        fixed = set(re.findall(r'"(?:%s)?/((?:dreamcast|ios|android)/[^"]+)"', code))
+        self.assertGreaterEqual(len(fixed), 6)
+        self.assertEqual([f for f in sorted(fixed) if not needed(tuple(f.split('/')))], [])
+        # folders of the phone versions that the game searches; a new one must be added to needed() and here
+        self.assertEqual(sorted(set(re.findall(r'"(ccrp\w+|audio_\w+)"', code))), ['audio_sfx', 'audio_song', 'ccrpad'])
+        keep = ['dreamcast/models.bin', 'dreamcast/audio/track04.wav', 'dreamcast/sfx/ja/cue024.wav', 'dreamcast/files/1ST_READ.BIN', 'dreamcast/files/ENGLISH/KEY_STAGE000.BIN',
+                'ios/A/audio_song/1.wav', 'ios/A/audio_sfx/1.wav', 'ios/A/ccrpad/0872.bin', 'ios/A/ccrpad/0873.bin', 'android/B/audio_song/1.wav', 'ret_all/img/x.png', 'gba/special.bin', 'setup_version.txt']
+        gone = ['dreamcast/files/ENGLISH/CAT.PRS', 'dreamcast/files/FRENCH/KEY_STAGE000.BIN', 'dreamcast/prs/CAT/a.bin', 'dreamcast/pvr_png/A.png', 'ios/A/ccrpad/0001.bin', 'ios/A/ccrphn/0872.bin', 'android/B/ccrpad/0872.bin']
+        with tempfile.TemporaryDirectory() as folder:
+            for name in keep + gone: Path(folder, name).parent.mkdir(parents=True, exist_ok=True); Path(folder, name).write_text('x')
+            remove_working_files(folder)
+            self.assertEqual(sorted(p.relative_to(folder).as_posix() for p in Path(folder).rglob('*') if p.is_file()), sorted(keep))
+
+    def test_working_folder(self):
+        """--work: extraction happens in the other folder, only the result reaches the shared one, and nothing is left behind, also after a failure."""
+        import prepare
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            cache, game, work = Path(folder, 'cache'), Path(folder, 'game'), Path(folder, 'work'); game.mkdir(); (work / ('prepare-' + 'c' * 32)).mkdir(parents=True)
+            for result in (0, 1):
+                def extract(cmd, **_):
+                    new = Path(cmd[cmd.index('--cache') + 1]); self.assertEqual(new.parent, work); self.assertIn('--only-needed', cmd)
+                    (new / 'assets' / 'deep' / 'er').mkdir(parents=True); (new / 'work').mkdir(); (new / 'work' / 'big').write_text('x'); (new / 'assets' / 'deep' / 'er' / 'a.bin').write_text('new %d' % result)
+                    (new / 'manifest.json').write_text(json.dumps({'playable_modes': ['Puzzle'], 'inputs': []})); return result
+                with mock.patch.dict(sys.modules, {'PIL': mock.Mock()}), mock.patch.object(subprocess, 'call', extract), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache), '--work', str(work)]), mock.patch('builtins.print'):
+                    self.assertEqual(prepare.main(), result)
+                self.assertEqual((cache / 'assets' / 'deep' / 'er' / 'a.bin').read_text(), 'new 0')
+                self.assertEqual([p.name for p in work.iterdir()], [] if sys.platform != 'win32' else [p.name for p in work.iterdir() if p.name.endswith('c' * 32)])
+                self.assertEqual([p.name for p in cache.glob('prepare-*')], [])
+
     def test_android_asks_for_the_version_setup_writes(self):
         java = (TOOLS.parent / 'android/app/src/main/java/com/renyastered/ccr/CcrActivity.java').read_text(encoding='utf-8')
         written = re.search(r"'setup_version.txt'\)\.write_text\('(\d+)'", (TOOLS / 'extract_all.py').read_text(encoding='utf-8'))[1]

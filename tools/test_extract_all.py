@@ -75,7 +75,7 @@ class DreamcastCacheTest(unittest.TestCase):
             assets = pathlib.Path(temporary) / 'assets'
             dreamcast = assets / 'dreamcast'
             ret = assets / 'ret_all'
-            for name in ('files/ENGLISH', 'png', 'prs', 'prs_png', 'models', 'objects', 'audio', 'sfx'):
+            for name in ('files/ENGLISH', 'png', 'prs', 'prs_png', 'prs_fr', 'prs_png_ja', 'models', 'objects', 'audio', 'sfx'):
                 (dreamcast / name).mkdir(parents=True, exist_ok=True)
                 (dreamcast / name / 'stale.bin').write_bytes(b'stale')
             (dreamcast / 'models.bin').write_bytes(b'stale model pack')
@@ -92,6 +92,18 @@ class DreamcastCacheTest(unittest.TestCase):
             self.assertFalse((ret / 'dc_assets_version.txt').exists())
             self.assertEqual((ret / 'r0930.tex.bin').read_bytes(), b'mobile atlas')
             self.assertEqual((assets / 'challenge.bin').read_bytes(), b'user save')
+
+    def test_one_complete_disc_is_enough(self):
+        discs = [('dreamcast', n, n) for n in 'abc']
+        for good, order in (('c', 'c'), ('b', 'cb'), ('abc', 'c'), ('', 'cbac')):   # none complete: the last one counts, as if each had replaced the one before
+            tried = []
+            def run(kind, path, label):
+                tried.append(label)
+                return {'kind': kind, 'file': label, 'model_pack': True, **({} if label in good else {'sfx_error': 'x'})}
+            entries = extract_all.extract_discs(discs, run)
+            self.assertEqual(''.join(tried), order)
+            self.assertEqual([e['file'] for e in entries], list('abc'))
+            self.assertEqual([e['file'] for e in entries if 'skipped' in e], [n for n in 'abc' if n not in tried])
 
     def test_version_marker_is_published_only_after_successful_complete_export(self):
         with tempfile.TemporaryDirectory() as temporary:

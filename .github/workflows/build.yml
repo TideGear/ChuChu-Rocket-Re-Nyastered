@@ -70,13 +70,16 @@ jobs:
           ./build/ccr-server --local-only --run-seconds 1
           python3 tools/test_server_program.py ./build/ccr-server
           ./build/rollback_test
+          python3 tools/test_sound_render.py ./build/ccr Voices.test_random_writes
       - name: Damaged packets and floods with memory checks
         if: runner.os == 'Linux'
         run: |
           g++ -O1 -g -std=c++17 -ffp-contract=off -fsanitize=address,undefined -fno-sanitize-recover=all -o net_server_checked game/tests/net_server_test.cpp
           ./net_server_checked "" 30
       - name: Check that the packages carry every file setup uses
-        run: python3 tools/test_setup_files.py
+        run: |
+          python3 -m venv "$RUNNER_TEMP/python" && "$RUNNER_TEMP/python/bin/pip" install --quiet Pillow
+          for t in setup_files pvr bhunpack extract_all gdi_extract; do "$RUNNER_TEMP/python/bin/python" "tools/test_$t.py"; done
       - name: Package
         run: |
           name=ChuChuRocketReNyastered-${GITHUB_REF_NAME}-${{ matrix.label }}

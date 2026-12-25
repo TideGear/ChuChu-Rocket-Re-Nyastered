@@ -41,6 +41,7 @@ gdi_extract.py
 macho.py
 mlt_extract.py
 mlt_sequences.py
+native_sound.py
 prepare.py
 prs.py
 pvr2png.py

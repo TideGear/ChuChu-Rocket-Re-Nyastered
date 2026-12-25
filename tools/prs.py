@@ -1,31 +1,47 @@
 """Sega PRS (LZ77 variant) decompressor and PVM archive unpacker.
 usage: prs.py <file.PRS> <outdir>   -> decompressed blob (<name>.bin) and, for PVMH archives, one .pvr per texture."""
-import os, struct, sys
+import hashlib, os, struct, sys
 
 def prs_decompress(src):
-    out = bytearray(); p = 0; ctrl = 0; bits = 0
-    def getbit():
-        nonlocal ctrl, bits, p
-        if bits == 0: ctrl = src[p]; p += 1; bits = 8
-        b = ctrl & 1; ctrl >>= 1; bits -= 1; return b
-    while p < len(src):
-        if getbit(): out.append(src[p]); p += 1; continue
-        if getbit():
-            if p + 1 >= len(src): break
-            a, b = src[p], src[p + 1]; p += 2
-            off = (a | (b << 8)) >> 3; size = b & 7 if False else (a & 7)
-            offv = ((b << 8) | a) >> 3
-            if offv == 0: break
-            offv -= 0x2000
-            if (a & 7) == 0:
-                size = src[p] + 1; p += 1
-            else: size = (a & 7) + 2
-            for _ in range(size): out.append(out[len(out) + offv])
+    out = bytearray(); p = 0; size = len(src)
+    ctrl = 1                                             # the control byte's unread bits under a 1; 1 alone: read the next one
+    while p < size:
+        if ctrl == 1: ctrl = src[p] | 0x100; p += 1
+        bit = ctrl & 1; ctrl >>= 1
+        if bit: out.append(src[p]); p += 1; continue
+        if ctrl == 1: ctrl = src[p] | 0x100; p += 1
+        bit = ctrl & 1; ctrl >>= 1
+        if bit:
+            if p + 1 >= size: break
+            a = src[p]; back = 0x2000 - (src[p + 1] << 5 | a >> 3); p += 2
+            if back == 0x2000: break
+            n = (a & 7) + 2
+            if n == 2:
+                n = src[p] + 1; p += 1
         else:
-            size = (getbit() << 1) | getbit(); size += 2
-            offv = src[p] - 0x100; p += 1
-            for _ in range(size): out.append(out[len(out) + offv])
+            if ctrl == 1: ctrl = src[p] | 0x100; p += 1
+            n = (ctrl & 1) << 1; ctrl >>= 1
+            if ctrl == 1: ctrl = src[p] | 0x100; p += 1
+            n += (ctrl & 1) + 2; ctrl >>= 1
+            back = 0x100 - src[p]; p += 1
+        at = len(out) - back
+        if at < 0:
+            for _ in range(n): out.append(out[len(out) - back])   # damaged data
+        elif back >= n: out += out[at:at + n]
+        else: out += (out[at:] * (n // back + 1))[:n]             # the copy repeats itself
     return bytes(out)
+
+_cache, CACHE_BYTES = {}, 96 << 20   # unpacked archives by SHA-256: setup meets most of them several times (whole disc, then per language)
+
+def unpack(src):
+    key = hashlib.sha256(src).digest()
+    if key not in _cache:
+        d = prs_decompress(src)
+        if sum(map(len, _cache.values())) + len(d) > CACHE_BYTES: _cache.clear()
+        _cache[key] = d
+    return _cache[key]
+
+def forget(): _cache.clear()
 
 def unpack_pvm(d):
     """PVMH: u32 magic 'PVMH', u32 size, u16 flags, u16 count, then count x (u16 index, char[28] name, u32 attr?, u32 dim) depending on flags; then PVRT blobs"""
@@ -49,7 +65,7 @@ def unpack_pvm(d):
 
 def main(path, out):
     os.makedirs(out, exist_ok=True)
-    raw = open(path, 'rb').read(); d = prs_decompress(raw)
+    raw = open(path, 'rb').read(); d = unpack(raw)
     base = os.path.splitext(os.path.basename(path))[0]
     open(os.path.join(out, base + '.bin'), 'wb').write(d)
     kind = d[:4].decode('latin1')

@@ -37,10 +37,10 @@ def read_locale_table(d, off, size):
     recs = [struct.unpack_from('<4I', d, off + 4 + i * 16) for i in range((size - 4) // 16)]
     return 0, 0, recs
 
-def dump(table, pack_bytes, outdir):
-    bs, lb, recs = table
-    os.makedirs(outdir, exist_ok=True); index = []; bad = 0
-    for i, r in enumerate(recs):
+def decode(table, pack_bytes):
+    """The data of every record (b'' where it does not decode) and the number of failures."""
+    decoded = []; bad = 0
+    for r in table[2]:
         o = r[0] & 0x07FFFFFF; comp = bool(r[0] & 0x80000000)
         try:
             if comp:
@@ -51,35 +51,32 @@ def dump(table, pack_bytes, outdir):
                 if len(data) != r[1]: raise ValueError('short')
         except Exception:
             bad += 1; data = b''
-        open(os.path.join(outdir, '%04d.bin' % i), 'wb').write(data)
-        index.append({'i': i, 'flags': r[0] >> 27, 'offset': o, 'size': r[1], 'packed': r[2], 'compressed': comp})
+        decoded.append(data)
+    return decoded, bad
+
+def write(table, decoded, outdir):
+    bs, lb, recs = table
+    os.makedirs(outdir, exist_ok=True); index = []
+    for i, (r, data) in enumerate(zip(recs, decoded)):
+        with open(os.path.join(outdir, '%04d.bin' % i), 'wb') as stream: stream.write(data)
+        index.append({'i': i, 'flags': r[0] >> 27, 'offset': r[0] & 0x07FFFFFF, 'size': r[1], 'packed': r[2], 'compressed': bool(r[0] & 0x80000000)})
     json.dump({'bufsize': bs, 'locale_bytes': lb, 'records': index}, open(os.path.join(outdir, 'index.json'), 'w'))
-    return len(recs), bad
+    return len(recs)
 
 def try_dump(table, candidates, outdir):
     """Pick the candidate pack file that decodes with the fewest failures."""
     best = None
     for path in candidates:
-        pack = open(path, 'rb').read()
-        bs, lb, recs = table
-        bad = 0
-        for r in recs:
-            o = r[0] & 0x07FFFFFF; n = r[2] if r[0] & 0x80000000 else r[1]
-            if o + n > len(pack): bad += 1; continue
-            if r[0] & 0x80000000:
-                try:
-                    if len(bhunpack.unpack(pack[o:o + n], r[1])) != r[1]: bad += 1
-                except Exception: bad += 1
-        if best is None or bad < best[0]: best = (bad, path, pack)
-    bad, path, pack = best
-    n, b = dump(table, pack, outdir)
-    return os.path.basename(path), n, b
+        with open(path, 'rb') as stream: decoded, bad = decode(table, stream.read())
+        if best is None or bad < best[0]: best = (bad, path, decoded)
+    bad, path, decoded = best
+    return os.path.basename(path), write(table, decoded, outdir), bad
 
 if __name__ == '__main__':
     apk, out = sys.argv[1], sys.argv[2]
     langs = {'en': 1, 'fr': 2, 'it': 3, 'de': 4, 'es': 5, 'ja': 6}
     raw = os.path.join(apk, 'res', 'raw')
-    for lib in ('libccrjni.so', 'libccrjnil.so'):
+    for lib in ('libccrjni.so', 'libccrjnil.so')[:2 if '--all' in sys.argv[3:] else 1]:   # setup and the export tools read only the first library's pictures
         d = open(os.path.join(apk, 'lib', 'armeabi', lib), 'rb').read()
         syms, segs = elf_symbols(d)
         main = read_table(d, v2o(segs, syms['ccrphn0'][0]))

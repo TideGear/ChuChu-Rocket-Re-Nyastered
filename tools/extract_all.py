@@ -108,7 +108,7 @@ def export_pngs(pack_dir, png_dir):
     os.makedirs(png_dir, exist_ok=True)
     ts = T.textures(pack_dir)
     for k, t in enumerate(ts):
-        T.to_image(t).save(os.path.join(png_dir, '%03d_rec%04d_%dx%d.png' % (k, t['rec'], t['w'], t['h'])))
+        T.to_image(t).save(os.path.join(png_dir, '%03d_rec%04d_%dx%d.png' % (k, t['rec'], t['w'], t['h'])), compress_level=1)   # only the export tools read these
     return len(ts)
 
 
@@ -237,7 +237,7 @@ def clear_dreamcast_cache(assets):
     """Remove generated Dreamcast outputs before rebuilding, without touching saves or mobile exports."""
     root = Path(assets)
     dreamcast = root / 'dreamcast'
-    for name in ('files', 'png', 'prs', 'prs_png', 'models', 'objects', 'audio', 'sfx', 'models.bin'):
+    for name in ('files', 'png', 'prs', 'prs_png', 'models', 'objects', 'audio', 'sfx', 'models.bin', *(p.name for p in dreamcast.glob('prs_*'))):   # prs_*: each language's own
         path = dreamcast / name
         if path.is_dir():
             shutil.rmtree(path)
@@ -263,6 +263,27 @@ def clear_derived_stage_packs(assets):
         path = Path(assets, name)
         if path.exists():
             path.unlink()
+
+
+def needed(parts):
+    """Whether the game reads this file or folder of assets (given as its path's parts). The rest are unpacked archives and pictures that only the export tools use:
+    about 57,000 of 58,500 files, which made setup slow on phones. tools/test_setup_files.py compares this with the game's code."""
+    top, rest = parts[0], parts[1:]
+    if top == 'dreamcast' and rest:
+        return rest[0] in ('audio', 'sfx', 'models.bin') or rest in (('files',), ('files', 'ENGLISH'), ('files', '1ST_READ.BIN'), ('files', 'ENGLISH', 'KEY_STAGE000.BIN'))
+    if top in ('ios', 'android') and len(rest) > 1:
+        return rest[1] in ('audio_song', 'audio_sfx') or top == 'ios' and rest[1:] in (('ccrpad',), ('ccrpad', '0872.bin'), ('ccrpad', '0873.bin'))   # the Battle stage previews
+    return True
+
+
+def remove_working_files(assets):
+    for top in ('dreamcast', 'ios', 'android'):
+        for root, folders, files in os.walk(os.path.join(assets, top)):
+            at = Path(root).relative_to(assets).parts
+            for name in list(folders):
+                if not needed(at + (name,)): shutil.rmtree(os.path.join(root, name)); folders.remove(name)
+            for name in files:
+                if not needed(at + (name,)): os.remove(os.path.join(root, name))
 
 
 def refresh_dreamcast_files(src, work, assets):
@@ -291,7 +312,23 @@ def publish_dc_asset_version(assets, entry):
     return True
 
 
-def do_dreamcast(src, work, assets, entry):
+LANGUAGES = (('FRENCH', 'fr'), ('GERMAN', 'de'), ('SPANISH', 'es'), ('JAPANIESE', 'ja'))
+
+
+def language_folders(others, work):
+    """The language folders of another given disc, or None. The European disc's French, German and Spanish screens are translated further than the American one's, but its models are not read."""
+    import gdi_extract
+    for disc in others:
+        out = os.path.join(work, 'languages')
+        shutil.rmtree(out, ignore_errors=True)
+        try: gdi_extract.extract(disc, out, only=[folder for folder, _ in LANGUAGES])
+        except (OSError, ValueError): continue
+        if all(os.path.isdir(os.path.join(out, folder)) for folder, _ in LANGUAGES): return out
+
+
+def do_dreamcast(src, work, assets, entry, others=()):
+    import prs, pvr2png   # in this process: what one language has unpacked, the next one reuses
+    prs.forget(); pvr2png.forget()   # an earlier disc's pictures are about to be deleted
     d = Path(src)
     step('disc', 'Reading the Dreamcast disc')
     tracks, files = refresh_dreamcast_files(d, work, assets)
@@ -300,31 +337,31 @@ def do_dreamcast(src, work, assets, entry):
     step('textures', 'Converting the Dreamcast pictures')
     if not os.path.isdir(png):
         watch(png, sum(f.upper().endswith(('.PVR', '.PRS')) for _, _, names in os.walk(files) for f in names))
-        run_tool('pvr2png.py', files, png)
+        pvr2png.convert(files, png)
     entry['png'] = len(glob.glob(os.path.join(png, '*.png')))
     prs_out = os.path.join(assets, 'dreamcast', 'prs')                  # every ENGLISH/*.PRS = PRS-compressed PVM texture archive (UI screens, model textures)
     step('screens', 'Unpacking the Dreamcast screens')
     if not os.path.isdir(prs_out):
-        import prs as _prs
-        for f in sorted(glob.glob(os.path.join(files, 'ENGLISH', '*.PRS'))): _prs.main(f, prs_out)
+        for f in sorted(glob.glob(os.path.join(files, 'ENGLISH', '*.PRS'))): prs.main(f, prs_out)
         watch(os.path.join(assets, 'dreamcast', 'prs_png'), len(os.listdir(prs_out)))
-        run_tool('pvr2png.py', prs_out, os.path.join(assets, 'dreamcast', 'prs_png'))
+        pvr2png.convert(prs_out, os.path.join(assets, 'dreamcast', 'prs_png'))
     entry['prs_textures'] = len(glob.glob(os.path.join(prs_out, '*.pvr')))
     run_tool('export_dc_ui.py', os.path.join(assets, 'dreamcast', 'prs_png'),
              os.path.join(assets, 'ret_all'), png)
     # The other disc languages: each folder holds the same 54 PRS archives and loose PVRs with that language's text; the app loads ret_all/dc_loc_<xx> for its language
     # (Italian has no folder and keeps English).
-    for folder, code in (('FRENCH', 'fr'), ('GERMAN', 'de'), ('SPANISH', 'es'), ('JAPANIESE', 'ja')):
+    languages = language_folders(others, work) or files
+    for folder, code in LANGUAGES:
         step('language', 'Unpacking the %s Dreamcast screens' % {'fr': 'French', 'de': 'German', 'es': 'Spanish', 'ja': 'Japanese'}[code])
-        if not os.path.isdir(os.path.join(files, folder)): continue
+        if not os.path.isdir(os.path.join(languages, folder)): continue
         lang_prs = os.path.join(assets, 'dreamcast', 'prs_' + code)
         if not os.path.isdir(lang_prs):
-            import prs as _prs
-            for f in sorted(glob.glob(os.path.join(files, folder, '*.PRS'))): _prs.main(f, lang_prs)
+            for f in sorted(glob.glob(os.path.join(languages, folder, '*.PRS'))): prs.main(f, lang_prs)
             watch(os.path.join(assets, 'dreamcast', 'prs_png_' + code), len(os.listdir(lang_prs)))
-            run_tool('pvr2png.py', lang_prs, os.path.join(assets, 'dreamcast', 'prs_png_' + code))
+            pvr2png.convert(lang_prs, os.path.join(assets, 'dreamcast', 'prs_png_' + code))
         run_tool('export_dc_ui.py', os.path.join(assets, 'dreamcast', 'prs_png_' + code),
                  os.path.join(assets, 'ret_all', 'dc_loc_' + code), png, folder)
+    prs.forget(); pvr2png.forget(); shutil.rmtree(os.path.join(work, 'languages'), ignore_errors=True)
     models = os.path.join(assets, 'dreamcast', 'models')
     step('models', 'Building the 3D models')
     if not os.path.isdir(models):
@@ -359,11 +396,13 @@ def do_dreamcast(src, work, assets, entry):
                 with track.path.open('rb') as f, wave.open(out, 'wb') as w:
                     w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
                     f.seek(track.offset * track.sector_size)
-                    for _ in range(track.sectors):
-                        sector = f.read(track.sector_size)
-                        if len(sector) != track.sector_size:
+                    left = track.sectors
+                    while left:                                       # some hundred sectors at a time
+                        count = min(left, 400); left -= count
+                        block = f.read(count * track.sector_size)
+                        if len(block) != count * track.sector_size:
                             raise IOError('short read in GDI audio track %d' % n)
-                        w.writeframesraw(sector[:2352])
+                        w.writeframesraw(block if track.sector_size == 2352 else b''.join(block[i:i + 2352] for i in range(0, len(block), track.sector_size)))
             wavs.append(os.path.basename(out))
     else:
         for p in sorted(d.glob('*')) if d.is_dir() else []:
@@ -609,6 +648,19 @@ def input_entry(kind, path, label):
     return entry
 
 
+def extract_discs(discs, run):
+    """Each disc replaces what an earlier one left, so the last one given has always counted: start there, and stop at the first that gives everything.
+    run(kind, path, label) returns a disc's manifest entry; the result is one entry per disc, in the order given."""
+    entries = {}
+    for n in reversed(range(len(discs))):
+        entries[n] = entry = run(*discs[n])
+        if entry.get('model_pack') and not any(entry.get(k) for k in ('error', 'model_pack_error', 'sfx_error')):
+            break
+    else:
+        if len(discs) > 1: entries[len(discs) - 1] = run(*discs[-1])
+    return [entries.get(n) or {'kind': 'dreamcast', 'file': label, 'skipped': 'Another Dreamcast disc gave everything.'} for n, (_, _, label) in enumerate(discs)]
+
+
 def main():
     global PROGRESS
     PROGRESS = Progress()
@@ -622,6 +674,7 @@ def extract():
     ap.add_argument('--game-files', required=True)
     ap.add_argument('--cache', required=True)
     ap.add_argument('--exclude-cache', type=Path, help='existing cache to skip when extracting into staging')
+    ap.add_argument('--only-needed', action='store_true', help='at the end, delete the files that only the export tools read')
     a = ap.parse_args()
     gf, cache = a.game_files, a.cache
     work, assets = os.path.join(cache, 'work'), os.path.join(cache, 'assets')
@@ -631,20 +684,17 @@ def extract():
     actions = {'ios': do_ios, 'android': do_apk, 'gba': do_gba, 'dreamcast': do_dreamcast}
     step('find', 'Looking through your game files')
     found = list(discover(Path(gf), work, exclude=(a.exclude_cache or Path(cache)).resolve()))
-    PROGRESS.plan([kind for kind, _, _ in found])
+    discs = [item for item in found if item[0] == 'dreamcast']
+    PROGRESS.plan([kind for kind, _, _ in found if kind != 'dreamcast'] + ['dreamcast'] * bool(discs))
     names = {'ios': 'Unpacking the iPhone and iPad game', 'android': 'Unpacking the Android game', 'gba': 'Unpacking the Game Boy Advance game', 'dlc': 'Copying the downloadable extras'}
-    for kind, path, label in found:
+
+    def run(kind, path, label):
         if kind in names: step(kind, names[kind])
-        if kind == 'error':
-            manifest['inputs'].append({'kind': 'zip', 'file': label[0], 'error': label[1]})
-            continue
         try:
             entry = input_entry(kind, path, label)
         except Exception as error:
-            entry = {'kind': kind, 'file': label, 'error': str(error)}
-            manifest['inputs'].append(entry)
             print('   ERROR:', error, flush=True)
-            continue
+            return {'kind': kind, 'file': label, 'error': str(error)}
         print('[%s] %s' % (kind, entry['file']), flush=True)
         try:
             if kind == 'dlc':
@@ -652,11 +702,17 @@ def extract():
                 dst.mkdir(exist_ok=True)
                 shutil.copy2(path, dst)
             else:
-                actions[kind](str(path), work, assets, entry)
+                more = {'others': [other for _, other, _ in discs if other != path]} if kind == 'dreamcast' else {}
+                actions[kind](str(path), work, assets, entry, **more)
         except Exception as e:
             entry['error'] = str(e)
             print('   ERROR:', e, flush=True)
-        manifest['inputs'].append(entry)
+        return entry
+
+    for item in found:
+        if item[0] == 'error': manifest['inputs'].append({'kind': 'zip', 'file': item[2][0], 'error': item[2][1]})
+        elif item[0] != 'dreamcast': manifest['inputs'].append(run(*item))
+        elif item is discs[0]: manifest['inputs'] += extract_discs(discs, run)
     for version in ('1.1.2', '1.1'):   # the phone layout's screens: the newest Retina iPhone version given
         entry = next((e for e in manifest['inputs'] if e.get('version') == version and 'ccrret' in e.get('packs', {})), None)
         if entry:
@@ -735,6 +791,7 @@ def extract():
                                   (('Puzzle', puzzle), ('Battle', battle), ('Stage Challenge', challenge))
                                   if present and manifest['base_graphics_available']]
     Path(assets, 'setup_version.txt').write_text('2', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
+    if a.only_needed: remove_working_files(assets)
     with open(os.path.join(cache, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)
     print('manifest written:', os.path.join(cache, 'manifest.json'))

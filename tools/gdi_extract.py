@@ -93,6 +93,10 @@ class DiscReader:
         self.handles.clear()
 
     def sector(self, lba):
+        return self.sectors(lba, 1)
+
+    def sectors(self, lba, count):
+        """Up to count sectors' data in one read (fewer where the track ends; at least one)."""
         for start, end, track in self.tracks:
             if start <= lba < end:
                 relative = lba - start
@@ -100,25 +104,24 @@ class DiscReader:
                 if handle is None:
                     handle = self.handles[track.path] = track.path.open('rb')
                 handle.seek((track.offset + relative) * track.sector_size)
-                raw = handle.read(track.sector_size)
-                if track.sector_size == 2048:
-                    data = raw
-                elif track.data_offset is not None:
-                    data = raw[track.data_offset:track.data_offset + 2048]
-                elif track.sector_size == 2336:
-                    data = raw[8:2056]
-                else:
-                    data = raw[16:2064]
-                if len(data) != 2048:
+                count, step = min(count, end - lba), track.sector_size
+                raw = handle.read(count * step)
+                skip = 0 if step == 2048 else track.data_offset if track.data_offset is not None else 8 if step == 2336 else 16
+                data = raw if step == 2048 else b''.join([raw[i + skip:i + skip + 2048] for i in range(0, len(raw), step)])
+                if len(data) != 2048 * count:
                     raise IOError('short read at LBA %d (%s)' % (lba, track.path))
                 return data
         raise IOError('LBA %d is outside all data tracks' % lba)
 
     def read_range(self, lba, size):
-        return b''.join(self.sector(lba + i) for i in range((size + 2047) // 2048))[:size]
+        parts, end = [], lba + (size + 2047) // 2048
+        while lba < end:
+            parts.append(self.sectors(lba, end - lba)); lba += len(parts[-1]) // 2048
+        return b''.join(parts)[:size]
 
 
-def extract_records(tracks, outdir):
+def extract_records(tracks, outdir, only=None):
+    """only: names in the top folder to extract; the default is everything."""
     reader = DiscReader(tracks)
     try:
         pvd = reader.sector(45016)  # Dreamcast high-density ISO starts at LBA 45000.
@@ -150,6 +153,8 @@ def extract_records(tracks, outdir):
                 if name in ('', '.', '..') or '/' in name or '\\' in name:
                     raise ValueError('unsafe ISO9660 path component %r' % name)
                 child = os.path.join(relative, name) if relative else name
+                if only is not None and not relative and name not in only:
+                    continue
                 destination = Path(outdir, child)
                 if flags & 2:
                     destination.mkdir(parents=True, exist_ok=True)
@@ -159,11 +164,10 @@ def extract_records(tracks, outdir):
                     with destination.open('wb') as output:
                         remaining, sector = file_size, extent
                         while remaining:
-                            chunk = reader.sector(sector)
-                            take = min(2048, remaining)
-                            output.write(chunk[:take])
+                            take = min(1 << 20, remaining)
+                            output.write(reader.read_range(sector, take))
                             remaining -= take
-                            sector += 1
+                            sector += take // 2048
                     print('%10d %s' % (file_size, child), flush=True)
 
         walk(root_lba, root_size, '')
@@ -308,28 +312,28 @@ def parse_cue(path):
     return tracks
 
 
-def extract(source, outdir, gap=0, scratch=None):
+def extract(source, outdir, gap=0, scratch=None, only=None):
     """Extract the disc's files from a GDI, CUE or numbered raw-track folder."""
     source = Path(source)
     if source.is_file() and source.suffix.lower() == '.chd':
         raise ValueError('CHD images are not currently supported; use a GDI or CUE with its referenced raw tracks, or numbered BIN-CUE tracks.')
     if source.is_file() and source.suffix.lower() in ('.gdi', '.cue'):
         tracks = parse_gdi(source) if source.suffix.lower() == '.gdi' else parse_cue(source)
-        extract_records(tracks, outdir)
+        extract_records(tracks, outdir, only)
         return tracks
     descriptors = sorted(source.glob('*.gdi'))
     if descriptors:
         if len(descriptors) != 1:
             raise ValueError('put each Dreamcast GDI in its own folder')
         tracks = parse_gdi(descriptors[0])
-        extract_records(tracks, outdir)
+        extract_records(tracks, outdir, only)
         return tracks
     cues = sorted(source.glob('*.cue'))
     if cues:
         if len(cues) != 1:
             raise ValueError('put each Dreamcast CUE in its own folder')
         tracks = parse_cue(cues[0])
-        extract_records(tracks, outdir)
+        extract_records(tracks, outdir, only)
         return tracks
 
     tracks = {}
@@ -349,7 +353,7 @@ def extract(source, outdir, gap=0, scratch=None):
         track = Track(number, lba, 4 if number in (3, 19) else 0, 2352, path.resolve(), 0)
         legacy.append(track)
         lba += track.sectors + gap
-    extract_records(legacy, outdir)
+    extract_records(legacy, outdir, only)
     return legacy
 
 

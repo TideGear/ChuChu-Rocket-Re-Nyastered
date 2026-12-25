@@ -147,7 +147,7 @@ class VoiceEngine:
         return mix
 
 
-def render_cue(driver, mlt, cue, cold=None, max_seconds=LOOP_CAP_SECONDS, lfo_phase=0, record=None):
+def render_cue(driver, mlt, cue, cold=None, max_seconds=LOOP_CAP_SECONDS, lfo_phase=0, record=None, engine_type=None):
     """Return (stereo frames as [L, R] pairs, info dict) for one cue id. record, if a list, receives (sample, register offset, width, value) per write."""
     ram, registers = cold if cold is not None else cold_state(driver, mlt)
     ram, registers = bytearray(ram), bytearray(registers)
@@ -161,7 +161,7 @@ def render_cue(driver, mlt, cue, cold=None, max_seconds=LOOP_CAP_SECONDS, lfo_ph
     clock = DriverSampleClock(driver, ram, timer)
     commands = SequenceCommands(sequence)
     channels = ChannelCommands(driver, ram, registers)
-    engine = VoiceEngine(channels.ram, channels.registers, lfo_phase)
+    engine = (engine_type or VoiceEngine)(channels.ram, channels.registers, lfo_phase)
     limit = max_seconds * 44100
     tick_times = [sample for sample, _ in clock.advance(limit)][1:]    # first observation is the sample-zero baseline
     frames, position, ticks, ended_at, writes = [], 0, 0, None, 0
@@ -181,7 +181,7 @@ def render_cue(driver, mlt, cue, cold=None, max_seconds=LOOP_CAP_SECONDS, lfo_ph
             engine.write(at, size, value); writes += 1
         if commands.clock.ended and ended_at is None:
             ended_at = ticks
-        if commands.clock.ended and not any(g.command for g in commands.gates) and not engine.audible():
+        if commands.clock.ended and not any([g.command for g in commands.gates]) and not engine.audible():
             break
     info = dict(cue=cue, bank=bank, sequence=index, ticks=ticks, writes=writes, sequence_end_tick=ended_at,
                 frames=len(frames),
@@ -192,7 +192,7 @@ def render_cue(driver, mlt, cue, cold=None, max_seconds=LOOP_CAP_SECONDS, lfo_ph
 def save_wav(path, frames):
     with wave.open(str(path), 'wb') as out:
         out.setnchannels(2); out.setsampwidth(2); out.setframerate(44100)
-        out.writeframes(b''.join(struct.pack('<hh', max(-32768, min(32767, l)), max(-32768, min(32767, r))) for l, r in frames))
+        out.writeframes(frames if isinstance(frames, bytes) else b''.join(struct.pack('<hh', max(-32768, min(32767, l)), max(-32768, min(32767, r))) for l, r in frames))
 
 
 def all_cues(mlt):
@@ -202,13 +202,16 @@ def all_cues(mlt):
 def export_all(driver, mlt, out, cues=None, log=print):
     """Render cues to out/cueNNN.wav plus out/cues.json (per-cue info or the reason a cue is unsupported)."""
     import json
+    import native_sound
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     cold = cold_state(driver, mlt)
     manifest = {}
-    for cue in (cues if cues is not None else all_cues(mlt)):
+    cues = list(cues if cues is not None else all_cues(mlt))
+    fast = native_sound.render_cues(sys.modules[__name__], driver, mlt, cold, cues)     # {} where the game program is missing
+    for cue in cues:
         try:
-            frames, info = render_cue(driver, mlt, cue, cold)
+            frames, info = fast.pop(cue, None) or render_cue(driver, mlt, cue, cold)
         except (NotImplementedError, ValueError) as error:
             info, frames = dict(cue=cue, unsupported=str(error)), None
         if frames:

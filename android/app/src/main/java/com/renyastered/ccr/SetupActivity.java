@@ -431,7 +431,9 @@ public class SetupActivity extends Activity {
 
     private void runImport(List<Uri> uris, List<String> names) {
         File base = Storage.base(this);
-        File tmpDir = new File(base, "import_tmp");
+        deleteTree(new File(base, "import_tmp"));   // earlier versions kept the copies there
+        File work = new File(getNoBackupFilesDir(), "setup");   // the shared folder is slow with many files
+        File tmpDir = new File(work, "import_tmp");
         File logFile = new File(base, "setup.log");
         deleteTree(tmpDir);
         tmpDir.mkdirs();
@@ -464,7 +466,7 @@ public class SetupActivity extends Activity {
 
             Python py = Python.getInstance();
             PyObject mod = py.getModule("ccr_android_prepare");
-            PyObject res = mod.callAttr("run", tmpDir.getAbsolutePath(), base.getAbsolutePath());
+            PyObject res = mod.callAttr("run", tmpDir.getAbsolutePath(), base.getAbsolutePath(), work.getAbsolutePath());
             int code = res.toInt();
             busy = false;
             deleteTree(tmpDir);

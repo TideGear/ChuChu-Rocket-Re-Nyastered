@@ -46,6 +46,14 @@ def remove_leftovers(cache):
         if re.fullmatch('prepare-[0-9a-f]{32}', d.name) and d.is_dir() and not d.is_symlink() and not (d / 'previous-assets').exists():
             shutil.rmtree(d, ignore_errors=True)
 
+def copy_tree(source, target):
+    from concurrent.futures import ThreadPoolExecutor
+    pairs = []
+    for root, _, files in os.walk(source):
+        out = target / Path(root).relative_to(source); out.mkdir(parents=True, exist_ok=True)
+        pairs += [(os.path.join(root, f), out / f) for f in files]
+    with ThreadPoolExecutor(4) as pool: list(pool.map(lambda p: shutil.copyfile(*p), pairs))
+
 def take_lock(cache):
     # One setup per data folder. Returns the open lock file, 'busy' when another setup holds it, or None when nothing here can be locked.
     # Android's shared storage (the CCRR folder) has no file locks ("Function not implemented"): the lock is then in the app's own temporary folder.
@@ -63,6 +71,7 @@ def main():
     ap.add_argument('--game-files', default=os.environ.get('CCR_SETUP_GAME_FILES'))
     ap.add_argument('--cache', default=os.environ.get('CCR_SETUP_CACHE'))
     ap.add_argument('--download-python', action='store_true')
+    ap.add_argument('--work', type=Path, help='folder on faster storage for the thousands of working files (Android: the shared folder is slow); the finished files are then copied')
     a = ap.parse_args()
     gf = Path(a.game_files) if a.game_files else None
     if gf is not None and gf.is_file() and gf.suffix.lower() == '.chd':
@@ -96,21 +105,24 @@ def main():
     try: lock = take_lock(cache)
     except ImportError: lock = None
     if lock == 'busy': say('Another setup is already running for this folder.'); return 1
-    if lock is not None: remove_leftovers(cache)
+    if lock is not None:
+        remove_leftovers(cache)
+        if a.work: remove_leftovers(a.work)
     staging = cache / ('prepare-' + uuid.uuid4().hex)
+    build = a.work / staging.name if a.work else staging
     published = False
     try:
-        staging.mkdir()
+        staging.mkdir(); build.mkdir(parents=True, exist_ok=True)
         say('progress 0.15 Extracting from your game files (this can take several minutes)')
         log = cache / 'setup.log'
         with open(log, 'a', encoding='utf8') as lf:
             stop = threading.Event(); watcher = threading.Thread(target=follow, args=(log, sys.stdout, stop), daemon=True); watcher.start()
-            code = subprocess.call([sys.executable, str(HERE / 'extract_all.py'), '--game-files', str(game), '--cache', str(staging), '--exclude-cache', str(cache)], stdout=lf, stderr=subprocess.STDOUT)
+            code = subprocess.call([sys.executable, str(HERE / 'extract_all.py'), '--game-files', str(game), '--cache', str(build), '--exclude-cache', str(cache), '--only-needed'], stdout=lf, stderr=subprocess.STDOUT)
             stop.set(); watcher.join(5)
         if code != 0:
             say('Extraction failed. See %s' % log); say('\n'.join(log.read_text(errors='replace').splitlines()[-10:])); return 1
         say('progress 0.95 Checking what can be played')
-        new_manifest = staging / 'manifest.json'
+        new_manifest = build / 'manifest.json'
         manifest = json.loads(new_manifest.read_text())
         for entry in manifest.get('inputs', []):
             if entry.get('error'):
@@ -119,6 +131,10 @@ def main():
             if not manifest.get('base_graphics_available'): say('No playable graphics were found. Check for a supported Dreamcast GDI/CUE or numbered BIN-CUE image, or add a supported iOS/Android release.')
             else: say('No playable stage data was found. See %s' % log)
             return 1
+        if build != staging:
+            say('progress 0.96 Moving the finished files into place')
+            copy_tree(build / 'assets', staging / 'assets'); shutil.copyfile(new_manifest, staging / 'manifest.json'); new_manifest = staging / 'manifest.json'
+            shutil.rmtree(build, ignore_errors=True)
         assets, new_assets, old_assets = cache / 'assets', staging / 'assets', staging / 'previous-assets'
         had_old = assets.is_dir()
         # Player data kept across re-runs. A launcher data folder set up for the first time takes it from the
@@ -149,6 +165,7 @@ def main():
     finally:
         recoverable = (not published) and (staging / 'previous-assets').exists()
         if staging.exists() and not recoverable: shutil.rmtree(staging, ignore_errors=True)
+        if build != staging and build.exists(): shutil.rmtree(build, ignore_errors=True)
         if lock is not None: lock.close()
 
 if __name__ == '__main__':

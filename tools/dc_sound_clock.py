@@ -42,10 +42,10 @@ class DriverSampleClock:
         if not isinstance(count, int) or count < 0:
             raise ValueError('Expected a nonnegative sample count')
         events = [(0, self.clock)] if self.sample == 0 and count else []
-        for _ in range(count):
-            if self.sample == self.next_irq:
-                if self.interrupt():
-                    events.append((self.sample, self.clock))
-                self.next_irq += self.irq_period
-            self.sample += 1
+        end = self.sample + count
+        while self.sample <= self.next_irq < end:
+            if self.interrupt():
+                events.append((self.next_irq, self.clock))
+            self.next_irq += self.irq_period
+        self.sample = end
         return events

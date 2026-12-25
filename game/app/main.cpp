@@ -91,6 +91,7 @@ static bool writeTextAtomic(const std::string& path, const std::string& data) {
 #elif !defined(__EMSCRIPTEN__)
 #include "launcher_setup_posix.hpp"
 #endif
+#include "../setup/sound_render.hpp"
 extern "C" {
 #include "stb_vorbis.c"
 }
@@ -10230,7 +10231,19 @@ struct FrameTrace {
     }
 };
 
+#ifdef __ANDROID__
+extern "C" __attribute__((visibility("default"), used)) int ccr_render_sounds(const char* source, const char* target) { FILE* in = fopen(source, "rb"); return ccr::sound::renderAndClose(in, in ? fopen(target, "wb") : nullptr); }   // called by tools/native_sound.py during setup
+#endif
+
 int main(int argc, char** argv) {
+#ifdef _WIN32
+    if (argc == 4 && !strcmp(argv[1], "--render-sound")) {   // tools/native_sound.py, during setup; the names as Windows has them, in any alphabet
+        int count = 0; LPWSTR* wide = CommandLineToArgvW(GetCommandLineW(), &count); FILE* in = wide && count == 4 ? _wfopen(wide[2], L"rb") : nullptr;
+        return ccr::sound::renderAndClose(in, in ? _wfopen(wide[3], L"wb") : nullptr);
+    }
+#elif !defined(__EMSCRIPTEN__)
+    if (argc == 4 && !strcmp(argv[1], "--render-sound")) { FILE* in = fopen(argv[2], "rb"); return ccr::sound::renderAndClose(in, in ? fopen(argv[3], "wb") : nullptr); }
+#endif
 #ifdef _WIN32
     if (argc > 1 && !strcmp(argv[1], "--prepare")) return prepareLauncherAssets();
 #elif !defined(__EMSCRIPTEN__)

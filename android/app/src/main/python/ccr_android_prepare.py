@@ -47,7 +47,7 @@ def _unpack_data_files():
             target.write_bytes(pkgutil.get_data("ccr_tools", name))
 
 
-def run(game_dir: str, cache_dir: str) -> int:
+def run(game_dir: str, cache_dir: str, work_dir: str) -> int:
     _unpack_data_files()
     warnings.simplefilter("ignore", ResourceWarning)   # Chaquopy turns these on; thousands of them buried the setup log
     if str(HERE) not in sys.path:
@@ -76,7 +76,7 @@ def run(game_dir: str, cache_dir: str) -> int:
     subprocess.run = patched_run
     old_argv = sys.argv
     try:
-        sys.argv = [str(HERE / "prepare.py"), "--game-files", game_dir, "--cache", cache_dir]
+        sys.argv = [str(HERE / "prepare.py"), "--game-files", game_dir, "--cache", cache_dir, "--work", work_dir]
         import prepare
         return int(prepare.main() or 0)
     finally:

@@ -19,6 +19,8 @@ class SequenceCommands:
     def update(self, increment=0x4000):
         commands = []
         for gate in self.gates:
+            if not gate.command:            # an empty record: nothing to count down
+                continue
             command = gate.advance(increment)
             if command is not None:
                 commands.append(command)
