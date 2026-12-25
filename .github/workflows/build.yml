@@ -71,6 +71,7 @@ jobs:
           python3 tools/test_server_program.py ./build/ccr-server
           ./build/rollback_test
           python3 tools/test_sound_render.py ./build/ccr Voices.test_random_writes
+          python3 tools/test_pack.py ./build/ccr
       - name: Damaged packets and floods with memory checks
         if: runner.os == 'Linux'
         run: |
@@ -137,10 +138,12 @@ jobs:
           while IFS= read -r f; do mkdir -p "$out/$(dirname "$f")"; cp "tools/$f" "$out/$f"; done < tools/setup_files.txt
           cp tools/setup_files.txt "$out/"
           touch android/app/src/main/python/ccr_tools/__init__.py
-      - name: Moving the game data to the CCRR folder
+      - name: Moving the game data to the CCRR folder, and taking a pack
         run: |
           javac -d move android/app/src/main/java/com/renyastered/ccr/FolderMove.java android/FolderMoveTest.java
           java -cp move com.renyastered.ccr.FolderMoveTest
+          javac -d move android/app/src/main/java/com/renyastered/ccr/{FolderMove,GameFiles,PackImport}.java android/PackImportTest.java
+          java -cp move com.renyastered.ccr.PackImportTest
       - name: Build the test APK
         working-directory: android
         run: gradle assembleDebug

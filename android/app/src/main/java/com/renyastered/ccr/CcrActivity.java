@@ -20,10 +20,7 @@ import org.libsdl.app.SDLActivity;
 
 public class CcrActivity extends SDLActivity {
     public static boolean hasAssets(File base) {
-        File assetsDir = new File(base, "assets");
-        return new File(assetsDir, "battle_stages.bin").isFile()
-            || new File(assetsDir, "dreamcast_puzzles.bin").isFile()
-            || new File(assetsDir, "mobile_puzzles.bin").isFile();
+        return GameFiles.hasStages(new File(base, "assets"));
     }
 
     static final int SETUP_VERSION = 2;   // the number tools/extract_all.py writes to assets/setup_version.txt

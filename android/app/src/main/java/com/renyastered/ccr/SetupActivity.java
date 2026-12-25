@@ -50,6 +50,7 @@ public class SetupActivity extends Activity {
     private boolean asking = false, waiting = false;   // asking: the question about the CCRR folder is shown; waiting: the system's permission page is open
     private Button folderButton;
     private Button pickButton;
+    private Button packButton;
     private Button laterButton;
     private LinearLayout buttons;
     private LinearLayout working;
@@ -81,7 +82,7 @@ public class SetupActivity extends Activity {
         desc = new TextView(this);
         final boolean again = getIntent().getBooleanExtra(AGAIN, false);
         desc.setText(again ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles. Select the folder with all of your ChuChu Rocket! files; it replaces what was set up before. Your progress and settings are kept."
-            : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).");
+            : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).\n\nOn an older device this can take long. You can also set the game up on a computer, choose Device Pack in its settings, copy the pack here and use that.");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
         desc.setGravity(Gravity.CENTER);
@@ -101,6 +102,11 @@ public class SetupActivity extends Activity {
         pickButton.setText("Select Files");
         pickButton.setOnClickListener(v -> openPicker());
         buttons.addView(pickButton);
+
+        packButton = new Button(this);
+        packButton.setText("Use a Pack");
+        packButton.setOnClickListener(v -> openPicker());   // a pack is recognised however it is chosen
+        buttons.addView(packButton);
 
         laterButton = new Button(this);
         laterButton.setText("Not Now");
@@ -167,6 +173,7 @@ public class SetupActivity extends Activity {
         folderButton.setOnClickListener(v -> requestAccess());
         pickButton.setText("Not Now");
         pickButton.setOnClickListener(v -> { Storage.choose(this, false); folderDone(filesText, filesStatus, later); });
+        packButton.setVisibility(View.GONE);
         laterButton.setVisibility(View.GONE);
         afterAccess = () -> useFolder(filesText, filesStatus, later);
     }
@@ -238,6 +245,7 @@ public class SetupActivity extends Activity {
         folderButton.setOnClickListener(v -> openFolderPicker());
         pickButton.setText("Select Files");
         pickButton.setOnClickListener(v -> openPicker());
+        packButton.setVisibility(View.VISIBLE);
         laterButton.setVisibility(later);
     }
 
@@ -429,7 +437,37 @@ public class SetupActivity extends Activity {
         }
     }
 
+    // The chosen pack, or null. One chosen file may have any name: file managers and browsers change endings.
+    private Uri findPack(List<Uri> uris, List<String> names) {
+        for (int i = 0; i < uris.size(); i++) {
+            if (uris.size() > 1 && !names.get(i).toLowerCase(Locale.ROOT).contains(PackImport.SUFFIX)) continue;
+            try (InputStream in = getContentResolver().openInputStream(uris.get(i))) {
+                if (in != null && PackImport.isPack(in)) return uris.get(i);
+            } catch (Exception ignored) {}
+        }
+        return null;
+    }
+
+    private void runPack(Uri pack) {
+        File base = Storage.base(this);
+        stepText = "Unpacking the game data";
+        String problem = null;
+        try (InputStream in = getContentResolver().openInputStream(pack)) {
+            if (in == null) throw new java.io.IOException("The pack cannot be opened");
+            PackImport.install(in, base, done -> stepDone = done);
+        } catch (Throwable t) {
+            problem = t.getMessage() != null ? t.getMessage() : t.toString();
+        }
+        final String failed = problem;
+        runOnUiThread(() -> {
+            endWork(failed == null ? "The game data is in place. Starting the game..." : "The pack could not be used:\n" + failed);
+            if (failed == null) startGame(); else showPickers();
+        });
+    }
+
     private void runImport(List<Uri> uris, List<String> names) {
+        Uri pack = findPack(uris, names);
+        if (pack != null) { runPack(pack); return; }
         File base = Storage.base(this);
         deleteTree(new File(base, "import_tmp"));   // earlier versions kept the copies there
         File work = new File(getNoBackupFilesDir(), "setup");   // the shared folder is slow with many files
@@ -483,6 +521,7 @@ public class SetupActivity extends Activity {
                     folderButton.setText("Start Game");
                     folderButton.setOnClickListener(v -> startGame());
                     pickButton.setVisibility(View.GONE);
+                    packButton.setVisibility(View.GONE);
                     laterButton.setVisibility(View.GONE);
                     showPickers();
                 });

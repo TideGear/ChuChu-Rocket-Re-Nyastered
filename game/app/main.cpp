@@ -92,6 +92,7 @@ static bool writeTextAtomic(const std::string& path, const std::string& data) {
 #include "launcher_setup_posix.hpp"
 #endif
 #include "../setup/sound_render.hpp"
+#include "../setup/pack.hpp"
 extern "C" {
 #include "stb_vorbis.c"
 }
@@ -470,7 +471,9 @@ struct App {
         log.write(1, line); if (want != "auto" && want != got) printf("%s\n", line);
     }
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
-    enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortLayout, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortRemap, PortCharEdit, PortRowCount };   // PortCharEdit opens the GBA character editor
+    enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortLayout, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortPack, PortRemap, PortCharEdit, PortRowCount };   // PortCharEdit opens the GBA character editor; PortPack makes the file for another device (setup/pack.hpp)
+    ccr::pack::Job packJob;
+    std::string packFolder() const { std::error_code e; const auto up = std::filesystem::absolute(root, e).lexically_normal(); return (up.has_filename() ? up : up.parent_path()).parent_path().string(); }   // beside the assets folder: on Android the CCRR folder
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
     std::string portSettingLabel(int i) const {
@@ -497,6 +500,7 @@ struct App {
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
         case PortLog: snprintf(b, sizeof b, "Log Detail: %d", st.logLevel); return b;
+        case PortPack: { const int s = packJob.state; if (s == 1) { snprintf(b, sizeof b, "Device Pack: %d%%", packJob.progress / 10); return b; } return s == 2 ? "Device Pack: Ready" : s == 3 ? "Device Pack: Failed" : "Device Pack: Make"; }
         case PortCharEdit: return characterEditLabel();
         default: return "Remap: " + padArrowPrompt(padMap, st.controlMethod);
         }
@@ -525,6 +529,9 @@ struct App {
         case PortVsync: return "Wait for the display refresh, which stops tearing.";
         case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
         case PortLog: return "How much goes into logs/ccr.log: 0 nothing, 1 sessions and results, 2 also every screen.";
+        case PortPack: { const int s = packJob.state;
+            return s == 1 ? "You can keep playing while the pack is made." : s == 2 ? "ChuChuRocket.ccrpack is in the game's data folder. Copy it to the other device and choose it on the app's first screen." : s == 3 ? "The pack could not be made. Check the free space on this device, then try again."
+                : "Puts the finished game data into one file, so an Android phone or tablet needs no long setup. Saves are not included."; }
         case PortCharEdit: if (!gbaRomInstalled()) return "From the GBA game. Set up your GBA ROM to use it."; return "Draw your own character, like on the GBA. It then appears with the costumes.";
         default: return "Choose which controller buttons place the down, left, up and right arrows.";
         }
@@ -581,6 +588,22 @@ struct App {
         case PortVsync: st.vsync = !st.vsync; vsync = st.vsync; if (ren) SDL_RenderSetVSync(ren, vsync); break;
         case PortFilter: st.filter = st.filter == "linear" ? "nearest" : "linear"; break;
         case PortLog: st.logLevel = (st.logLevel + (dir < 0 ? 2 : 1)) % 3; break;
+#ifndef __EMSCRIPTEN__
+        case PortPack: {
+            if (packJob.state == 2) {   // ready: show where it is
+#ifndef __ANDROID__
+                if (!headless && !testRun) {
+                    std::string url = "file://"; const std::string folder = std::filesystem::path(packFolder()).generic_string(); if (folder.empty() || folder[0] != '/') url += '/';
+                    for (unsigned char c : folder) { char hex[4]; if (isalnum(c) || strchr("/:-_.~", c)) url += (char)c; else { snprintf(hex, sizeof hex, "%%%02X", c); url += hex; } }
+                    SDL_OpenURL(url.c_str());
+                }
+#endif
+                return;
+            }
+            packJob.start(root, packFolder() + "/" + ccr::pack::kFileName); if (testRun && packJob.thread.joinable()) packJob.thread.join();   // captures show the finished row
+            return;
+        }
+#endif
         default: return;
         }
         saveSettings(); log.write(1, ("setting changed: " + portSettingLabel(i)).c_str());
@@ -10386,7 +10409,7 @@ int main(int argc, char** argv) {
         }
         return false;
     };
-    if (argc >= 2 && std::string(argv[1]) != "menu" && std::string(argv[1]) != "models" && std::string(argv[1]) != "puzzle" && std::string(argv[1]) != "battle" && std::string(argv[1]) != "title") { root = argv[1]; shift = 1; }
+    if (argc >= 2 && std::string(argv[1]) != "--pack" && std::string(argv[1]) != "menu" && std::string(argv[1]) != "models" && std::string(argv[1]) != "puzzle" && std::string(argv[1]) != "battle" && std::string(argv[1]) != "title") { root = argv[1]; shift = 1; }
     else {
         std::vector<std::string> cand; if (const char* e = getenv("CCR_ASSETS")) cand.push_back(e);
         char* bp = SDL_GetBasePath(); std::string base = bp ? bp : ""; if (bp) SDL_free(bp);
@@ -10406,6 +10429,14 @@ int main(int argc, char** argv) {
             printf("%s\n", msg); if (!getenv("CCR_SHOT") && !getenv("CCR_HEADLESS") && !getenv("CCR_BENCH") && SDL_Init(SDL_INIT_VIDEO) == 0) { SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "ChuChu Rocket! Re-Nyastered", msg, nullptr); SDL_Quit(); } return 2;
         }
     }
+#ifndef __EMSCRIPTEN__
+    if (argc > 1 + shift && !strcmp(argv[1 + shift], "--pack")) {   // ccr [assets folder] --pack [file]: the finished data in one file for another device
+        const std::string file = argc > 2 + shift ? argv[2 + shift] : ccr::pack::kFileName; ccr::pack::Job job; job.start(root, file);
+        for (int shown = -1; job.state == 1; SDL_Delay(50)) if (const int p = job.progress / 10; p != shown) { printf("%d%%\n", shown = p); fflush(stdout); }
+        if (job.state != 2) { printf("The pack could not be made: %s\n", job.problem.c_str()); return 1; }
+        printf("Ready: %s\nCopy it to the other device and choose it on the app's first screen.\n", file.c_str()); return 0;
+    }
+#endif
     if (argc > 1 + shift && !strcmp(argv[1 + shift], "--launcher")) {
         if (!hasAssets(root)) {   // launched by RecompLauncher before setup finished (or setup failed): say so instead of exiting silently
             const std::string m = "The extracted game assets were not found in:\n" + root + "\n\nIn RecompLauncher run Easy Setup (pick the folder with your original game files) and wait for it to finish; its log is setup.log in the same data folder.";
