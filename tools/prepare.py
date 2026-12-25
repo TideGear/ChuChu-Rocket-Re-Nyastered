@@ -143,9 +143,9 @@ def main():
         keep = assets if had_old else (legacy if a.cache and legacy.is_dir() and legacy.resolve() != assets.resolve() else None)
         if keep is not None:
             for name in SAVE_FILES:
-                if (keep / name).is_file(): shutil.copy2(keep / name, new_assets / name)
+                if (keep / name).is_file(): shutil.copyfile(keep / name, new_assets / name)
             for d in SAVE_FOLDERS:
-                if (keep / d).is_dir(): shutil.copytree(keep / d, new_assets / d, dirs_exist_ok=True)
+                if (keep / d).is_dir(): copy_tree(keep / d, new_assets / d)
             if keep is legacy: say('Kept your saves and settings from %s' % legacy)
         if had_old:
             assets.rename(old_assets)

@@ -150,11 +150,18 @@ def do_ios(ipa, work, assets, entry):
         if os.path.isdir(d):
             dst = os.path.join(assets, 'ios', safe, 'audio_' + sub)
             if not os.path.isdir(dst):
-                shutil.copytree(d, dst)
+                copy_folder(d, dst)
             entry.setdefault('audio', {})[sub] = len(os.listdir(dst))
 
     if entry.get('version') == '1.0' and 'ccrpad' in entry['packs']:
         export_ipad_presentation(thin, Path(assets) / 'ios' / safe, Path(assets))
+
+
+def copy_folder(source, target):
+    # Contents only: copy2 and copytree also copy the files' labels, which Android refuses in an app's own folder, and the whole input was then given up.
+    for root, _, files in os.walk(source):
+        out = Path(target, Path(root).relative_to(source)); out.mkdir(parents=True, exist_ok=True)
+        for f in files: shutil.copyfile(os.path.join(root, f), out / f)
 
 
 def export_ipad_presentation(thin, extracted, assets):
@@ -710,7 +717,7 @@ def extract():
             if kind == 'dlc':
                 dst = Path(assets, 'dlc')
                 dst.mkdir(exist_ok=True)
-                shutil.copy2(path, dst)
+                shutil.copyfile(path, dst / Path(path).name)
             else:
                 more = {'others': [other for _, other, _ in discs if other != path]} if kind == 'dreamcast' else {}
                 actions[kind](str(path), work, assets, entry, **more)

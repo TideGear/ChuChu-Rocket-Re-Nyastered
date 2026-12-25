@@ -10,6 +10,23 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import extract_all
 
 
+class AndroidCopyTest(unittest.TestCase):
+    def test_setup_copies_contents_only(self):   # Android refuses the labels copy2 and copytree copy along (Fire tablet, 2026-12-24)
+        tools = pathlib.Path(extract_all.__file__).resolve().parent
+        for name in ('extract_all.py', 'prepare.py'):
+            source = (tools / name).read_text(encoding='utf-8')
+            for call in ('shutil.copy2(', 'shutil.copytree(', 'shutil.copy(', 'copystat('):
+                self.assertNotIn(call, source, name)
+        with tempfile.TemporaryDirectory() as temporary, mock.patch('shutil.copystat', side_effect=PermissionError(13, 'Permission denied')):
+            source, target = pathlib.Path(temporary, 'song'), pathlib.Path(temporary, 'out')
+            (source / 'more').mkdir(parents=True)
+            (source / 'M01.ogg').write_bytes(b'one')
+            (source / 'more' / 'M02.ogg').write_bytes(b'two')
+            extract_all.copy_folder(source, target)
+            self.assertEqual((target / 'M01.ogg').read_bytes(), b'one')
+            self.assertEqual((target / 'more' / 'M02.ogg').read_bytes(), b'two')
+
+
 class DreamcastCacheTest(unittest.TestCase):
     def test_failed_disc_extract_preserves_existing_cache(self):
         with tempfile.TemporaryDirectory() as temporary:
