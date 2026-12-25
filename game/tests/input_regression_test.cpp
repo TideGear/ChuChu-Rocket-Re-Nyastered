@@ -52,6 +52,20 @@ template<class Mode> static void netPagesLook(App& app, Mode& m, const std::stri
     pick(NetPages::Enter); check(pick(NetPages::Anyway) && until([&] { return m.page == NetPages::Room; }) && m.seatName(app, 0) == m.t(app, tPlayer), named("or in, without the blocked player's name").c_str()); app.online.block(bea, false); check(m.seatName(app, 0) == "Bea", named("unblocking shows the name").c_str());
     pick(NetPages::Side, 0); check(m.page == NetPages::Seat && fits() && pick(NetPages::Report) && m.page == NetPages::Reasons && pick(NetPages::Why, net::Spoiling) && until([&] { return !m.message.empty(); }) && m.message == m.t(app, tReported) && until([&] { return reported != 0; }) && reported == 1, named("a report reaches the owner of the server").c_str()); key(SDLK_RETURN); friendly.leave(); app.online.leave(); server.stop(); app.online.met.clear(); app.online.blocks.clear();
 }
+static void unlockTest(App& app) {   // EndScreen: a group's last open puzzle, or Challenge 25 the first time, then a press
+    const bool run = app.testRun, loaded = app.challengeMaskLoaded; const int set = app.stageSet; const uint32_t mask = app.challengeMask; app.testRun = true; app.stageSet = 0; app.loadProgress(); uint32_t clears[4]; std::copy(app.clr, app.clr + 4, clears);
+    PuzzleMode puzzle; if (puzzle.load(app.root, 0)) {
+        for (int left : {2, 1, 0}) { app.clr[0] = 0x1ffffff & ~((1u << left) - 1); puzzle.reset(); puzzle.cur = 0; puzzle.recordClear(app); puzzle.back = false; puzzle.nextPuzzle(); const char* to = puzzle.next(); check(left == 1 ? to && std::string(to) == "UNLOCK_0" : !to, "only the last open puzzle of a group leads to the unlock screen"); }
+    }
+    ChallengeMode challenge; if (challenge.load(app.root, 24)) {
+        app.challengeMaskLoaded = true; app.challengeMask = 0xffffff;
+        for (bool first : {true, false}) { challenge.begin(24); challenge.saveResult(app); check(challenge.mobileUnlock == first, "Challenge 25 leads to the unlock screen on its first clear only"); }
+    }
+    MobileUnlockMode m(0); SDL_Event press{}; press.type = SDL_KEYDOWN; press.key.keysym.sym = SDLK_RETURN;
+    m.event(app, press); for (int k = 0; k < 40; ++k) m.tick(app); check(m.phase == 1 && m.music() == 12 && !m.next(), "the unlock screen fades in, plays its song and waits");
+    m.event(app, press); for (int k = 0; k < 40 && !m.leave; ++k) m.tick(app); const char* to = m.next(); check(to && std::string(to) == "STAGES", "a press leaves the unlock screen for Stage Select");
+    std::copy(clears, clears + 4, app.clr); app.testRun = run; app.stageSet = set; app.challengeMask = mask; app.challengeMaskLoaded = loaded;
+}
 static void netPagesTest(App& app) {
     const bool look = app.dcLook; const std::string kept = app.settings.presentation, art = app.root + "/ret_all/"; app.readyOnline(); app.loadDcSheets(art);
     const auto there = [](const std::string& f) { return std::filesystem::exists(f); };   // these screens are tested wherever their files are
@@ -61,6 +75,9 @@ static void netPagesTest(App& app) {
         app.phoneWanted = phone; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();
         check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
         if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens"); }
+        if (!phone) { if (!app.hdFont1.tex) app.loadSheet(art + "hd_font1", app.hdFont1); app.loadHdText(art); app.applyLocale(); }
+        if (MobileUnlockMode::layout(app)) unlockTest(app);
+        else check(!there(art + "phone_img/and_160.tex.bin"), "the unlock screen is there to test");
     }
     app.retDir = dir; app.phoneWanted = wanted;
     app.dcLook = look; app.settings.presentation = kept;

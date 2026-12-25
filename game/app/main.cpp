@@ -3115,15 +3115,15 @@ struct App {
         phLines(823, 240, 210, 330, 0.8f);
         phButton(240, 285, 802, true, sparkle);
     }
-    void phLines(int rec, float x, float middle, float width, float scale) {   // black lines wrapped to a width, centred about a middle height
+    void phLines(int rec, float x, float middle, float width, float scale, int ink = 0) {   // black (or ink-grey) lines wrapped to a width, centred about a middle height
         if (auto it = phoneJa.find(rec - 576); it != phoneJa.end() && phoneImg(1) && phoneImg(1)->box.size() > 91) {
             const float s = scale * 0.55f, high = (float)int((float)phoneImg(1)->box[91].y * 0.55f) * scale; std::vector<std::vector<uint16_t>> lines(1); float at = 0;
             for (uint16_t c : it->second) { if (c == 10) { lines.emplace_back(); at = 0; continue; } const float w = c >= 32 && size_t(c - 32) < phoneJaWidths.size() ? phoneJaWidths[c - 32] * s : 0; if (at + w > width) { lines.emplace_back(); at = 0; } lines.back().push_back(c); at += w; }
-            float y = middle - 0.5f * high * (float)lines.size() + high; for (const auto& line : lines) { phJapanese(line, x, y, 0, 0, 0, 255, scale); y += high; }
+            float y = middle - 0.5f * high * (float)lines.size() + high; for (const auto& line : lines) { phJapanese(line, x, y, ink, ink, ink, 255, scale); y += high; }
             return;
         }
         phLoadFonts(); const std::string& words = str(rec - 576); if (phFontW[0].size() < 256) return; std::vector<uint16_t> out; const int lines = wrapText(phFontW[0], words, out, 0x100, (int)width, scale);
-        for (int k = 0; k < lines; ++k) { std::string line = words.substr(std::min(words.size(), (size_t)out[k]), (size_t)std::max(0, out[k + 1] - out[k] - 1)); phText(line, x, middle + 22.5f * scale * ((float)k - 0.5f * (float)(lines - 1)), 0, 0, 0, 255, scale); }
+        for (int k = 0; k < lines; ++k) { std::string line = words.substr(std::min(words.size(), (size_t)out[k]), (size_t)std::max(0, out[k + 1] - out[k] - 1)); phText(line, x, middle + 22.5f * scale * ((float)k - 0.5f * (float)(lines - 1)), ink, ink, ink, 255, scale); }
     }
     bool phTutorialReady() { for (int id : {0x84, 0xa9, 0xaa, 0xab, 0xac, 0}) if (!phoneImg(id)) return false; return !str(239).empty() && !str(253).empty(); }
     void phTutorial(int text, bool pressed, int sparkle) { phFrame(6, 270, 80, 400, 140, 200); phImg(0xa9, 8, 444, 182, 0.8f); phLines(576 + 239 + text - 0x1be, 280, 80, 340, 0.8f); phButton(270, 170, 801, pressed, sparkle); }   // PuzzleGameScreen::drawTutorialDialog 0x5f110 with the phone's layout numbers
@@ -4743,6 +4743,44 @@ struct DcEditMode : Screen {
         }
         if (fileScreen) drawFileOverlay(a);   // port-only local-storage browser; original VMU stream quads have not been decoded
         drawTitleEntry(a);
+    }
+};
+
+// ---------------------------------------------------------------- the mobile games' unlock screen (EndScreen: iPad 0x3c468..0x3c71c, iPhone 0x4154c, Android 0x49a10)
+// Leaving the clear screen of a group's last open puzzle, or of Challenge 25 on its first clear, opens it (AppData::setEndingMode): white words about a quarter
+// of the way down, wrapped to half the screen, and the "Thank you!" mouse with its corner in the middle. Half a second of fading in, song 0x10 until a press, half a second out.
+struct MobileUnlockMode : Screen {
+    static constexpr int kImage = 0x93; int kind = 0, phase = 0; double time = 0; bool leave = false;   // kind: 0 to 3 the puzzle group just completed, 4 Challenge
+    explicit MobileUnlockMode(int k) : kind(k) {}
+    static int layout(App& a) {   // 1 iPhone, 2 iPad, 3 Android, 0 none
+        if (a.dcLook) return 0;
+        if (a.retReady() && a.ret(kImage + 13)) return 1;
+        if (a.hdFont1.tex && a.hdFont1.box.size() > 91 && a.hdFontW1.size() >= 256 && a.hdString(0x1d3) && a.imgSheet(kImage)) return 2;
+        return a.phoneImg(0) && a.phoneImg(kImage + 13) && !a.str(264).empty() ? 3 : 0;
+    }
+    int music() override { return phase == 1 ? 12 : -1; }
+    void event(App&, const SDL_Event& e) override { const MenuPress press(e); if (phase == 1 && ((e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) || press.ok || press.cancel)) { phase = 2; time = 0; } }
+    bool onBackButton(App&) override { if (phase == 1) { phase = 2; time = 0; } return true; }
+    void tick(App&) override { if (phase == 1) return; time += 16384.0; if (time >= 500000.0) { if (phase == 0) { phase = 1; time = 0; } else leave = true; } }
+    const char* next() override { if (!leave) return nullptr; leave = false; return kind < 4 ? "STAGES" : "CHALLENGE_SELECT"; }
+    void draw(App& a, float) override {
+        const int form = layout(a), key = 0x1d7 - kind; const Uint8 alpha = phase == 0 ? (Uint8)(time / 500000.0 * 255.0) : 255; if (!form) return;
+        if (form == 1) {
+            a.retBegin(); if (phase == 2) return; const bool ja = a.lang == 5; const int font = ja ? 0 : 2; const float scale = ja ? 1.0f : 0.7f;
+            const auto lines = a.retWrap(a.retText(key + 0x43), font, App::kPhW / 2, scale); const float high = (float)(int)((float)a.ret(ja ? 1 : 2)->box[91].y * a.retTextScale(font)) * scale; float y = 160.0f - 0.5f * high * (float)lines.size() + 0.5f * high;
+            for (const auto& line : lines) { a.retPrint(font, line, 480, y, {255, 255, 255, 255}, scale, 0, 0, true); y += high; }
+            App::RetStyle style; style.c.a = alpha; a.retQuad(kImage + 13, 0, 480, 320, style); return;
+        }
+        const bool pad = form == 2; if (pad) SDL_RenderSetLogicalSize(a.ren, GW, GH); else a.retBegin();
+        SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); if (!pad && phase == 2) return;
+        if (pad) {
+            const std::string& words = *a.hdString(key); std::vector<uint16_t> out; const int lines = App::wrapText(a.hdFontW1, words, out, 0x100, GW / 2, 0.7f); const float high = (float)a.hdFont1.box[91].y * 0.7f;
+            for (int k = 0; k < lines; ++k) a.printString(words.substr(std::min(words.size(), (size_t)out[k]), (size_t)std::max(0, out[k + 1] - out[k] - 1)), 512, (float)(int)(192.0f + high * ((float)k - 0.5f * (float)(lines - 1))), 255, 255, 255, 255, 0.7f, 0, true, 1);
+        } else a.phLines(576 + 264 - kind, 240, 80, 240, 0.8f, 255);
+        const Sheet& sh = pad ? *a.imgSheet(kImage) : *a.phoneImg(kImage + 13); const float size = pad ? 1.0f : 2.0f;
+        const SDL_FRect at{pad ? 512.0f : 480.0f, pad ? 384.0f : 320.0f, (float)sh.sz[0].x * size, (float)sh.sz[0].y * size};
+        SDL_SetTextureAlphaMod(sh.tex, alpha); SDL_RenderCopyF(a.ren, sh.tex, &sh.fr[0], &at); SDL_SetTextureAlphaMod(sh.tex, 255);
+        if (phase == 2) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)std::min(255.0, time / 500000.0 * 255.0)); const SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
 };
 
@@ -7152,6 +7190,7 @@ struct PuzzleMode : Screen {
         const bool completesGroup = lastUncleared(cur / 25);
         clearSaved = a.setCleared(cur, arrowsLeft());
         staffRoll = clearSaved && dreamcastPuzzleControls(a) && a.dcStaffRoll.tex && !silent && completesGroup;
+        mobileUnlock = !basics && completesGroup && MobileUnlockMode::layout(a) ? cur / 25 : -1;   // VMU::isLastPuzzleStage of this group alone (iPad 0x18470)
     }
     bool dcCompletedReplayGroup() const {
         if (!gApp || basics || gApp->stageSet != 0 || !dreamcastPuzzleControls(*gApp)) return false;
@@ -7163,7 +7202,9 @@ struct PuzzleMode : Screen {
             count += (gApp->clr[group] & 0x1ffffff) == 0x1ffffff;
         return (gApp->clr[count] & 0x1ffffff) == 0x1ffffff;
     }
+    int mobileUnlock = -1;   // the group whose unlock screen follows the result, by either button
     void nextPuzzle() {
+        if (mobileUnlock >= 0) { back = true; return; }
         if (basics && cur % 25 == 2) { if (gApp) gApp->setTutorialCleared(); back = true; return; }   // PuzzleLoop 0x1854c: the tutorial ends on stage index 2 (setTutorialCleared)
         // 0x8c02c318..c326: a completed replay group ends in mode 17 on
         // A/Start at index 24; negative pending values have no unlock text.
@@ -7243,7 +7284,7 @@ struct PuzzleMode : Screen {
     ccr::PuzzlePauseState pauseState;
     void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(false); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
     void reset(bool newStage = true) {
-        cursorTrail = {}; staffRoll = rollNext = rollPlain = false;
+        cursorTrail = {}; staffRoll = rollNext = rollPlain = false; mobileUnlock = -1;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
         if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; cursorTaskPasses = 0; }   // the sky, intro and cursor tasks are recreated with the stage; a run restart keeps them
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
@@ -7631,7 +7672,7 @@ struct PuzzleMode : Screen {
         }
     }
     bool staffRoll = false, rollNext = false, rollPlain = false;   // Dreamcast: a clear that completed its group queues the staff roll
-    const char* next() override { if (rollNext) { rollNext = false; if (gApp) gApp->nextStage = cur; return rollPlain ? "DC_STAFFROLL_PLAIN" : "DC_STAFFROLL"; } if (back) { back = false; if (basics) return "MENU"; if (gApp) gApp->nextStage = cur; return "STAGES"; } return nullptr; }
+    const char* next() override { if (rollNext) { rollNext = false; if (gApp) gApp->nextStage = cur; return rollPlain ? "DC_STAFFROLL_PLAIN" : "DC_STAFFROLL"; } if (back) { back = false; if (basics) return "MENU"; if (gApp) gApp->nextStage = cur; static const char* const kUnlock[] = {"UNLOCK_0", "UNLOCK_1", "UNLOCK_2", "UNLOCK_3"}; return mobileUnlock >= 0 && mobileUnlock < 4 ? kUnlock[mobileUnlock] : "STAGES"; } return nullptr; }
     void drawClearResult(App& a) const {
         // 0x8c02bf00 advances phase 4 to 5; 0x8c02bf60 first draws on
         // the following task pass (live phase-5 counter 2, not 1).
@@ -7946,7 +7987,7 @@ struct PuzzleMode : Screen {
 struct ChallengeMode : Screen {
     std::array<DcRocketLid, kCols * kRows> launchLids{}; int launchAge_ = -1;   // clear sequence of the solo puzzle types: the rocket launches during Success (210 frames) like Puzzle's 211-frame clear
     PuzzleAudioRequests challengeAudio; float domePulse = 1.0f, domePulsePrev = 1.0f;   // solo Challenge shares Puzzle's rocket task 0x8c01c380 (dome pulse) and its mouse/cat arrival cues 6 and 7
-    Stages stages; int cur = 0; ChallengeGame game; ChallengeBattleGame bgame; bool battle = false; MouseAim aim; DragGesture drag; bool mouseCursor = false, touchInput = false, pauseQuit = false, back = false, nextStageRequested = false, finalChallengeComplete = false, chaoRollQueued = false, rollNext = false; int lastDir = 0, cticks = 0, musicTicks_ = 0; bool challengeMusicStarted_ = false, introCuePending_ = false, saved_ = false, newBest = false; int bestSeconds = 0;
+    Stages stages; int cur = 0; ChallengeGame game; ChallengeBattleGame bgame; bool battle = false; MouseAim aim; DragGesture drag; bool mouseCursor = false, touchInput = false, pauseQuit = false, back = false, nextStageRequested = false, finalChallengeComplete = false, chaoRollQueued = false, mobileUnlock = false, rollNext = false; int lastDir = 0, cticks = 0, musicTicks_ = 0; bool challengeMusicStarted_ = false, introCuePending_ = false, saved_ = false, newBest = false; int bestSeconds = 0;
     std::vector<std::pair<float, float>> prev;
     SDL_GameController* controller = nullptr;
     std::function<void(int)> sfx;
@@ -8115,9 +8156,11 @@ struct ChallengeMode : Screen {
     void saveResult(App& a) { logResult(a);   // Data::clearChallenge: mark the stage cleared, keep the smaller non-zero time
         Save s = (a.testRun && a.challengeMaskLoaded) ? Save{a.challengeMask} : loadSave(a.challengeSavePath()); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
         const bool wasComplete = (s.mask & 0x1ffffff) == 0x1ffffff;
+        const bool firstTime = !(s.mask >> cur & 1);
         s.mask |= 1u << cur; if (newBest) s.best[cur] = (uint32_t)t; bestSeconds = (int)s.best[cur]; resultTotal = 0; for (uint32_t seconds : s.best) resultTotal += seconds;
         finalChallengeComplete = cur == 24 && (s.mask & 0x1ffffff) == 0x1ffffff;
         chaoRollQueued = a.dcLook && a.dcStaffRoll.tex && cur == 24 && !wasComplete; // 0x8c02aa7a..aa8c tests the pre-save mask: 1 for first clear, -1 for repeat
+        mobileUnlock = cur == 24 && firstTime && MobileUnlockMode::layout(a);   // Data::clearChallenge returns "first clear"; ChallengeLoop raises the flag on stage index 0x18 (iPad 0x3614a)
         if (a.testRun) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
         else {
             std::vector<uint8_t> data(sizeof s); memcpy(data.data(), &s, sizeof s);
@@ -8129,7 +8172,7 @@ struct ChallengeMode : Screen {
     bool load(const std::string& root, int stage) { if (!loadChallengeBoards(root, stages) || stages.list.empty()) return false;
         for (int i = 0; i < SDL_NumJoysticks(); ++i) openController(i);
         begin(stage); return true; }
-    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         bgame.gba = game.gba = gChallengeGba;
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); }   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
@@ -8357,6 +8400,7 @@ struct ChallengeMode : Screen {
     }
     void tick(App& a) override {
         if (ipadHold > 0) { --ipadHold; return; }
+        if (nextStageRequested && mobileUnlock) { nextStageRequested = false; a.nextStage = cur; fromStageSelect = true; back = true; }
         if (nextStageRequested) {
             nextStageRequested = false;
             int stage = cur + 1;
@@ -8437,7 +8481,7 @@ struct ChallengeMode : Screen {
             }
         }
     }
-    const char* next() override { if (rollNext) { rollNext = false; return chaoRollQueued ? "DC_STAFFROLL_CHAO" : "DC_STAFFROLL_PLAIN"; } if (!back) return nullptr; back = false; return fromStageSelect ? "CHALLENGE_SELECT" : "MENU"; }
+    const char* next() override { if (rollNext) { rollNext = false; return chaoRollQueued ? "DC_STAFFROLL_CHAO" : "DC_STAFFROLL_PLAIN"; } if (!back) return nullptr; back = false; if (mobileUnlock) return "UNLOCK_4"; return fromStageSelect ? "CHALLENGE_SELECT" : "MENU"; }
     int failureFocusTarget() const {
         if (battle) return -1;
         const Sim& sim = game.sim;
@@ -10868,6 +10912,7 @@ int main(int argc, char** argv) {
         else if (name == "DC_EDIT" && app.dcEditor.tex) mode = std::make_unique<DcEditMode>();
         else if ((name == "DC_STAFFROLL" || name == "DC_STAFFROLL_CHAO" || name == "DC_STAFFROLL_PLAIN") && app.dcStaffRoll.tex)
             mode = std::make_unique<DcStaffRollMode>(app, name == "DC_STAFFROLL_CHAO", name != "DC_STAFFROLL_PLAIN");
+        else if (name.size() == 8 && name.compare(0, 7, "UNLOCK_") == 0 && name[7] >= '0' && name[7] <= '4' && MobileUnlockMode::layout(app)) mode = std::make_unique<MobileUnlockMode>(name[7] - '0');
         else if (name == "MODELS" || name == "models") { auto m = std::make_unique<ModelViewerMode>(); if (!m->load(app)) { printf("cannot load dreamcast/models.bin (run tools/export_dc_models.py)\n"); return false; } mode = std::move(m); }
         else if (name == "OPTIONS" && app.dcLook && DcOptionsMode::available(app)) mode = std::make_unique<DcOptionsMode>();
         else if (name == "OPTIONS" && app.retReady()) mode = std::make_unique<RetOptionsMode>();
