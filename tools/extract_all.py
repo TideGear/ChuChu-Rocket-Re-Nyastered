@@ -240,6 +240,9 @@ def do_gba(src, work, assets, entry):
     if note: entry['characters_note'] = note
     note = export_gba_characters.export_pictures(rom_path, out)   # Character Edit's pencil (for when there is no Dreamcast disc) and the Download corner's hand
     if note: entry['pictures_note'] = note
+    import export_gba_sound
+    note = export_gba_sound.export(rom_path, os.path.join(out, 'sound.bin'))   # its own tunes and sounds
+    if note: entry['sound_note'] = note
 
 
 def clear_dreamcast_cache(assets):

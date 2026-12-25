@@ -36,12 +36,13 @@ int main() {
           parseSettings("presentation = mobile\nsound_source = dreamcast\n").soundSource == "dreamcast");
     CHECK(parseSettings("presentation = gba\nsound_source = loud\n").presentation == "auto" &&
           parseSettings("presentation = gba\nsound_source = loud\n").soundSource == "auto");
+    { Settings s; s.soundSource = "gba"; CHECK(parseSettings(settingsText(s)).soundSource == "gba"); }
     { Settings s; s.presentation = "dreamcast"; s.soundSource = "mobile"; const Settings r = parseSettings(settingsText(s));
       CHECK(r.presentation == "dreamcast" && r.soundSource == "mobile" && r.logMaxKb == s.logMaxKb && r.logKeepFiles == s.logKeepFiles); }   // the larger text still fits the buffer (the last keys survive)
     Settings dreamcastTests = parseSettings("music_test=99\nse_test=999\n");
-    CHECK(dreamcastTests.musicTest == 14 && dreamcastTests.seTest == 127);
+    CHECK(dreamcastTests.musicTest == 17 && dreamcastTests.seTest == 127);
     Settings dreamcastRoundTrip = parseSettings(settingsText(dreamcastTests));
-    CHECK(dreamcastRoundTrip.musicTest == 14 && dreamcastRoundTrip.seTest == 127);
+    CHECK(dreamcastRoundTrip.musicTest == 17 && dreamcastRoundTrip.seTest == 127);
     CHECK(parseSettings("music_test=-1\nse_test=-1\n").musicTest == 0 &&
           parseSettings("music_test=-1\nse_test=-1\n").seTest == 0);
     Settings battle = parseSettings("battle_time=2\nbattle_speed=5\nbattle_mice=1\nbattle_arrow=1\n");

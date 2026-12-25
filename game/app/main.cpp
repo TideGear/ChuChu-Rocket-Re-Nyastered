@@ -7,6 +7,8 @@
 #include <sys/system_properties.h>
 #endif
 #include <SDL.h>
+#include "draw_log.hpp"
+#include "gba_sound.hpp"
 #include <ctime>
 #include <optional>
 #ifdef __ANDROID__
@@ -62,6 +64,7 @@
 #include <unordered_set>
 #include <filesystem>
 #include <algorithm>
+#include <random>
 // Sets an environment variable that getenv() sees on every platform (SDL_setenv does not update the C runtime's copy on Windows).
 static void ccrSetEnv(const char* k, const char* v, int overwrite) {
 #ifdef _WIN32
@@ -463,9 +466,11 @@ struct App {
     void flushVibration();
     bool padHasRumble() const;
     bool mobileSound = false;   // sound_source = mobile and the iOS/Android audio is installed: mobile music and cues 0..28 first, Dreamcast fills the rest
+    bool gbaSound = false;      // sound_source = gba and gba/sound.bin is installed: the ROM's own tunes and sounds, Dreamcast or mobile ones for what it does not have
+    gbasound::Bank gbaBank;     // loaded whenever it is installed: the five GBA-only roulette events and Character Edit have tunes of their own
     bool useModels3d() { if (!models3dTried) { models3dTried = true; const char* force = getenv("CCR_MODELS"); if (dcLook || (force && *force ? atoi(force) != 0 : settings.models3d)) models3d.load(ren, root + "/dreamcast/models.bin"); } return !models3d.models.empty(); }
     // An environment/launcher override (CCR_PRESENTATION, CCR_SOUND_SOURCE) wins until the player changes that row in Options, which clears it.
-    static std::string requestedChoice(const char* env, const std::string& setting) { const char* e = getenv(env); const std::string v = e && *e ? e : setting; return v == "dreamcast" || v == "mobile" ? v : "auto"; }
+    static std::string requestedChoice(const char* env, const std::string& setting) { const char* e = getenv(env); const std::string v = e && *e ? e : setting; return v == "dreamcast" || v == "mobile" || v == "gba" ? v : "auto"; }
     void resolvePresentation() {
         std::error_code ec; resolveLayout();
         dcArt = dcModeSelect.tex && dcStartup.tex && std::filesystem::exists(root + "/dreamcast/models.bin", ec);
@@ -489,14 +494,14 @@ struct App {
     }
 #endif
     std::string packFolder() const { std::error_code e; const auto up = std::filesystem::absolute(root, e).lexically_normal(); return (up.has_filename() ? up : up.parent_path()).parent_path().string(); }   // beside the assets folder: on Android the CCRR folder
-    static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
-    static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
+    static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : v == "gba" ? "GBA" : "Auto"; }
+    static std::string nextChoice(const std::string& v, int dir, int count = 3) { static const char* const order[4] = {"auto", "dreamcast", "mobile", "gba"}; int i = 0; while (i < count - 1 && v != order[i]) ++i; if (v != order[i]) i = 0; return order[(i + count + (dir < 0 ? -1 : 1)) % count]; }
     std::string portSettingLabel(int i) const {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
         case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? phoneArtInstalled ? "Phone" : "Phone (No Art)" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
-        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : ""); return b;
+        case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : st.soundSource == "gba" && !gbaSound ? " (No ROM)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortRuleSet: { const std::string rs = ruleSetName(rules()); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
         case PortCpu: return "Battle CPU: " + std::string(!gbaRomInstalled() ? "DC/Mobile (No ROM)" : st.cpuStyle == "gba" ? "GBA" : "DC/Mobile");   // one Dreamcast/Mobile CPU (docs/cpu_ai.md), the GBA one
@@ -529,7 +534,7 @@ struct App {
         switch (i) {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
         case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1 or 1.1.2. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
-        case PortSound: return "Music and sound effects: Dreamcast CD tracks or the mobile files. Auto prefers Dreamcast.";
+        case PortSound: return "Music and sound effects: Dreamcast CD tracks, the mobile files or the GBA's own. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
         case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA (needs the GBA ROM). Editing any rule switches to Custom.";
         case PortCpu: return "Battle computer players: the Dreamcast/mobile AI, or the GBA's AI and its skill types (needs the GBA ROM).";
@@ -568,7 +573,7 @@ struct App {
             static constexpr const char* layouts[] = {"auto", "phone", "tablet"}; const int at = st.mobileLayout == "phone" ? 1 : st.mobileLayout == "tablet" ? 2 : 0;
             st.mobileLayout = layouts[(at + (dir < 0 ? 2 : 1)) % 3]; ccrSetEnv("CCR_LAYOUT", "", 1); resolveLayout(); break;
         }
-        case PortSound: st.soundSource = nextChoice(st.soundSource, dir); ccrSetEnv("CCR_SOUND_SOURCE", "", 1); reloadSounds(); break;
+        case PortSound: st.soundSource = nextChoice(st.soundSource, dir, 4); ccrSetEnv("CCR_SOUND_SOURCE", "", 1); reloadSounds(); break;
         case Port3d: if (dcLook) return; st.models3d = !st.models3d; models3d.clear(); models3dTried = false; break;
         case PortRuleSet: {
             static constexpr const char* presets[] = {"dreamcast", "mobile", "gba"};
@@ -1045,7 +1050,8 @@ struct App {
     }   // Android title screen art (tools/export_android_ui.py)
     // Audio: one callback-driven mixer (looped music stream + one-shot SFX voices), device format 44.1 kHz stereo s16.
     SDL_AudioDeviceID adev = 0; // Music: the 15 songs of the original (song n = mobile file Mnn = Dreamcast CD track n+4). Loaded on demand; loops from the end of the disc's 2 s lead-in over the length of the mobile file (the disc stores four repetitions of some songs).
-    struct Song { std::vector<int16_t> pcm; size_t loopStart = 0, loopEnd = 0; bool loop = true, tried = false; }; Song songs[15]; int curTrack = -1; MusicPlayback music;
+    struct Song { std::vector<int16_t> pcm; size_t loopStart = 0, loopEnd = 0; bool loop = true, tried = false; }; static constexpr int kGbaSong = 15, kGbaFast = kGbaSong + 8;   // songs 0..14 are CD tracks 4..18; from 15 on, the ROM's own list (its number 8 is empty: here the battle tune at the speed of the last 20 seconds)
+    Song songs[kGbaSong + gbasound::kSongCount]; std::vector<int16_t> gbaClips[gbasound::kSongCount]; int curTrack = -1; MusicPlayback music;
     std::vector<std::vector<int16_t>> sfx; struct Voice { const std::vector<int16_t>* d; size_t pos; int slot = -1; uint64_t generation = 0; }; std::vector<Voice> voices;
     std::array<uint64_t, 8> sfxSlotGeneration{}; int nextSfxSlot = 0, nextRouletteSlot = 0; uint32_t lastCue7Time = 0; bool hasCue7Time = false;
     int soundOutput = 1; // Dreamcast General Settings: 0 Monaural, 1 Stereo.
@@ -1137,7 +1143,7 @@ struct App {
         freeSheet(dcBattleHud); loadSheet(dir + "dc_battle_hud", dcBattleHud);
     }
     // A sheet as read from its files, before it has textures. Reading touches no renderer, so it can run on another thread (warmImages).
-    struct SheetData { Sheet sheet; std::vector<uint8_t> px, inner; SDL_Point innerSize{0, 0}; };
+    struct SheetData { std::string name; Sheet sheet; std::vector<uint8_t> px, inner; SDL_Point innerSize{0, 0}; };
     // Mobile frames carry a one-pixel transparent border. Drawn 1:1 it does nothing, but when the 1024x768 screen is scaled to the display the sampler blends it into every
     // tile edge (thin lines across tiled backgrounds, speech bubbles, name frames and the arrow tray). `inner` holds copies with their edge texels repeated one pixel outward:
     // `in` = each frame without its border (rtex draws just that), `whole` = each frame without those of its four edge lines that are empty, for draws of the whole frame;
@@ -1194,6 +1200,7 @@ struct App {
         }
         s.tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, s.w, s.h);
         SDL_UpdateTexture(s.tex, nullptr, data.px.data(), s.w * 4); SDL_SetTextureBlendMode(s.tex, SDL_BLENDMODE_BLEND);
+        if (drawlog::on) { drawlog::name(s.tex, data.name, s.fr); drawlog::name(s.inner, data.name, s.whole); }
     }
     // The same at any scale, for pieces that must join (phone layout: 2x art): the frame without its empty edge lines, its edges on whole output pixels so neighbours share them. (ax, ay) = the frame's anchor.
     void blitJoined(Sheet& s, int frame, float ax, float ay, float scale) {
@@ -1213,7 +1220,8 @@ struct App {
     // blue with their end caps, the balloon's tip, the two words and the player plate.
     enum DcPausePiece { DpBoard, DpBoxA, DpCapA, DpBoxB, DpCapB, DpTip, DpResume, DpQuit, DpPlate };
     static constexpr SDL_Rect kDcPausePieces[] = {{0, 0, 384, 255}, {0, 256, 128, 64}, {384, 128, 32, 64}, {128, 256, 128, 64}, {416, 128, 32, 64}, {384, 0, 64, 128}, {256, 256, 128, 32}, {384, 256, 128, 32}, {0, 320, 256, 64}};
-    static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
+    static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {
+        data.name = base;   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
         Sheet& s = data.sheet; std::vector<uint8_t>& px = data.px; s.w = (int)wh[0]; s.h = (int)wh[1]; px.resize((size_t)s.w * s.h * 4);
@@ -1388,6 +1396,9 @@ struct App {
                 if (fs::exists(e.path() / "audio_sfx" / "000.ogg")) { sfxDir = (e.path() / "audio_sfx").string(); break; }
         sfx.resize(128);   // Dreamcast CHU2_SE cue ids 0..127; ids 117..124 dispatch mobile roulette voices
         sfxJapanese.resize(128);
+        gbaBank.load(root + "/gba/sound.bin"); gbaSound = !gbaBank.data.empty() && requestedChoice("CCR_SOUND_SOURCE", settings.soundSource) == "gba";
+        for (auto& clip : gbaClips) clip.clear();
+        if (gbaSound) for (int i = 0; i < gbasound::kSongCount; ++i) if (gbaBank.tracks(i) && !gbasound::isTune(i)) gbaClips[i] = std::move(gbasound::render(gbaBank, i, kGbaGain).pcm);
         mobileSound = !sfxDir.empty() && requestedChoice("CCR_SOUND_SOURCE", settings.soundSource) == "mobile";
         for (int i = 0; i < static_cast<int>(sfx.size()); ++i) {   // the Dreamcast cue is preferred; mobile clips only fill cues the renderer does not support
             if (mobileSound && i < 29) continue;   // sound_source = mobile: the mobile clips 000..028 carry these cue ids
@@ -1455,6 +1466,7 @@ struct App {
             hasCue7Time = true;
             if (suppress) return;
         }
+        if (gbaSound) if (const int own = gbaCue(id); own >= 0) { playGba(own); return; }
         const std::vector<int16_t>* clip = id >= 0 && id < static_cast<int>(sfx.size()) ? &sfx[id] : nullptr;
         if (lang == 5 && id >= 0 && id < static_cast<int>(sfxJapanese.size()) && !sfxJapanese[id].empty()) clip = &sfxJapanese[id];
         if (headless && id == 7 && clip && getenv("CCR_CAT_AUDIO_TRACE"))
@@ -1465,6 +1477,7 @@ struct App {
     }
     void playRouletteVoice(int id) {
         if (id < 117 || id > 124) return;
+        if (gbaSound) { playGba(gbaCue(id)); return; }
         const int i = id - 117;
         const std::vector<int16_t>* clip = lang == 5 ? &rouletteVoiceJapanese[i] : &rouletteVoice[i];
         if (clip->empty() && lang == 5 && id < (int)sfxJapanese.size() && !sfxJapanese[id].empty())
@@ -1478,9 +1491,24 @@ struct App {
         if (id >= 117 && id <= 124) playRouletteVoice(id);
         else playSfx(id);
     }
-    void loadSong(int n) { if (!songs[n].tried) songs[n] = decodeSong(root, mobileSound, n); }
+    // The GBA's sounds are about 4 dB louder than the CD tracks and the Dreamcast cues (mean level of all tunes), so they are turned down to match.
+    static constexpr float kGbaGain = 0.65f;
+    // Where the ROM uses its tunes, by song of this port (addresses of the calls in docs/audio.md, "GBA sound"): title and menus 1, battle 7, Speed Up 14, Slow Down 15, Mouse Mania and the stage lists 16, Cat Mania 17, results 9, Challenge 10, Puzzle 2,
+    // Character Edit 12, stage editor 11, credits 13 (in the ROM only its BGM Test plays it), SEGA/Sonic Team 75.
+    static int gbaTune(int song) { static const int tune[15] = {1, 7, 8, 14, 15, 16, 17, 9, 10, 2, 12, 11, 13, 9, 75}; return song >= 0 && song < 15 ? tune[song] : song - kGbaSong; }
+    // The ROM's sound for a cue of the shared list: 0 = it is silent there (placing or refusing an arrow, a mouse being eaten), -1 = it has nothing like it, so the usual clip is played.
+    int gbaCue(int id) const {
+        static const int cue[29] = {3, 3, 5, 6, 4, -1, 0x25, 0x24, 0, -1, 0x2d, 0x2e, 0x30, 0x31, 0x33, 0x34, 0x35, 0x36, 0x37, 0, 0x39, 0x3a, 0x3b, -1, -1, -1, -1, 0x3e, 0x3c};
+        if (id >= 0 && id < 29) return cue[id];
+        const bool ja = lang == 5;   // 0x0300169c picks the Japanese or the English voices
+        switch (id) { case 117: return 0x4f; case 118: return 0x50; case 119: return ja ? 0x45 : 0x51; case 120: return ja ? 0x46 : 0x52; case 124: return ja ? 0x4a : 0; case 121: case 122: return 0; case 123: return 0; default: return -1; }
+    }
+    bool playGba(int sound) { if (!gbaSound) return false; if (sound > 0 && sound < gbasound::kSongCount) queueSfxClip(&gbaClips[sound]); return true; }
+    void loadSong(int n) { if (!songs[n].tried) songs[n] = decodeSong(root, mobileSound, n, usesGbaTune(n) ? &gbaBank : nullptr); }
+    bool usesGbaTune(int n) const { return n >= kGbaSong || gbaSound; }
     // Reads and decodes one song. Touches nothing but its arguments, so it can run on the loader thread.
-    static Song decodeSong(const std::string& root, bool mobileSound, int n) {
+    static Song decodeSong(const std::string& root, bool mobileSound, int n, const gbasound::Bank* gba) {
+        if (gba) { const int tune = gbaTune(n); auto r = gbasound::render(*gba, tune == 8 ? 7 : tune, kGbaGain, tune == 8 ? 0x160 : 0x100); Song s; s.tried = true; s.pcm = std::move(r.pcm); s.loop = r.loop; s.loopStart = r.loopStart; s.loopEnd = r.loopEnd; if (!s.pcm.empty() || n >= kGbaSong) return s; }
         Song sg; sg.tried = true; namespace fs = std::filesystem; std::error_code ec;
         char nm[16]; snprintf(nm, sizeof nm, "M%02d.ogg", n); std::vector<int16_t> mobile; int mobileFrames = 0;
         char wp[512]; snprintf(wp, sizeof wp, "%s/dreamcast/audio/track%02d.wav", root.c_str(), n + 4);
@@ -1518,7 +1546,7 @@ struct App {
         return sg;
     }
     // Live play loads songs on a thread so a music change never stalls a frame; the song starts on the first frame after it is ready. Headless runs load in place.
-    struct SongLoader { SDL_Thread* thread = nullptr; SDL_atomic_t ready{}; int index = -1; bool mobile = false; std::string root; Song result; } songLoader;
+    struct SongLoader { SDL_Thread* thread = nullptr; SDL_atomic_t ready{}; int index = -1; bool mobile = false; const gbasound::Bank* gba = nullptr; std::string root; Song result; } songLoader;
     int pendingSong = -1;   // the song to start once it is loaded
     bool loadSongsInBackground() const {
 #ifdef __EMSCRIPTEN__
@@ -1527,7 +1555,7 @@ struct App {
         return !headless;
 #endif
     }
-    static int songLoaderMain(void* p) { auto* l = static_cast<SongLoader*>(p); l->result = decodeSong(l->root, l->mobile, l->index); SDL_AtomicSet(&l->ready, 1); return 0; }
+    static int songLoaderMain(void* p) { auto* l = static_cast<SongLoader*>(p); l->result = decodeSong(l->root, l->mobile, l->index, l->gba); SDL_AtomicSet(&l->ready, 1); return 0; }
     void finishSongLoad() {   // waits for a running load
         if (!songLoader.thread) return;
         SDL_WaitThread(songLoader.thread, nullptr); songLoader.thread = nullptr;
@@ -1539,16 +1567,19 @@ struct App {
         if (pendingSong < 0) return;
         if (songs[pendingSong].tried) { playSong(pendingSong); return; }
         if (songLoader.thread) return;   // an earlier request is still loading; the pending one follows it
-        songLoader.index = pendingSong; songLoader.mobile = mobileSound; songLoader.root = root; SDL_AtomicSet(&songLoader.ready, 0);
+        songLoader.index = pendingSong; songLoader.mobile = mobileSound; songLoader.gba = usesGbaTune(pendingSong) ? &gbaBank : nullptr; songLoader.root = root; SDL_AtomicSet(&songLoader.ready, 0);
         songLoader.thread = SDL_CreateThread(songLoaderMain, "songLoad", &songLoader);
         if (!songLoader.thread) playSong(pendingSong, false);
     }
     // AppData::playSong(song): switch to a song (restarts only when it is a different one)
     void playSong(int n) { playSong(n, loadSongsInBackground()); }
-    void playSong(int n, bool background) { if (!adev || n < 0 || n > 14) return; if (n == curTrack && music.active) { pendingSong = -1; return; }
+    void playSong(int n, bool background) { if (!adev || n < 0 || n >= kGbaSong + gbasound::kSongCount || (n >= kGbaSong && gbaBank.data.empty())) return; if (gbaSound && n < kGbaSong) n = kGbaSong + gbaTune(n);   // one id for each tune, so screens that share one do not restart it
+        if (n == curTrack && music.active) { pendingSong = -1; return; }
         if (background && !songs[n].tried) { if (pendingSong != n) { pendingSong = n; serviceSongLoad(); } return; }
         pendingSong = -1; loadSong(n); if (songs[n].pcm.empty()) return;
-        SDL_LockAudioDevice(adev); curTrack = n; music.start(songs[n].loopStart, songs[n].loopEnd, songs[n].loop); SDL_UnlockAudioDevice(adev); }
+        SDL_LockAudioDevice(adev); { const bool faster = n == kGbaFast && curTrack == kGbaSong + 7 && music.active; const size_t at = music.pos; curTrack = n; music.start(songs[n].loopStart, songs[n].loopEnd, songs[n].loop);
+            if (n >= kGbaSong) music.pos = faster ? std::min(static_cast<size_t>(at / 1.375) & ~size_t(1), songs[n].loopEnd - 2) : 0; }   // the ROM only raises the tempo there (0x08025764): the tune goes on from the same bar
+        SDL_UnlockAudioDevice(adev); }
     void fadeSong(int ticks = 30) { pendingSong = -1; if (!adev) return; SDL_LockAudioDevice(adev); music.startFade(ticks * 44100 / 60); if (!music.active) curTrack = -1; SDL_UnlockAudioDevice(adev); }
     void stopSong() { pendingSong = -1; if (!adev) return; SDL_LockAudioDevice(adev); music.stop(); curTrack = -1; SDL_UnlockAudioDevice(adev); }
     void pumpMusic(int song) { serviceSongLoad(); if (song == -2) return; if (song >= 0) playSong(song); else stopSong(); }
@@ -2673,7 +2704,7 @@ struct App {
             }
         }
         tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h); if (!tex) return tex;
-        SDL_UpdateTexture(tex, nullptr, px.data(), w * 4); SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); return tex;
+        SDL_UpdateTexture(tex, nullptr, px.data(), w * 4); SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND); drawlog::name(tex, data.name + "+" + std::to_string(key)); return tex;
     }
     SDL_Texture* retMapPicture(int id, int map) {
         const TileMap& m = retMaps[map]; if (!m.w) return nullptr; std::vector<RetPart> parts;
@@ -6466,7 +6497,7 @@ struct DcOptionsMode : Screen {
     bool hasLanguagePage(App& a) const { return a.dcOptions.fr.size() >= 10; }
     int genCharacter = 0;
     void openRow(App& a) {
-        if (sel == 0 && hasLanguagePage(a)) { page = 0; genRow = 0; genCharacter = a.dcCharacterStyle(); genSound = a.settings.soundOutput; genJump = a.settings.jumpPack; genMusic = std::clamp(a.settings.musicTest, 0, 14); genSe = std::clamp(a.settings.seTest, 0, 127); a.playSfx(1); }
+        if (sel == 0 && hasLanguagePage(a)) { page = 0; genRow = 0; genCharacter = a.dcCharacterStyle(); genSound = a.settings.soundOutput; genJump = a.settings.jumpPack; genMusic = std::clamp(a.settings.musicTest, 0, a.gbaSound ? 17 : 14); genSe = std::clamp(a.settings.seTest, 0, a.gbaSound ? 43 : 127); a.playSfx(1); }
         else if (sel == 1 && hasLanguagePage(a)) { page = 1; bRow = 0; bTime = a.settings.battleTime; bSpeed = a.settings.battleSpeed; bMice = a.settings.battleMice; bArrow = a.settings.battleArrow; a.playSfx(1); }
         else if (sel == 2 && hasLanguagePage(a)) { page = 2; a.playSfx(1); }
         else if (sel == 3 && hasLanguagePage(a)) {
@@ -6520,8 +6551,8 @@ struct DcOptionsMode : Screen {
         }
         case 1: genSound = !genSound; break;
         case 2: genJump = !genJump; break;
-        case 3: genMusic = (genMusic + 15 + d) % 15; break;   // Options > Music test wraps 0 <-> 14 on the real screen (15 songs = CD tracks 4..18)
-        case 4: genSe = (genSe + 128 + d) % 128; break;
+        case 3: { const int n = a.gbaSound ? 18 : 15; genMusic = (genMusic + n + d) % n; break; }   // Options > Music test wraps 0 <-> 14 on the real screen (15 songs = CD tracks 4..18)
+        case 4: { const int n = a.gbaSound ? 44 : 128; genSe = (genSe + n + d) % n; break; }
         default: return; }
         a.settings.soundOutput = genSound; a.settings.jumpPack = genJump; a.settings.musicTest = genMusic; a.settings.seTest = genSe; a.setSoundOutput(genSound); a.saveSettings();
         a.playSfx(0);
@@ -6530,7 +6561,7 @@ struct DcOptionsMode : Screen {
         if (page == kPortPage) { portChange(a, 1); return; }
         if (page == 3) { a.lang = kLangOf[langRow]; a.saveOptions(); a.playSfx(1); }
         else if (page == 1) { if (bRow == 4) { bTime = 3; bSpeed = 3; bMice = 0; bArrow = 0; a.settings.battleTime = bTime; a.settings.battleSpeed = bSpeed; a.settings.battleMice = bMice; a.settings.battleArrow = bArrow; a.saveSettings(); a.playSfx(1); } else adjust(a, 1); }
-        else if (page == 0) { if (genRow == 5) { genCharacter = 0; genSound = 1; genJump = 0; genMusic = 0; genSe = 0; a.settings.characterStyle = genCharacter; a.settings.dlcSkin.clear(); a.settings.soundOutput = genSound; a.settings.jumpPack = genJump; a.settings.musicTest = genMusic; a.settings.seTest = genSe; a.setSoundOutput(genSound); a.saveSettings(); a.playSfx(1); } else if (genRow == 0 || genRow == 1 || genRow == 2) adjust(a, 1); else if (genRow == 4) a.playSfx(genSe); else if (genRow == 3) a.playSong(genMusic); /* FUN_8c05368a: A/Start plays the selected value + 4 as a CD track */ }
+        else if (page == 0) { if (genRow == 5) { genCharacter = 0; genSound = 1; genJump = 0; genMusic = 0; genSe = 0; a.settings.characterStyle = genCharacter; a.settings.dlcSkin.clear(); a.settings.soundOutput = genSound; a.settings.jumpPack = genJump; a.settings.musicTest = genMusic; a.settings.seTest = genSe; a.setSoundOutput(genSound); a.saveSettings(); a.playSfx(1); } else if (genRow == 0 || genRow == 1 || genRow == 2) adjust(a, 1); else if (genRow == 4) { if (a.gbaSound) a.playGba(gbasound::kSoundTest[std::clamp(genSe, 0, 43)]); else a.playSfx(genSe); } else if (genRow == 3) a.playSong(a.gbaSound ? App::kGbaSong + gbasound::kTuneTest[std::clamp(genMusic, 0, 17)] : std::min(genMusic, 14)); /* FUN_8c05368a: A/Start plays the selected value + 4 as a CD track */ }
         else if (page == 2) back(a); // The Dreamcast Records footer says A/B Previous.
         else openRow(a);
     }
@@ -7295,7 +7326,7 @@ struct PuzzleMode : Screen {
         for (const auto& arrow : sim.arrows)
             if (arrow.live && arrow.x == cx && arrow.y == cy) { oldDir = arrow.dir; break; }
         if (oldDir >= 0) {
-            removePuzzleArrow(cx, cy); a.playSfx(3);   // FUN_8c0106a0 shifts the later arrow records down
+            removePuzzleArrow(cx, cy); if (!a.gbaSound) a.playSfx(3);   // FUN_8c0106a0 shifts the later arrow records down
             if (d < 0 || oldDir == d) return true;
         }
         if (d < 0) return false;
@@ -7307,7 +7338,7 @@ struct PuzzleMode : Screen {
         if (used(d) < stock[d] && arrowCount() < 12) ok = sim.placeArrow(cx, cy, d);
         else a.playSfx(19);   // FUN_8c010582: a valid cell with no stock (or 12 arrows) requests cue 0x13
         if (ok) {
-            a.playSfx(1);   // FUN_8c010582: accepted arrow
+            if (!a.gbaSound) a.playSfx(1);   // FUN_8c010582: accepted arrow (the GBA places and removes arrows without a sound)
             if (tut.enabled) { tut.f74 = true; if (tut.mode == 1) { tut.t4c = -1; tut.trigger(true, false); } }
         }
         return ok;
@@ -7315,7 +7346,7 @@ struct PuzzleMode : Screen {
     bool putArrowAt(App& a, int cx, int cy, int d) {
         if (dreamcastPuzzleControls(a)) return putAtDreamcast(a, cx, cy, d);
         const bool placed = putAt(cx, cy, d);
-        if (placed) a.playSfx(1);   // Preserve mobile placement cue behavior.
+        if (placed && !a.gbaSound) a.playSfx(1);   // Preserve mobile placement cue behavior.
         return placed;
     }
     // Dreamcast Cancel (L trigger or button 0x1, handler 0x8c02bce0 -> 0x8c010b38 while the placing phase is on): removes only the newest placed arrow and requests cue 3; with none left it does nothing.
@@ -8257,7 +8288,7 @@ struct ChallengeMode : Screen {
     void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; after = {}; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(cur);
         bgame.gba = game.gba = gChallengeGba;
         if (battle) bgame.start(stages.list[cur].st, cur, (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
-        if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); }   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
+        if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); } else if (gApp && !sfx) gApp->playGba(0x3b);   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
         prev.clear(); }
     int phase() const { return battle ? bgame.phase : game.phase; }
     bool supportedNow() const { return battle || game.supported(); }
@@ -8511,10 +8542,11 @@ struct ChallengeMode : Screen {
             const int countdownFrame = beforeFrame + 1;
             if (countdownFrame == 36) playCue(a, 17);
             else if (countdownFrame == 72) playCue(a, 18);
-            else if (countdownFrame == 108) playCue(a, 19);
+            else if (countdownFrame == 108 && (sfx || !a.playGba(0x38))) playCue(a, 19);
         }
         if (battle) {
             bgame.game.vibrate = [&a] { a.requestVibration(); };
+            bgame.game.gbaSfx = [this, &a](int sound) { return !sfx && a.playGba(sound); };
             bgame.game.sfx = [this, &a](int cue) {
                 if (sfx) sfx(cue);
                 else a.playBattleSfx(cue);
@@ -9858,6 +9890,7 @@ struct BattleMode : Screen {
                 printf("roulette cue %d %d\n", game.frame, id);
             gApp->playBattleSfx(id);
         };
+        game.gbaSfx = [](int sound) { return gApp && gApp->playGba(sound); };
         game.localPlayer = 0;
         adoptConnectedPads();
         restart(); return true;
@@ -9873,7 +9906,7 @@ struct BattleMode : Screen {
         cursorTrails = {}; after = {};
     }
     void restart() {
-        resetRound();
+        resetRound(); if (gApp) gApp->playGba(0x27);   // the ROM starts every round with this and the battle tune (0x08005748)
         // FourBattleLoop masks the task server by RL_GetRoulette4Status.
         game.freezeOnRoll = game.cpuRunsOnFreeze = true;
         const bool nextRoundOfMatch = started;
@@ -9910,6 +9943,11 @@ struct BattleMode : Screen {
     int music() override {
         if (game.dreamcastRng && mode == 4) return 7;   // FUN_8c027ef2 uses the common BGM_Change(11, 120) branch for between-round results, including draws.
         if (mode == 5 && sub5 >= 3) return 13;   // FourBattleLoop requests CD track 17 after the 180-tick wait, on entry to congratulations (1ST_READ.BIN 0x8c028204).
+        if (gApp && !gApp->gbaBank.data.empty()) {   // the ROM starts an event's tune with the event, not with the wheel; its own five events keep their tunes in every version's sound
+            const int event = game.activeEventKind(), tune = event >= GbaGoldenMice || gApp->gbaSound ? gbaEventTune(event) : 0;
+            if (tune) return App::kGbaSong + tune;
+            if (gApp->gbaSound) return game.clock > game.roundFrames - 60 * 21 ? App::kGbaFast : 1;   // 0x080058f8: from 0:20 on the clock the battle tune plays faster (tempo 0x160)
+        }
         const int normalSong = game.dreamcastRng ? 1 :
             (game.clock > game.roundFrames - 60 * 30 ? 2 : 1);   // Dreamcast Battle queues track 5 at setup and has no 30-second BGM request.
         return battleMusicSong(game.musicEventKind(), normalSong, !game.dreamcastRng);   // Outcome songs are Android/HD-only; Dreamcast roulette has no event-music CD request.
@@ -11382,8 +11420,17 @@ int main(int argc, char** argv) {
     if (getenv("CCR_BENCH")) {   // headless render benchmark: CCR_BENCH=<frames> CCR_HZ=<simulated display rate> CCR_SIZE=WxH; fixed 60 Hz ticks, interpolated draws at the output size
         int frames = atoi(getenv("CCR_BENCH")); double hz = getenv("CCR_HZ") ? atof(getenv("CCR_HZ")) : 60.0; double a2 = 0; long ticks = 0;
         Uint64 t0 = SDL_GetPerformanceCounter(); double drawMs = 0;
-        for (int f = 0; f < frames; f++) {
-            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { if (!clicks.empty()) playClicks(ticks); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = clicks.empty() ? nullptr : mode->next()) enter(nx); a2 -= dt; ticks++; }
+        std::minstd_rand walk(getenv("CCR_WALK") ? (unsigned)atoi(getenv("CCR_WALK")) + 1u : 1u); const bool walking = getenv("CCR_WALK") != nullptr; int walkNext = 40;   // CCR_WALK=<seed>: random keys and clicks, to see everything the screens can draw (tools/content_seen.py)
+        auto walkOn = [&] {
+            if (!walking || --walkNext > 0) return;
+            walkNext = 3 + (int)(walk() % 50); if (walk() % 6 == 0) walkNext += 300; SDL_Event e{}; const unsigned pick = walk() % 20;
+            static const SDL_Keycode keys[] = {SDLK_RETURN, SDLK_RETURN, SDLK_RETURN, SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT, SDLK_ESCAPE, SDLK_SPACE, SDLK_TAB, SDLK_w, SDLK_a, SDLK_s, SDLK_d};
+            if (pick < 14) { for (Uint32 type : {SDL_KEYDOWN, SDL_KEYUP}) { e = SDL_Event{}; e.type = type; e.key.keysym.sym = keys[pick]; mode->event(app, e); } }
+            else { int w = 1024, h = 768; SDL_GetRendererOutputSize(app.ren, &w, &h); const int x = (int)(walk() % (unsigned)w), y = (int)(walk() % (unsigned)h); for (Uint32 type : {SDL_MOUSEBUTTONDOWN, SDL_MOUSEBUTTONUP}) { e = SDL_Event{}; e.type = type; e.button.button = SDL_BUTTON_LEFT; e.button.x = x; e.button.y = y; mode->event(app, e); } }
+        };
+        const double walkEnd = getenv("CCR_WALK_SECONDS") ? atof(getenv("CCR_WALK_SECONDS")) : 1e9;
+        for (int f = 0; f < frames && (double)(SDL_GetPerformanceCounter() - t0) / (double)SDL_GetPerformanceFrequency() < walkEnd; f++) {
+            app.warmImages(); a2 += 1.0 / hz; while (a2 >= dt) { if (!clicks.empty()) playClicks(ticks); walkOn(); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = clicks.empty() && !walking ? nullptr : mode->next()) if (!enter(nx)) return 2; a2 -= dt; ticks++; }
             Uint64 d0 = SDL_GetPerformanceCounter(); app.models3d.beginFrame(); mode->draw(app, (float)(a2 / dt)); SDL_RenderPresent(app.ren); if (getenv("CCR_GPU") && !getenv("CCR_NOSYNC")) { Uint32 px; SDL_Rect r1{0, 0, 1, 1}; SDL_RenderReadPixels(app.ren, &r1, SDL_PIXELFORMAT_ARGB8888, &px, 4); } drawMs += 1000.0 * (SDL_GetPerformanceCounter() - d0) / SDL_GetPerformanceFrequency();
         }
         double sec = (double)(SDL_GetPerformanceCounter() - t0) / SDL_GetPerformanceFrequency(); int ow = 0, oh = 0; SDL_GetRendererOutputSize(app.ren, &ow, &oh);

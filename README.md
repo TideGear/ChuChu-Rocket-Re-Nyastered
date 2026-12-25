@@ -107,7 +107,7 @@ Setup works with a Dreamcast image alone, with mobile releases alone, or with bo
 |---|---|---|
 | Look (`presentation`) | `dreamcast`: the disc's startup, Mode Select, Options, Help, HUDs, cursors and pause screens. `mobile`: the iPad/iPhone/Android screens and HUDs. | `auto`: Dreamcast when its files were set up, otherwise mobile. |
 | Mobile Layout (`mobile_layout`) | With the mobile look. `phone`: the iPhone's screens, with larger buttons. `tablet`: the iPad's. The phone layout needs iOS 1.1 or 1.1.2; without either, the tablet layout is used. | `auto`: phone on screens under 7 inches, otherwise tablet. |
-| Sound (`sound_source`) | `dreamcast`: CD tracks and the original sound effects. `mobile`: the iOS/Android music and effects. | `auto`: Dreamcast first; mobile fills any gaps. |
+| Sound (`sound_source`) | `dreamcast`: CD tracks and the original sound effects. `mobile`: the iOS/Android music and effects. `gba`: the GBA game's own music and effects, from your ROM. | `auto`: Dreamcast first; mobile fills any gaps. |
 | 3D characters (`models_3d`) | With the mobile look, draws cats, mice, rockets and boards with the Dreamcast 3D models. The Dreamcast look always uses them. | On, when a Dreamcast image was set up. |
 
 If you choose a look whose files were not set up, the game uses the other one and says so in the setting's label.

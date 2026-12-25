@@ -27,7 +27,7 @@ struct Settings {
     bool gbaRoulette = false;    // Battle: the GBA game's 13 roulette outcomes and weights (needs the GBA ROM at setup)
     std::string rouletteGraphics = "auto";   // labels on the roulette drum: "dreamcast" or "hd" (GBA pictures for the GBA-only names), "gba", or "auto" (HD when installed, else Dreamcast)
     std::string presentation = "auto";   // screens, menus, HUDs and fonts: "dreamcast", "mobile", or "auto" (Dreamcast when its art is installed, else mobile)
-    std::string soundSource = "auto";    // music and effects: "dreamcast" (CD tracks, CHU2_SE cues), "mobile" (iOS/Android Ogg files), or "auto" (Dreamcast first, mobile fills gaps)
+    std::string soundSource = "auto";    // music and effects: "dreamcast" (CD tracks, CHU2_SE cues), "mobile" (iOS/Android Ogg files), "gba" (the ROM's own tunes and sounds), or "auto" (Dreamcast first, mobile fills gaps)
     bool models3d = true;        // mobile presentation only: draw the field with the Dreamcast 3D characters and board when dreamcast/models.bin exists (the Dreamcast presentation always does)
     bool unlockAll = false;      // open every puzzle group and costume without clearing the stages (the original opens group n after all 25 stages of group n-1 are cleared)
     bool vibration = true;       // mobile only: rumble a pad on a 50 or ? mouse entering a rocket, a rocket departure and the congratulations (Android Core::vibrate)
@@ -85,7 +85,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "filter") { if (v == "linear" || v == "nearest") s.filter = v; }
         else if (k == "presentation") { if (v == "auto" || v == "dreamcast" || v == "mobile") s.presentation = v; }
         else if (k == "mobile_layout") { if (v == "auto" || v == "phone" || v == "tablet") s.mobileLayout = v; }
-        else if (k == "sound_source") { if (v == "auto" || v == "dreamcast" || v == "mobile") s.soundSource = v; }
+        else if (k == "sound_source") { if (v == "auto" || v == "dreamcast" || v == "mobile" || v == "gba") s.soundSource = v; }
         else if (k == "models_3d") s.models3d = parseBool(v, s.models3d);
         else if (k == "unlock_all") s.unlockAll = parseBool(v, s.unlockAll);
         else if (k == "vibration") s.vibration = parseBool(v, s.vibration);
@@ -98,7 +98,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "battle_arrow") s.battleArrow = std::max(0, std::min(1, atoi(v.c_str())));
         else if (k == "sound_output") s.soundOutput = std::max(0, std::min(1, atoi(v.c_str())));
         else if (k == "jump_pack") s.jumpPack = std::max(0, std::min(1, atoi(v.c_str())));
-        else if (k == "music_test") s.musicTest = std::max(0, std::min(14, atoi(v.c_str())));
+        else if (k == "music_test") s.musicTest = std::max(0, std::min(17, atoi(v.c_str())));   // 15 songs, or the GBA's 18: the Options page keeps to the list in use
         else if (k == "se_test") s.seTest = std::max(0, std::min(127, atoi(v.c_str())));
         else if (k == "cpu_style") { if (v == "dreamcast" || v == "gba") s.cpuStyle = v; }
         else if (k == "puzzle_boards") { if (v == "dreamcast" || v == "gba") s.puzzleBoards = v; }
@@ -140,7 +140,7 @@ inline std::string settingsText(const Settings& s) {
         "# Labels on the roulette drum: dreamcast or hd (with GBA pictures for the GBA-only events), gba, or auto (hd when installed, otherwise dreamcast).\nroulette_graphics = %s\n\n"
         "# Look of the screens, menus and HUDs: dreamcast, mobile, or auto (Dreamcast when its art was extracted, otherwise mobile).\npresentation = %s\n\n"
         "# Mobile screens: phone (large, for small screens), tablet, or auto (phone on screens under 7 inches).\nmobile_layout = %s\n\n"
-        "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
+        "# Music and sound effects: dreamcast (CD tracks and original cues), mobile (iOS/Android files), gba (the GBA ROM's own), or auto (Dreamcast first; mobile fills gaps).\nsound_source = %s\n\n"
         "# With the mobile presentation: draw cats, mice and boards with the Dreamcast 3D models when setup provides them (the Dreamcast presentation always does).\nmodels_3d = %s\n\n"
         "# Open every puzzle group and costume without playing for them: true or false (the original unlocks them by clearing stages).\nunlock_all = %s\n\n"
         "# Rumble a game controller with rumble on 50 or ? mouse rocket arrivals, rocket departures and congratulations: true or false (mobile only).\nvibration = %s\n\n"

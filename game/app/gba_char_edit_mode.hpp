@@ -4,6 +4,7 @@
 // The four boxes are the walk of a character that faces left. The GBA's own pictures are not used: the Dreamcast look draws it with the disc's Puzzle Edit screen, the mobile look with
 // the frames, plates and arrows of the iPhone or iPad game. Unlike the GBA there are four action buttons, as in Puzzle Edit, so L and R step the tools and X / Y take the GBA's L (next box) and R (next colour).
 struct GbaCharEditMode : Screen {
+    int music() override { return gApp && !gApp->gbaBank.data.empty() ? App::kGbaSong + 12 : 0; }   // the ROM's own tune for it (0x08014620)
     using Slot = ccr::GbaCharSlot;
     enum Tool { File, Write, Color, Animation, Copy, Tools };
     enum Page { Edit, List, Ask, Name, Download };

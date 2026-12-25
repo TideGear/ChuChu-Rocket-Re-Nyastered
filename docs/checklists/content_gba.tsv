@@ -234,29 +234,29 @@ function/080287c8	function	not run by a screen; 64 bytes	080287c8	todo
 function/0802880c	function	not run by a screen; 50 bytes	0802880c	todo	
 function/08028840	function	not run by a screen; 22 bytes	08028840	todo	
 song/00	song	empty; called at 0801f2e4 08016818 08017154 080174a2 080174ee 08017612	29858	todo	
-song/01	song	tune, 7 tracks; called at 08018fce 0800c6b0 0800c6d6	29860	todo	
-song/02	song	tune, 5 tracks; called at 0800afca	29868	todo	
+song/01	song	tune, 7 tracks; called at 0800cdae 080192ca 08018fce 0801936a 0800c6b0 0800c6d6	29860	todo	
+song/02	song	tune, 5 tracks; called at 0800afca sound test	29868	todo	
 song/03	song	sound, 1 tracks; called at 0800e390 0800e3dc 0800e412 0800e3b4 0800d55a 0800d64a	29870	todo	
 song/04	song	sound, 1 tracks; called at 0800e448 0800e47c 0801a538 0801ae08 0801a8e6 0801a98e	29878	todo	
 song/05	song	sound, 1 tracks; called at 0800e300 0800e32e 0800d384 0800d46c 0800d4ac 0800d502	29880	todo	
 song/06	song	sound, 1 tracks; called at 0800e362 0800e372 0800d3e2 0800d4fa 0800d026 0800d09a	29888	todo	
-song/07	song	tune, 4 tracks; called at 0800574a 0801741a	29890	todo	
-song/08	song	empty	29898	todo	
-song/09	song	tune, 7 tracks; called at 08005ee2	298a0	todo	
-song/10	song	tune, 4 tracks; called at 08007e3e	298a8	todo	
-song/11	song	tune, 4 tracks	298b0	todo	
-song/12	song	tune, 6 tracks	298b8	todo	
-song/13	song	tune, 6 tracks	298c0	todo	
-song/14	song	tune, 5 tracks; called at 080079de	298c8	todo	
-song/15	song	tune, 3 tracks; called at 080079f2	298d0	todo	
-song/16	song	tune, 6 tracks; called at 0800e05a 080079a0	298d8	todo	
-song/17	song	tune, 4 tracks; called at 080079c4	298e0	todo	
+song/07	song	tune, 4 tracks; called at 0800574a 08005912 080076f2 08007712 0801741a sound test	29890	todo	
+song/08	song	empty; called at 0800d0ce 080159d2 08015c4a	29898	todo	
+song/09	song	tune, 7 tracks; called at 08005ee2 sound test	298a0	todo	
+song/10	song	tune, 4 tracks; called at 080076b6 08007e3e 080080fa 080081a8 080081f6 sound test	298a8	todo	
+song/11	song	tune, 4 tracks; called at 080118f8 08011c48 sound test	298b0	todo	
+song/12	song	tune, 6 tracks; called at 08014620 sound test	298b8	todo	
+song/13	song	tune, 6 tracks; called at 0801ba64 sound test	298c0	todo	
+song/14	song	tune, 5 tracks; called at 0801d4d8 0801c394 08015902 0801682a 080079de sound test	298c8	todo	
+song/15	song	tune, 3 tracks; called at 0801d4e0 0801b118 0801c39c 080079f2 sound test	298d0	todo	
+song/16	song	tune, 6 tracks; called at 0800e4ce 0800e05a 080079a0 0800f550 0801047c 0800ebf2	298d8	todo	
+song/17	song	tune, 4 tracks; called at 0801d4e8 0801c3a4 080079c4 sound test	298e0	todo	
 song/18	song	empty	298e8	todo	
-song/19	song	tune, 5 tracks; called at 08007b7c	298f0	todo	
-song/20	song	tune, 5 tracks; called at 08007988	298f8	todo	
-song/21	song	tune, 5 tracks; called at 08007b3e	29900	todo	
-song/22	song	tune, 5 tracks; called at 08007aec	29908	todo	
-song/23	song	tune, 5 tracks; called at 08007b96	29910	todo	
+song/19	song	tune, 5 tracks; called at 08007b7c sound test	298f0	todo	
+song/20	song	tune, 5 tracks; called at 08007988 sound test	298f8	todo	
+song/21	song	tune, 5 tracks; called at 08007b3e sound test	29900	todo	
+song/22	song	tune, 5 tracks; called at 08007aec sound test	29908	todo	
+song/23	song	tune, 5 tracks; called at 08007b96 sound test	29910	todo	
 song/24	song	empty	29918	todo	
 song/25	song	empty	29920	todo	
 song/26	song	empty	29928	todo	
@@ -269,66 +269,66 @@ song/32	song	empty	29958	todo
 song/33	song	empty	29960	todo	
 song/34	song	empty	29968	todo	
 song/35	song	sound, 1 tracks; called at 080110e8 0801bcaa 080126b8 08014296 08014a08 0801ce42	29970	todo	
-song/36	song	sound, 1 tracks; called at 080046a4	29978	todo	
-song/37	song	sound, 1 tracks	29980	todo	
-song/38	song	sound, 1 tracks	29988	todo	
-song/39	song	sound, 4 tracks; called at 08005750	29990	todo	
-song/40	song	sound, 1 tracks; called at 08006f78	29998	todo	
-song/41	song	sound, 1 tracks	299a0	todo	
-song/42	song	sound, 1 tracks; called at 08018ebe 080031bc	299a8	todo	
-song/43	song	sound, 1 tracks; called at 080046ac	299b0	todo	
-song/44	song	sound, 1 tracks	299b8	todo	
-song/45	song	sound, 1 tracks; called at 08007dc8	299c0	todo	
-song/46	song	sound, 3 tracks; called at 08007bf2	299c8	todo	
-song/47	song	sound, 1 tracks	299d0	todo	
-song/48	song	sound, 1 tracks; called at 08007a4e 08007812	299d8	todo	
-song/49	song	sound, 2 tracks; called at 08007ac6	299e0	todo	
-song/50	song	sound, 1 tracks; called at 08007b5c	299e8	todo	
-song/51	song	sound, 1 tracks; called at 08008146	299f0	todo	
-song/52	song	sound, 1 tracks; called at 0800814e	299f8	todo	
-song/53	song	sound, 1 tracks; called at 08007fa4 08008156	29a00	todo	
-song/54	song	sound, 1 tracks; called at 08007fb2 0800815e	29a08	todo	
-song/55	song	sound, 1 tracks; called at 08007fba 08008166	29a10	todo	
-song/56	song	sound, 1 tracks; called at 08007fc6	29a18	todo	
-song/57	song	sound, 1 tracks; called at 0800707e	29a20	todo	
-song/58	song	sound, 1 tracks; called at 08005ab0 080081a2 08008064 0800b0e0	29a28	todo	
-song/59	song	sound, 5 tracks; called at 08007e44 08007e90	29a30	todo	
-song/60	song	sound, 5 tracks; called at 0800805e 0800819c 0800b0da	29a38	todo	
-song/61	song	sound, 1 tracks	29a40	todo	
-song/62	song	sound, 1 tracks; called at 08016542 08004906 080080f4 080081f0	29a48	todo	
-song/63	song	tune, 5 tracks; called at 08016522	29a50	todo	
+song/36	song	sound, 1 tracks; called at 080046a4 sound test	29978	todo	
+song/37	song	sound, 1 tracks; called at sound test	29980	todo	
+song/38	song	sound, 1 tracks; called at sound test	29988	todo	
+song/39	song	sound, 4 tracks; called at 08005750 sound test	29990	todo	
+song/40	song	sound, 1 tracks; called at 08006f78 sound test	29998	todo	
+song/41	song	sound, 1 tracks; called at sound test	299a0	todo	
+song/42	song	sound, 1 tracks; called at 08018ebe 080031bc sound test	299a8	todo	
+song/43	song	sound, 1 tracks; called at 080046ac sound test	299b0	todo	
+song/44	song	sound, 1 tracks; called at sound test	299b8	todo	
+song/45	song	sound, 1 tracks; called at 08007dc8 sound test	299c0	todo	
+song/46	song	sound, 3 tracks; called at 08007bf2 sound test	299c8	todo	
+song/47	song	sound, 1 tracks; called at sound test	299d0	todo	
+song/48	song	sound, 1 tracks; called at 08007a4e 08007812 sound test	299d8	todo	
+song/49	song	sound, 2 tracks; called at 08007ac6 sound test	299e0	todo	
+song/50	song	sound, 1 tracks; called at 08007b5c sound test	299e8	todo	
+song/51	song	sound, 1 tracks; called at 08008146 sound test battle clock	299f0	todo	
+song/52	song	sound, 1 tracks; called at 0800814e sound test battle clock	299f8	todo	
+song/53	song	sound, 1 tracks; called at 08007fa4 08008156 sound test battle clock	29a00	todo	
+song/54	song	sound, 1 tracks; called at 08007fb2 0800815e sound test battle clock	29a08	todo	
+song/55	song	sound, 1 tracks; called at 08007fba 08008166 sound test battle clock	29a10	todo	
+song/56	song	sound, 1 tracks; called at 08007fc6 sound test battle clock	29a18	todo	
+song/57	song	sound, 1 tracks; called at 0800707e sound test	29a20	todo	
+song/58	song	sound, 1 tracks; called at 08005ab0 08005bdc 080081a2 08008064 0800834e 08008376	29a28	todo	
+song/59	song	sound, 5 tracks; called at 08007e44 08007e90 sound test	29a30	todo	
+song/60	song	sound, 5 tracks; called at 0800805e 0800819c 0800b0da sound test	29a38	todo	
+song/61	song	sound, 1 tracks; called at sound test	29a40	todo	
+song/62	song	sound, 1 tracks; called at 08016542 08004906 080080f4 080081f0 sound test	29a48	todo	
+song/63	song	tune, 5 tracks; called at 08016522 sound test	29a50	todo	
 song/64	song	empty	29a58	todo	
 song/65	song	empty	29a60	todo	
 song/66	song	empty	29a68	todo	
 song/67	song	empty	29a70	todo	
 song/68	song	empty	29a78	todo	
-song/69	song	sound, 1 tracks; called at 080078c6	29a80	todo	
-song/70	song	sound, 1 tracks; called at 080078aa	29a88	todo	
+song/69	song	sound, 1 tracks; called at 080078c6 sound test	29a80	todo	
+song/70	song	sound, 1 tracks; called at 080078aa sound test	29a88	todo	
 song/71	song	empty	29a90	todo	
 song/72	song	empty	29a98	todo	
 song/73	song	empty	29aa0	todo	
-song/74	song	sound, 1 tracks; called at 080078e6	29aa8	todo	
-song/75	song	sound, 1 tracks; called at 0800c6fc	29ab0	todo	
-song/76	song	sound, 1 tracks	29ab8	todo	
-song/77	song	sound, 1 tracks	29ac0	todo	
-song/78	song	sound, 1 tracks	29ac8	todo	
-song/79	song	sound, 1 tracks; called at 080078ce	29ad0	todo	
-song/80	song	sound, 1 tracks; called at 080078d6	29ad8	todo	
-song/81	song	sound, 1 tracks; called at 080078ba	29ae0	todo	
-song/82	song	sound, 1 tracks; called at 0800789a	29ae8	todo	
-event/00	event	Mouse Mania	08007840	todo	
-event/01	event	Cat Mania	08007840	todo	
+song/74	song	sound, 1 tracks; called at 080078e6 sound test	29aa8	todo	
+song/75	song	sound, 1 tracks; called at 0800c6fc sound test	29ab0	todo	
+song/76	song	sound, 1 tracks; called at sound test battle clock	29ab8	todo	
+song/77	song	sound, 1 tracks; called at sound test battle clock	29ac0	todo	
+song/78	song	sound, 1 tracks; called at sound test battle clock	29ac8	todo	
+song/79	song	sound, 1 tracks; called at 080078ce sound test	29ad0	todo	
+song/80	song	sound, 1 tracks; called at 080078d6 sound test	29ad8	todo	
+song/81	song	sound, 1 tracks; called at 080078ba sound test	29ae0	todo	
+song/82	song	sound, 1 tracks; called at 0800789a sound test	29ae8	todo	
+event/00	event	Cat Mania	08007840	todo	
+event/01	event	Mouse Mania	08007840	todo	
 event/02	event	Speed Up	08007840	todo	
 event/03	event	Slow Down	08007840	todo	
 event/04	event	Place Arrows Again	08007840	todo	
-event/05	event	Mouse Monopoly	08007840	todo	
+event/05	event	Everybody Move	08007840	todo	
 event/06	event	Cat Attack	08007840	todo	
-event/07	event	Everybody Move	08007840	todo	
-event/08	event	KapuKapu Kittens	08007840	todo	
-event/09	event	Stealing Mania	08007840	todo	
-event/10	event	Blindfold the Winner	08007840	todo	
-event/11	event	Night Time	08007840	todo	
-event/12	event	Mouse Mania (special)	08007840	todo	
+event/07	event	Mouse Monopoly	08007840	todo	
+event/08	event	Special! (golden mice)	08007840	todo	
+event/09	event	KapuKapu Kittens	08007840	todo	
+event/10	event	Stealing Mania	08007840	todo	
+event/11	event	Blindfold the Winner	08007840	todo	
+event/12	event	Night Time	08007840	todo	
 boards/battle	boards	24 records of 216 bytes	92f50	todo	
 boards/challenge	boards	25 records of 296 bytes	a7778	todo	
 boards/puzzle-user	boards	2500 records of 256 bytes	b6790	todo	

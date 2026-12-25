@@ -40,9 +40,15 @@ inline int battleMusicEventKind(int visibleRollOutcome, int activeEvent) {
     return visibleRollOutcome >= 0 ? visibleRollOutcome : activeEvent;
 }
 
+// The ROM's tune (its own numbers) for each outcome of this port, 0 = the battle tune goes on: the dispatcher at 0x0800796c-0x08007b96.
+inline int gbaEventTune(int event) {
+    static constexpr int tune[GbaOutcomeCount] = {17, 16, 14, 15, 0, 0, 0, 0, 20, 22, 21, 19, 23};
+    return event >= 0 && event < GbaOutcomeCount ? tune[event] : 0;
+}
+
 inline int battleMusicSong(int event, int normalSong, bool useEventMusic = true) {
     static constexpr int eventSongs[4] = {6, 5, 3, 4};
-    if (event == GbaGoldenMice) event = 1;   // the ROM has a tune of its own for it (0x14), which is not in the Dreamcast or mobile music: Mouse Mania's is the nearest
+    if (event == GbaGoldenMice) event = 1;   // only without the ROM's sound data: its own tune is gbaEventTune's
     return useEventMusic && event >= 0 && event < 4 ? eventSongs[event] : normalSong;
 }
 
@@ -67,9 +73,9 @@ public:
     // Takes over another battle's whole state (online play rewinds with it). The sound, vibration and trace hooks stay this game's own.
     void copyState(const BattleGame& o) {
         if (this == &o) return;
-        auto keepVibrate = std::move(vibrate); auto keepSfx = std::move(sfx); auto keepTrace = std::move(traceSelector);
+        auto keepVibrate = std::move(vibrate); auto keepSfx = std::move(sfx); auto keepGba = std::move(gbaSfx); auto keepTrace = std::move(traceSelector);
         *this = o;
-        vibrate = std::move(keepVibrate); sfx = std::move(keepSfx); traceSelector = std::move(keepTrace);
+        vibrate = std::move(keepVibrate); sfx = std::move(keepSfx); gbaSfx = std::move(keepGba); traceSelector = std::move(keepTrace);
         bindHooks();
     }
     void clear() { *this = BattleGame(); }             // a new game: every setting and hook at its default
@@ -120,6 +126,7 @@ public:
     bool rouletteManager = true;                 // false: emulated-original harness never starts the roulette manager (table of zeros)
     int gtOff = 0; int fixedGameTime = -1, fixedBcd = -1;   // test harness: the emulated original never advances TI_GetGameTime / the BCD timer (both 0)
     std::function<void()> vibrate;               // mobile vibration hook: a 50 or ? mouse (type 1 or 2) enters a rocket (Android Core::vibrate, FUN_00035488)
+    std::function<bool(int)> gbaSfx;             // GBA sound hook: a sound of the ROM's own list at a moment where it differs from the shared cues; false = another sound source is on, use the shared cue
     std::function<void(int)> sfx;                // sound hook: ChuSECall ids (0x13 refused, 1 arrow placed, 6 mouse home, 7 cat in rocket, 10 roulette)
     int localPlayer = 0;
     int activeEventKind() const { return evs_.empty() ? -1 : evs_.back().kind; }   // roulette outcome (0..7) of the running event, or -1 (Android/HD music selection)
@@ -208,7 +215,7 @@ public:
         sim.arrows.push_back({x, y, dir, 0, true, player, kArrowTtl}); if (arrowLatency && !inCpu_) { if (replaced && heatArrowLag) pendRefresh2_.push_back({x, y}); else pendRefresh_.push_back({x, y}); } else sim.refreshCell(x, y);   // placements by the player (before the frame) register a tick later; the CPU task places inside the task pass and registers at once (cpu_test 10/10)
         if (debug) printf("PUT f%d p%d cell %d,%d ring %d replaced %s %d,%d\n", frame, player, x, y, k, replaced ? "yes" : "no", replaced ? sim.arrows[old].x : -1, replaced ? sim.arrows[old].y : -1);
         slot_[player][k] = (int)sim.arrows.size() - 1; ring_[player] = (k + 1) % kArrowSlots;
-        if (sfx && player == localPlayer) sfx(1);
+        if (sfx && player == localPlayer && !(gbaSfx && gbaSfx(0))) sfx(1);   // the ROM places arrows without a sound
         return true;
     }
     bool lossSigns = true;   // "Ouch!!" and the mice lost: 4P, Team Battle, Challenge types 3 and 5 (0x8c011494), not Challenge's cat soccer
@@ -223,7 +230,9 @@ public:
         for (float& pulse : puku) pulse = std::max(1.0f, pulse - rocketPulseDecay);
         const uint32_t mask = freezeOnRoll ? taskMask() : 0;
         const bool m1 = mask == 0x1f, m2 = mask == 0x13;   // RL status 1 mask 0x1f; status 2 mask 0x13
-        if (!(freezeOnRoll && (m1 || m2)) && !roll_.active) { clock++; int left = roundFrames - clock; if (sfx && left >= 0 && left % 60 == 0 && left / 60 <= 5) sfx(0x13 - left / 60); }   // FourBattleLoop / ChallengeLoop: ChuSECall(0x13 - seconds) as the BCD countdown reaches 5..0 s; frozen while RL status is 1 or 2
+        if (!(freezeOnRoll && (m1 || m2)) && !roll_.active) { clock++; int left = roundFrames - clock;
+            const int said = left == 7200 ? 0x4c : left == 3600 ? 0x4d : left == 1800 ? 0x4e : left == 0 ? 0x38 : 0;   // the ROM's announcer (0x08094598): 2 minutes, 1 minute and 30 seconds left, then 5..0
+            if (!(said && gbaSfx && gbaSfx(said)) && sfx && left >= 0 && left % 60 == 0 && left / 60 <= 5) sfx(0x13 - left / 60); }   // FourBattleLoop / ChallengeLoop: ChuSECall(0x13 - seconds) as the BCD countdown reaches 5..0 s; frozen while RL status is 1 or 2
         if (freezeOnRoll && m1) { for (auto& h : sim.heat) h = 0; const bool was = roll_.active; thaw_ = false; if (cpuRunsOnFreeze) runCpu(); updateEvent(); if (was && !roll_.active) thaw_ = true; return; }   // while RL_GetRoulette4Status is 1 the task server skips every task whose char ID is in mask 0x1f (mice 1, arrow tasks 4, 8, generator 0x10); the roulette task (ID 0) keeps running; the mask follows the status one frame late
         for (auto& a : sim.arrows) if (a.live && a.ttl > 0 && --a.ttl == 0) { a.live = false; sim.refreshCell(a.x, a.y); }
         if (cursorLock > 0) cursorLock--;
@@ -347,19 +356,20 @@ private:
         for (Entity& c : sim.ents) { if (c.mouse) continue; const uint8_t ate = c.gbaAte; c.gbaAte = 0;
             if (!(ate & 0x80) || !gbaCatGrowth || c.rocketIn || c.done) continue;
             const int before = c.gbaEaten; c.gbaEaten = (ate & 0x40) ? before + 50 : before + 1;
-            if (c.gbaEaten >= 50 && before < 50) continue;                   // grows (SE 0x2a; the GBA draws it from the big-cat tables)
-            if (c.gbaEaten > 99) { c.rocketIn = true; c.rocketCounter = c.catWalkScale < 0.0f ? 1.0f : c.catWalkScale; }   // 0x08004698: leaves like a cat entering a rocket, no score change, and respawns
+            if (c.gbaEaten >= 50 && before < 50) { if (gbaSfx) gbaSfx(0x2a); continue; }                   // grows (SE 0x2a; the GBA draws it from the big-cat tables)
+            if (c.gbaEaten > 99) { c.rocketIn = true; c.rocketCounter = c.catWalkScale < 0.0f ? 1.0f : c.catWalkScale; if (gbaSfx) gbaSfx(0x2b); }   // 0x08004698: leaves like a cat entering a rocket, no score change, and respawns
         }
     }
     void handle(const Event& e) {
         if (debug) printf("f%d event kind %d player %d type %d\n", frame, (int)e.kind, e.player, e.type);
         switch (e.kind) {
         case Event::MouseRocket: {
-            if (e.type == MouseKitten) { score.add(e.player, -1); updateRanks(); if (sfx) sfx(7); break; }   // 0x080036ba: one point, never below 0
+            if (e.type == MouseKitten) { score.add(e.player, -1); updateRanks(); if (!(gbaSfx && gbaSfx(0x26)) && sfx) sfx(7); break; }   // 0x080036ba: one point, never below 0
             if (vibrate && e.type != 0) vibrate();   // a normal mouse (type 0) does not buzz
             { float& q = puku[e.player & 3]; q += 0.2f; if (q > 1.5f) q = 1.5f; }
             static const int value[4] = {1, 50, 1, 50};
-            score.add(e.player, value[e.type]); updateRanks(); if (sfx) sfx(6); if (value[e.type] == 50) sim.signs.push_back(FieldSign::words(FieldSign::Nice, e.x, e.z, 0, -1));   // the finalizer makes it on the next pass
+            score.add(e.player, value[e.type]); updateRanks(); static const int gbaSaved[4] = {0x25, 0x28, 0x29, 0x28}; if (!(gbaSfx && gbaSfx(gbaSaved[e.type])) && sfx) sfx(6);   // the ROM's list by mouse type: 0x08087bf8
+            if (value[e.type] == 50) sim.signs.push_back(FieldSign::words(FieldSign::Nice, e.x, e.z, 0, -1));   // the finalizer makes it on the next pass
             if (!decFromFree) decMice(e.type, 1);
             if (e.type == 2) { if (rouletteEnabled) { pendingRoll_ = e.player; pendingRollSlot_ = e.slot; } }     // RL_RollRoulette4 runs when the mouse task is destroyed: one frame later
             break; }
@@ -369,7 +379,7 @@ private:
         case Event::MouseEaten: case Event::MouseHole:
             if (e.kind == Event::MouseHole && holeLag > 0) holeQueue_.push_back({frame + holeLag, e.type}); else if (!decFromFree) decMice(e.type, e.kind == Event::MouseEaten ? 2 : 3); if (e.kind == Event::MouseEaten) { eatenTick_++; if (e.type == 0) eatenNormal_++; } break;
         case Event::CatRocket:
-            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0, before = shownScore(e.player); if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); catLoss(e.player, e.x, e.z, before); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
+            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0, before = shownScore(e.player); if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); catLoss(e.player, e.x, e.z, before); updateRanks(); if (!(gbaSfx && gbaSfx(e.eaten >= 50 ? 0x2b : 0x24)) && sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
             // (hole: no score change; the cat respawns at a generator too, so it stays 'out')
             break;                                   // GE_CatIsLost
         }
@@ -483,7 +493,7 @@ private:
                 case 3: charaSpeed = 0.3f; break;                                                   // Speed Down
                 case 4: if (sfx) sfx(0xd); for (auto& a : sim.arrows) if (a.live) { a.live = false; sim.refreshCell(a.x, a.y); } gen->flags = 0xF; break;   // Place Arrows Again
                 case 5: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f; shuffleRockets(); if (sfx) sfx(0xc); break;   // Everybody Move: RL_Eve_Hikkoshi: ChuSECall(0xc), prohibit 0xF, RO_ShuffleRockets, cursor lock, speed 0
-                case 6: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f;            // Cat Attack: a cat flies from the middle of the board to every opponent's rocket
+                case 6: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f; if (gbaSfx) gbaSfx(0x32);            // Cat Attack: a cat flies from the middle of the board to every opponent's rocket
                     for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p)) sim.signs.push_back(FieldSign::flyingCat((sim.rocketPos[p][0] + 0.5f) * kCell, (sim.rocketPos[p][1] + 0.5f) * kCell));
                     break;
                 case GbaGoldenMice: removeGroup(3); gen->startGba(Generator::GbaGolden);
@@ -499,14 +509,14 @@ private:
             // HD 1.0 RL_Eve_NekoFever rolls once every 16 ticks before expiry.
             if (e.kind == 0 && e.count < e.limit && e.count % 16 == 0) {
                 const float chance = earlyChance_ >= 0 ? earlyChance_ : gen->rng().next(); earlyChance_ = -1.0f;
-                if (chance < 0.3f && sfx) sfx(0x1b);
+                if (chance < 0.3f && !(gbaSfx && gbaSfx(0)) && sfx) sfx(0x1b);
             }
             if (e.kind == 2 && e.count == 300) gen->flags = 0;
             if (e.kind == GbaStealing && e.count == 300) { cursorLock = 1 << 30; charaSpeed = 0.0f; shuffleRockets(); if (sfx) sfx(0xc); applySpeed(); }
             if (e.kind == GbaStealing && e.count == 360) { cursorLock = 0; charaSpeed = 1.0f; applySpeed(); }
             if (e.kind == 0) done = e.count >= e.limit; else done = e.count > e.limit;
             if (done) {
-                if (e.kind == 6) { if (sfx) sfx(7); for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p)) {   // the number is read before that rocket's loss
+                if (e.kind == 6) { if (!(gbaSfx && gbaSfx(0)) && sfx) sfx(7); for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p)) {   // the number is read before that rocket's loss
                         const float x = (sim.rocketPos[p][0] + 0.5f) * kCell, z = (sim.rocketPos[p][1] + 0.5f) * kCell;
                         if (lossSigns) sim.signs.push_back(FieldSign::words(FieldSign::Crush, x, z, score.catDemerit(p, teamMode)));
                         sim.signs.push_back({FieldSign::Bomb, x, z});
@@ -539,7 +549,7 @@ private:
             constexpr int voice[GbaOutcomeCount] = {119, 120, 117, 118, 122, 121, 123, 124, 6, -1, -1, -1, -1};   // special Mouse Mania: no voice in the ROM but its "Special!" bubble (0x08006F45), 30 ticks after the drum stops, with the sound of a 50-point mouse arriving. The last four have no voice clip; the ROM has none either
             if (roll_.elapsed == 1) sfx(10);
             if (roll_.elapsed == 31) sfx(11);
-            if (roll_.elapsed == 61 && voice[roll_.outcome] >= 0) sfx(voice[roll_.outcome]);
+            if (roll_.elapsed == 61 && voice[roll_.outcome] >= 0 && !(roll_.outcome == GbaGoldenMice && gbaSfx && gbaSfx(0x28))) sfx(voice[roll_.outcome]);
         }
         if (roll_.elapsed == 121) {
             roll_.active = false;

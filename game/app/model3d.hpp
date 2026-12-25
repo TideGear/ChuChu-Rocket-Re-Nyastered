@@ -233,7 +233,7 @@ private:
             if (!rd(&w, 2) || !rd(&h, 2) || !w || !h || h > remaining() / (size_t(w) * 4)) return false;
             SDL_Texture* t = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, w, h);
             if (!t) return false;
-            textures.push_back(t); cpuPixels.emplace_back(d.data() + p, d.data() + p + (size_t)w * h * 4); cpuSize.push_back({w, h});
+            drawlog::name(t, "models/" + std::to_string(i)); textures.push_back(t); cpuPixels.emplace_back(d.data() + p, d.data() + p + (size_t)w * h * 4); cpuSize.push_back({w, h});
             if (SDL_UpdateTexture(t, nullptr, d.data() + p, w * 4) != 0 ||
                 SDL_SetTextureBlendMode(t, SDL_BLENDMODE_BLEND) != 0) return false;
             p += (size_t)w * h * 4;

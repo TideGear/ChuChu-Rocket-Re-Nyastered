@@ -6,6 +6,8 @@ import gba_args, gba_code
 BASE, CODE_END = 0x08000000, 0x29800
 SET_SCREEN, SET_BLANK = 0x080006e0, 0x0800075c          # what the main loop calls each frame / at each vertical blank
 SONG, SONGS, SONG_COUNT, EMPTY_SONG = 0x08024930, 0x29858, 83, 0x08029af0
+SONG_KEEP, SONG_STOP = 0x080249a8, 0x080249fc           # start unless it is already playing; stop
+BGM_TEST, SE_TEST, SPOKEN = (0x28970, 18), (0x28982, 44), (0x94598, 9)   # the lists of Options' sound test, and the battle clock's (minute, second, song)
 
 
 class Rom:
@@ -68,7 +70,7 @@ def blocks(r):
 
 
 FILE = 'analysis/gba/ccr.gba'
-EVENTS = ('Mouse Mania', 'Cat Mania', 'Speed Up', 'Slow Down', 'Place Arrows Again', 'Mouse Monopoly', 'Cat Attack', 'Everybody Move', 'KapuKapu Kittens', 'Stealing Mania', 'Blindfold the Winner', 'Night Time', 'Mouse Mania (special)')
+EVENTS = ('Cat Mania', 'Mouse Mania', 'Speed Up', 'Slow Down', 'Place Arrows Again', 'Everybody Move', 'Cat Attack', 'Mouse Monopoly', 'Special! (golden mice)', 'KapuKapu Kittens', 'Stealing Mania', 'Blindfold the Winner', 'Night Time')   # in the ROM's order (0x08007d3a)
 BOARDS = (('battle', 24, 0x92f50, 216), ('challenge', 25, 0xa7778, 296), ('puzzle-user', 2500, 0xb6790, 256), ('character', 6, 0x3119d4, 0x248))
 
 
@@ -83,7 +85,10 @@ def items(root):
     calls = collections.defaultdict(list)
     for s, f in r.funcs.items():
         for a, t in f.calls.items():
-            if t == SONG: calls[gba_args.values(f, a)[0]].append(h(a))
+            if t in (SONG, SONG_KEEP, SONG_STOP): calls[gba_args.values(f, a)[0]].append(h(a))
+    for at, count in (BGM_TEST, SE_TEST):
+        for n in d[at:at + count]: calls[n].append('sound test')
+    for k in range(SPOKEN[1]): calls[d[SPOKEN[0] + 3 * k + 2]].append('battle clock')
     for n in range(SONG_COUNT):
         head, player = struct.unpack_from('<IH', d, SONGS + 8 * n)
         what = 'empty' if head == EMPTY_SONG else ('tune' if player == 0 else 'sound') + ', %d tracks' % d[head - BASE]
