@@ -971,7 +971,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
+    Sheet dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -1030,7 +1030,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 24;   // tools/extract_all.py writes dc_assets_version.txt; 24 adds the disc's network pictures (dc_net); 23 adds the GBA puzzle titles, their Japanese characters and the mobile extra puzzles; 22 corrects the Puzzle Edit file background tile; 21 adds the slot list legend and window pieces (dc_editor_files frames 2-10); 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 25;   // tools/extract_all.py writes dc_assets_version.txt; 25 adds dc_battle_fx (words, fireworks and explosion over a rocket); 24 adds the disc's network pictures (dc_net); 23 adds the GBA puzzle titles, their Japanese characters and the mobile extra puzzles; 22 corrects the Puzzle Edit file background tile; 21 adds the slot list legend and window pieces (dc_editor_files frames 2-10); 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -1099,6 +1099,7 @@ struct App {
         freeSheet(dcGamevoice); loadSheet(dir + "dc_gamevoice", dcGamevoice);
         freeSheet(dcPauseBoxes); loadSheet(dir + "dc_pause_boxes", dcPauseBoxes);
         freeSheet(dcBattleResult); loadSheet(dir + "dc_battle_result", dcBattleResult);
+        freeSheet(dcBattleFx); loadSheet(dir + "dc_battle_fx", dcBattleFx);
         freeSheet(dcPauseTeam); loadSheet(dir + "dc_pause_team", dcPauseTeam);
         freeSheet(dcPauseMarks); loadSheet(dir + "dc_pause_marks", dcPauseMarks);
         freeSheet(dcCursorBracket); loadSheet(dir + "dc_cursor_bracket", dcCursorBracket);
@@ -1952,7 +1953,7 @@ struct App {
     Sheet* phoneImg(int id) { auto it = phoneCache.find(id); if (it != phoneCache.end()) return it->second.tex ? &it->second : nullptr; Sheet& s = phoneCache[id];
         for (const std::string& base : {retDir + "phone_" + (phoneJa.empty() ? langDir(lang) : "ja") + "/img_" + std::to_string(id), retDir + "phone_en/img_" + std::to_string(id), retDir + "phone_img/and_" + std::to_string(id)}) { if (loadSheet(base, s, id != 1)) break; freeSheet(s); s = Sheet{}; }
         return s.tex ? &s : nullptr; }
-    void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retPictures) if (kv.second) SDL_DestroyTexture(kv.second); retPictures.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
+    void dropImages() { stopWarming(); for (auto& kv : retCache) freeSheet(kv.second); retCache.clear(); retTexts.clear(); for (auto& kv : retPictures) if (kv.second) SDL_DestroyTexture(kv.second); retPictures.clear(); for (auto& kv : imgCache) freeSheet(kv.second); imgCache.clear(); for (auto& kv : recordCache) freeSheet(kv.second); recordCache.clear(); for (auto& kv : phoneCache) freeSheet(kv.second); phoneCache.clear(); }
     bool phoneBattle = false;   // while a battle of the phone layout runs: drawImage and layF take the Retina art and its layout table
     void drawImage(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (phoneBattle) { retBattleImage(id, frame, x, y, scale, alpha); return; }
@@ -1960,6 +1961,68 @@ struct App {
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
         const SDL_Point& sz = sh->sz[frame]; SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(sz.x * scale), (int)std::lround(sz.y * scale)};   // Render::drawImage: the quad is the frame's size shorts (after SetTextureAnchor), the UVs its inset rect
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); SDL_RenderCopyEx(ren, sh->tex, &fr, &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh->tex, 255); }
+
+    // Pictures on the board by their iPad number. The phone layout has the iPhone's own (the same list, 11 to 13 places further on); without either file set-up has the plain records.
+    std::map<int, Sheet> recordCache;
+    Sheet* fieldSheet(int id) {
+        const int phone = id + (id <= 0x69 ? 11 : id < 0x87 ? 12 : 13);
+        if (phoneLayout()) if (Sheet* sheet = ret(phone)) return sheet;
+        if (Sheet* sheet = imgSheet(id)) return sheet;
+        if (Sheet* sheet = ret(phone)) return sheet;
+        static constexpr int record[][2] = {{0x2f, 472}, {0x30, 476}, {0x31, 480}, {0x32, 484}, {0x33, 491}, {0x34, 495}, {0x35, 499}, {0x36, 503}, {0x37, 510}, {0x38, 514}, {0x39, 518}, {0x3a, 522}, {102, 743}, {110, 756}, {113, 759}, {138, 827}, {139, 832}, {140, 837}, {141, 842}, {142, 847}, {143, 852}, {150, 888}, {151, 891}, {152, 894}};
+        for (const auto& r : record) if (r[0] == id) {
+            auto it = recordCache.find(id); if (it == recordCache.end()) { it = recordCache.emplace(id, Sheet{}).first; char name[16]; snprintf(name, sizeof name, "r%04d", r[1]); loadSheet(retDir + name, it->second, true); }
+            return it->second.tex ? &it->second : nullptr;
+        }
+        return nullptr;
+    }
+    static SDL_BlendMode plainSum() { static const SDL_BlendMode m = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ZERO, SDL_BLENDFACTOR_ONE, SDL_BLENDOPERATION_ADD); return m; }
+    void fieldImage(int id, int frame, float x, float y, int flags, float scale, int alpha = 255, bool sum = false) {   // Render::drawImage on the board; sum: glBlendFunc(GL_ONE, GL_ONE)
+        Sheet* sh = fieldSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return;
+        const SDL_Point of = sh->off[(size_t)frame], sz = sh->sz[(size_t)frame]; const SDL_FRect dst{x + (float)of.x * scale, y + (float)of.y * scale, (float)sz.x * scale, (float)sz.y * scale};
+        if (sum && SDL_SetTextureBlendMode(sh->tex, plainSum()) != 0) SDL_SetTextureBlendMode(sh->tex, SDL_BLENDMODE_ADD);   // the software renderer has no such mode
+        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); SDL_RenderCopyExF(ren, sh->tex, &sh->fr[(size_t)frame], &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0)));
+        SDL_SetTextureAlphaMod(sh->tex, 255); SDL_SetTextureBlendMode(sh->tex, SDL_BLENDMODE_BLEND);
+    }
+    float fieldImageScale(const FieldLayout& field) const { return phoneBattle ? 1.0f : field.scale(); }   // both games draw their characters 1:1, on 64-pixel cells (iPad) and 70-pixel cells (iPhone)
+    // The words, numbers, explosions and fireworks at the rockets (core/field_sign.hpp). Call it after the markers.
+    enum DcFxFrame { DfxCrush = 0, DfxNice = 1, DfxMinus = 2, DfxDigit = 3, DfxFlower = 13, DfxBomb = 37, DfxFrames = 53 };
+    void dcFxQuad(int frame, float x, float z, float height, float w, float h, const FieldLayout& field, SDL_BlendMode blend = SDL_BLENDMODE_BLEND, int alpha = 255) {   // a flat 13.5-unit quad of the board seen from 218 units above it
+        const float persp = 218.0f / (218.0f - height), k = field.cell / kCell * persp, cx = GW / 2.0f, cy = GH / 2.0f;
+        const float px = cx + (field.x(x / kCell) - cx) * persp, py = cy + (field.y(z / kCell) - cy) * persp;
+        const SDL_FRect dst{px - w * k / 2, py - h * k / 2, w * k, h * k};
+        if (SDL_SetTextureBlendMode(dcBattleFx.tex, blend) != 0) SDL_SetTextureBlendMode(dcBattleFx.tex, SDL_BLENDMODE_ADD);
+        SDL_SetTextureAlphaMod(dcBattleFx.tex, (Uint8)alpha); SDL_RenderCopyF(ren, dcBattleFx.tex, &dcBattleFx.fr[(size_t)frame], &dst);
+        SDL_SetTextureAlphaMod(dcBattleFx.tex, 255); SDL_SetTextureBlendMode(dcBattleFx.tex, SDL_BLENDMODE_BLEND);
+    }
+    void drawFieldSigns(const Sim& sim, const FieldLayout& field, bool dc, int first = 0, int last = 3) {
+        // Dreamcast: by height (bursts 10, "All right!" 10.5, "Ouch!!" 50). iPad: render priorities 0x294 explosion, 0x29e "Ouch!!", 0x2a8 "All right!" and fireworks
+        auto layer = [dc](FieldSign::Kind k) { return k == FieldSign::Bomb ? 0 : k == FieldSign::Crush ? (dc ? 3 : 1) : k == FieldSign::Nice && dc ? 2 : dc ? 1 : 2; };
+        for (int pass = first; pass <= last && !sim.signs.empty(); ++pass) for (const FieldSign& s : sim.signs) {
+            if (!s.started() || s.kind == FieldSign::FlyingCat || layer(s.kind) != pass) continue;
+            const float x = s.drawX(), z = s.drawZ(); const int v = std::clamp(s.value, 0, 999), n = v ? 2 + (v >= 10) + (v >= 100) : 1;
+            int piece[4] = {-1, 0, 0, 0}; for (int k = n - 1, rest = v; k > 0; --k, rest /= 10) piece[k] = rest % 10; if (n == 1) piece[0] = 0;   // the minus, then the digits; a lone 0 for nothing lost
+            if (dc) {
+                if (dcBattleFx.fr.size() < DfxFrames || !dcBattleFx.tex) continue;
+                switch (s.kind) {
+                case FieldSign::Nice: dcFxQuad(DfxNice, x, z, 10.5f, 67.5f, 33.75f, field); break;
+                case FieldSign::Crush: dcFxQuad(DfxCrush, x, z, 50.0f, 67.5f, 33.75f, field);
+                    for (int k = 0; k < n; ++k) dcFxQuad(piece[k] < 0 ? DfxMinus : DfxDigit + piece[k], x + 5.0f * (float)(4 - n) + 10.0f * (float)k - 25.0f, z + 5.0f, 50.1f, 8.1f, 16.2f, field); break;
+                case FieldSign::Flower: dcFxQuad(DfxFlower + 8 * s.burst() + s.frame(), s.burstX(), s.burstZ(), 10.0f, 40.5f, 40.5f, field, SDL_BLENDMODE_ADD, 128); break;
+                default: dcFxQuad(DfxBomb + s.frame(), x, z, 10.0f, 81.0f, 81.0f, field, plainSum()); break;
+                }
+                continue;
+            }
+            const float scale = fieldImageScale(field); auto at = [&](int id, int frame, float fx, float fz, float k, bool sum = false) { fieldImage(id, frame, field.x(fx / kCell), field.y(fz / kCell), 0, k * scale, 255, sum); };
+            static const float digitX[4][4] = {{5}, {0, 9}, {-5, 4, 13}, {-15, -6, 3, 12}};
+            switch (s.kind) {
+            case FieldSign::Nice: at(112, 0, x, z, 1.0f); break;
+            case FieldSign::Crush: at(111, 0, x, z, 2.0f); for (int k = 0; k < n; ++k) at(102, piece[k] < 0 ? 10 : piece[k], x + digitX[n - 1][k], z + 5.0f, 2.0f); break;
+            case FieldSign::Flower: at(150 + s.burst(), s.frame(), s.burstX(), s.burstZ(), 4.0f, true); break;
+            default: at(113, s.frame(), x, z, 12.0f, true); break;
+            }
+        }
+    }
 
     bool useDcBattleHud() {
         return dcLook && dcBattleHud.tex && dcBattleHud.fr.size() >= 31 && useModels3d();
@@ -3151,12 +3214,16 @@ struct App {
         float x, z;
         size_t index;
         bool rocket;
-        bool ghost = false;
+        bool ghost = false, flying = false;
     };
     std::vector<FieldObject> fieldObjects;
     struct PendingMarker { const Model3D* model; SDL_FPoint centre; float size; };
     std::vector<PendingMarker> pendingMarkers;
-    void flushMarkers() { for (const auto& m : pendingMarkers) models3d.drawMarkerQuad(ren, *m.model, m.centre, m.size, 6.75f); pendingMarkers.clear(); }
+    struct FieldMarker { float x, y; int frame; }; std::vector<FieldMarker> fieldMarkers;   // the same signs as pictures, over the mobile games' characters
+    void flushMarkers(const FieldLayout& field) {
+        for (const auto& m : fieldMarkers) fieldImage(110, m.frame, m.x, m.y, 0, fieldImageScale(field));
+        fieldMarkers.clear();
+        for (const auto& m : pendingMarkers) models3d.drawMarkerQuad(ren, *m.model, m.centre, m.size, 6.75f); pendingMarkers.clear(); }
     // Dreamcast 3D characters (docs/dreamcast_models.md): the basic mouse plays its eight keyframes by the low three bits of the shared clock (0x8c019b0c writes them, 0x8c019e26 draws the frame
     // directly); the cat advances its 24-frame morph by 0.25 per task pass and wraps at 24 (0x8c01170c..1730). Matched original-loop cat-pose parity remains open. Orientation: heading << 14 turns the model about Y.
     bool draw3dCharacter(const Entity& en, size_t i, int ang, float x, float z,
@@ -3213,7 +3280,7 @@ struct App {
         static const int mouseFrameOverride = getenv("CCR_MOUSE_FRAME") ? atoi(getenv("CCR_MOUSE_FRAME")) : -1;   // headless comparison: force the keyframe the real frame showed
         const int mouseFrame = mouseFrameOverride >= 0 ? mouseFrameOverride & 7 : dcMouseFrameForDraw(dcProjection, mousePoseOverride, globalTime, sim.now);
         fieldObjects.clear();
-        pendingMarkers.clear();
+        pendingMarkers.clear(); fieldMarkers.clear();
         auto rocket = [&](int x, int y, int player) {
             float z = (y + 0.5f) * kCell;
             fieldObjects.push_back({static_cast<int>(z), (x + 0.5f) * kCell, z,
@@ -3250,6 +3317,9 @@ struct App {
             fieldObjects.push_back({static_cast<int>(en.z), x, z, i, false});
         }
 
+        for (size_t i = 0; i < sim.signs.size(); ++i) if (sim.signs[i].kind == FieldSign::FlyingCat && sim.signs[i].started())
+            fieldObjects.push_back({std::max(-64, static_cast<int>(sim.signs[i].z)), sim.signs[i].x, sim.signs[i].z, i, false, false, true});
+
         // HD 1.0 adds these sprites to the same render list using truncated
         // world Z. Equal-depth sprites keep their submission order.
         std::stable_sort(fieldObjects.begin(), fieldObjects.end(),
@@ -3258,6 +3328,18 @@ struct App {
             const float x = field.x(object.x / kCell), z = field.y(object.z / kCell);
             size_t i = object.index;
             if (hideCharacters && object.ghost) continue;
+            if (object.flying) {   // Cat Attack: the cat spins on its way to the rocket, always in its first pose
+                const FieldSign& cat = sim.signs[i];
+                if (const Model3D* model = useModels3d() ? models3d.find("cat") : nullptr) {
+                    static const float light[3] = {0.0f, 0.5f, -0.25f};
+                    models3d.drawDcCharacter(ren, *model, {x, z}, {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, -(float)(cat.angle & 0xffff) * (360.0f / 65536.0f), 2.5f, light, 0, 0.0f, 0, 2u, nullptr, 1.0f, dcProjection ? cat.height : 0.0f);
+                    continue;
+                }
+                models3d.flushBatch(ren);   // CA_CatDrawSTPriorityFrame0 does not wrap the angle: after a full turn the cat keeps facing front
+                const int image = cat.angle > 0x6000 && cat.angle <= 0xa000 ? 41 : cat.angle > 0x2000 && cat.angle <= 0xe000 ? 40 : 42;
+                fieldImage(image, 0, x, z, image == 40 && cat.angle <= 0x6000 ? 2 : 0, fieldImageScale(field));
+                continue;
+            }
             if (object.ghost) {
                 const auto& ghost = sim.effects[i];
                 if (headless && getenv("CCR_ENT_TRACE"))
@@ -3276,7 +3358,7 @@ struct App {
                     continue;
                 }
                 models3d.flushBatch(ren);
-                drawImage(ghost.image(), ghost.age & 7, x, z, ghost.flags(), ghost.scale() * field.scale(), 255);
+                fieldImage(ghost.image(), ghost.age & 7, x, z, ghost.flags(), ghost.scale() * fieldImageScale(field));
                 if (headless && getenv("CCR_MOUSE_GHOST_LIVE_TRACE"))
                     printf("mouse ghost %d %.3f %.3f\n", ghost.age, x, z);
                 continue;
@@ -3361,21 +3443,30 @@ struct App {
                     continue;
                 }
             }
+            // iPad table 0xe6da8 (iPhone: 11 further on): the three views of the plain, gold and "?" mouse as itself, as Chao and as Pian; the falling picture follows each three
+            static constexpr int kMouseImage[3][3] = {{0x33, 0x2f, 0x37}, {0x3f, 0x3b, 0x43}, {0x4b, 0x47, 0x4f}};
+            const int mouseImage = en.mouse ? kMouseImage[dcCharacterStyle() % 3][en.type >= 0 && en.type <= 2 ? en.type : 0] : 0; const float imageScale = fieldImageScale(field);
+            if (en.mouse && (en.type == 1 || en.type == 2) && !en.rocketIn && en.alive && fieldSheet(110)) fieldMarkers.push_back({x, z - 10.0f / kCell * field.cell, en.type - 1});   // MousePaternDraw: "50" and "?"
             if (en.drawsHoleFall()) {
-                drawImage(0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * field.scale(), 255);
+                fieldImage(en.mouse ? mouseImage + 3 : 0x2b, (ang & 0xffff) >> 11, x, z, 0, en.rocketCounter * imageScale);
                 if (headless && getenv("CCR_CAT_HOLE_TRACE"))
                     printf("cat hole %d %.3f %.3f %.6f\n", (ang & 0xffff) >> 11, x, z, en.rocketCounter);
                 continue;
             }
             const float walkScale = en.rocketIn ? en.rocketCounter : (en.catWalkScale < 0.0f ? bodyScale : en.catWalkScale * (kitten ? 1.0f : bodyScale));
-            if (en.rocketIn || en.catWalkScale >= 0.0f) {
+            if (en.mouse && fieldSheet(mouseImage)) {
+                const unsigned a = (unsigned)ang & 0xffff; const int view = a >= 0x6001 && a <= 0xa000 ? 1 : a >= 0x2001 && a <= 0xe000 ? 0 : 2;
+                if (walkScale > 0.0f) fieldImage(mouseImage + view, gtime % 11, x, z - drawHeight * (field.cell / 15.0f), view == 0 && a < 0x8000 ? 2 : 0, walkScale * imageScale);
+                continue;
+            }
+            if (!en.mouse && (en.rocketIn || en.catWalkScale >= 0.0f)) {
                 const unsigned angle = static_cast<unsigned>(ang);
                 const int image = angle >= 0x6001 && angle <= 0xa000 ? 41 :
                                   angle >= 0x2001 && angle <= 0xe000 ? 40 : 42;
-                if (imgSheet(image)) {
+                if (fieldSheet(image)) {
                     const int frame = i < cphase.size() ? static_cast<int>(cphase[i]) : 0;
                     const int flags = image == 40 && angle < 0x8000 ? 2 : 0;
-                    if (walkScale > 0.0f) drawImage(image, frame, x, z, flags, walkScale * field.scale(), 255);
+                    if (walkScale > 0.0f) fieldImage(image, frame, x, z, flags, walkScale * imageScale);
                     if (headless && getenv("CCR_CAT_HOLE_TRACE") && (en.rocketIn || walkScale < 1.0f))
                         printf("cat %s %d %d %.3f %.3f %.6f\n", en.rocketIn ? "rocket" : "return", image, frame, x, z, walkScale);
                     continue;
@@ -3387,7 +3478,7 @@ struct App {
                 Sheet& sh = !en.mouse ? catV[view] : (en.type == 1 ? goldV[view] : mouseV[view]);
                 if (sh.fr.empty() || !sh.tex) continue;   // a Dreamcast-only install has no mobile sprite sheets (CCR_GOLDEN_P=1 crashed here)
                 int frame = !en.mouse ? (i < cphase.size() ? (int)cphase[i] : 0) : gtime % 11; frame = std::min(frame, (int)sh.fr.size() - 1);
-                const SDL_Rect& fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame]; float sc = walkScale * (field.cell / 64.0f); if (frame < (int)sh.fit.size()) sc *= sh.fit[frame];   // drawn at the original iPad (HD 1.0) frame size
+                const SDL_Rect& fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame]; float sc = walkScale * imageScale; if (frame < (int)sh.fit.size()) sc *= sh.fit[frame];   // drawn at the original iPad (HD 1.0) frame size
                 SDL_Rect dst{(int)std::lround(x + of.x * sc), (int)std::lround(z + of.y * sc), (int)std::lround(fr.w * sc), (int)std::lround(fr.h * sc)};
                 bool flip = view == 0 && a > 0x2000 && a < 0x8000;   // the side art faces east; west-facing is mirrored (unverified: the flag the original passes to drawImage is not in the decompile)
                 SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); continue;
@@ -4507,6 +4598,7 @@ struct DcEditMode : Screen {
         { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); a.cphasePrev = a.cphase; } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); a.cphasePrev = a.cphase; } }   // the editor's cats stand still
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)
         a.drawFieldObjects(sim, prev, 1.0f, nullptr, field, true, 0, endAge >= 0 ? &lids : nullptr, endAge >= 0 ? endAge : -1, nullptr, 1.0f);   // rocket domes from the edited stage; the launch after a clear
+        a.drawFieldSigns(sim, field, true);
         if (failureAge >= 0 && failureAge < kFailureEndAge()) {
             const int target = failureFocusTarget();
             if (target >= 0 && target < (int)sim.ents.size()) {
@@ -7546,6 +7638,7 @@ struct PuzzleMode : Screen {
         drawFailureFocus(a, true);   // inside the depth scene: the ring (height 8) hides the lower part of a dome and the dome's top shows through it (Flycast Normal 08 frame 2440, local/hole)
         batch.reset();
         if (fieldDepth) a.models3d.endDepthScene();
+        a.flushMarkers(pf(a)); a.drawFieldSigns(sim, pf(a), dreamcastPuzzleControls(a));
         if (showCursor) {
             cursorTrail.draw(a, 0, pf(a).cell, dreamcastPuzzleControls(a));
             if (mouseCursor) a.mouseCursorAt(aim.x, aim.y, 0, cticks, pf(a).scale());
@@ -8356,6 +8449,7 @@ struct ChallengeMode : Screen {
         drawDcFailureFocus(a);
         batch.reset();
         if (fieldDepth) a.models3d.endDepthScene();
+        a.flushMarkers(field); a.drawFieldSigns(simRef(), field, dc);
         const bool fieldCursor = supportedNow() && !touchInput && phase() <= ChallengeGame::Play;
         if (fieldCursor && mouseCursor && aim.inside)
             a.mouseCursorAt(aim.x, aim.y, 0, cticks, field.scale());
@@ -9728,6 +9822,16 @@ struct BattleMode : Screen {
         for (auto& s : smokes_) s.n++; smokes_.erase(std::remove_if(smokes_.begin(), smokes_.end(), [&](const Smoke& s) { return s.n > (gApp && gApp->hasDcResult() ? 15 : 8); }), smokes_.end());
         for (auto& f : flashes_) { if (f.scale < 0.1f) { f.scale = -1.0f; continue; } f.scale += f.delta; if (f.scale >= 1.4f) f.delta = -f.delta; } flashes_.erase(std::remove_if(flashes_.begin(), flashes_.end(), [](const Flash& f) { return f.scale < 0.0f; }), flashes_.end());
     }
+    void drawCongraRockets(App& a) const {   // CongraRocketCons / Exec / DrawPriority (iPad 0x1f7e4, 0x1f900, 0x1fa48; iPhone 0x1f1f4): one rocket for every round won climbs over the board, 2.5 a tick, with the winner's name on the last
+        const int n = winPoint + 1, team = game.teamMode; const float step = a.layF(0x224), base = a.layF(0x21c), from = a.layF(0x220), smokeDown = a.layF(0x460);
+        auto x = [&](int k) { return base + step * (float)(1 - n + 2 * k); };
+        for (int born = std::max(1, cnt5 - 29); born <= cnt5; ++born) if (((gTime - cnt5 + born) & 7) == 0)   // a puff every eighth tick of the game's clock, 30 ticks long
+            for (int k = 0; k < n; ++k) a.fieldImage(0x92, (cnt5 - born) / 3, x(k), from - 2.5f * (float)born + smokeDown, 0, 2.0f, 0x80);
+        const float y = from - 2.5f * (float)cnt5; static constexpr int solo[4] = {138, 141, 140, 139};
+        for (int k = 0; k < n; ++k) a.fieldImage(team ? 142 + (roundWinner & 1) : solo[roundWinner & 3], cnt5 % 10, x(k), y, 0, team ? 2.0f : 3.0f);
+        if (!team) a.fieldImage(0x62, roundWinner, base, y, 0, 2.0f);
+        else for (int k = 0; k < 2; ++k) a.fieldImage(0x62, roundWinner + 2 * k, a.layF(0x414 + 4 * k), y, 0, 2.0f);
+    }
     void tickMatchOver(App& a) {
         if (tapped && sub5 >= 1) { playBattleExitSound(a); back = true; }
         else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
@@ -9869,6 +9973,7 @@ struct BattleMode : Screen {
         if (mode == 2 || mode == 3) {
             game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
             if (const char* ce = getenv("CCR_CAT_EATEN")) for (Entity& c : game.sim.ents) if (!c.mouse && !c.rocketIn && c.gbaEaten < atoi(ce)) c.gbaEaten = atoi(ce); }   // headless checks: cats that already ate this many (50 = big)
+        if (a.headless && getenv("CCR_SIGN_TRACE")) for (const FieldSign& s : game.sim.signs) if (s.age == 0) printf("sign %d frame %d at %.1f %.1f value %d event %d\n", (int)s.kind, game.frame, s.x, s.z, s.value, game.activeEventKind());
         mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
@@ -9953,7 +10058,7 @@ struct BattleMode : Screen {
               const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; a.models3d.flushBatch(a.ren); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
           a.hideCharacters = blindSolo && game.blindfolded(human); a.rocketsInDark = 0;
           if (night) {   // 0x08006c14: everything black but 6 x 6 cells around the player's own rocket; only the pointers show over it (sprites of layer 0; mice, cats, signs and the frames on the cells are on layer 2, the black on layer 1)
-              objects(); batch.reset(); a.flushMarkers(); batch.emplace(a.models3d, a.ren);
+              objects(); batch.reset(); a.flushMarkers(field); batch.emplace(a.models3d, a.ren);
               std::vector<SDL_FPoint> lit; for (int p = 0; p < 4; ++p) if (mine(p) || (!humans && p == me)) lit.push_back({game.sim.rocketPos[p][0] + 0.5f, game.sim.rocketPos[p][1] + 0.5f});
               for (int p = 0; p < 4; ++p) if (std::none_of(lit.begin(), lit.end(), [&](const SDL_FPoint& c) { return std::fabs(game.sim.rocketPos[p][0] + 0.5f - c.x) < 3.0f && std::fabs(game.sim.rocketPos[p][1] + 0.5f - c.y) < 3.0f; })) a.rocketsInDark |= 1u << p;
               constexpr float edge = 0.4f; const float left = phoneArt ? 11.0f / 70.0f : edge;   // covers the outer walls; the phone layout's score boxes and Pause begin right beside the wall
@@ -9967,22 +10072,25 @@ struct BattleMode : Screen {
               }
           } else objects();
           a.hideCharacters = false;
-          if (blindShared) { batch.reset(); a.flushMarkers(); batch.emplace(a.models3d, a.ren);
+          if (blindShared) { batch.reset(); a.flushMarkers(field); batch.emplace(a.models3d, a.ren);
               for (int p = 0; p < 4; ++p) if (game.blindfolded(p) && (!online || mine(p))) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
         batch.reset(); gDrawLaps.lap("board");
         a.mousePoseOverride = -1;
+        if (!a.dcLook) a.flushMarkers(field); else a.drawFieldSigns(game.sim, field, dcProjection, 0, 2);
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
+        if (a.dcLook) a.drawFieldSigns(game.sim, field, dcProjection, 3, 3);   // "Ouch!!" lies over the score boxes and under the crowns, the bursts are behind the boxes (Flycast, local/setup_speed/bq/run5.py)
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame; gDrawLaps.lap("scores", a.ren);
         if (intro > 0 && !game.over)
             a.drawBattleRankOverlay(game.teamMode, paused, taskAge, game.score, ranks,
                                     wins, game.sim.rocketPos, dcPlayerOverlays, field);
         if (dcPlayerOverlays) { if (game.teamMode) a.drawDcTeamCrowns(taskAge, game.score); else a.drawDcScoreCrowns(taskAge, game.score, ranks); }
+        if (!a.dcLook) a.drawFieldSigns(game.sim, field, dcProjection);   // over the crowns, under the pointers
         for (int p = 0; p < 4; ++p)
             if (lv[p] < 0 || dcProjection) cursorTrails[p].draw(a, p, field.cell, dcProjection);
-        gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(); gDrawLaps.lap("markers", a.ren);
+        gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(field); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
         for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
@@ -10054,12 +10162,13 @@ struct BattleMode : Screen {
                 }
                 if (congra) a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0);
             } else {
-            const bool panels = !phoneArt || mode == 4 || sub5 < 3;   // 1.1.2 FourBattleLoop 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
+            const bool panels = mode == 4 || sub5 < 3;   // FourBattleLoop, iPad 0x1c664 and iPhone 1.1.2 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
             if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, !phoneArt); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, !phoneArt);   // 1.1.2 lights the new win only from the next round on
             if (panels) for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
             if (panels) for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
+            if (mode == 5 && sub5 == 3 && cnt5 <= 0xf0 + 30) drawCongraRockets(a);
             if (congra && phoneArt && game.teamMode) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); for (int k = 0; k < 2; ++k) a.drawImage(0x62, roundWinner + 2 * k, a.retLayF(0x430 + 4 * k), a.retLayF(0x438), 0, 2.0f, 255); }
-            else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990 (the congratulation rockets, CongraRocketCons, are not ported)
+            else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
         if (panes == 1) ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {

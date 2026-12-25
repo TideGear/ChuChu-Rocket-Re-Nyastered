@@ -33,6 +33,7 @@ public:
         if (type == 5) { game.cpuLevel[1] = game.cpuLevel[3] = 3; }
         game.gbaCatHit = gba && type != 4;   // GBA modes 5 (100 mice) and the final take 0x08003408's loss; Cat soccer (mode 6) only counts down
         if (gba && type >= 4) { game.cpuLevel[3] = -1; game.gbaCpu = true; game.gbaType[1] = type == 5 ? 4 : 2; game.gbaMode = type == 5 ? 0 : 6; game.gbaRoulette = type == 5; }
+        game.lossSigns = type != 4;
         game.start(st, seed);
         if (type == 3) { game.gen->flags = 6; game.gen->params().pSpawn = 0.075f; }
         else if (type == 5) { game.teamMode = !gba; game.cpuEnv.gameType = 2; game.preRollCpu(1); }

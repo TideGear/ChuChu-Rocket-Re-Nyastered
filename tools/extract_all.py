@@ -307,7 +307,7 @@ def publish_dc_asset_version(assets, entry):
     version = Path(assets, 'ret_all', 'dc_assets_version.txt')
     version.parent.mkdir(parents=True, exist_ok=True)
     temporary = version.with_suffix('.tmp')
-    temporary.write_text('24', encoding='ascii')   # 24: dc_net, the disc's network pictures; 23: dc_char_edit, GBA puzzle titles, their Japanese characters and mobile_extra.bin; 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
+    temporary.write_text('25', encoding='ascii')   # 25: dc_battle_fx, the words, fireworks and explosion over a rocket; 24: dc_net, the disc's network pictures; 23: dc_char_edit, GBA puzzle titles, their Japanese characters and mobile_extra.bin; 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
     os.replace(temporary, version)
     return True
 
@@ -790,7 +790,7 @@ def extract():
     manifest['playable_modes'] = [mode for mode, present in
                                   (('Puzzle', puzzle), ('Battle', battle), ('Stage Challenge', challenge))
                                   if present and manifest['base_graphics_available']]
-    Path(assets, 'setup_version.txt').write_text('2', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
+    Path(assets, 'setup_version.txt').write_text('3', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
     if a.only_needed: remove_working_files(assets)
     with open(os.path.join(cache, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)

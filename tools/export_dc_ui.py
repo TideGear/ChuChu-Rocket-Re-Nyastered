@@ -86,17 +86,27 @@ def export_battle_result(prs_png, out):
         tiles.append(tile.transpose(Image.Transpose.TRANSPOSE) if tile.width == tile.height else tile)
     export_atlas(out, 'dc_battle_result', tiles)
 
-def export_atlas(out, name, tiles):
+def export_battle_fx(prs_png, out):
+    """The words, numbers, fireworks and explosion over a rocket (tasks 0x8c0575f0, 0x8c0577ca, 0x8c0578e0): frame order is DcFxFrame in game/app/main.cpp."""
+    names = ['PLAYERCLEAR_' + n for n in ['crush', 'nice', 'hiku'] + [f'crushnum{i:02}' for i in range(10)]]
+    names += [f'EFFECT_{color}{i:02}' for color in ('blue', 'green', 'orange') for i in range(1, 9)] + [f'EFFECT_firebomb{i:02}' for i in range(1, 17)]
+    paths = [os.path.join(prs_png, name + '.png') for name in names]
+    if not all(os.path.isfile(path) for path in paths):
+        return
+    tiles = [Image.open(path).convert('RGBA') for path in paths]
+    export_atlas(out, 'dc_battle_fx', [t.transpose(Image.Transpose.TRANSPOSE) if t.width == t.height else t for t in tiles], gap=2)   # drawn enlarged: no neighbour may show at an edge
+
+def export_atlas(out, name, tiles, gap=0):
     width = max(tile.width for tile in tiles)
     positions = []
     x = y = row_height = 0
     for tile in tiles:
         if x + tile.width > width:
             x = 0
-            y += row_height
+            y += row_height + gap
             row_height = 0
         positions.append((x, y))
-        x += tile.width
+        x += tile.width + gap
         row_height = max(row_height, tile.height)
     height = y + row_height
     atlas = Image.new('RGBA', (width, height))
@@ -739,6 +749,7 @@ def main(prs_png, out, png=None):
                         'dc_cursor_trail', transpose=True, gutter=1)
     export_battle_hud(prs_png, out)
     export_battle_result(prs_png, out)
+    export_battle_fx(prs_png, out)
 
 if __name__ == '__main__':
     if len(sys.argv) > 4: LANG = sys.argv[4]

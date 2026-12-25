@@ -58,7 +58,7 @@ def decode(data):
     if dt in (3, 4, 0x10, 0x11):  # VQ
         ncode = 256
         if dt >= 0x10:
-            ncode = 16 if w <= 8 else 32 if w <= 16 else 64 if w <= 32 else 256
+            ncode = 16 if w <= 16 else (32, 128, 256)[(w > 32) + (w > 64)] if dt == 0x10 else (64, 256)[w > 32]   # the small code books of the console's texture tool
         color, book = colors(pf), halfwords(body, 0, ncode * 4)
         if len(book) < ncode * 4: raise ValueError('short code book')
         idx_off = ncode * 8

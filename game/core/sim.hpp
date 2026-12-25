@@ -4,6 +4,7 @@
 #pragma once
 #include "angle.hpp"
 #include "detmath.hpp"
+#include "field_sign.hpp"
 #include "mouse_ghost.hpp"
 #include <algorithm>
 #include <array>
@@ -62,7 +63,7 @@ struct Entity {
 };
 
 // Events produced by Sim (consumed by BattleGame or Puzzle audio routing).
-struct Event { enum Kind { MouseRocket, PuzzleRocket, PuzzleRocketCue, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; int eaten = 0; };   // slot: pool slot of the task that raised it
+struct Event { enum Kind { MouseRocket, PuzzleRocket, PuzzleRocketCue, CatRocket, MouseEaten, MouseHole, MouseGone } kind; int player; int type; int slot = -1; int eaten = 0; float x = 0, z = 0; };   // slot: pool slot of the task that raised it; x, z: where it happened
 
 struct Result { int mice = 0, saved = 0, killed = 0, cats = 0; bool stuck = false; int ticks = 0; int byCat = 0, byHole = 0, catRocket = 0, broken = 0; };
 
@@ -114,6 +115,15 @@ public:
     std::vector<int> freedMice;   // types of the mouse tasks destroyed this tick (battle): the generator counters drop
     std::vector<PendingFree> pendingFree;
     std::vector<MouseGhost> effects;
+    std::vector<FieldSign> signs;
+    void tickSigns() {
+        for (size_t i = 0; i < signs.size();) {
+            signs[i].tick();
+            if (!signs[i].finished()) { ++i; continue; }
+            if (signs[i].kind == FieldSign::Nice) { FieldSign f{FieldSign::Flower, signs[i].drawX(), signs[i].drawZ()}; signs[i] = f; ++i; }   // the fireworks start where the words ended
+            else signs.erase(signs.begin() + (std::ptrdiff_t)i);
+        }
+    }
     bool poolModel = false;                                                              // battle mode only
     void scheduleFree(size_t ent, int when, bool effect) {
         if (poolModel || effect) pendingFree.push_back({static_cast<int>(ent), when, effect});
@@ -135,6 +145,7 @@ public:
                 cat.rocketCounter = std::max(0.0f, cat.rocketCounter + fallStep);
             }
         }
+        if (!battle) tickSigns();   // BattleGame runs them itself: they go on while the roulette holds the other tasks
         for (auto& e : effects) e.tick();
         for (size_t i = 0; i < effects.size();) { if (effects[i].age >= 48) { releaseSlot(effects[i].slot); effects.erase(effects.begin() + i); } else i++; }
         for (size_t i = 0; i < pendingFree.size();) {
@@ -169,7 +180,7 @@ public:
     }
 
     void load(const Stage& s) {
-        ents.clear(); endTicks.clear(); resetPool(); pendingFree.clear(); effects.clear(); poolModel = battle; arrows.clear(); gens.clear(); events.clear(); saveTicks.clear(); now = 0; saved = killed = killedByCat = killedByHole = catsInRocket = arrowsBroken = 0;
+        ents.clear(); endTicks.clear(); resetPool(); pendingFree.clear(); effects.clear(); signs.clear(); poolModel = battle; arrows.clear(); gens.clear(); events.clear(); saveTicks.clear(); now = 0; saved = killed = killedByCat = killedByHole = catsInRocket = arrowsBroken = 0;
         lastKilledMouse = lastCatInRocket = -1;
         for (int r = 0; r < kRows; r++)
             for (int c = 0; c < kCols; c++) {
@@ -340,7 +351,7 @@ private:
         else {
             tx = (rocketPos[monopoly][0] + 0.5f) * kCell; tz = (rocketPos[monopoly][1] + 0.5f) * kCell;
             float dx = e.x - tx, dz = e.z - tz; float d = std::sqrt(dx * dx + dz * dz);
-            if (d < 2.5f) { events.push_back({Event::MouseRocket, monopoly, e.type, e.slot}); e.done = true; e.reg = false; scheduleFree(&e - ents.data(), now + 1, false); return; }   // arrives: score and puku; original sound trigger is unverified
+            if (d < 2.5f) { events.push_back({Event::MouseRocket, monopoly, e.type, e.slot, 0, e.x, e.z}); e.done = true; e.reg = false; scheduleFree(&e - ents.data(), now + 1, false); return; }   // arrives: score and puku; original sound trigger is unverified
             float f = det::atan2(e.x - tx, tz - e.z); int tgt = (int)(long long)(((double)f * 65536.0) / 6.283184);
             e.angle = (int)adjustAngle(e.angle, tgt, 0x400);
         }
@@ -361,7 +372,8 @@ private:
         if (std::sqrt(ddx * ddx + ddz * ddz) < thr) {            // at a cell centre
             uint32_t f = coll[e.gy][e.gx];
             if (battle && (f & kRocket)) {
-                events.push_back({e.mouse ? Event::MouseRocket : Event::CatRocket, rocketOwner[e.gy][e.gx], e.type, e.slot, e.mouse ? 0 : e.gbaEaten});
+                events.push_back({e.mouse ? Event::MouseRocket : Event::CatRocket, rocketOwner[e.gy][e.gx], e.type, e.slot, e.mouse ? 0 : e.gbaEaten, e.x, e.z});
+                if (!e.mouse) signs.push_back({FieldSign::Bomb, e.x, e.z});
                 if (e.mouse || !rnd) e.done = true;
                 else {
                     e.rocketIn = true;
@@ -370,7 +382,7 @@ private:
                 if (e.mouse) scheduleFree(&e - ents.data(), now + 1, false);       // mouse: removed; cat: rocket-in animation then respawn (FUN_000292c0)
                 return;
             }
-            if (f & kRocket) { if (e.mouse) { saved++; saveTicks.push_back(now); endTicks.push_back(now); events.push_back({Event::PuzzleRocket, 0, e.type}); e.rocketIn = true; e.puzzleRocketEntryPending = true; e.walkFrameHeld = true; if (trace) printf("SAVED t=%d n=%d" "\n", now, saved); } else { catsInRocket++; events.push_back({Event::CatRocket, 0, 0}); lastCatInRocket = static_cast<int>(&e - ents.data()); e.rocketIn = true; if (trace) printf("t=%d cat enters rocket at (%d,%d)\n", now, e.gx, e.gy); e.done = true; } return; }
+            if (f & kRocket) { if (e.mouse) { saved++; saveTicks.push_back(now); endTicks.push_back(now); events.push_back({Event::PuzzleRocket, 0, e.type}); e.rocketIn = true; e.puzzleRocketEntryPending = true; e.walkFrameHeld = true; if (trace) printf("SAVED t=%d n=%d" "\n", now, saved); } else { catsInRocket++; events.push_back({Event::CatRocket, 0, 0}); signs.push_back({FieldSign::Bomb, e.x, e.z}); lastCatInRocket = static_cast<int>(&e - ents.data()); e.rocketIn = true; if (trace) printf("t=%d cat enters rocket at (%d,%d)\n", now, e.gx, e.gy); e.done = true; } return; }
             if (battle && (f & kHole)) { events.push_back(e.mouse ? Event{Event::MouseHole, 0, e.type} : Event{Event::CatRocket, -1, 0});
                 if (e.mouse || !rnd) e.alive = false;
                 else {

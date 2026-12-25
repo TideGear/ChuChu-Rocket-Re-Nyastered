@@ -23,7 +23,7 @@ public class CcrActivity extends SDLActivity {
         return GameFiles.hasStages(new File(base, "assets"));
     }
 
-    static final int SETUP_VERSION = 2;   // the number tools/extract_all.py writes to assets/setup_version.txt
+    static final int SETUP_VERSION = 3;   // the number tools/extract_all.py writes to assets/setup_version.txt
     static boolean started = false;       // the game has run in this process, so new files need a new process
 
     private static int setupVersion(File base) {

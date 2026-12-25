@@ -349,3 +349,16 @@ Puzzle Edit confirmation (2026-11-27): **partial** — text coordinates (218,170
 First Japanese disc, "Chu-Chu Rocket! (Japan)" (2026-12-24): **open** - it keeps its PRS archives at the top of the disc and has no `ENGLISH` folder, so setup reports "Input could not be used" at `do_dreamcast`'s screens step and goes on with the other files. The same in v2026.12.23.1. The Europe and USA discs hold the Japanese screens too.
 
 GBA roulette labels in setup (2026-12-16): **done** — `tools/export_gba_roulette.py` (called from `do_gba`) writes `<assets>/gba/roulette_labels.tex.bin` from `analysis/gba/ccr.gba`, SHA-256 `32dd527d…337a` (294,920 bytes). Pointer FFFFFFFF: no file, `roulette_labels_note` in entry, setup continues; `gba_stages.bin` unchanged `9be9eee5…`.
+
+## Content inventory (2026-12-24)
+
+Every `Render::drawImage` call, texture list, sound call and task of the originals is being matched with the port (`local/setup_speed/inv.py`, `hdcov.py`). Found missing and added:
+
+| Item | Original | Port |
+|---|---|---|
+| Words, number, explosion at a rocket hit by a cat; "All right! +50" and fireworks after a gold mouse | Dreamcast `0x8c0575f0`, `0x8c0577ca`, `0x8c0578e0`; iPad `CrushDrawInit`, `FireBombInit`, `NiceDrawInit`, `FireFlowerInit` | `core/field_sign.hpp`, all three looks. Same frame as Flycast at a rocket in the bottom left corner (four frames compared, `local/setup_speed/bq/run5.py`): the words lie over the score boxes, the bursts behind them |
+| Cat Attack: a spinning cat flies from the middle of the board to every opponent's rocket | `0x8c01d280`, `RL_Eve_NekoPreEnsyutsuExec` | same file |
+| The 24 firework pictures of `EFFECT.PRS` | small-code-book textures (kind 0x10, 64 x 64, 128 codes) | `tools/pvr2png.py` assumed 256 codes and dropped them; no other picture of the disc uses this kind |
+| Mobile files alone: "50" and "?" signs, the pink "?" mouse, Chao and Pian costumes | iPad tables `0xe6da8`, `0xe6dcc`, `0xe6df0` | exported (`hd_image_ids.txt`) and drawn; before, the mice looked plain without Dreamcast files |
+| Phone layout: ghosts, cats shrinking into a rocket or a hole | iPhone pictures 0x33-0x39 | drawn; the picture map had no entry for them |
+| Mobile match over: one rocket for each round won climbs over the board with the winner's name | `CongraRocketCons` | drawn; the panels go away then, as in `FourBattleLoop` `0x1c664` |

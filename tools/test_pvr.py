@@ -12,6 +12,11 @@ def twiddle(x, y):
     return sum(((x >> i) & 1) << (2 * i) | ((y >> i) & 1) << (2 * i + 1) for i in range(10))
 
 
+def small_book(kind, w):
+    """Codes in the small book. EFFECT.PRS shows it: its 64 x 64 fireworks (kind 0x10) are 128 codes, 1024 indexes and 16 spare bytes long."""
+    return {0x10: {8: 16, 16: 16, 32: 32, 64: 128}, 0x11: {8: 16, 16: 16, 32: 64, 64: 256}}[kind][w]
+
+
 def plain(data):
     pf, kind, _, w, h = struct.unpack('<BBHHH', data[8:16]); body = data[16:]
     word = lambda at: struct.unpack_from('<H', body, at)[0]
@@ -24,7 +29,7 @@ def plain(data):
         for y in range(h):
             for x in range(w): pixels[x, y] = word(2 * (y * w + x))
     else:
-        codes = 256 if kind < 0x10 else 16 if w <= 8 else 32 if w <= 16 else 64 if w <= 32 else 256
+        codes = 256 if kind < 0x10 else small_book(kind, w)
         start = codes * 8
         if kind in (4, 0x11): start += 1 + sum(max(1, (w >> i + 1) ** 2) for i in range(1, w.bit_length()))
         for y in range(h):
@@ -36,9 +41,9 @@ def plain(data):
 
 
 def sample(kind, pf, w, h, seed=1):
-    r = random.Random(seed); codes = 16 if kind >= 0x10 and w <= 8 else 32
+    r = random.Random(seed); codes = 16 if kind >= 0x10 else 32
     body = r.randbytes(2048) + bytes(r.randrange(codes) for _ in range(4 * w * h + 64)) if kind in (3, 4, 0x10, 0x11) else r.randbytes(4 * w * h + 64)
-    if kind in (0x10, 0x11): body = body[2048 - 8 * (16 if w <= 8 else 32 if w <= 16 else 64 if w <= 32 else 256):]
+    if kind in (0x10, 0x11): body = body[2048 - 8 * small_book(kind, w):]
     return b'PVRT' + struct.pack('<IBBHHH', 8 + len(body), pf, kind, 0, w, h) + body
 
 

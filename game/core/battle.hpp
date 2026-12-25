@@ -211,7 +211,13 @@ public:
         if (sfx && player == localPlayer) sfx(1);
         return true;
     }
+    bool lossSigns = true;   // "Ouch!!" and the mice lost: 4P, Team Battle, Challenge types 3 and 5 (0x8c011494), not Challenge's cat soccer
+    void catLoss(int p, float x, float z, int before) {
+        if (lossSigns) sim.signs.push_back(FieldSign::words(FieldSign::Crush, x, z, before - shownScore(p)));
+    }
+    int shownScore(int p) const { return teamMode ? score.team[p & 1] : score.player[p & 3]; }
     void tick() {
+        sim.tickSigns();
         if (over) return;
         frame++;
         for (float& pulse : puku) pulse = std::max(1.0f, pulse - rocketPulseDecay);
@@ -246,6 +252,7 @@ public:
         if (!genFirst && !m2) { gen->frame(frame); spawnPending(false); }                                                 // entities spawned this frame first move next frame (measured against the original)
         if (clock >= roundFrames) { over = true; gen->flags = 0xF; }
     }
+    void startEventForTest(int kind, int player) { lastRoller_ = player; startEvent(kind); }
     void gbaSyncForTest() { gbaSync(); }   // tests: fill gbaEnv from the simulation without stepping
 private:
     size_t spawned_ = 0; int slot_[4][3] = {{-1,-1,-1},{-1,-1,-1},{-1,-1,-1},{-1,-1,-1}}; int ring_[4] = {0,0,0,0};
@@ -352,7 +359,8 @@ private:
             if (vibrate && e.type != 0) vibrate();   // a normal mouse (type 0) does not buzz
             { float& q = puku[e.player & 3]; q += 0.2f; if (q > 1.5f) q = 1.5f; }
             static const int value[4] = {1, 50, 1, 50};
-            score.add(e.player, value[e.type]); updateRanks(); if (sfx) sfx(6); if (!decFromFree) decMice(e.type, 1);
+            score.add(e.player, value[e.type]); updateRanks(); if (sfx) sfx(6); if (value[e.type] == 50) sim.signs.push_back(FieldSign::words(FieldSign::Nice, e.x, e.z, 0, -1));   // the finalizer makes it on the next pass
+            if (!decFromFree) decMice(e.type, 1);
             if (e.type == 2) { if (rouletteEnabled) { pendingRoll_ = e.player; pendingRollSlot_ = e.slot; } }     // RL_RollRoulette4 runs when the mouse task is destroyed: one frame later
             break; }
         case Event::PuzzleRocket: case Event::PuzzleRocketCue: break;   // puzzle-only arrival; PuzzleAudioRequests owns cue 6 on the next-pass finalizer
@@ -361,7 +369,7 @@ private:
         case Event::MouseEaten: case Event::MouseHole:
             if (e.kind == Event::MouseHole && holeLag > 0) holeQueue_.push_back({frame + holeLag, e.type}); else if (!decFromFree) decMice(e.type, e.kind == Event::MouseEaten ? 2 : 3); if (e.kind == Event::MouseEaten) { eatenTick_++; if (e.type == 0) eatenNormal_++; } break;
         case Event::CatRocket:
-            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0; if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
+            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0, before = shownScore(e.player); if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); catLoss(e.player, e.x, e.z, before); updateRanks(); if (sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
             // (hole: no score change; the cat respawns at a generator too, so it stays 'out')
             break;                                   // GE_CatIsLost
         }
@@ -475,7 +483,9 @@ private:
                 case 3: charaSpeed = 0.3f; break;                                                   // Speed Down
                 case 4: if (sfx) sfx(0xd); for (auto& a : sim.arrows) if (a.live) { a.live = false; sim.refreshCell(a.x, a.y); } gen->flags = 0xF; break;   // Place Arrows Again
                 case 5: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f; shuffleRockets(); if (sfx) sfx(0xc); break;   // Everybody Move: RL_Eve_Hikkoshi: ChuSECall(0xc), prohibit 0xF, RO_ShuffleRockets, cursor lock, speed 0
-                case 6: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f; break;           // Cat Attack (cat presents NOT ported)
+                case 6: gen->flags = 0xF; cursorLock = 1 << 30; charaSpeed = 0.0f;            // Cat Attack: a cat flies from the middle of the board to every opponent's rocket
+                    for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p)) sim.signs.push_back(FieldSign::flyingCat((sim.rocketPos[p][0] + 0.5f) * kCell, (sim.rocketPos[p][1] + 0.5f) * kCell));
+                    break;
                 case GbaGoldenMice: removeGroup(3); gen->startGba(Generator::GbaGolden);
                     gbaMouse_ = gbaroulette::kGoldenMouse / gbaroulette::kMouseSpeed; gbaCat_ = gbaroulette::kGoldenCat / gbaroulette::kCatSpeed; break;
                 case GbaStealing: removeGroup(3); gen->startGba(Generator::GbaNone); break;
@@ -496,7 +506,12 @@ private:
             if (e.kind == GbaStealing && e.count == 360) { cursorLock = 0; charaSpeed = 1.0f; applySpeed(); }
             if (e.kind == 0) done = e.count >= e.limit; else done = e.count > e.limit;
             if (done) {
-                if (e.kind == 6) { if (sfx) sfx(7); for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p) && (!teamMode || p < 2)) { score.catHasCome(p); } updateRanks(); }   // RL_Eve_NekoPresent at counter 0x3c: sound 7, SC_CatHasCome for every opponent's rocket (one per team in Team Battle), then its Dest
+                if (e.kind == 6) { if (sfx) sfx(7); for (int p = 0; p < 4; p++) if (nekoCheck(e.rollerPlayer, p)) {   // the number is read before that rocket's loss
+                        const float x = (sim.rocketPos[p][0] + 0.5f) * kCell, z = (sim.rocketPos[p][1] + 0.5f) * kCell;
+                        if (lossSigns) sim.signs.push_back(FieldSign::words(FieldSign::Crush, x, z, score.catDemerit(p, teamMode)));
+                        sim.signs.push_back({FieldSign::Bomb, x, z});
+                        if (!teamMode || p < 2) score.catHasCome(p);
+                    } updateRanks(); }   // RL_Eve_NekoPresent at counter 0x3c: sound 7, SC_CatHasCome for every opponent's rocket (one per team in Team Battle), then its Dest
                 eventDest(e.kind);
                 applySpeed(); sim.releaseSlot(e.slot); evs_.erase(evs_.begin() + i); if (evs_.empty()) event = -1; continue;
             }
