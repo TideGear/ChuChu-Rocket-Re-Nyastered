@@ -57,7 +57,7 @@ class DreamcastCacheTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             assets = pathlib.Path(temporary) / 'assets'
             assets.mkdir()
-            for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'mobile_extra.bin', 'gba/dlc_stages.bin'):
+            for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'mobile_extra.bin', 'mobile_tutorial.bin', 'gba/dlc_stages.bin'):
                 path = assets / name
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(b'stale pack')
@@ -67,6 +67,7 @@ class DreamcastCacheTest(unittest.TestCase):
             self.assertFalse((assets / 'dreamcast_puzzles.bin').exists())
             self.assertFalse((assets / 'mobile_puzzles.bin').exists())
             self.assertFalse((assets / 'mobile_extra.bin').exists())
+            self.assertFalse((assets / 'mobile_tutorial.bin').exists())
             self.assertFalse((assets / 'gba' / 'dlc_stages.bin').exists())
             self.assertEqual((assets / 'challenge.bin').read_bytes(), b'user save')
 
@@ -121,7 +122,7 @@ class DreamcastCacheTest(unittest.TestCase):
             sfx.mkdir(parents=True)
             (sfx / 'cues.json').write_text('{}', encoding='ascii')
             self.assertTrue(extract_all.publish_dc_asset_version(str(assets), entry))
-            self.assertEqual(marker.read_text(encoding='ascii'), '25')
+            self.assertEqual(marker.read_text(encoding='ascii'), '26')
 
 
 class FrameTableTest(unittest.TestCase):

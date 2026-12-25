@@ -292,7 +292,7 @@ The mobile counterpart of the Dreamcast table. Reference: the iPad HD 1.0 binary
 | Costumes | screen | partial | `OptionsMode` `sub == 4` equips Default/Chao/Pian with `dcCostumeUnlocked`/`unlock_all` gating (`input_regression_test`, 2026-12-21); original Android/iOS Costumes screen artwork diff remains open |
 | Celebration rockets | animation | open | - |
 | Phone / larger-device HUD layouts | screen | **verified** (phone HUD layout, Puzzle & Challenge Japanese/English captures inspected `local/night23/mobile_caps/ja_phone_puzzle.bmp`, `ja_phone_challenge.bmp`; `android_phone_field.py`, `android_puzzle_hud_calls.py`, `android_challenge_hud_calls.py`) | Android phone layout trace & `ccr.exe` captures |
-| Tutorial highlights (The Basics) | screen | partial | ported (game/core/tutorial.hpp, PuzzleMode basics, Continue button, saved cleared flag); lessons 0-2 clear headless; no mobile-original frame diff, tap shortcut and press sparkle open (roadmap 2026-11-24) |
+| Tutorial highlights (The Basics) | screen | ported | `game/core/tutorial.hpp`, `App::glow`; the original's boards since 2026-12-24; no mobile-original frame diff |
 | Split-screen | screen | open | - |
 
 **Totals: 25 items; 14 verified, 5 partial, 6 open.** Update this table in the same commit as any iPad change. Next: capture or derive an original iPad frame per row so the RGB bar can be applied.
@@ -361,4 +361,11 @@ Every `Render::drawImage` call, texture list, sound call and task of the origina
 | The 24 firework pictures of `EFFECT.PRS` | small-code-book textures (kind 0x10, 64 x 64, 128 codes) | `tools/pvr2png.py` assumed 256 codes and dropped them; no other picture of the disc uses this kind |
 | Mobile files alone: "50" and "?" signs, the pink "?" mouse, Chao and Pian costumes | iPad tables `0xe6da8`, `0xe6dcc`, `0xe6df0` | exported (`hd_image_ids.txt`) and drawn; before, the mice looked plain without Dreamcast files |
 | Phone layout: ghosts, cats shrinking into a rocket or a hole | iPhone pictures 0x33-0x39 | drawn; the picture map had no entry for them |
+| "Excellent!!" and the star in the Puzzle list when panels are left over | Dreamcast `0x8c02c7ac`, `0x8c02c740`, `PUZZLECLEAR_excellent`; iPad and Android clear screens | drawn; the mark is saved (`progress.bin` words 7 to 10). Only the Dreamcast lists it |
+| Stage card before a puzzle and the clear screen of the tablet and Android layouts | iPad `0x3c150`, `0x18724`; Android `0x269fc`, `0x242cc` | drawn, with their buttons (`tools/oracle/hd_puzzle_result.py`, `android_puzzle_screens.py`) |
+| **The Tutorial's own three boards** | the record after the 100 puzzles (iPad `ccrpad/0884`, Android `main/0543`; later releases repeat the three boards eight times) | `mobile_tutorial.bin`. Before, the lessons ran on Puzzle 1 to 3, so the texts spoke of cats, a hole and an Up arrow that were not there. A test clears each lesson with the one arrow its text asks for |
+| Tutorial highlights: rockets, cats, hole, arrows, Start/Dash, Cancel | `Render::getGlowFlag`, `getGlowScale` (iPad `0x1a124`, iPhone `0x18fec`, Android `0x386b8`), picture 0x9d / 0xaa | drawn in the four layouts |
+| Tutorial with Android files only | `PuzzleGameScreen::drawTutorialDialog` `0x5f110` | its own bubble, texts and button; the menu entry was closed before |
+| The cross of arrows while a finger swipes | `Input::drawArrowInfo` `0x3bdb0`, picture 0x9b / 0xa8 | drawn in Puzzle, Challenge and Battle; the swipe's threshold is the original's too (18 units, 9 from an edge cell) |
+| Order of the arrows left (tablet and Android layouts) | `AR_GetArrowdataPuzzle`: down, left, up, right | the port had right, left, up, down |
 | Mobile match over: one rocket for each round won climbs over the board with the winner's name | `CongraRocketCons` | drawn; the panels go away then, as in `FourBattleLoop` `0x1c664` |

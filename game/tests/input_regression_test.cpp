@@ -964,9 +964,9 @@ int main(int argc, char** argv) {
         app.tutDone = 0;
         check(app.setCleared(1), "Normal 02 clear writes progress successfully");
         std::string savedProgress;
-        std::string expectedProgress(24, '\0'); expectedProgress[0] = '\x02';
+        std::string expectedProgress(40, '\0'); expectedProgress[0] = '\x02';
         check(readFile(progressPath.string(), savedProgress) && savedProgress == expectedProgress,
-              "Normal 02 clear serializes the four clear masks, the tutorial word and the visits to Help as 02 00 00 00 followed by zeros");
+              "Normal 02 clear serializes the four clear masks, the tutorial word, the visits to Help and the four star masks as 02 00 00 00 followed by zeros");
         {
             App menuApp;
             menuApp.headless = menuApp.menuOk = menuApp.clrLoaded = true;
@@ -3322,9 +3322,34 @@ int main(int argc, char** argv) {
             for (int stage = 0; stage < 25; ++stage) fresh([&](App& one) { check(lastStage(one) == (stage == 24) && !one.dcCostumeUnlocked(1), "Challenge stage 25 opens after stages 1 to 24, and Chao after all 25"); ChallengeMode play; play.cur = stage; play.saveResult(one); });
             fresh([&](App& one) { check(one.dcAvailableCharacterStyles() == Styles({0, 1, 2}) && !one.isTutorialCleared(), "Both costumes stay open after a new start; the Tutorial is its own lock"); one.setTutorialCleared(); });
             for (int visit = 1; visit <= 8; ++visit) { fresh([&](App& one) { one.countHelpVisit(); }); fresh([&](App& one) { check(one.downloadCornerOpen() == (visit >= 4) && one.isTutorialCleared() && one.maxStage() == 3, "The Download corner opens on the fourth visit to Help, and the other progress stays"); }); }
-            { std::string all; check(readFile((dir / "progress.bin").string(), all) && all.size() == 24, "progress.bin holds six words"); all.resize(20); std::ofstream((dir / "progress.bin").string(), std::ios::binary) << all; }
-            fresh([&](App& one) { check(one.maxStage() == 3 && one.isTutorialCleared() && !one.downloadCornerOpen(), "progress.bin of an earlier release keeps its clears and the Tutorial"); });
+            { std::string all; check(readFile((dir / "progress.bin").string(), all) && all.size() == 40, "progress.bin holds ten words"); all.resize(20); std::ofstream((dir / "progress.bin").string(), std::ios::binary) << all; }
+            fresh([&](App& one) { check(one.maxStage() == 3 && one.isTutorialCleared() && !one.downloadCornerOpen(), "progress.bin of an earlier release keeps its clears and the Tutorial"); check(!one.isExcellent(3), "progress.bin of an earlier release has no stars"); one.setCleared(3, true); one.setCleared(4); });
+            fresh([&](App& one) { check(one.isExcellent(3) && !one.isExcellent(4) && one.isCleared(3) && one.isCleared(4), "A clear with panels left over keeps its star after a new start"); one.setCleared(3); one.setCleared(4, true); });
+            fresh([&](App& one) { check(one.isExcellent(3) && one.isExcellent(4) && one.maxStage() == 3 && one.isTutorialCleared(), "A later clear without panels left keeps the star, and one with them earns it"); });
             fs::remove_all(dir); gChallengeGba = gbaSet;
+        }
+        if (PuzzleMode lesson; lesson.basics = true, lesson.load(app.root, 0)) {   // the Tutorial's own three boards, cleared as its texts say
+            check(lesson.stages.list.size() == 3, "The Tutorial has three boards");
+            const std::array<std::array<int, 4>, 3> arrows{{{1, 1, 1, 1}, {0, 0, 1, 0}, {0, 1, 0, 0}}}; bool same = true;
+            for (int n = 0; n < 3; ++n) for (int d = 0; d < 4; ++d) same = same && lesson.stages.list[(size_t)n].stock[(size_t)d] == arrows[(size_t)n][(size_t)d];
+            check(same, "The lessons give one arrow each way, one Up arrow and one Left arrow");
+            int solved = 0;
+            for (int n = 0; n < 3; ++n) {
+                bool clear = false;
+                for (int d = 0; d < 4 && !clear; ++d) if (arrows[(size_t)n][(size_t)d]) for (int cell = 0; cell < kCols * kRows && !clear; ++cell) {
+                    PuzzleMode play; play.stages = lesson.stages; play.basics = true; play.cur = n; play.reset(); if (!play.putAt(cell % kCols, cell / kCols, d) || !play.startRun()) continue;
+                    for (int t = 0; t < 900 && play.state == 1; ++t) play.tick(app);
+                    clear = play.state == 2;
+                }
+                if (!clear) printf("lesson %d is not cleared by one arrow\n", n + 1);
+                solved += clear;
+            }
+            check(solved == 3, "One arrow clears each lesson");
+            app.setGlow(9, 5); check(app.glowSize == 1.0f && app.glowFlags == 9, "The highlight rests for 20 passes"); app.setGlow(2, 28); check(app.glowSize > 1.49f && app.glowSize <= 1.5f, "and grows by half at 90 degrees"); app.setGlow(0, 0);
+        }
+        {   // the swipe's arrows and threshold: 18 units, 9 from an edge cell
+            DragGesture swipe; swipe.cx = 5; swipe.cy = 4; check(swipe.limit() == 324.0f, "A swipe starts after 18 units"); swipe.cx = 11; check(swipe.limit() == 81.0f, "A swipe from the edge starts after 9");
+            check(DragGesture::direction(3, 2) == 3 && DragGesture::direction(-3, 2) == 1 && DragGesture::direction(1, 2) == 0 && DragGesture::direction(1, -2) == 2, "The longer side of a swipe decides the arrow");
         }
         if (app.downloadCharacters().size() == 6) {   // the GBA's six ready-made characters
             using CE = GbaCharEditMode; namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_download_test"; fs::remove_all(dir); fs::create_directories(dir);

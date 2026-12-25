@@ -221,13 +221,13 @@ def export_puzzle_result(prs_png, out):
     # Live Normal 01 clear: s00320.state, packets 0x19bd53b..0x19bd99b.
     names = ['puzzleclear', 'titleline0', 'titleline1', 'puzzlesetumei0']
     names += ['new' + str(i) for i in range(10)]
-    names += ['normal', 'hard', 'special', 'mania', 'original', 'challengeboard']
+    names += ['normal', 'hard', 'special', 'mania', 'original', 'challengeboard', 'excellent']   # excellent: panels left over (sprite 0x8c0bd9b8 at (96, 232))
     paths = [os.path.join(prs_png, 'PUZZLECLEAR_' + n + '.png') for n in names]
     if not all(os.path.isfile(p) for p in paths): return
     tiles = [Image.open(p).convert('RGBA') for p in paths]
     for i in (2, *range(4, 14)):
         tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
-    for i in (0, 1, 2, *range(4, 14)):
+    for i in (0, 1, 2, *range(4, 14), 20):
         tile = tiles[i]
         tiles[i] = tile.transform(tile.size, Image.Transform.AFFINE,
                                  (255 / 256, 0, 0, 0, 255 / 256, 0), Image.Resampling.BILINEAR)
@@ -250,14 +250,14 @@ def export_puzzle_select(prs_png, out):
     read = lambda name: Image.open(os.path.join(prs_png, 'PUZZLE_' + name + '.png')).convert('RGBA')
     names = ['stageselecttitle6', 'stageselecttitle7', 'selectsetumei2', 'puzzleselect',
              'puzzlefukidasi', 'puzzlenumber', 'bluedaen', 'orangedaen', 'check',
-             'normal', 'hard', 'special', 'mania']
+             'normal', 'hard', 'special', 'mania', 'star']   # star: cleared with panels to spare (0x8c0240f4)
     if not all(os.path.isfile(os.path.join(prs_png, 'PUZZLE_' + n + '.png')) for n in names + [f'selectback{i}' for i in range(8)]): return
     background = Image.new('RGBA', (640, 512))
     for i, at in enumerate(((0, 0), (512, 0), (512, 128), (512, 256), (512, 384), (256, 0), (0, 256), (256, 256))):
         background.paste(read(f'selectback{i}').transpose(Image.Transpose.TRANSPOSE), at)
     tiles = [read(n) for n in names]
-    for i in (5, 8): tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
-    for i in (6, 7, 8):
+    for i in (5, 8, 13): tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
+    for i in (6, 7, 8, 13):
         tile = tiles[i]
         tiles[i] = tile.transform(tile.size, Image.Transform.AFFINE,
                                  (255 / 256, 0, 0, 0, 255 / 256, 0), Image.Resampling.BILINEAR)

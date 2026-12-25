@@ -18,7 +18,7 @@ Content needs its source files: puzzle sets, GBA boards, GBA roulette events, th
 **Unlock All** (Options > Settings, `unlock_all`) opens every row of the table. It writes no progress, so the locks return when it is off, and a costume that is locked again is not worn.
 
 **Saves** (`input_regression_test` earns every unlock through these files and reads them back with a new start):
-- `progress.bin`: four words of cleared puzzles, the Tutorial, and visits to Help (new in 2026.12.23.1; a shorter file from an earlier release reads as 0 visits).
+- `progress.bin`: four words of cleared puzzles, the Tutorial, and visits to Help (new in 2026.12.23.1; a shorter file from an earlier release reads as 0 visits), then four words of puzzles cleared with panels left over, the Dreamcast list's star (new after 2026.12.24).
 - `challenge.bin`, `challenge_gba.bin`: the cleared stages and 25 best times. Chao looks at `challenge.bin` only.
 - `extra_clears.bin`: cleared puzzles outside the main 100. `gba_char_slot0.bin` to `7.bin`: characters. `settings.ini`: the costume worn.
 

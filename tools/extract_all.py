@@ -259,7 +259,7 @@ def clear_dreamcast_cache(assets):
 
 def clear_derived_stage_packs(assets):
     """Discard generated stage packs so the final export reflects the current extracted sources."""
-    for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'mobile_extra.bin', 'gba/dlc_stages.bin'):
+    for name in ('battle_stages.bin', 'dreamcast_puzzles.bin', 'mobile_puzzles.bin', 'mobile_extra.bin', 'mobile_tutorial.bin', 'gba/dlc_stages.bin'):
         path = Path(assets, name)
         if path.exists():
             path.unlink()
@@ -307,7 +307,7 @@ def publish_dc_asset_version(assets, entry):
     version = Path(assets, 'ret_all', 'dc_assets_version.txt')
     version.parent.mkdir(parents=True, exist_ok=True)
     temporary = version.with_suffix('.tmp')
-    temporary.write_text('25', encoding='ascii')   # 25: dc_battle_fx, the words, fireworks and explosion over a rocket; 24: dc_net, the disc's network pictures; 23: dc_char_edit, GBA puzzle titles, their Japanese characters and mobile_extra.bin; 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
+    temporary.write_text('26', encoding='ascii')   # 26: "Excellent!!" and the star of the Puzzle list; 25: dc_battle_fx, the words, fireworks and explosion over a rocket; 24: dc_net, the disc's network pictures; 23: dc_char_edit, GBA puzzle titles, their Japanese characters and mobile_extra.bin; 22: corrected Puzzle Edit file background tile; 21: Puzzle Edit slot list legend and window pieces; 20: comment keyboard labels, legend and balloon; 19: dc_gamevoice Battle phrase balloons; 18: launch_team_a/b models for the Challenge launch; 17: dc_puzzle_intro raw banner and digits; 16: remaining Puzzle HUD sheets raw too; 15: Puzzle plate and labels stored raw and sampled with exact UVs; 14: Dreamcast post-Title VMU picker; 13: Title tail shadow; 12: Puzzle Edit keyboard art
     os.replace(temporary, version)
     return True
 
@@ -471,6 +471,7 @@ EXTRA_PUZZLES = (
     ('83e8e7edbebcd17ab4bc511f40e1879cc0b57c27572e1fde1d38cacc8aff5d00',),
     ('fb5fa3ed934d04efd350fb8beb17aaa6ef9ec10524b36af5dbde630b0a0064f3',),
 )
+TUTORIAL_BOARDS = ('57d555a5005b36453f0a987d6ff2a7b90a2333c5d8a644d32f9a9a2cc6486e99', '4a10abda6c3b3b226cacc36b57b26dde9ab7e754906eec41d71521c244615434')
 BATTLE_MAPS = {
     'BTSTAGE25.DAT': 'b782205539abbe9cb377d3dce230612e9be9bccba289eb1cdd30f9761396bf62',
     'CHSTAGE25.DAT': 'f1736a8afaea5ba51ee425205e944734639115ddc6d8c42044791b28a42c6c5e',
@@ -488,10 +489,10 @@ def export_playable_stages(assets):
             with index.open(encoding='utf-8') as stream:
                 records = json.load(stream)['records']
             candidates.extend(index.with_name(f"{record['i']:04d}.bin")
-                              for record in records if record['size'] in (11925, 38000, 9500))
+                              for record in records if record['size'] in (11925, 38000, 9500, 1140, 9120))
     by_digest = {}
     for file in candidates:
-        if file.is_file() and file.stat().st_size in (11925, 38000, 9500):
+        if file.is_file() and file.stat().st_size in (11925, 38000, 9500, 1140, 9120):
             by_digest.setdefault(sha256(file), file)
     sources = {}
     dc_puzzles = root / 'dreamcast' / 'files' / 'ENGLISH' / 'PZSTAGE100.DAT'
@@ -535,6 +536,15 @@ def export_playable_stages(assets):
                     stream.write(record[0x15c:0x160])
                     stream.write(record[0x160:0x175].split(b'\0')[0].ljust(32, b'\0'))
         sources['mobile_extra'] = [path.relative_to(root).as_posix() for path in groups]
+    lessons = next((by_digest[digest] for digest in TUTORIAL_BOARDS if digest in by_digest), None)
+    if lessons:   # the Tutorial's three boards; from 1.0.2 on the record repeats them eight times
+        data = lessons.read_bytes()
+        with (root / 'mobile_tutorial.bin').open('wb') as stream:
+            stream.write(struct.pack('<I', 3))
+            for stage in range(3):
+                record = data[stage * 380:(stage + 1) * 380]
+                stream.write(struct.pack('<BBH', 5, 0, stage) + record[:345] + record[0x15c:0x160] + record[0x160:0x175].split(b'\0')[0].ljust(32, b'\0'))
+        sources['mobile_tutorial'] = lessons.relative_to(root).as_posix()
     if all(digest in by_digest for digest in BATTLE_MAPS.values()):
         paths = [by_digest[digest] for digest in BATTLE_MAPS.values()]
     # A Dreamcast release can have different maps. Preserve the original export
@@ -790,7 +800,7 @@ def extract():
     manifest['playable_modes'] = [mode for mode, present in
                                   (('Puzzle', puzzle), ('Battle', battle), ('Stage Challenge', challenge))
                                   if present and manifest['base_graphics_available']]
-    Path(assets, 'setup_version.txt').write_text('3', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
+    Path(assets, 'setup_version.txt').write_text('4', encoding='ascii')   # the Android app offers setup again when this is below its SETUP_VERSION; raise both when a release extracts more
     if a.only_needed: remove_working_files(assets)
     with open(os.path.join(cache, 'manifest.json'), 'w') as f:
         json.dump(manifest, f, indent=1)

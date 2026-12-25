@@ -173,7 +173,8 @@ int main(int argc, char** argv) {
                     you.tick(20); you.frame("launch");
                     for (t = 0; t < 400 && !puzzle.resultReady(); ++t) you.tick();
                     you.tick(5); you.frame("result");
-                    you.accept(); you.tick(1);
+                    if (device == Mouse && puzzle.cardArt == 1) you.click(512, 440); else you.accept();   // the tablet's clear screen has a Next button
+                    you.tick(1);
                     expect(puzzle.cur != stage || puzzle.back || puzzle.rollNext || puzzle.staffRoll, tag + ": Next leaves the result");
                 }
                 expect(you.facingBad == 0, tag + ": mice face their heading (" + std::to_string(you.facingBad) + " of " + std::to_string(you.facingChecks) + " checks off)");
