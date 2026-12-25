@@ -5874,6 +5874,14 @@ struct OptionsMode : Screen {
     static constexpr int N = 7; static constexpr int key[N] = {0x15c, 0x15d, 0x15e, 0x15f, 0x160, 0x161, 0x1d8};   // How to Play, Sounds, Language, iPod Music, Costumes, Credits, Game Center
     static constexpr int px[N] = {145, 225, 305, 385, 465, 545, 625}, py[N] = {173, 263, 353, 433, 523, 613, 630};   // table at 0xe786c (initLanguageMenuItems uses its first six rows)
     static bool ok(App& a) { return a.opBg.tex && a.opHdr.tex && a.mnBars.tex && a.mnMasc.tex && a.ssArrows.tex && a.hdFont1.tex; }
+    // Some Options screen can open: this one or, while its iOS art is missing, the Dreamcast one. On Android with neither, the item opens setup, the only way to add the missing files on a home screen without icon menus.
+    static bool any(App& a) { return ok(a) || (a.dcOptions.tex && a.dcOptions.fr.size() >= 3); }
+    static bool setupInstead(App& a) {
+#ifdef __ANDROID__
+        if (!any(a)) { a.playSfx(2); App::openAndroidSetup(); return true; }
+#endif
+        (void)a; return false;
+    }
     bool shown(int i, int dlcCount = 0) const { return sub == 4 ? i < 4 + dlcCount : sub == 2 ? i < 6 : i != 6; }   // slot 3 (iPod Music, iOS-only) carries this port's own settings page   // iPod Music is iOS-only and Game Center is absent (AppData[5] == 0): not shown
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
@@ -6099,7 +6107,7 @@ struct HdMenuMode : Screen {
         else if (SDL_Keycode k = menuKey(e)) { if (k == SDLK_DOWN) { sel = (sel + 1) % count(a); a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + count(a) - 1) % count(a); a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
     void act(App& a, int row) {
         const int i = item(a, row); if (locked(a, i)) { a.playSfx(3); return; }
-        if ((i == 0 && !basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root)) || (i == 4 && !OptionsMode::ok(a))) { a.playSfx(0x13); return; }
+        if ((i == 0 && !basicsAvailable(a)) || (i == 2 && !challengeBoardsAvailable(a.root)) || (i == 4 && !OptionsMode::any(a))) { if (i != 4 || !OptionsMode::setupInstead(a)) a.playSfx(0x13); return; }
         a.playSfx(2); chosen = i; fade = 0; phase = 0x10; }
     void tick(App& a) override {
         if (phase == 0xe) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0xf; } }
@@ -6977,8 +6985,8 @@ struct MenuMode : Screen {
         else if (sel == 1) chosen = "STAGES";
         else if (sel == 2 && challengeBoardsAvailable(a.root)) chosen = "CHALLENGE";
         else if (sel == 3) chosen = "BATTLE";
-        else if (sel == 4 && OptionsMode::ok(a)) chosen = "OPTIONS";
-        else a.playSfx(0x13);
+        else if (sel == 4 && OptionsMode::any(a)) chosen = "OPTIONS";
+        else if (sel != 4 || !OptionsMode::setupInstead(a)) a.playSfx(0x13);
     }
     const char* next() override { if (back) { back = false; return "TITLE"; } const char* c = chosen; chosen = nullptr; return c; }
     void draw(App& a, float) override {
