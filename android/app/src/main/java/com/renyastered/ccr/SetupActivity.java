@@ -81,7 +81,9 @@ public class SetupActivity extends Activity {
 
         desc = new TextView(this);
         final boolean again = getIntent().getBooleanExtra(AGAIN, false);
-        desc.setText(again ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles. Select the folder with all of your ChuChu Rocket! files; it replaces what was set up before. Your progress and settings are kept."
+        final boolean outdated = again && CcrActivity.setupVersion(Storage.base(this)) < CcrActivity.SETUP_VERSION;   // set up by an older release
+        desc.setText(again ? (outdated ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles.\n\n" : "")
+            + "Select the folder with all of your ChuChu Rocket! files, or a pack made on a computer. It replaces the game data that is set up now. Your progress and settings are kept."
             : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).\n\nOn an older device this can take long. You can also set the game up on a computer, choose Device Pack in its settings, copy the pack here and use that.");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
@@ -120,7 +122,7 @@ public class SetupActivity extends Activity {
         root.addView(buttons);
 
         statusView = new TextView(this);
-        statusView.setText(again ? "To do this later, choose Add Game Files in Options > Settings, or hold the app's icon." : "Waiting for game files...");
+        statusView.setText(again ? !outdated ? "" : "To do this later, choose Add Game Files in Options > Settings, or hold the app's icon." : "Waiting for game files...");
         statusView.setTextColor(Color.WHITE);
         statusView.setTextSize(14);
         statusView.setGravity(Gravity.CENTER);
@@ -254,6 +256,7 @@ public class SetupActivity extends Activity {
         stepDone = 0;
         startedAt = SystemClock.elapsedRealtime();
         buttons.setVisibility(View.GONE);
+        desc.setVisibility(View.GONE);   // it says what to choose
         working.setVisibility(View.VISIBLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         showWork();
@@ -276,6 +279,7 @@ public class SetupActivity extends Activity {
     }
 
     private void showPickers() {
+        desc.setVisibility(View.VISIBLE);
         buttons.setVisibility(View.VISIBLE);
     }
 

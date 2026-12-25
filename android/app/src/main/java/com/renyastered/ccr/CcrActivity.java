@@ -26,7 +26,7 @@ public class CcrActivity extends SDLActivity {
     static final int SETUP_VERSION = 4;   // the number tools/extract_all.py writes to assets/setup_version.txt
     static boolean started = false;       // the game has run in this process, so new files need a new process
 
-    private static int setupVersion(File base) {
+    static int setupVersion(File base) {
         try (RandomAccessFile f = new RandomAccessFile(new File(base, "assets/setup_version.txt"), "r")) {
             return Integer.parseInt(f.readLine().trim());
         } catch (Exception e) {
