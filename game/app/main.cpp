@@ -15,6 +15,7 @@
 #include "../core/audio_mix.hpp"
 #include "../core/dc_demo.hpp"
 #include "../core/dc_staffroll.hpp"
+#include "../core/result_camera.hpp"
 #include "../core/angle.hpp"
 #include "battle_preview.hpp"
 #include "roulette_pose.hpp"
@@ -1574,6 +1575,8 @@ struct App {
         // (Flycast frame 3550: a purple-to-tan seam shows texel 0 then texel 63), so cell c, r runs u from u0 + 0.5 down to u0 and v from v0 + 0.5 down to v0; the DC starts the checkerboard
         // in the right-hand quarter. Drawn through the software rasteriser (bilinear, wrapped) at the vertex intensity 0.8.
         std::vector<ModelPack::SoftTri> floorTris; floorTris.reserve(12 * 9 * 2);
+        float light = kFloorVertexColour;
+        if (models3d.camera3d.on) { float x = 0, y = 1, z = 0; models3d.camera3d.turnNormal(x, y, z); light = std::min(1.0f, 0.3f + std::max(0.0f, 0.5f * y - 0.25f * z)); }
         for (int r = 0; r < 9; r++) for (int c = 0; c < 12; c++) {
             const float x0 = field.x(c), y0 = field.y(r), x1 = field.x(c + 1), y1 = field.y(r + 1);
             // The real floor is one quad (Flycast frame 2390, packet 0x253e10): its V runs 0.99609375 at the top edge to -3.5 at the bottom over 9 cells and its U 0 to 6 over 12 cells.
@@ -1585,7 +1588,7 @@ struct App {
             static const int kQuadTris[2][3] = {{0, 1, 2}, {0, 2, 3}};
             for (const int (&idx)[3] : kQuadTris) {
                 ModelPack::SoftTri t{}; t.tex = static_cast<int>(floorM->matTex[mat]); t.translucent = false; t.wrap = true;
-                for (int k = 0; k < 3; ++k) { t.p[k] = P[idx[k]]; t.u[k] = U[idx[k]]; t.v[k] = V[idx[k]]; t.iw[k] = 1.0f / field.cameraDistance; t.light[k] = kFloorVertexColour; }
+                for (int k = 0; k < 3; ++k) { t.p[k] = P[idx[k]]; t.u[k] = U[idx[k]]; t.v[k] = V[idx[k]]; t.iw[k] = 1.0f / field.cameraDistance; t.light[k] = light; }
                 floorTris.push_back(t);
             }
         }
@@ -1614,7 +1617,7 @@ struct App {
     }
     void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}) {
         // Not cached: render targets and clipped draws, and a depth scene that something else has already drawn into (its depth is not the board's alone).
-        const bool cacheable = useModels3d() && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
+        const bool cacheable = useModels3d() && !models3d.camera3d.on && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
         auto& cache = models3d.boardCache;
         const uint64_t key = cacheable ? boardKey(st, floorColor, wallColor, field) : 0;
         const bool hit = cacheable && cache.valid && cache.key == key;
@@ -3443,14 +3446,18 @@ struct App {
                     static constexpr const char* lids[] = {"lid1", "lid2", "lid3", "lid4"};
                     if (const auto* lid = models3d.find(lids[i])) {
                         const int cell = (int)(object.z / kCell) * kCols + (int)(object.x / kCell);
-                        const float opening = launchLids ? (*launchLids)[cell].opening : 0.0f;
-                        const int lidLaunchAge = launchLids ? (*launchLids)[cell].age : launchAge;
+                        const DcRocketLid* own = launchLids && !(*launchLids)[cell].parked ? &(*launchLids)[cell] : nullptr;
+                        const bool launched = launchAge >= 0 && (own || !launchLids);
+                        const float opening = own ? own->opening : 0.0f;
+                        const int lidLaunchAge = own ? own->age : launchLids ? -1 : launchAge;
+                        static constexpr const char* bodies[] = {"launch_blue", "launch_orange", "launch_red", "launch_green"};
+                        const Model3D* teamBody = partnerLid && partnerLid[i] >= 0 ? models3d.find(puku && (i & 1) ? "launch_team_b" : "launch_team_a") : nullptr;
                         if (launchLids && !DcRocketLid::visibleAtLaunchAge(launchAge)) continue;
                         models3d.drawDcRocketDome(ren, *lid, {x, z}, {GW / 2.0f, GH / 2.0f},
                                                  field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, partnerLid && partnerLid[i] >= 0 ? models3d.find(lids[partnerLid[i]]) : nullptr,
-                                                 opening, launchAge >= 0 ? (partnerLid && partnerLid[i] >= 0 && models3d.find("launch_team_a") ? models3d.find("launch_team_a") : models3d.find("launch_blue")) : nullptr, lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
-                                                 launchAge >= 0 ? models3d.find("launch_base") : nullptr, models3d.find("fire"), launchLids ? &(*launchLids)[cell].smokeBirths : nullptr,
-                                                 launchLids ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
+                                                 opening, !launched ? nullptr : teamBody ? teamBody : models3d.find(puku ? bodies[i & 3] : "launch_blue"), lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
+                                                 launched ? models3d.find("launch_base") : nullptr, models3d.find("fire"), own ? &own->smokeBirths : nullptr,
+                                                 own ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
                         continue;
                     }
                 }
@@ -9777,7 +9784,7 @@ struct BattleMode : Screen {
         sub5 = 0; cnt5 = 0; congra = false; rockets_.clear(); smokes_.clear(); flashes_.clear();
         mode = 2; modeTick = 0; tapped = false; matchOver = false; intro = 0; cursorTaskPasses = 0; banners.clear();
         for (auto& ph : phrases) { const bool l = ph.prev[0], r = ph.prev[1]; ph = Phrase{}; ph.prev[0] = l; ph.prev[1] = r; } phraseBalloons.clear();   // new tasks each round
-        cursorTrails = {};
+        cursorTrails = {}; after = {};
     }
     void restart() {
         resetRound();
@@ -9994,6 +10001,61 @@ struct BattleMode : Screen {
             cursorTrails[p].tick(x, y, vis, mouse);
         }
     }
+    // The Dreamcast's scene behind the round result. When the clock stops, the scores, crowns and cursors go, a camera (0x8c027620) wanders around the board, the winner's rocket lifts off
+    // (0x8c01b9a0, cue 21) and the mice, cats and arrows go on until the next round: they still enter rockets, but nothing counts, pulses or sounds any more ([0x8c1ae8c0] is 0: 0x8c0196d2, 0x8c01148a).
+    // They run in a copy with its own random numbers, so the match, its random stream and an online game never notice.
+    struct After {
+        bool on = false; Sim sim; std::vector<std::pair<float, float>> prev; float puku[4] = {1, 1, 1, 1}; uint32_t lcg = 1;
+        ResultCamera camera; ResultCamera::Point eyeWas;
+        std::array<DcRocketLid, kCols * kRows> lids{};
+        std::vector<ParadeRocket> parade; struct Puff { ResultCamera::Point at; int age; }; std::vector<Puff> puffs;
+    } after;
+    int leader() const {   // the player (Team Battle: the side) alone in front, or -1
+        const int n = game.teamMode ? 2 : 4; const int* score = game.teamMode ? game.score.team : game.score.player; const int w = (int)(std::max_element(score, score + n) - score);
+        return std::count(score, score + n, score[w]) == 1 ? w : -1;
+    }
+    void startAfter() {
+        after = {}; after.on = true; after.sim = game.sim; after.sim.trace = false; after.sim.events.clear(); after.prev = prev; std::copy(game.puku, game.puku + 4, after.puku);
+        after.lcg = (uint32_t)game.frame * 2654435761u + (uint32_t)game.score.player[0] + 1u; after.camera.start(after.lcg);
+        const int w = leader(); for (auto& lid : after.lids) lid.parked = true;
+        for (int p = 0; p < 4; ++p) if (w >= 0 && (game.teamMode ? (p & 1) : p) == w) after.lids[(size_t)(game.sim.rocketPos[p][1] * kCols + game.sim.rocketPos[p][0])].parked = false;
+        if (w >= 0 && game.sfx) game.sfx(21);
+    }
+    void tickAfter(App& a) {
+        if (!dcProjection || mode < 3) { after.on = false; return; }
+        if (!after.on) startAfter();
+        Sim& s = after.sim; uint32_t& lcg = after.lcg; s.rnd = [&lcg] { lcg = lcg * 1103515245u + 12345u; return (float)((lcg >> 16) & 0x7fff) / 32768.0f; };
+        after.prev.resize(s.ents.size()); for (size_t i = 0; i < s.ents.size(); ++i) after.prev[i] = {s.ents[i].x, s.ents[i].z};
+        for (float& q : after.puku) q = std::max(1.0f, q - 0.05f);
+        for (auto& ar : s.arrows) if (ar.live && ar.ttl > 0 && --ar.ttl == 0) { ar.live = false; s.refreshCell(ar.x, ar.y); }
+        s.tickSigns(); s.events.clear(); s.tick(); s.freedMice.clear();
+        a.stepAngles(s); mousePose = dcMousePoseClock(true, a.globalTime, mousePose);
+        for (int c = 0; c < kCols * kRows; ++c) if (!after.lids[(size_t)c].parked) after.lids[(size_t)c].tick(a.globalTime, c);
+        after.eyeWas = after.camera.eye; const bool stood = after.camera.placed && !after.camera.parade; const bool over = mode == 5 && sub5 == 3; after.camera.tick(over);
+        if (!stood || over) after.eyeWas = after.camera.eye;
+        if (!over) return;
+        for (auto& p : after.puffs) ++p.age; after.puffs.erase(std::remove_if(after.puffs.begin(), after.puffs.end(), [](const After::Puff& p) { return p.age > 15; }), after.puffs.end());
+        if (after.parade.empty()) for (int k = 0; k <= winPoint; ++k) after.parade.push_back(ParadeRocket::make(k));
+        for (auto& r : after.parade) { r.tick(); if ((a.globalTime & 7) == 0) { const auto low = r.turned({0, -10, 0}); after.puffs.push_back({{r.at.x + low.x, r.at.y + low.y, r.at.z + low.z}, 0}); } }
+    }
+    void aimAfter(App& a, float alpha) const {
+        const auto &e = after.camera.eye, &w = after.eyeWas; const auto t = after.camera.target();
+        a.models3d.camera3d.aim({w.x + (e.x - w.x) * alpha, w.y + (e.y - w.y) * alpha, w.z + (e.z - w.z) * alpha}, {t.x, t.y, t.z}, {::GW / 2.0f, ::GH / 2.0f}, field.cell / 15.0f); a.models3d.gpu.wide = true;
+    }
+    void drawParade(App& a) const {   // the winner's rockets fly past, the first with the winner's name over it (0x8c013780)
+        static constexpr const char* bodies[] = {"launch_blue", "launch_orange", "launch_red", "launch_green"};
+        std::vector<std::array<float, 4>> smoke; for (const auto& p : after.puffs) if (p.age > 0) smoke.push_back({p.at.x, p.at.y, p.at.z, (float)((p.age + 15) & 15)});
+        const Model3D* body = a.models3d.find(game.teamMode ? (roundWinner & 1 ? "launch_team_b" : "launch_team_a") : bodies[roundWinner & 3]);
+        for (size_t k = 0; k < after.parade.size(); ++k) a.models3d.drawParadeRocket(a.ren, after.parade[k], body, a.models3d.find("fire"), k == 0 && !smoke.empty() ? reinterpret_cast<const float (*)[4]>(smoke.data()) : nullptr, k == 0 ? (int)smoke.size() : 0);
+    }
+    void drawParadeNames(App& a) const {
+        if (after.parade.empty() || !a.hasDcResult()) return; const auto& at = after.parade[0].at;
+        auto plate = [&](int player, float z) {
+            SDL_FPoint p; float pixels; if (!a.models3d.camera3d.project({at.x, at.y + 15.0f, at.z + z}, p, pixels)) return;
+            const float scale = 0.2f * pixels / 1.6f; a.dcResultSprite(a.dcBattleResult, App::DcrPlayer + player, p.x / 1.6f - 94.0f * scale, p.y / 1.6f - 20.0f * scale, scale);
+        };
+        if (game.teamMode) { plate(roundWinner, -20.0f); plate(roundWinner + 2, 20.0f); } else plate(roundWinner, winPoint == 1 || winPoint == 3 ? -10.0f : 0.0f);
+    }
     void tickRockets() {
         for (auto& rk : rockets_) { if (rk.state == 0) { rk.y -= 2.0f; if (rk.y > rk.tx) { if ((gTime & 7) == 0) smokes_.push_back({rk.x, rk.y, 0}); } else { rk.state = 1; rk.scale = 1.0f; rk.dscale = 0.4f; flashes_.push_back({rk.x + 17.0f, rk.tx + 32.0f, 0.1f, 0.4f}); rk.y = rk.tx; if (gApp) { gApp->playSfx(0x14); } } }
             else if (rk.state == 1) { if (rk.scale >= 1.0f) { rk.scale += rk.dscale; if (rk.scale >= 4.0f) rk.dscale = -rk.dscale; } else { rk.scale = 1.0f; rk.state = 2; } } }
@@ -10075,7 +10137,7 @@ struct BattleMode : Screen {
         const bool frozen = game.sim.now == wasNow; if (dcProjection && mode < 4 && battleTaskClassRuns(4, game.activeTaskMask())) cursorTaskPasses += steps;
         if (mode == 2) while (clockSeen < game.clock) { ++clockSeen; if (!quiet) clockCues(game.roundFrames - clockSeen); }
         if (mode < 4) mode = now.game.over ? 3 : 2; if (mode == 3) paused = false;
-        mousePose = dcMousePoseClock(!frozen, a.globalTime, mousePose); for (int k = 0; k < std::max(1, steps); ++k) a.stepAngles(game.sim, frozen || moved == 0);
+        if (!dcProjection || mode < 3) mousePose = dcMousePoseClock(!frozen, a.globalTime, mousePose); if (!dcProjection || mode < 3) for (int k = 0; k < std::max(1, steps); ++k) a.stepAngles(game.sim, frozen || moved == 0);
         if (mode < 4 && sure.roundNo == roundNo && sure.phase >= BattleMatch::Results) {   // the result is shown once it is certain
             game.copyState(sure.game); game.dreamcastRng = look; for (int p = 0; p < 4; ++p) wins[p] = sure.wins[p]; if (!sure.draw) --wins[sure.roundWinner]; endRound(); paused = false;
         }
@@ -10115,7 +10177,7 @@ struct BattleMode : Screen {
         notices(a, *c);
         if (mode < 4 || c->session.predicted.roundNo != viewRound) { const BattleMatch& sure = c->session.confirmed; if (online->moved > 0 || viewRound != c->session.predicted.roundNo || (sure.roundNo == viewRound && sure.phase >= BattleMatch::Results)) takeMatch(a, online->moved); else for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); ++i) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; }
         if (intro < 120) return;
-        gTime++; tickRockets();
+        gTime++; tickRockets(); tickAfter(a);
         if (mode >= 4) { modeTick++; if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
     }
     void tickBattle(App& a) { static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1; if (pauseAt >= 0 && game.frame == pauseAt) paused = true;   // headless test hook: pause at a Battle frame
@@ -10138,6 +10200,7 @@ struct BattleMode : Screen {
         gTime++;
         tickRockets();
         if (mode == 2 && game.over) { mode = 3; modeTick = 0; }
+        tickAfter(a);
         if (mode >= 4) { modeTick++;
             if (mode == 4 && modeTick > 0xf0 && tapped) { tapped = false; nextRound(); }
             else if (mode == 5) {   // FourBattleLoop mode 5 sub-states 0..3 (0x1c5c4): wait for the rocket, 30 ticks, 180 ticks (song 0x11), then the congratulations after 0xf0 ticks; a touch or 0x538 ticks ends
@@ -10152,7 +10215,7 @@ struct BattleMode : Screen {
             game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
             if (const char* ce = getenv("CCR_CAT_EATEN")) for (Entity& c : game.sim.ents) if (!c.mouse && !c.rocketIn && c.gbaEaten < atoi(ce)) c.gbaEaten = atoi(ce); }   // headless checks: cats that already ate this many (50 = big)
         if (a.headless && getenv("CCR_SIGN_TRACE")) for (const FieldSign& s : game.sim.signs) if (s.age == 0) printf("sign %d frame %d at %.1f %.1f value %d event %d\n", (int)s.kind, game.frame, s.x, s.z, s.value, game.activeEventKind());
-        mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
+        if (!after.on) mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
         if (mode == 2 && game.clock != previousClock && left >= 0) {
@@ -10168,7 +10231,7 @@ struct BattleMode : Screen {
                 if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)});
             }
         }
-        a.stepAngles(game.sim, game.sim.now == simNow);   // the entity tasks do not run while the roulette freezes them (Flycast: the cat's phase advanced 15 times over 56 frames of the spin, then every frame)
+        if (!after.on) a.stepAngles(game.sim, game.sim.now == simNow);   // the entity tasks do not run while the roulette freezes them (Flycast: the cat's phase advanced 15 times over 56 frames of the spin, then every frame)
     }
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round
         if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}; int tr[2] = {ts[0] >= ts[1] ? 0 : 1, ts[1] >= ts[0] ? 0 : 1}; for (int p = 0; p < 4; p++) rank[p] = tr[p & 1]; modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
@@ -10192,19 +10255,21 @@ struct BattleMode : Screen {
                 ccrSetLogicalSubViewport(a.ren, GW, GH, vp, 0.5f);
             }
         a.stars.draw(a);
+        const bool scene = after.on; if (scene) aimAfter(a, still() ? 1.0f : alpha);   // the board seen by the wandering camera, without anything flat over it
+        const Sim& shown = scene ? after.sim : game.sim;
         if (dcProjection) if (const Model3D* sky = a.models3d.find("sky")) {
             const int ang[3] = {8 * skyPasses, 16 * skyPasses, 8 * skyPasses};
             a.models3d.drawDcSky(a.ren, *sky,
                 {field.x(90.0f / 15.0f), field.y(67.5f / 15.0f)},
                 {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, ang, 5.0f, ModelPack::fastSky());
         }
-        const bool dcHud = mode < 4 && a.useDcBattleHud() && (!game.teamMode || a.dcBattleHud.fr.size() >= 41);
+        const bool dcHud = mode < 4 && !scene && a.useDcBattleHud() && (!game.teamMode || a.dcBattleHud.fr.size() >= 41);
         const bool dcPlayerOverlays = dcHud && a.dcBattleHud.fr.size() >= 39;
         const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock);
         const int seconds = (left + 59) / 60;
         const bool dcResult = mode >= 4 && a.hasDcResult();
         if (phoneArt) { if (mode < 4) a.retBattleHud(game.teamMode, game.score, lv, seconds, intro > 0 && !game.over); }
-        else if (!dcHud && !dcResult) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score, lv);
+        else if (!dcHud && !dcResult && !scene) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score, lv);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
@@ -10222,16 +10287,18 @@ struct BattleMode : Screen {
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
             if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
         } };
-        if (!blindShared) brackets();
+        if (!blindShared && !scene) brackets();
+        if (scene) a.models3d.beginDepthScene(a.ren);
         std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
-        { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
-        for (auto& ar : game.sim.arrows) if (ar.live) {
+        if (!after.camera.parade) { static const int fc[4] = {1, 3, 4, 5}; a.board(stages.list[cur].st, fc[cur & 3], 0, field); }   // battle floor colour {1,3,4,5}[stage & 3], wall colour 0 (createPlayfieldPreview)
+        for (auto& ar : shown.arrows) if (ar.live && !after.camera.parade) {
             if (a.headless && getenv("CCR_ENT_TRACE")) printf("arrow cell %d %d dir %d owner %d hits %d ttl %d\n", ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl);
             a.arrow(ar.x, ar.y, ar.dir, ar.owner, ar.hits, ar.ttl, field);
         }
         a.mousePoseOverride = dcProjection ? mousePose : -1;
-        { static const int kTeam[4] = {2, 3, 0, 1}; 
-          auto objects = [&] { a.drawFieldObjects(game.sim, prev, still() ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); };
+        if (scene && after.camera.parade) drawParade(a);
+        else { static const int kTeam[4] = {2, 3, 0, 1}; 
+          auto objects = [&] { if (scene) a.drawFieldObjects(after.sim, after.prev, still() ? 1.0f : alpha, after.puku, field, true, 0, &after.lids, 1, game.teamMode ? kTeam : nullptr); else a.drawFieldObjects(game.sim, prev, still() ? 1.0f : alpha, game.puku, field, dcProjection, 0, nullptr, -1, game.teamMode ? kTeam : nullptr); };
           auto black = [&](float x0, float y0, float x1, float y1) { float sx = 1, sy = 1; SDL_RenderGetScale(a.ren, &sx, &sy); auto snap = [](float v, float s) { return (std::round(v * s) + 0.01f) / s; };   // whole output pixels, so neighbours leave no seam
               const float l = snap(field.x(x0), sx), t = snap(field.y(y0), sy); const SDL_FRect r{l, t, snap(field.x(x1), sx) - l + 0.01f / sx, snap(field.y(y1), sy) - t + 0.01f / sy}; a.models3d.flushBatch(a.ren); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRectF(a.ren, &r); };
           a.hideCharacters = blindSolo && game.blindfolded(human); a.rocketsInDark = 0;
@@ -10254,11 +10321,12 @@ struct BattleMode : Screen {
               for (int p = 0; p < 4; ++p) if (game.blindfolded(p) && (!online || mine(p))) { const float x = game.sim.rocketPos[p][0] + 0.5f, y = game.sim.rocketPos[p][1] + 0.5f; black(std::max(0.0f, x - 2.5f), std::max(0.0f, y - 2.5f), std::min((float)kCols, x + 2.5f), std::min((float)kRows, y + 2.5f)); }
               brackets(); a.flushBrackets(field);
           } }
-        batch.reset(); gDrawLaps.lap("board");
+        batch.reset();
+        if (scene) { a.flushMarkers(field); a.models3d.endDepthScene(); drawParadeNames(a); a.models3d.camera3d.on = a.models3d.gpu.wide = false; } gDrawLaps.lap("board");
         a.mousePoseOverride = -1;
-        if (!a.dcLook) a.flushMarkers(field); else a.drawFieldSigns(game.sim, field, dcProjection, 0, 2);
+        if (!a.dcLook) a.flushMarkers(field); else if (!scene) a.drawFieldSigns(game.sim, field, dcProjection, 0, 2);
         if (dcHud) { if (game.teamMode) a.drawDcTeamHud(game.score, lv, left, game.roundFrames); else a.drawDcBattleHud(game.score, lv, left, game.roundFrames); }
-        if (a.dcLook) a.drawFieldSigns(game.sim, field, dcProjection, 3, 3);   // "Ouch!!" lies over the score boxes and under the crowns, the bursts are behind the boxes (Flycast, local/setup_speed/bq/run5.py)
+        if (a.dcLook && !scene) a.drawFieldSigns(game.sim, field, dcProjection, 3, 3);   // "Ouch!!" lies over the score boxes and under the crowns, the bursts are behind the boxes (Flycast, local/setup_speed/bq/run5.py)
         const int ranks[] = {game.rankOf(0), game.rankOf(1), game.rankOf(2), game.rankOf(3)};
         const int taskAge = intro + game.frame; gDrawLaps.lap("scores", a.ren);
         if (intro > 0 && !game.over)
@@ -10267,11 +10335,11 @@ struct BattleMode : Screen {
         if (dcPlayerOverlays) { if (game.teamMode) a.drawDcTeamCrowns(taskAge, game.score); else a.drawDcScoreCrowns(taskAge, game.score, ranks); }
         if (!a.dcLook) a.drawFieldSigns(game.sim, field, dcProjection);   // over the crowns, under the pointers
         if (!a.dcLook && drag.on && !paused && intro >= 120 && !game.over && mine(dragPlayer) && dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending()) && !(game.sim.coll[drag.cy][drag.cx] & 0xF00)) drag.draw(a, field, 15, dragPlayer);
-        for (int p = 0; p < 4; ++p)
+        if (!scene) for (int p = 0; p < 4; ++p)
             if (lv[p] < 0 || dcProjection) cursorTrails[p].draw(a, p, field.cell, dcProjection);
         gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(field); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
-        for (int p = 0; p < 4; ++p) {
+        if (!scene) for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0 && dcProjection;
             if (lv[p] >= 0 && !cpuCursor) continue;
             if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
@@ -10288,7 +10356,7 @@ struct BattleMode : Screen {
             for (int p = 0; p < 4; ++p)
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
-        if (!phoneArt && !dcHud && !dcResult) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
+        if (!phoneArt && !dcHud && !dcResult && !scene) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
           int mm = seconds / 60, ss = seconds % 60;
           const float y = 84.0f; float x = 78.0f; const float step = 14.0f;
@@ -10767,6 +10835,7 @@ int main(int argc, char** argv) {
         const bool quiet = (getenv("CCR_SHOT") || getenv("CCR_HEADLESS") || getenv("CCR_BENCH")) && !getenv("CCR_USERDATA_TEST");   // test runs never create settings or logs (CCR_USERDATA_TEST=1 exercises them headlessly)
         app.saveDir = quiet ? root : resolveDataDir(programDir, root, portableFlag); app.testRun = quiet;
         if (quiet) if (const char* saves = getenv("CCR_TEST_SAVE_DIR")) app.saveDir = saves; // isolate comparison fixtures from cache-local player progress
+        if (const char* v = getenv("CCR_MINUTES")) app.settings.battleTime = std::max(1, std::min(3, atoi(v)));   // online matches take their rules from the settings
         if (const char* v = getenv("CCR_PUZZLE_BOARDS")) app.settings.puzzleBoards = v;   // headless runs: "gba" picks the GBA main 100 (settings puzzle_boards)
         if (const char* v = getenv("CCR_BATTLE_BOARDS")) app.settings.battleBoards = v;   // headless runs: "gba" picks the GBA battle boards (settings battle_boards)
         if (const char* v = getenv("CCR_CHALLENGE_BOARDS")) app.settings.challengeBoards = v;   // headless runs: "gba" picks the GBA Challenge set (settings challenge_boards)

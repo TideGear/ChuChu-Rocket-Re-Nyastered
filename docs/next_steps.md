@@ -10,7 +10,7 @@ What was being worked on, for whoever continues. Published release: v2026.12.24.
 
 ## Inventory: still to check
 
-- Dreamcast 3D scene behind the battle result: low camera, winner's rocket lift-off, camera circling a tilted board, 3D congratulations rockets (tasks `FB_NazoCam`, `0x8c013580`, `0x8c01368a`, `0x8c013780`). 31 of the 80 tasks in the audit's list were never seen live.
+- 29 of the 80 Dreamcast tasks in the audit's list were never seen live.
 - Dreamcast pictures with no known use: `PUZZLE_nashi`, `ENDING_zura128/256` (check the staff roll), `s128_sad*`, `CHALLENGEMENU_scd/scef` (sprite `0x8c02a2b8`, Challenge panel), small rockets in PLAYERCLEAR / TEAMCLEAR.
 - iPad pictures 0x53 (coloured floor tiles, `PuzzleGameScreen`) and 0x99 (coloured wall pieces, `RO_DrawRocketFuta2D`). The other unexported ones are Game Center, Bluetooth or duplicates.
 - Mobile: "$i" pictures in the credits, `AR_ArrowDrawGhosts`, cursor trail (Zanzo), Team tag, map crown, loading screens, costume preview with Mobile files only, Japanese on the iPad layout (no `hd_text.tsv` in `loc_ja`, English is shown).

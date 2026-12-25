@@ -52,6 +52,7 @@ public:
         if (!gl.IsProgram(program)) { textures.clear(); patches.clear(); targetDepth = 0; targetWorks = true; state = 0; return; }   // a lost context takes every object with it
         clearDepth();   // on 2D screens too: phones free an unused depth buffer, and allocating it again stopped the next 3D screen's first frame for 20 ms
     }
+    bool wide = false;   // the scene is seen by a free camera, from near to far
     void endScene() { sceneOpen = false; }
     // Part of a texture has new pixels (`data`, `width` wide): only that part is sent, just before the texture is drawn with again.
     void updateTexture(int index, const SDL_Rect& r, const uint8_t* data, int width) {
@@ -160,7 +161,7 @@ private:
         Bucket& add(const Key& k) { if (used == list.size()) list.emplace_back(); Bucket& b = list[used++]; b.key = k; b.indices.clear(); return b; }
     };
     static constexpr float kSceneSlice = 0.25f, kDrawSlice = 1.0f / 1024.0f;
-    static constexpr float kSceneLow = 1.0f / 400.0f, kSceneHigh = 1.0f / 40.0f;   // the field camera is 218 units above the floor
+    static constexpr float kSceneLow = 1.0f / 400.0f, kSceneHigh = 1.0f / 40.0f, kWideLow = 1.0f / 4000.0f, kWideHigh = 1.0f / 8.0f;   // the field camera is 218 units above the floor
     static constexpr GLuint kAttrib = 3;   // SDL's GLES2 renderer owns attributes 0..2
     struct Api {
 #define CCR_GL_FUNCTIONS(X) \
@@ -237,7 +238,7 @@ private:
         solidFrom = 0; strict = inScene || exactOrder;   // objects of a depth scene can interleave in depth, so a blended surface may not move past a later opaque one
         if (inScene) {
             if (!sceneOpen) { sceneFar = allocate(kSceneSlice); sceneOpen = true; sceneDraws = 0; }
-            low = kSceneLow; range = kSceneHigh - kSceneLow; farZ = sceneFar - 1.2e-7f * (float)std::min(sceneDraws++, 4000); slice = kSceneSlice - 6e-4f;
+            low = wide ? kWideLow : kSceneLow; range = (wide ? kWideHigh : kSceneHigh) - low; farZ = sceneFar - 1.2e-7f * (float)std::min(sceneDraws++, 4000); slice = kSceneSlice - 6e-4f;
         } else { low = iwLow; range = std::max(iwHigh - iwLow, 1e-9f); farZ = allocate(kDrawSlice); slice = kDrawSlice * 0.98f; }
     }
     void push(const Corner& c) {

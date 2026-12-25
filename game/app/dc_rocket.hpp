@@ -9,6 +9,7 @@ struct DcRocketLid {
     int phase = 0, timer = 0, angle = 0;
     float opening = 0;
     int age = 0;
+    bool parked = false;   // Battle: only the winner's domes open at the end of a round, the others stay shut
     std::vector<int> smokeBirths;
     static bool visibleAtLaunchAge(int launchAge) { return launchAge != 0; }
     // The original Puzzle snapshots show shared rocket scale 1.20 with the launch flag clear (age 9), then 1.15 after the flag sets and launch tasks replace the parked domes (age 10). The writer that produces the pre-launch value is not yet established.

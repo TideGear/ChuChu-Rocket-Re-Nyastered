@@ -260,6 +260,108 @@ private:
 public:
     struct SoftTri { SDL_FPoint p[3]; float iw[3], u[3], v[3], light[3]; int tex; bool translucent; bool wrap = false; bool mip = false; bool additive = false; bool rgb = false; bool depthWrite = false; float lightRGB[3][3] = {}; };   // rgb: per-channel vertex light (material colours)   // wrap: repeat the texture (the floor quad's UVs run past 1)
 
+    // A free camera over the Dreamcast field (the round result, core/result_camera.hpp). Every field model is projected for the usual view straight down from 218 units and keeps its true
+    // 1 / depth, so its point on the board can be recovered and seen from anywhere else. World units: 15 per cell, y up, z down the board; that usual eye stands at (72, 218, 85.5) (0x8c02757c).
+    struct SceneCamera {
+        bool on = false; float eye[3]{}, right[3]{}, up[3]{}, front[3]{}; SDL_FPoint centre{}; float ppu = 1;
+        static constexpr float kEyeX = 72.0f, kEyeY = 218.0f, kEyeZ = 85.5f, kNear = 1.0f;
+        void aim(const float (&from)[3], const float (&to)[3], SDL_FPoint screenCentre, float pixelsPerUnit) {   // njLookAt with the up axis upright
+            on = true; centre = screenCentre; ppu = pixelsPerUnit; float n = 0;
+            for (int i = 0; i < 3; ++i) { eye[i] = from[i]; front[i] = to[i] - from[i]; n += front[i] * front[i]; }
+            n = 1.0f / std::sqrt(std::max(n, 1e-9f)); for (float& v : front) v *= n;
+            const float h = 1.0f / std::sqrt(std::max(front[0] * front[0] + front[2] * front[2], 1e-9f));
+            right[0] = -front[2] * h; right[1] = 0; right[2] = front[0] * h;
+            up[0] = right[1] * front[2] - right[2] * front[1]; up[1] = right[2] * front[0] - right[0] * front[2]; up[2] = right[0] * front[1] - right[1] * front[0];
+        }
+        // The Dreamcast's lights are fixed to the camera, and the models' light formulas are written for the view straight down: turn a normal into that view's axes.
+        void turnNormal(float& x, float& y, float& z) const {
+            if (!on) return;
+            const float a = x * right[0] + y * right[1] + z * right[2], b = x * up[0] + y * up[1] + z * up[2], c = -(x * front[0] + y * front[1] + z * front[2]);
+            x = a; y = c; z = -b;
+        }
+        void faceViewer(float& x, float& y, float& z) const {   // a flat sprite of the usual view (x right, z down the screen) as a sprite of this one
+            if (!on) return;
+            const float a = x, b = -z, c = y;
+            x = a * right[0] + b * up[0] - c * front[0]; y = a * right[1] + b * up[1] - c * front[1]; z = a * right[2] + b * up[2] - c * front[2];
+        }
+        void view(const float (&w)[3], float (&v)[3]) const {
+            const float x = w[0] - eye[0], y = w[1] - eye[1], z = w[2] - eye[2];
+            v[0] = x * right[0] + y * right[1] + z * right[2]; v[1] = x * up[0] + y * up[1] + z * up[2]; v[2] = x * front[0] + y * front[1] + z * front[2];
+        }
+        bool project(const float (&w)[3], SDL_FPoint& p, float& pixels) const {   // pixels: of one world unit there
+            float v[3]; view(w, v); if (v[2] < kNear) return false;
+            pixels = ppu * kEyeY / v[2]; p = {centre.x + v[0] * pixels, centre.y - v[1] * pixels}; return true;
+        }
+    };
+    mutable SceneCamera camera3d;
+    void appendWorldTri(const SoftTri& t, const float (&world)[3][3], std::vector<SoftTri>& out) const {   // projects through camera3d, cut at the near plane
+        struct C { float v[3], u, w, light, rgb[3]; } in[3], poly[4]; int n = 0;
+        for (int k = 0; k < 3; ++k) { camera3d.view(world[k], in[k].v); in[k].u = t.u[k]; in[k].w = t.v[k]; in[k].light = t.light[k]; for (int c = 0; c < 3; ++c) in[k].rgb[c] = t.lightRGB[k][c]; }
+        for (int k = 0; k < 3; ++k) {
+            const C& a = in[k]; const C& b = in[(k + 1) % 3]; const bool ain = a.v[2] >= SceneCamera::kNear, bin = b.v[2] >= SceneCamera::kNear;
+            if (ain) poly[n++] = a;
+            if (ain != bin) {
+                const float f = (SceneCamera::kNear - a.v[2]) / (b.v[2] - a.v[2]); const auto mix = [f](float x, float y) { return x + (y - x) * f; }; C c;
+                for (int i = 0; i < 3; ++i) { c.v[i] = mix(a.v[i], b.v[i]); c.rgb[i] = mix(a.rgb[i], b.rgb[i]); }
+                c.v[2] = SceneCamera::kNear; c.u = mix(a.u, b.u); c.w = mix(a.w, b.w); c.light = mix(a.light, b.light); poly[n++] = c;
+            }
+        }
+        for (int k = 1; k + 1 < n; ++k) {
+            SoftTri o = t; const C* q[3] = {&poly[0], &poly[k], &poly[k + 1]};
+            for (int i = 0; i < 3; ++i) {
+                const float iw = 1.0f / q[i]->v[2], pixels = camera3d.ppu * SceneCamera::kEyeY * iw;
+                o.p[i] = {camera3d.centre.x + q[i]->v[0] * pixels, camera3d.centre.y - q[i]->v[1] * pixels}; o.iw[i] = iw; o.u[i] = q[i]->u; o.v[i] = q[i]->w; o.light[i] = q[i]->light;
+                for (int c = 0; c < 3; ++c) o.lightRGB[i][c] = q[i]->rgb[c];
+            }
+            out.push_back(o);
+        }
+    }
+    // Blended triangles go far to near like the PowerVR's (by the smallest 1 / depth), after the solid ones.
+    static void sortForDepth(std::vector<SoftTri>& tris) {
+        std::stable_sort(tris.begin(), tris.end(), [](const SoftTri& a, const SoftTri& b) {
+            if (a.translucent != b.translucent) return !a.translucent;
+            return a.translucent && std::min({a.iw[0], a.iw[1], a.iw[2]}) < std::min({b.iw[0], b.iw[1], b.iw[2]});
+        });
+    }
+    std::vector<SoftTri> seenFromCamera(const std::vector<SoftTri>& tris) const {
+        std::vector<SoftTri> out; out.reserve(tris.size());
+        for (const auto& t : tris) {
+            float world[3][3];
+            for (int k = 0; k < 3; ++k) {
+                const float depth = 1.0f / t.iw[k], units = depth / (camera3d.ppu * SceneCamera::kEyeY);
+                world[k][0] = SceneCamera::kEyeX + (t.p[k].x - camera3d.centre.x) * units; world[k][1] = SceneCamera::kEyeY - depth; world[k][2] = SceneCamera::kEyeZ + (t.p[k].y - camera3d.centre.y) * units;
+            }
+            appendWorldTri(t, world, out);
+        }
+        sortForDepth(out); return out;
+    }
+    // A rocket of the parade before "Congratulations" (0x8c013780): Translate, RotateZ, RotateX, the launched body in the winner's colours and its flame 7 units below (0x8c01b77c, 0x8c01b7e4).
+    template <class Rocket> void drawParadeRocket(SDL_Renderer* ren, const Rocket& r, const Model3D* body, const Model3D* flame, const float (*smoke)[4], int puffs) const {
+        std::vector<SoftTri> out;
+        auto add = [&](const Model3D* m, float lift, int frame, bool additive) {
+            if (!m) return;
+            const std::vector<float>* pose = frame >= 0 && !m->frames.empty() ? &m->frames[(size_t)frame % m->frames.size()] : nullptr;
+            for (size_t ti = 0; ti < m->tris.size(); ++ti) {
+                const auto& tri = m->tris[ti]; if (tri.mat >= m->matTex.size()) continue;
+                SoftTri o{}; o.tex = (int)m->matTex[tri.mat]; o.translucent = o.additive = additive; float world[3][3];
+                for (int k = 0; k < 3; ++k) {
+                    auto v = tri.v[k]; if (pose) { const float* q = &(*pose)[ti * 18 + k * 6]; v.x = q[0]; v.y = q[1]; v.z = q[2]; v.nx = q[3]; v.ny = q[4]; v.nz = q[5]; }
+                    const auto p = r.turned({v.x, v.y + lift, v.z}); auto n = r.turned({v.nx, v.ny, v.nz}); camera3d.turnNormal(n.x, n.y, n.z);
+                    world[k][0] = r.at.x + p.x; world[k][1] = r.at.y + p.y; world[k][2] = r.at.z + p.z;
+                    o.light[k] = std::min(1.0f, 0.3f + std::max(0.0f, 0.5f * n.y - 0.25f * n.z)); o.u[k] = 1.0f - v.v; o.v[k] = v.u;
+                }
+                appendWorldTri(o, world, out);
+            }
+        };
+        add(body, 0, -1, false); add(flame, -7.0f, r.age & 15, true);
+        for (int i = 0; i < puffs; ++i) if (const Model3D* m = find("smoke" + std::to_string((int)smoke[i][3]))) for (const auto& tri : m->tris) {
+            SoftTri o{}; o.tex = tri.mat < m->matTex.size() ? (int)m->matTex[tri.mat] : -1; o.translucent = true; float world[3][3];
+            for (int k = 0; k < 3; ++k) { float x = tri.v[k].x, y = tri.v[k].y, z = tri.v[k].z; camera3d.faceViewer(x, y, z); world[k][0] = smoke[i][0] + x; world[k][1] = smoke[i][1] + y; world[k][2] = smoke[i][2] + z; o.light[k] = 1; o.u[k] = 1.0f - tri.v[k].v; o.v[k] = tri.v[k].u; }
+            appendWorldTri(o, world, out);
+        }
+        sortForDepth(out); submit(ren, out, nullptr, 100.0f);
+    }
+
     void drawDcPuzzlePreviewDome(SDL_Renderer* ren, const Model3D& lid,
                                  SDL_FPoint position, SDL_FPoint camera,
                                  float pixelsPerUnit, float distance) const {
@@ -301,7 +403,8 @@ public:
                     const float dx = floorPosition.x - cameraCenter.x + side * (puzzlePreview ? vx : v.z) * scale;
                     const float dy = floorPosition.y - cameraCenter.y + (puzzlePreview ? side * v.z * scale : -side * vx * scale) + side * opening * pixelsPerUnit;
                     // The live age -1 TA vertices confirm that the Dreamcast's uniform rocket scale also scales its diffuse normal term.
-                    const float intensity = std::clamp(0.3f + std::max(0.0f, (0.5f * ny + (puzzlePreview ? -0.25f * side * v.nz : 0.25f * side * nx)) * diffuseScale), 0.0f, 1.0f);
+                    float wx = side * v.nz, wy = ny, wz = puzzlePreview ? side * v.nz : -side * nx; camera3d.turnNormal(wx, wy, wz);
+                    const float intensity = std::clamp(0.3f + std::max(0.0f, (0.5f * wy - 0.25f * wz) * diffuseScale), 0.0f, 1.0f);
                     const auto intensityByte = (unsigned)(intensity * 255.0f);
                     const float light = (float)(255u * intensityByte / 256u) / 255.0f;
                     out.p[i] = {cameraCenter.x + dx * perspective, cameraCenter.y + dy * perspective};
@@ -327,15 +430,16 @@ public:
                 for (int i = 0; i < 3; ++i) {
                     auto v = tri.v[i];
                     if (pose) { const float* p = &(*pose)[ti * 18 + i * 6]; v.x = p[0]; v.y = p[1]; v.z = p[2]; v.nx = p[3]; v.ny = p[4]; v.nz = p[5]; }
-                    const float x = v.x * cy + v.z * sy, z = -v.x * sy + v.z * cy;
-                    const float nz = -v.nx * sy + v.nz * cy;
+                    float x = v.x * cy + v.z * sy, z = -v.x * sy + v.z * cy;
+                    float nx = v.nx * cy + v.nz * sy, ny = v.ny, nz = -v.nx * sy + v.nz * cy; camera3d.turnNormal(nx, ny, nz);
+                    if (unlit) camera3d.faceViewer(x, v.y, z);   // smoke: a sprite that faces the viewer (0x8c01cc10)
                     const float depth = cameraDistance - height - v.y;
                     if (depth <= 0) { clipped = true; break; }
                     const float perspective = cameraDistance / depth;
                     out.p[i] = {cameraCenter.x + (floorPosition.x - cameraCenter.x + x * pixelsPerUnit) * perspective,
                                 cameraCenter.y + (floorPosition.y - cameraCenter.y + z * pixelsPerUnit) * perspective};
                     out.iw[i] = 1.0f / depth;
-                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : 0.3f + diffuse * std::max(0.0f, 0.5f * v.ny - 0.25f * nz);   // the ambient 0.3 is not scaled by the diffuse factor: the launched body's TA intensities run 0.3..0.642 = 0.3 + (178/255) x 0.49 (Flycast raw TA capture, launch ages 10-77)
+                    out.light[i] = shadow ? 0.0f : unlit ? 1.0f : 0.3f + diffuse * std::max(0.0f, 0.5f * ny - 0.25f * nz);   // the ambient 0.3 is not scaled by the diffuse factor: the launched body's TA intensities run 0.3..0.642 = 0.3 + (178/255) x 0.49 (Flycast raw TA capture, launch ages 10-77)
                     out.u[i] = 1.0f - v.v; out.v[i] = v.u;
                 }
                 if (!clipped) projected.push_back(out);
@@ -375,6 +479,9 @@ public:
     // clamping (the real tsp words say bilinear and clamp), per-vertex intensity multiplied with the texture and saturated at 255 (intensities above 1.0 are real), and a second pass for the
     // translucent list (depth-tested against the opaque pixels, no depth write, source-alpha blend). Rendered at the output resolution into a small buffer covering the triangles.
     void softRender(SDL_Renderer* ren, const std::vector<SoftTri>& tris, CachedLayer* capture = nullptr, float maxScale = 100.0f) const {
+        if (camera3d.on) submit(ren, seenFromCamera(tris), nullptr, maxScale); else submit(ren, tris, capture, maxScale);
+    }
+    void submit(SDL_Renderer* ren, const std::vector<SoftTri>& tris, CachedLayer* capture, float maxScale) const {
         if (capture) capture->clear();
         if (tris.empty()) return;
         if (gpu.usable(ren)) { gpu.draw(ren, tris, sceneWidth > 0, cpuPixels, cpuSize); if (capture) capture->tris = tris; return; }
@@ -672,13 +779,13 @@ public:
             P poly[4]; int n = 0; P in[3];
             for (int i = 0; i < 3; ++i) {
                 const auto& v = tri.v[i];
-                const float nz = -v.nx * s + v.nz * c;
-                in[i] = {v.x * c + v.z * s, v.y, -v.x * s + v.z * c, 1.0f - v.v, v.u, std::min(1.0f, 0.3f + std::max(0.0f, 0.5f * v.ny - 0.25f * nz))};
+                float nx = v.nx * c + v.nz * s, ny = v.ny, nz = -v.nx * s + v.nz * c; camera3d.turnNormal(nx, ny, nz);
+                in[i] = {v.x * c + v.z * s, v.y, -v.x * s + v.z * c, 1.0f - v.v, v.u, std::min(1.0f, 0.3f + std::max(0.0f, 0.5f * ny - 0.25f * nz))};
             }
             // Clip at the floor plane (height 0): the real floor is drawn first and hides what lies below it; the floor is not in this buffer.
             for (int i = 0; i < 3; ++i) {
                 const P& a = in[i]; const P& b = in[(i + 1) % 3];
-                const bool ain = a.y >= 0.0f, bin = b.y >= 0.0f;
+                const bool ain = a.y >= 0.0f || camera3d.on, bin = b.y >= 0.0f || camera3d.on;   // seen from the side, the board's rim goes on below the floor
                 if (ain) poly[n++] = a;
                 if (ain != bin) { const float t = a.y / (a.y - b.y); poly[n++] = {a.x + (b.x - a.x) * t, 0.0f, a.z + (b.z - a.z) * t, a.u + (b.u - a.u) * t, a.v + (b.v - a.v) * t, a.light + (b.light - a.light) * t}; }
             }
@@ -701,6 +808,7 @@ public:
     void drawDcCharacter(SDL_Renderer* ren, const Model3D& m, SDL_FPoint planePos, SDL_FPoint camera, float pixelsPerUnit, float yawDeg, float translateZ,
                          const float (&light)[3], int frame, float blend, int uvMode, uint32_t translucentMaterials = 0, const int* texRemap = nullptr, float run10Diffuse = 1.0f, float height = 0.0f, float modelScale = 1.0f, const float* constRGB = nullptr, float tiltDeg = -45.0f, float rollDeg = 0.0f, bool translucentDepthWrite = false) const {   // constRGB: a constant per-channel vertex colour (the focus ring: face (1, 0.3, 0.3) x intensity 0.8 in the stream)
         if (m.tris.empty()) return;
+        if (camera3d.on) tiltDeg = translateZ = 0.0f;   // characters lean back only for the view straight down ([0x8c18616c]: 0x8c011080, 0x8c019400, 0x8c0192fc)
         const float ya = yawDeg * 0.017453292f, cy = cosf(ya), sy = sinf(ya);
         const float ra = rollDeg * 0.017453292f, cr = cosf(ra), sr = sinf(ra);
         const float kTilt = tiltDeg * 0.017453292f; const float ct = cosf(kTilt), st = sinf(kTilt);   // characters stand at RotateX(-45); a model drawn flat on the board (the focus ring) passes 0
@@ -733,7 +841,7 @@ public:
             const float y2 = vy * ct - z1 * st + height, z2 = vy * st + z1 * ct;         // RotateX(-45), then the task position's height
 
             const float n1x = nx * cy + nz * sy, n1z = -nx * sy + nz * cy;
-            const float n2x = n1x, n2y = ny * ct - n1z * st, n2z = ny * st + n1z * ct;
+            float n2x = n1x, n2y = ny * ct - n1z * st, n2z = ny * st + n1z * ct; camera3d.turnNormal(n2x, n2y, n2z);
             const float depth = 218.0f - y2, scale = pixelsPerUnit * 218.0f / depth;
             o.light[0] = o.light[1] = o.light[2] = std::min(1.0f, 0.3f + std::max(0.0f, (light[0] * n2x + light[1] * n2y + light[2] * n2z) * modelScale)) * (tri.mat == 10 ? run10Diffuse : 1.0f);   // a uniform njScale also scales the normals the Dreamcast lights with (as for the rocket dome)   // material slot 10 = the mouse's cream run with chunk diffuse b2b2b2 (0xb2 / 255)   // the stream's intensities reach 1.08 (mice), but the packed vertex intensity saturates at 1.0 before the texture multiply: unsaturated looked too white against the real frame
             if (costume && ti < m.colours.size()) {   // costume material colours: channel = min(1, 0.3 + diffuse term) * material diffuse (face colour)
@@ -749,7 +857,7 @@ public:
             const SDL_FPoint uv = uvMode == 1 ? SDL_FPoint{1.0f - mv, mu} : SDL_FPoint{mu, mv};
             o.u = uv.x; o.v = uv.y;
         }
-        if (gpu.usable(ren) && std::all_of(corners.begin(), corners.end(), [](const GlRaster::Corner& c) { return c.iw > 0; })) {
+        if (!camera3d.on && gpu.usable(ren) && std::all_of(corners.begin(), corners.end(), [](const GlRaster::Corner& c) { return c.iw > 0; })) {
             gpu.drawIndexed(ren, corners, m.index, surface, sceneWidth > 0, cpuPixels, cpuSize);
             return;
         }
@@ -783,7 +891,7 @@ public:
     // so triangles are clipped at the eye plane. Lit like a chunk model, 0.3 + 0.8 max(0, -n.L) (this sign matches Flycast's margin brightness, Normal 03 right 6.7 vs 7.0). Rotation X, then Y, then Z: projecting the export with the real view puts every vertex on the stream's (Hard 05 sky strip at 0x26a310, angles 0x850/0x10a0/0x850: 0.0 px mean). Mipmapped (tex word 0x880a6800 bit 31): softRender now samples box-filtered levels for these triangles, which gives Flycast's dim specks. 
     void drawDcSky(SDL_Renderer* ren, const Model3D& m, SDL_FPoint planePos, SDL_FPoint camera, float pixelsPerUnit, const int ang[3], float scale, bool allowHalfRes = false) const {
         const float maxSc = allowHalfRes ? 0.85f : 100.0f;   // still above the Dreamcast's own 640x480 (0.625)
-        const bool canCache = SDL_GetRenderTarget(ren) == nullptr && sceneWidth == 0 && !gpu.usable(ren);
+        const bool canCache = SDL_GetRenderTarget(ren) == nullptr && sceneWidth == 0 && !gpu.usable(ren) && !camera3d.on;
         Hash h;
         if (canCache) {
             int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
@@ -798,7 +906,7 @@ public:
         struct V { float x, z2, depth, u, v, light; };
         std::vector<SoftTri> out; out.reserve(m.tris.size() * 2);
         for (const auto& tri : m.tris) {
-            V in[3];
+            V in[3]; float world[3][3];
             for (int k = 0; k < 3; ++k) {
                 float x = tri.v[k].x * scale, y = tri.v[k].y * scale, z = tri.v[k].z * scale, t;
                 t = y * c[0] - z * s[0]; z = y * s[0] + z * c[0]; y = t;      // X
@@ -806,8 +914,14 @@ public:
                 t = x * c[2] - y * s[2]; y = x * s[2] + y * c[2]; x = t;      // Z
                 float nx = tri.v[k].nx, ny = tri.v[k].ny, nz = tri.v[k].nz;
                 t = ny * c[0] - nz * s[0]; nz = ny * s[0] + nz * c[0]; ny = t; t = nx * c[1] + nz * s[1]; nz = -nx * s[1] + nz * c[1]; nx = t; t = nx * c[2] - ny * s[2]; ny = nx * s[2] + ny * c[2]; nx = t;
+                camera3d.turnNormal(nx, ny, nz); world[k][0] = SceneCamera::kEyeX + ox + x; world[k][1] = y; world[k][2] = SceneCamera::kEyeZ + oz + z;
                 const float lit = std::min(1.0f, 0.3f + 0.8f * scale * std::max(0.0f, -(nx * kL[0] + ny * kL[1] + nz * kL[2]))   /* Ninja lights with the njScale(5) normals: stream base intensity 0.3..3.09 (local/hd5, sky strip at 0x26a310) */);
                 in[k] = {ox + x, oz + z, 218.0f - y, 1.0f - tri.v[k].v, tri.v[k].u, lit};   // sphere_tx is stored transposed: pairing the export's triangles with the stream's (Hard 05 sky strip) gives stream v = 1 - export v, and sampling (1 - v, u) on the exported texture matches Flycast (Hard 05 margins 0.263 without a sky -> 0.192)   // the Puzzle view matrix (RAM matrix stack at [0x8c2c75d4], local/tip2 2390): rows (1,0,0), (0,0,-1), (0,1,0), translation (-72, -85.5, 218): straight down from height 218, no tilt
+            }
+            if (camera3d.on) {   // the whole sphere, not only the part below the usual eye
+                SoftTri o{}; o.tex = tri.mat < m.matTex.size() ? (int)m.matTex[tri.mat] : -1; o.mip = true;
+                for (int k = 0; k < 3; ++k) { o.light[k] = in[k].light; o.u[k] = in[k].u; o.v[k] = in[k].v; }
+                appendWorldTri(o, world, out); continue;
             }
             V poly[4]; int n = 0;   // clip against depth >= kNear (Sutherland-Hodgman on one plane)
             for (int k = 0; k < 3; ++k) {
@@ -827,7 +941,7 @@ public:
             skyCache.key = h.value;
             skyCache.valid = skyCache.layer.complete;
         } else {
-            softRender(ren, out, nullptr, maxSc);
+            submit(ren, out, nullptr, maxSc);
         }
     }
 
@@ -837,7 +951,7 @@ public:
         for (const auto& tri : m.tris) {
             SoftTri o{}; o.tex = tri.mat < m.matTex.size() ? (int)m.matTex[tri.mat] : -1; o.translucent = true;
             for (int k = 0; k < 3; ++k) {
-                o.light[k] = 1.0f; o.iw[k] = 1.0f;
+                o.light[k] = 1.0f; o.iw[k] = camera3d.on ? size / (2.0f * halfUnits * camera3d.ppu * SceneCamera::kEyeY) : 1.0f;   // the size on screen tells the height
                 o.p[k] = {centre.x + tri.v[k].x / halfUnits * size * 0.5f, centre.y - tri.v[k].y / halfUnits * size * 0.5f};
                 o.u[k] = tri.v[k].v; o.v[k] = tri.v[k].u;   // transposed: the asymmetric "50" reads correctly only this way (flyhost golden-mouse capture, 2026-11-24); the "?" is symmetric
             }
