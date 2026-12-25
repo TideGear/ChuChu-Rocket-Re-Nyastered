@@ -45,6 +45,7 @@ public class SetupActivity extends Activity {
     private static final int REQ_PICK_FILES = 1001;
     private static final int REQ_PICK_FOLDER = 1002;
     private static final int REQ_STORAGE = 1003;
+    private static final int REQ_PICK_PACK = 1004;
     private TextView statusView;
     private TextView desc;
     private boolean asking = false, waiting = false;   // asking: the question about the CCRR folder is shown; waiting: the system's permission page is open
@@ -84,7 +85,7 @@ public class SetupActivity extends Activity {
         final boolean outdated = again && CcrActivity.setupVersion(Storage.base(this)) < CcrActivity.SETUP_VERSION;   // set up by an older release
         desc.setText(again ? (outdated ? "This version can use more of your original files, such as the iPhone version's screens and the extra puzzles.\n\n" : "")
             + "Select the folder with all of your ChuChu Rocket! files, or a pack made on a computer. It replaces the game data that is set up now. Your progress and settings are kept."
-            : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).\n\nOn an older device this can take long. You can also set the game up on a computer, choose Device Pack in its settings, copy the pack here and use that.");
+            : "Select your folder of original ChuChu Rocket! files (e.g. Download/ChuChu_Originals), or select individual files (CUE/BIN ZIP, APK, IPA, GBA, VMS, dc_boot.bin).\n\nThis takes some minutes. If the game is set up on a computer, you can also make a Device Pack in its settings, copy it here and use that.");
         desc.setTextColor(Color.parseColor("#CFD6FF"));
         desc.setTextSize(15);
         desc.setGravity(Gravity.CENTER);
@@ -102,12 +103,12 @@ public class SetupActivity extends Activity {
 
         pickButton = new Button(this);
         pickButton.setText("Select Files");
-        pickButton.setOnClickListener(v -> openPicker());
+        pickButton.setOnClickListener(v -> openPicker(REQ_PICK_FILES));
         buttons.addView(pickButton);
 
         packButton = new Button(this);
         packButton.setText("Use a Pack");
-        packButton.setOnClickListener(v -> openPicker());   // a pack is recognised however it is chosen
+        packButton.setOnClickListener(v -> openPicker(REQ_PICK_PACK));   // a pack is also recognised when chosen another way
         buttons.addView(packButton);
 
         laterButton = new Button(this);
@@ -122,7 +123,7 @@ public class SetupActivity extends Activity {
         root.addView(buttons);
 
         statusView = new TextView(this);
-        statusView.setText(again ? !outdated ? "" : "To do this later, choose Add Game Files in Options > Settings, or hold the app's icon." : "Waiting for game files...");
+        statusView.setText(again ? !outdated ? "" : "To do this later, choose Add Game Files in the game: Options > Settings, or Options > Re-Nyastered Settings in the Dreamcast look." : "Waiting for game files...");
         statusView.setTextColor(Color.WHITE);
         statusView.setTextSize(14);
         statusView.setGravity(Gravity.CENTER);
@@ -168,9 +169,9 @@ public class SetupActivity extends Activity {
         String folder = Storage.publicBase(this).getName();
         desc.setText(Storage.chosenPublic(this)
             ? "Your game data is in the " + folder + " folder, but Android no longer lets the game open it. Please allow access to all files again."
-            : "The game can keep its data in a folder named " + folder + " at the top of your phone's storage. You can then see it in any file manager, copy it, and keep it when the app is removed.\n\n"
+            : "The game can keep its data in a folder named " + folder + " at the top of this device's storage. You can then see it in any file manager, copy it, and keep it when the app is removed.\n\n"
                 + "Android calls this permission \"All files access\". The game uses only its own folder.");
-        statusView.setText(Storage.chosenPublic(this) ? "Without it, the game starts again from the app's own folder; nothing in " + folder + " is deleted." : "Without it, the data stays in the app's own folder, as before.");
+        statusView.setText(Storage.chosenPublic(this) ? "Without it, the game starts again from the app's own folder; nothing in " + folder + " is deleted." : CcrActivity.hasAssets(Storage.privateBase(this)) ? "Without it, the data stays in the app's own folder, as before." : "Without it, the data goes in the app's own folder, which Android deletes with the app.");
         folderButton.setText("Allow");
         folderButton.setOnClickListener(v -> requestAccess());
         pickButton.setText("Not Now");
@@ -246,7 +247,7 @@ public class SetupActivity extends Activity {
         folderButton.setText("Select Game Folder");
         folderButton.setOnClickListener(v -> openFolderPicker());
         pickButton.setText("Select Files");
-        pickButton.setOnClickListener(v -> openPicker());
+        pickButton.setOnClickListener(v -> openPicker(REQ_PICK_FILES));
         packButton.setVisibility(View.VISIBLE);
         laterButton.setVisibility(later);
     }
@@ -288,12 +289,12 @@ public class SetupActivity extends Activity {
         startActivityForResult(intent, REQ_PICK_FOLDER);
     }
 
-    private void openPicker() {
+    private void openPicker(int request) {
         Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         intent.addCategory(Intent.CATEGORY_OPENABLE);
         intent.setType("*/*");
         intent.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        startActivityForResult(intent, REQ_PICK_FILES);
+        startActivityForResult(intent, request);
     }
 
     private void collectTreeFiles(Uri treeUri, String docId, List<Uri> outUris, List<String> outNames) {
@@ -329,7 +330,7 @@ public class SetupActivity extends Activity {
             Uri treeUri = data.getData();
             String rootId = DocumentsContract.getTreeDocumentId(treeUri);
             collectTreeFiles(treeUri, rootId, uris, names);
-        } else if (requestCode == REQ_PICK_FILES) {
+        } else if (requestCode == REQ_PICK_FILES || requestCode == REQ_PICK_PACK) {
             ClipData clip = data.getClipData();
             if (clip != null) {
                 for (int i = 0; i < clip.getItemCount(); i++) {
@@ -343,11 +344,11 @@ public class SetupActivity extends Activity {
                 names.add(queryFileName(u, 0));
             }
         }
-        if (uris.isEmpty()) return;
+        if (uris.isEmpty()) { statusView.setText("There are no files in that folder."); return; }
 
-        stepText = "Copying " + uris.size() + " selected file(s)";
+        stepText = "Reading what you chose";
         startWork();
-        new Thread(() -> runImport(uris, names)).start();
+        new Thread(() -> runImport(uris, names, requestCode == REQ_PICK_PACK)).start();
     }
 
     private String queryFileName(Uri uri, int index) {
@@ -377,7 +378,7 @@ public class SetupActivity extends Activity {
             String line;
             while ((line = br.readLine()) != null) {
                 String t = line.trim();
-                if (!t.isEmpty()) lines.add(t);
+                if (!t.isEmpty() && !t.startsWith("step ") && !t.startsWith("progress ")) lines.add(t);
             }
         } catch (Throwable ignored) {}
         if (lines.isEmpty()) return "";
@@ -469,9 +470,16 @@ public class SetupActivity extends Activity {
         });
     }
 
-    private void runImport(List<Uri> uris, List<String> names) {
+    private void runImport(List<Uri> uris, List<String> names, boolean packOnly) {
         Uri pack = findPack(uris, names);
         if (pack != null) { runPack(pack); return; }
+        if (packOnly) {
+            runOnUiThread(() -> {
+                endWork("That is not a Device Pack. A pack is one file, ChuChuRocket.ccrpack, made in the settings of a game that is set up. For original game files, use Select Game Folder or Select Files.");
+                showPickers();
+            });
+            return;
+        }
         File base = Storage.base(this);
         deleteTree(new File(base, "import_tmp"));   // earlier versions kept the copies there
         File work = new File(getNoBackupFilesDir(), "setup");   // the shared folder is slow with many files
@@ -532,14 +540,14 @@ public class SetupActivity extends Activity {
             } else {
                 final String details = tailLog(logFile, 4);
                 runOnUiThread(() -> {
-                    endWork("Setup did not finish:\n" + (details.isEmpty() ? ("code " + code) : details));
+                    endWork("Setup did not finish:\n" + (details.isEmpty() ? "See " + logFile + " (code " + code + ")" : details));
                     showPickers();
                 });
             }
         } catch (Throwable t) {
             busy = false;
             deleteTree(tmpDir);
-            final String err = t.toString();
+            final String err = t.getMessage() != null ? t.getMessage() : t.toString();
             runOnUiThread(() -> {
                 endWork("Setup did not finish: " + err);
                 showPickers();
