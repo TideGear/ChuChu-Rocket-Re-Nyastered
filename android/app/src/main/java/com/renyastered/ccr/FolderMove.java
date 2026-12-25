@@ -14,13 +14,14 @@ import java.util.List;
 final class FolderMove {
     interface Progress { void at(float done); }
     private static final String PARTIAL = ".moving";
+    private static final String OLD = "old-[0-9a-f]{32}";   // what a finished setup replaced
 
     private static void list(File dir, String path, List<String> files, List<String> dirs) throws IOException {
         File[] children = dir.listFiles();
         if (children == null) throw new IOException("Cannot read " + dir);
         for (File f : children) {
             String p = path.isEmpty() ? f.getName() : path + "/" + f.getName();
-            if (p.equals("import_tmp") || p.equals(PARTIAL)) continue;
+            if (p.equals("import_tmp") || p.equals(PARTIAL) || p.matches(OLD)) continue;
             if (f.isDirectory()) { dirs.add(p); list(f, p, files, dirs); } else files.add(p);
         }
     }
@@ -29,6 +30,12 @@ final class FolderMove {
         File[] children = f.isDirectory() ? f.listFiles() : null;
         if (children != null) for (File c : children) deleteTree(c);
         f.delete();
+    }
+
+    // Deleting tens of thousands of files takes minutes on a slow tablet, so the game does it while it runs. If it is closed first, the next start goes on.
+    static void deleteOld(File base) {
+        File[] all = base.listFiles();
+        if (all != null) for (File f : all) if (f.getName().matches(OLD) && f.isDirectory()) deleteTree(f);
     }
 
     private static byte[] digest(File f, byte[] buf) throws Exception {

@@ -164,6 +164,9 @@ def main():
         say('Setup failed: %s' % e); return 1
     finally:
         recoverable = (not published) and (staging / 'previous-assets').exists()
+        if published and a.work and (staging / 'previous-assets').exists():   # Android: a tablet needs over 10 minutes to delete the old files, so the game does it in the background (FolderMove.deleteOld)
+            try: staging.rename(cache / staging.name.replace('prepare-', 'old-'))
+            except OSError: pass
         if staging.exists() and not recoverable: shutil.rmtree(staging, ignore_errors=True)
         if build != staging and build.exists(): shutil.rmtree(build, ignore_errors=True)
         if lock is not None: lock.close()

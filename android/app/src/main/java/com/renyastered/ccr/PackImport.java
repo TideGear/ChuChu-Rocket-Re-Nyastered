@@ -126,7 +126,8 @@ final class PackImport {
         } catch (ZipException | EOFException | IllegalArgumentException e) {   // a wrong checksum, a cut file, a name that is not UTF-8
             throw new IOException("The pack is damaged. Copy it to this device again.");
         } finally {
-            if (published || !old.exists()) FolderMove.deleteTree(staging);
+            boolean later = published && old.exists() && staging.renameTo(new File(base, staging.getName().replace("prepare-", "old-")));   // FolderMove.deleteOld
+            if (!later && (published || !old.exists())) FolderMove.deleteTree(staging);
         }
     }
 }

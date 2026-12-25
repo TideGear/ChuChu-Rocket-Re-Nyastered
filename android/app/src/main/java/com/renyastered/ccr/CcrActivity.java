@@ -149,6 +149,12 @@ public class CcrActivity extends SDLActivity {
         }
         started = true;
         addSetupShortcut();
+        Thread cleaner = new Thread(() -> {
+            android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_LOWEST);
+            FolderMove.deleteOld(base);
+        }, "old files");
+        cleaner.setDaemon(true);
+        cleaner.start();
         File saveDir = new File(base, "saves");
         saveDir.mkdirs();
         try {

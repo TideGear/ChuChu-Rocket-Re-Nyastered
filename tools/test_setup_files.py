@@ -98,6 +98,23 @@ class SetupFiles(unittest.TestCase):
             self.assertEqual((old / 'puzzle_edit' / 'CCRE01.VMS').read_text(), 'my puzzle')
             self.assertTrue((old / 'fresh.bin').is_file()); self.assertFalse((old / 'stale.bin').exists())
 
+    def test_android_leaves_the_old_files_to_the_game(self):   # deleting them kept a Fire tablet's setup screen open for over 10 minutes
+        import prepare, re
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as folder:
+            cache, game, work = Path(folder, 'cache'), Path(folder, 'game'), Path(folder, 'work'); game.mkdir()
+            (cache / 'assets').mkdir(parents=True); (cache / 'assets' / 'stale.bin').write_text('old')
+
+            def extract(cmd, **_):
+                new = Path(cmd[cmd.index('--cache') + 1]); (new / 'assets').mkdir(); (new / 'assets' / 'fresh.bin').write_text('new')
+                (new / 'manifest.json').write_text(json.dumps({'playable_modes': ['Puzzle'], 'inputs': []})); return 0
+            with mock.patch.dict(sys.modules, {'PIL': mock.Mock()}), mock.patch.object(subprocess, 'call', extract), mock.patch.object(sys, 'argv', ['prepare.py', '--game-files', str(game), '--cache', str(cache), '--work', str(work)]), mock.patch('builtins.print'):
+                self.assertEqual(prepare.main(), 0)
+            self.assertTrue((cache / 'assets' / 'fresh.bin').is_file()); self.assertEqual(list(cache.glob('prepare-*')) + list(work.glob('prepare-*')), [])
+            old, = cache.glob('old-*'); self.assertTrue((old / 'previous-assets' / 'stale.bin').is_file())
+            java = (Path(__file__).resolve().parents[1] / 'android/app/src/main/java/com/renyastered/ccr/FolderMove.java').read_text(encoding='utf-8')
+            self.assertRegex(old.name, '^' + re.search('OLD = "([^"]+)"', java)[1] + '$')
+
     LEFT, SAVES, OTHER = 'prepare-' + 'a' * 32, 'prepare-' + 'b' * 32, 'prepare-notes'
 
     def leave_folders(self, cache):   # an interrupted setup, one that may hold the only saves, and a folder that is not setup's
