@@ -17,13 +17,15 @@ class Progress:
     """Prints "step <0..1> <what is happening> (<time so far>)", at every new step and again every few seconds while a step is still running, so that setup never looks stuck.
     prepare.py, prepare.ps1, setup-wizard.ps1 and the Android setup screen show these lines; everything else this script prints is only for the log."""
     # Seconds each step takes on the computer it was measured on; only the proportions matter.
-    WEIGHTS = {'find': 3, 'ios': 10, 'android': 25, 'gba': 1, 'dlc': 0, 'stages': 3,
-               'disc': 2, 'textures': 43, 'screens': 24, 'language': 28, 'models': 2, 'music': 2, 'sounds': 180}
+    # Seconds on a Fire HD tablet (2026-12-25), the slowest device tried.
+    WEIGHTS = {'find': 39, 'ios': 4, 'android': 10, 'gba': 1, 'dlc': 0, 'stages': 2,
+               'disc': 14, 'textures': 10, 'screens': 9, 'language': 5, 'models': 2, 'music': 3, 'sounds': 34}
     DISC = ('disc', 'textures', 'screens', 'language', 'language', 'language', 'language', 'models', 'music', 'sounds')
 
     def __init__(self):
         self.out, self.lock, self.quit = sys.stdout, threading.Lock(), threading.Event()   # self.out: on Android sys.stdout is swapped while a tool runs inside this process
         self.start, self.done, self.weight, self.part, self.total, self.text = time.monotonic(), 0.0, 0.0, 0.0, 100.0, ''   # part: how much of the running step is done, where it can tell
+        self.share = 1.0   # how much of the whole setup this tool is; prepare.py does the rest
         self.watched = None   # (folder, files expected in it): a tool that writes many files shows how far it is by them
 
     def plan(self, kinds):
@@ -40,7 +42,7 @@ class Progress:
             if self.watched:
                 try: self.part = min(len(os.listdir(self.watched[0])) / max(self.watched[1], 1), 1.0)
                 except OSError: pass   # the folder is not there yet
-            try: self.out.write('step %.3f %s (%d:%02d)\n' % (min((self.done + self.weight * self.part) / self.total, 0.99), self.text, t // 60, t % 60)); self.out.flush()
+            try: self.out.write('step %.3f %s (%d:%02d)\n' % (min((self.done + self.weight * self.part) / self.total, 0.99) * self.share, self.text, t // 60, t % 60)); self.out.flush()
             except (OSError, ValueError): pass   # the log was closed: nothing left to tell
 
     def run(self):
@@ -691,6 +693,7 @@ def extract():
     ap.add_argument('--game-files', required=True)
     ap.add_argument('--cache', required=True)
     ap.add_argument('--exclude-cache', type=Path, help='existing cache to skip when extracting into staging')
+    ap.add_argument('--share', type=float, default=1.0, help='how much of the whole setup this is, for the progress lines')
     ap.add_argument('--only-needed', action='store_true', help='at the end, delete the files that only the export tools read')
     a = ap.parse_args()
     gf, cache = a.game_files, a.cache
@@ -702,6 +705,7 @@ def extract():
     step('find', 'Looking through your game files')
     found = list(discover(Path(gf), work, exclude=(a.exclude_cache or Path(cache)).resolve()))
     discs = [item for item in found if item[0] == 'dreamcast']
+    PROGRESS.share = a.share
     PROGRESS.plan([kind for kind, _, _ in found if kind != 'dreamcast'] + ['dreamcast'] * bool(discs))
     names = {'ios': 'Unpacking the iPhone and iPad game', 'android': 'Unpacking the Android game', 'gba': 'Unpacking the Game Boy Advance game', 'dlc': 'Copying the downloadable extras'}
 

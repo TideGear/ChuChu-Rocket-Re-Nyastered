@@ -74,6 +74,21 @@ class SetupFiles(unittest.TestCase):
                 self.assertEqual([p.name for p in work.iterdir()], [] if sys.platform != 'win32' else [p.name for p in work.iterdir() if p.name.endswith('c' * 32)])
                 self.assertEqual([p.name for p in cache.glob('prepare-*')], [])
 
+    def test_copying_moves_the_bar(self):
+        """--work: the copy to the shared folder goes on from where the conversion ended, in the form SetupActivity reads."""
+        import prepare
+        from unittest import mock
+        java = (TOOLS.parent / 'android/app/src/main/java/com/renyastered/ccr/SetupActivity.java').read_text(encoding='utf-8')
+        form = re.compile(re.search(r'STEP = Pattern\.compile\("(.+?)"\);', java)[1].replace('\\\\', '\\'))
+        with tempfile.TemporaryDirectory() as folder, mock.patch.object(prepare, 'say') as say:
+            source = Path(folder, 'a'); (source / 'deep').mkdir(parents=True)
+            for i in range(60): (source / 'deep' / ('%d.bin' % i)).write_bytes(b'x' * i)
+            prepare.copy_tree(source, Path(folder, 'b'), prepare.moving(0))
+            self.assertEqual(sorted(p.name for p in Path(folder, 'b', 'deep').iterdir()), sorted(p.name for p in (source / 'deep').iterdir()))
+            found = [form.match(call.args[0]) for call in say.call_args_list]
+            self.assertTrue(all(found)); at = [float(m[1]) for m in found]
+            self.assertEqual(at, sorted(at)); self.assertGreater(at[0], prepare.WORK_SHARE); self.assertLess(at[0], prepare.WORK_SHARE + 0.05); self.assertAlmostEqual(at[-1], 0.99)
+
     def test_android_asks_for_the_version_setup_writes(self):
         java = (TOOLS.parent / 'android/app/src/main/java/com/renyastered/ccr/CcrActivity.java').read_text(encoding='utf-8')
         written = re.search(r"'setup_version.txt'\)\.write_text\('(\d+)'", (TOOLS / 'extract_all.py').read_text(encoding='utf-8'))[1]

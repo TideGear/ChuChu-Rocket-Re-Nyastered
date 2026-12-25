@@ -5,7 +5,7 @@ usage: prepare.py --game-files <folder, ZIP archive, disc descriptor, or one fil
 --download-python: when Pillow is missing, create a private virtual environment in the data folder and install Pillow into it (needs python3-venv and internet).
 Prints "progress <0..1> <text>" lines; exits 0 when the cache holds playable stage data, 1 otherwise.
 Needs Python 3.10+ and Pillow (python3 -m pip install pillow, or your distribution's python3-pil / python-pillow package)."""
-import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, uuid
+import argparse, hashlib, json, os, re, shutil, subprocess, sys, tempfile, threading, time, uuid
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -39,6 +39,18 @@ def follow(log, out, stop):
             if steps: out.write('progress %.3f %s\n' % (0.15 + 0.8 * float(steps[-1][1]), steps[-1][2])); out.flush()
             if last: return
 
+WORK_SHARE = 0.55   # with --work, the part of the time before the finished files are copied (Fire HD tablet: 2:37 of 4:45)
+
+def moving(start):
+    """Progress of that copy, as the "step" lines extract_all.py wrote until then."""
+    last = [WORK_SHARE]
+    def tell(part):
+        at = WORK_SHARE + (0.99 - WORK_SHARE) * part
+        if at - last[0] < 0.01: return
+        last[0] = at; t = int(time.monotonic() - start)
+        say('step %.3f Moving the finished files into place (%d:%02d)' % (at, t // 60, t % 60))
+    return tell
+
 def remove_leftovers(cache):
     # A setup that was closed part way (a phone does this to background apps) leaves its folder of up to 2 GB. Call only with the lock held.
     # One with previous-assets may hold the only copy of the player's saves, so it stays.
@@ -46,13 +58,19 @@ def remove_leftovers(cache):
         if re.fullmatch('prepare-[0-9a-f]{32}', d.name) and d.is_dir() and not d.is_symlink() and not (d / 'previous-assets').exists():
             shutil.rmtree(d, ignore_errors=True)
 
-def copy_tree(source, target):
+def copy_tree(source, target, tell=None):
+    """tell(0..1) is called as the files arrive."""
     from concurrent.futures import ThreadPoolExecutor
     pairs = []
     for root, _, files in os.walk(source):
         out = target / Path(root).relative_to(source); out.mkdir(parents=True, exist_ok=True)
         pairs += [(os.path.join(root, f), out / f) for f in files]
-    with ThreadPoolExecutor(4) as pool: list(pool.map(lambda p: shutil.copyfile(*p), pairs))
+    # Phone storage takes about as long to create a file as to write 256 KB more.
+    costs = [os.path.getsize(p[0]) + (1 << 18) for p in pairs] if tell else []
+    total, done = sum(costs), 0
+    with ThreadPoolExecutor(4) as pool:
+        for i, _ in enumerate(pool.map(lambda p: shutil.copyfile(*p), pairs)):
+            if tell: done += costs[i]; tell(done / total)
 
 def take_lock(cache):
     # One setup per data folder. Returns the open lock file, 'busy' when another setup holds it, or None when nothing here can be locked.
@@ -116,8 +134,8 @@ def main():
         say('progress 0.15 Extracting from your game files (this can take several minutes)')
         log = cache / 'setup.log'
         with open(log, 'a', encoding='utf8') as lf:
-            stop = threading.Event(); watcher = threading.Thread(target=follow, args=(log, sys.stdout, stop), daemon=True); watcher.start()
-            code = subprocess.call([sys.executable, str(HERE / 'extract_all.py'), '--game-files', str(game), '--cache', str(build), '--exclude-cache', str(cache), '--only-needed'], stdout=lf, stderr=subprocess.STDOUT)
+            start = time.monotonic(); stop = threading.Event(); watcher = threading.Thread(target=follow, args=(log, sys.stdout, stop), daemon=True); watcher.start()
+            code = subprocess.call([sys.executable, str(HERE / 'extract_all.py'), '--game-files', str(game), '--cache', str(build), '--exclude-cache', str(cache), '--only-needed'] + (['--share', str(WORK_SHARE)] if a.work else []), stdout=lf, stderr=subprocess.STDOUT)
             stop.set(); watcher.join(5)
         if code != 0:
             say('Extraction failed. See %s' % log); say('\n'.join(log.read_text(errors='replace').splitlines()[-10:])); return 1
@@ -133,7 +151,7 @@ def main():
             return 1
         if build != staging:
             say('progress 0.96 Moving the finished files into place')
-            copy_tree(build / 'assets', staging / 'assets'); shutil.copyfile(new_manifest, staging / 'manifest.json'); new_manifest = staging / 'manifest.json'
+            copy_tree(build / 'assets', staging / 'assets', moving(start)); shutil.copyfile(new_manifest, staging / 'manifest.json'); new_manifest = staging / 'manifest.json'
             shutil.rmtree(build, ignore_errors=True)
         assets, new_assets, old_assets = cache / 'assets', staging / 'assets', staging / 'previous-assets'
         had_old = assets.is_dir()
