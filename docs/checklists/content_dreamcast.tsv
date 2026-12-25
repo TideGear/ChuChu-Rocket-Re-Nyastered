@@ -1,0 +1,1819 @@
+id	kind	name	address	status	evidence
+mode/00	mode	phase table	8c0b6d40	todo	
+phase/00-0	phase	phase 0 of mode 0	8c0235ea	todo	
+phase/00-1	phase	phase 1 of mode 0	8c023648	todo	
+phase/00-2	phase	phase 2 of mode 0	8c023632	todo	
+mode/01	mode	phase table	8c0b6d84	todo	
+phase/01-0	phase	phase 0 of mode 1	8c023776	todo	
+phase/01-1	phase	phase 1 of mode 1	8c023800	todo	
+phase/01-2	phase	phase 2 of mode 1	8c0237e0	todo	
+phase/01-3	phase	phase 3 of mode 1	8c07f660	todo	
+mode/02	mode	phase table	8c0b8ae8	todo	
+phase/02-0	phase	phase 0 of mode 2	8c0264d2	todo	
+phase/02-1	phase	phase 1 of mode 2	8c026558	todo	
+phase/02-2	phase	phase 2 of mode 2	8c026548	todo	
+mode/03	mode	phase table	8c0b8fe4	todo	
+phase/03-0	phase	phase 0 of mode 3	8c0265da	todo	
+phase/03-1	phase	phase 1 of mode 3	8c026f2e	todo	
+phase/03-2	phase	phase 2 of mode 3	8c026610	todo	
+mode/04	mode	phase table	8c0b644c	todo	
+phase/04-0	phase	phase 0 of mode 4	8c022432	todo	
+phase/04-1	phase	phase 1 of mode 4	8c02248a	todo	
+phase/04-2	phase	phase 2 of mode 4	8c02247c	todo	
+mode/05	mode	phase table	8c0b69d0	todo	
+phase/05-0	phase	phase 0 of mode 5	8c022f24	todo	
+phase/05-1	phase	phase 1 of mode 5	8c022fbc	todo	
+phase/05-2	phase	phase 2 of mode 5	8c022fa0	todo	
+phase/05-3	phase	phase 3 of mode 5	8c07f390	todo	
+mode/06	mode	phase table	8c0be3a8	todo	
+phase/06-0	phase	phase 0 of mode 6	8c02cd80	todo	
+phase/06-1	phase	phase 1 of mode 6	8c02ce0c	todo	
+phase/06-2	phase	phase 2 of mode 6	8c02cdc6	todo	
+mode/07	mode	phase table	8c0b8184	todo	
+phase/07-0	phase	phase 0 of mode 7	8c024290	todo	
+phase/07-1	phase	phase 1 of mode 7	8c02451e	todo	
+phase/07-2	phase	phase 2 of mode 7	8c024416	todo	
+mode/08	mode	phase table	8c0bfd04	todo	
+phase/08-0	phase	phase 0 of mode 8	8c02dc50	todo	
+phase/08-1	phase	phase 1 of mode 8	8c02dd1c	todo	
+phase/08-2	phase	phase 2 of mode 8	8c02dcd0	todo	
+phase/08-3	phase	phase 3 of mode 8	8c02de30	todo	
+phase/08-4	phase	phase 4 of mode 8	8c02de50	todo	
+phase/08-5	phase	phase 5 of mode 8	8c02de96	todo	
+phase/08-6	phase	phase 6 of mode 8	8c02dfbe	todo	
+phase/08-7	phase	phase 7 of mode 8	8c02dfd4	todo	
+phase/08-8	phase	phase 8 of mode 8	8c02dfea	todo	
+mode/09	mode	phase table	8c0c1708	todo	
+phase/09-0	phase	phase 0 of mode 9	8c034fa0	todo	
+phase/09-1	phase	phase 1 of mode 9	8c035090	todo	
+phase/09-2	phase	phase 2 of mode 9	8c034ffe	todo	
+mode/10	mode	phase table	8c0cd7dc	todo	
+phase/10-0	phase	phase 0 of mode 10	8c04ffc0	todo	
+phase/10-1	phase	phase 1 of mode 10	8c050066	todo	
+phase/10-2	phase	phase 2 of mode 10	8c050052	todo	
+mode/11	mode	phase table	8c0cfd34	todo	
+phase/11-0	phase	phase 0 of mode 11	8c051b9a	todo	
+phase/11-1	phase	phase 1 of mode 11	8c051cfc	todo	
+phase/11-2	phase	phase 2 of mode 11	8c051c00	todo	
+mode/12	mode	phase table	8c0ba118	todo	
+phase/12-0	phase	phase 0 of mode 12	8c0278cc	todo	
+phase/12-1	phase	phase 1 of mode 12	8c0282f2	todo	
+phase/12-2	phase	phase 2 of mode 12	8c02794e	todo	
+mode/13	mode	phase table	8c0ba118	todo	
+phase/13-0	phase	phase 0 of mode 13	8c0278cc	todo	
+phase/13-1	phase	phase 1 of mode 13	8c0282f2	todo	
+phase/13-2	phase	phase 2 of mode 13	8c02794e	todo	
+mode/14	mode	phase table	8c0bd110	todo	
+phase/14-0	phase	phase 0 of mode 14	8c02a33e	todo	
+phase/14-1	phase	phase 1 of mode 14	8c02afec	todo	
+phase/14-2	phase	phase 2 of mode 14	8c02a460	todo	
+mode/15	mode	phase table	8c0bdaec	todo	
+phase/15-0	phase	phase 0 of mode 15	8c02b97e	todo	
+phase/15-1	phase	phase 1 of mode 15	8c02c3aa	todo	
+phase/15-2	phase	phase 2 of mode 15	8c02baa0	todo	
+mode/16	mode	phase table	8c0d05a4	todo	
+phase/16-0	phase	phase 0 of mode 16	8c058292	todo	
+phase/16-1	phase	phase 1 of mode 16	8c058fc0	todo	
+phase/16-2	phase	phase 2 of mode 16	8c05835a	todo	
+mode/17	mode	phase table	8c0cd8f0	todo	
+phase/17-0	phase	phase 0 of mode 17	8c0507e0	todo	
+phase/17-1	phase	phase 1 of mode 17	8c050b80	todo	
+phase/17-2	phase	phase 2 of mode 17	8c050ada	todo	
+mode/18	mode	phase table	8c0d1168	todo	
+phase/18-0	phase	phase 0 of mode 18	8c05cfba	todo	
+phase/18-1	phase	phase 1 of mode 18	8c05d12c	todo	
+phase/18-2	phase	phase 2 of mode 18	8c05d006	todo	
+mode/19	mode	phase table	8c0d1368	todo	
+phase/19-0	phase	phase 0 of mode 19	8c05d39a	todo	
+phase/19-1	phase	phase 1 of mode 19	8c05d460	todo	
+phase/19-2	phase	phase 2 of mode 19	8c05d3ca	todo	
+phase/19-3	phase	phase 3 of mode 19	8c05d55a	todo	
+phase/19-4	phase	phase 4 of mode 19	8c05d58c	todo	
+phase/19-5	phase	phase 5 of mode 19	8c05d56c	todo	
+mode/20	mode	phase table	8c0d1374	todo	
+phase/20-0	phase	phase 0 of mode 20	8c05d55a	todo	
+phase/20-1	phase	phase 1 of mode 20	8c05d58c	todo	
+phase/20-2	phase	phase 2 of mode 20	8c05d56c	todo	
+mode/21	mode	phase table	8c0d1d20	todo	
+phase/21-0	phase	phase 0 of mode 21	8c05dc80	todo	
+phase/21-1	phase	phase 1 of mode 21	8c05dd6c	todo	
+phase/21-2	phase	phase 2 of mode 21	8c05dd40	todo	
+mode/22	mode	phase table	8c0d1fc4	todo	
+phase/22-0	phase	phase 0 of mode 22	8c05df12	todo	
+phase/22-1	phase	phase 1 of mode 22	8c05df82	todo	
+phase/22-2	phase	phase 2 of mode 22	8c05df66	todo	
+task/at-8c01f0aa	task	its functions are chosen at run time	8c01f0aa	todo	
+task/at-8c01d890	task	its functions are chosen at run time	8c01d890	todo	
+task/8c010300-8c0103e2	task	made at 8c010868	8c010300	todo	
+task/8c010380-8c0103e2	task	made at 8c010802	8c010380	todo	
+task/8c010494-8c0104e0	task	made at 8c0108a2 8c010922	8c010494	todo	
+task/8c011340-0	task	made at 8c011556 8c0115ca	8c011340	todo	
+task/8c0113f0-0	task	made at 8c011290 8c011828	8c0113f0	todo	
+task/8c0125a4-0	task	made at 8c012486	8c0125a4	todo	
+task/8c0126a0-0	task	made at 8c0124fa	8c0126a0	todo	
+task/8c01322e-0	task	made at 8c0132fa	8c01322e	todo	
+task/8c013410-8c0134a4	task	made at 8c013534	8c013410	todo	
+task/8c01368a-8c013780	task	made at 8c01384e	8c01368a	todo	
+task/8c013e5e-8c013f50	task	made at 8c014a94	8c013e5e	todo	
+task/8c014054-8c01406a	task	made at 8c014112	8c014054	todo	
+task/8c014156-8c0146e6	task	made at 8c014b00	8c014156	todo	
+task/8c0145ee-8c0146e6	task	made at 8c014a76 8c014ad6 8c014bb6 8c014c3e 8c014d50	8c0145ee	todo	
+task/8c016ec0-0	task	made at 8c0171e6	8c016ec0	todo	
+task/8c0191d4-8c0192e0	task	made at 8c0195b0	8c0191d4	todo	
+task/8c01952e-0	task	made at 8c0199a8	8c01952e	todo	
+task/8c0195d4-0	task	made at 8c019702 8c019988	8c0195d4	todo	
+task/8c019688-0	task	made at 8c019b1e	8c019688	todo	
+task/8c019880-8c01944c	task	made at 8c019bf0	8c019880	todo	
+task/8c01a9b6-8c01abc4	task	made at 8c01abe8	8c01a9b6	todo	
+task/8c01ac72-8c01ac88	task	made at 8c01acfe	8c01ac72	todo	
+task/8c01ad4c-8c01ade0	task	made at 8c01ae66	8c01ad4c	todo	
+task/8c01b8a0-8c01b940	task	made at 8c01bd6e 8c01be28 8c01bee2 8c01bfa0 8c01c28a	8c01b8a0	todo	
+task/8c01b976-8c01b97a	task	made at 8c01bd9e 8c01be58 8c01bf12 8c01bfd0 8c01c2b6	8c01b976	todo	
+task/8c01b9a0-8c01bb2e	task	made at 8c01bdcc 8c01be86 8c01bf40 8c01c060 8c01c2e6	8c01b9a0	todo	
+task/8c01bb5a-8c01c0aa	task	made at 8c01c572	8c01bb5a	todo	
+task/8c01c140-8c01c1c2	task	made at 8c01c89a 8c01c916 8c01c992 8c01ca0e	8c01c140	todo	
+task/8c01c258-8c01b97a	task	made at 8c01c8de 8c01c95a 8c01c9d6 8c01ca52	8c01c258	todo	
+task/8c01c26e-8c01c31a	task	made at 8c01c60a	8c01c26e	todo	
+task/8c01c380-8c01c0aa	task	made at 8c01c57a	8c01c380	todo	
+task/8c01c380-8c01c31a	task	made at 8c01c644	8c01c380	todo	
+task/8c01cbfa-8c01cc10	task	made at 8c01cc78	8c01cbfa	todo	
+task/8c01d280-8c01d340	task	made at 8c01d3f4	8c01d280	todo	
+task/8c01d774-8c01d9a0	task	made at 8c01da78 8c01db18	8c01d774	todo	
+task/8c01da90-0	task	made at 8c01dc26	8c01da90	todo	
+task/8c01e53e-0	task	made at 8c01e7f6	8c01e53e	todo	
+task/8c01f272-8c01f2a0	task	made at 8c027ae6 8c02a67e 8c02bb60 8c02bc04 8c0586fc	8c01f272	todo	
+task/8c01f7e8-0	task	made at 8c01f8a2	8c01f7e8	todo	
+task/8c0223da-8c02242e	task	made at 8c022464	8c0223da	todo	
+task/8c0223e8-0	task	made at 8c02244e	8c0223e8	todo	
+task/8c02356a-0	task	made at 8c02361a	8c02356a	todo	
+task/8c0236c0-0	task	made at 8c02379a	8c0236c0	todo	
+task/8c023900-0	task	made at 8c0243f4	8c023900	todo	
+task/8c025dfc-0	task	made at 8c025dc6	8c025dfc	todo	
+task/8c02627a-0	task	made at 8c026406	8c02627a	todo	
+task/8c0263e0-0	task	made at 8c026508	8c0263e0	todo	
+task/8c02727a-8c0272a0	task	made at 8c027a9a	8c02727a	todo	
+task/8c027620-0	task	made at 8c027eb8	8c027620	todo	
+task/8c028d40-0	task	made at 8c028eac	8c028d40	todo	
+task/8c028fc0-0	task	made at 8c02910e	8c028fc0	todo	
+task/8c0292e0-0	task	made at 8c0299a8	8c0292e0	todo	
+task/8c029a00-0	task	made at 8c02a0cc	8c029a00	todo	
+task/8c02a17a-8c02a17e	task	made at 8c02a4f6	8c02a17a	todo	
+task/8c02b660-0	task	made at 8c02b69e	8c02b660	todo	
+task/8c02b73a-8c02b73e	task	made at 8c02bb18 8c02bbc0	8c02b73a	todo	
+task/8c02c4e0-0	task	made at 8c02c608	8c02c4e0	todo	
+task/8c02c9e0-0	task	made at 8c02cb64	8c02c9e0	todo	
+task/8c02ccc0-0	task	made at 8c02ccfe	8c02ccc0	todo	
+task/8c050dc0-0	task	made at 8c050fda	8c050dc0	todo	
+task/8c0510ec-0	task	made at 8c05106c	8c0510ec	todo	
+task/8c051200-0	task	made at 8c0514c8	8c051200	todo	
+task/8c051580-0	task	made at 8c05198c	8c051580	todo	
+task/8c051a60-0	task	made at 8c051ac2	8c051a60	todo	
+task/8c053242-0	task	made at 8c052b66	8c053242	todo	
+task/8c0541b6-0	task	made at 8c0537e8	8c0541b6	todo	
+task/8c05455c-0	task	made at 8c0544c8	8c05455c	todo	
+task/8c054ce8-0	task	made at 8c0548e8	8c054ce8	todo	
+task/8c05532c-0	task	made at 8c055106	8c05532c	todo	
+task/8c055b60-0	task	made at 8c055966	8c055b60	todo	
+task/8c0565e0-0	task	made at 8c056a72	8c0565e0	todo	
+task/8c056ba4-0	task	made at 8c056b76	8c056ba4	todo	
+task/8c056ee0-0	task	made at 8c0570f6	8c056ee0	todo	
+task/8c0571c0-8c0571ec	task	made at 8c05760a	8c0571c0	todo	
+task/8c0576c0-0	task	made at 8c0577d6	8c0576c0	todo	
+task/8c0578e0-0	task	made at 8c057bc8	8c0578e0	todo	
+task/8c057c3a-8c057c60	task	made at 8c0586b4	8c057c3a	todo	
+task/8c057f5e-0	task	made at 8c058a18	8c057f5e	todo	
+task/8c059420-0	task	made at 8c059664	8c059420	todo	
+task/8c05cc80-0	task	made at 8c05ccac	8c05cc80	todo	
+task/8c05dde0-0	task	made at 8c05df4e	8c05dde0	todo	
+sound/000	sound	called at 8c05671e 8c056798	CHU2_SE.MLT	todo	
+sound/001	sound	called at 8c010668 8c023bae 8c023bc8 8c02545a 8c025478 8c02edaa	CHU2_SE.MLT	todo	
+sound/002	sound	called at 8c01a36a 8c023090 8c025744 8c0257c8 8c0257e2 8c0257fc	CHU2_SE.MLT	todo	
+sound/003	sound	called at 8c010722 8c010b72 8c0246a6 8c025894 8c0258cc 8c0258dc	CHU2_SE.MLT	todo	
+sound/004	sound	called at 8c01a262 8c01a886 8c026794 8c02692a 8c02eeae 8c02f45e	CHU2_SE.MLT	todo	
+sound/005	sound	called at 8c023c18 8c023c2a 8c023c3c 8c023c86 8c027ada 8c058710	CHU2_SE.MLT	todo	
+sound/006	sound	called at 8c019678 8c032db8 8c032dd8 8c0335b6 8c0335d4 8c033cea	CHU2_SE.MLT	todo	
+sound/007	sound	called at 8c011532 8c01d444	CHU2_SE.MLT	todo	
+sound/008	sound	called at 8c0196fa 8c019982 8c050be6	CHU2_SE.MLT	todo	
+sound/009	sound	no constant call	CHU2_SE.MLT	todo	
+sound/010	sound	called at 8c01d7aa	CHU2_SE.MLT	todo	
+sound/011	sound	called at 8c01d85c 8c01d932 8c032702 8c0327fc 8c033f20 8c033f76	CHU2_SE.MLT	todo	
+sound/012	sound	called at 8c01d1c4 8c032bd8	CHU2_SE.MLT	todo	
+sound/013	sound	called at 8c01d0fe	CHU2_SE.MLT	todo	
+sound/014	sound	no constant call	CHU2_SE.MLT	todo	
+sound/015	sound	no constant call	CHU2_SE.MLT	todo	
+sound/016	sound	called at 8c02a6f2 8c02ae5c 8c02ae76	CHU2_SE.MLT	todo	
+sound/017	sound	no constant call	CHU2_SE.MLT	todo	
+sound/018	sound	called at 8c02a7a6 8c03db44	CHU2_SE.MLT	todo	
+sound/019	sound	called at 8c010618 8c027e0a 8c02a7b0 8c02ab2e 8c03db92 8c05896a	CHU2_SE.MLT	todo	
+sound/020	sound	called at 8c01aa76 8c0282cc 8c058f30	CHU2_SE.MLT	todo	
+sound/021	sound	called at 8c01bd52 8c01be0c 8c01bec8 8c01bf86 8c0282e0 8c02a82c	CHU2_SE.MLT	todo	
+sound/022	sound	called at 8c02a6a6 8c056ab4	CHU2_SE.MLT	todo	
+sound/023	sound	no constant call	CHU2_SE.MLT	todo	
+sound/024	sound	no constant call	CHU2_SE.MLT	todo	
+sound/025	sound	called at 8c03a65c	CHU2_SE.MLT	todo	
+sound/026	sound	no constant call	CHU2_SE.MLT	todo	
+sound/027	sound	called at 8c01ce66 8c02a8b2 8c02a8e2 8c02df7e 8c0325b0 8c032618	CHU2_SE.MLT	todo	
+sound/028	sound	called at 8c02a834 8c02a8ba 8c02bd62	CHU2_SE.MLT	todo	
+sound/029	sound	no constant call	CHU2_SE.MLT	todo	
+sound/030	sound	no constant call	CHU2_SE.MLT	todo	
+sound/031	sound	no constant call	CHU2_SE.MLT	todo	
+sound/032	sound	called at 8c023008 8c02303c	CHU2_SE.MLT	todo	
+sound/033	sound	no constant call	CHU2_SE.MLT	todo	
+sound/034	sound	no constant call	CHU2_SE.MLT	todo	
+sound/035	sound	no constant call	CHU2_SE.MLT	todo	
+sound/036	sound	no constant call	CHU2_SE.MLT	todo	
+sound/037	sound	no constant call	CHU2_SE.MLT	todo	
+sound/038	sound	no constant call	CHU2_SE.MLT	todo	
+sound/039	sound	no constant call	CHU2_SE.MLT	todo	
+sound/040	sound	no constant call	CHU2_SE.MLT	todo	
+sound/041	sound	no constant call	CHU2_SE.MLT	todo	
+sound/042	sound	no constant call	CHU2_SE.MLT	todo	
+sound/043	sound	no constant call	CHU2_SE.MLT	todo	
+sound/044	sound	no constant call	CHU2_SE.MLT	todo	
+sound/045	sound	no constant call	CHU2_SE.MLT	todo	
+sound/046	sound	no constant call	CHU2_SE.MLT	todo	
+sound/047	sound	no constant call	CHU2_SE.MLT	todo	
+sound/048	sound	no constant call	CHU2_SE.MLT	todo	
+sound/049	sound	no constant call	CHU2_SE.MLT	todo	
+sound/050	sound	no constant call	CHU2_SE.MLT	todo	
+sound/051	sound	no constant call	CHU2_SE.MLT	todo	
+sound/052	sound	no constant call	CHU2_SE.MLT	todo	
+sound/053	sound	no constant call	CHU2_SE.MLT	todo	
+sound/054	sound	no constant call	CHU2_SE.MLT	todo	
+sound/055	sound	no constant call	CHU2_SE.MLT	todo	
+sound/056	sound	no constant call	CHU2_SE.MLT	todo	
+sound/057	sound	no constant call	CHU2_SE.MLT	todo	
+sound/058	sound	no constant call	CHU2_SE.MLT	todo	
+sound/059	sound	no constant call	CHU2_SE.MLT	todo	
+sound/060	sound	no constant call	CHU2_SE.MLT	todo	
+sound/061	sound	no constant call	CHU2_SE.MLT	todo	
+sound/062	sound	no constant call	CHU2_SE.MLT	todo	
+sound/063	sound	no constant call	CHU2_SE.MLT	todo	
+sound/064	sound	no constant call	CHU2_SE.MLT	todo	
+sound/065	sound	no constant call	CHU2_SE.MLT	todo	
+sound/066	sound	no constant call	CHU2_SE.MLT	todo	
+sound/067	sound	no constant call	CHU2_SE.MLT	todo	
+sound/068	sound	no constant call	CHU2_SE.MLT	todo	
+sound/069	sound	no constant call	CHU2_SE.MLT	todo	
+sound/070	sound	no constant call	CHU2_SE.MLT	todo	
+sound/071	sound	no constant call	CHU2_SE.MLT	todo	
+sound/072	sound	no constant call	CHU2_SE.MLT	todo	
+sound/073	sound	no constant call	CHU2_SE.MLT	todo	
+sound/074	sound	no constant call	CHU2_SE.MLT	todo	
+sound/075	sound	no constant call	CHU2_SE.MLT	todo	
+sound/076	sound	no constant call	CHU2_SE.MLT	todo	
+sound/077	sound	no constant call	CHU2_SE.MLT	todo	
+sound/078	sound	no constant call	CHU2_SE.MLT	todo	
+sound/079	sound	no constant call	CHU2_SE.MLT	todo	
+sound/080	sound	no constant call	CHU2_SE.MLT	todo	
+sound/081	sound	no constant call	CHU2_SE.MLT	todo	
+sound/082	sound	no constant call	CHU2_SE.MLT	todo	
+sound/083	sound	no constant call	CHU2_SE.MLT	todo	
+sound/084	sound	no constant call	CHU2_SE.MLT	todo	
+sound/085	sound	no constant call	CHU2_SE.MLT	todo	
+sound/086	sound	no constant call	CHU2_SE.MLT	todo	
+sound/087	sound	no constant call	CHU2_SE.MLT	todo	
+sound/088	sound	no constant call	CHU2_SE.MLT	todo	
+sound/089	sound	no constant call	CHU2_SE.MLT	todo	
+sound/090	sound	no constant call	CHU2_SE.MLT	todo	
+sound/091	sound	no constant call	CHU2_SE.MLT	todo	
+sound/092	sound	no constant call	CHU2_SE.MLT	todo	
+sound/093	sound	no constant call	CHU2_SE.MLT	todo	
+sound/094	sound	no constant call	CHU2_SE.MLT	todo	
+sound/095	sound	no constant call	CHU2_SE.MLT	todo	
+sound/096	sound	no constant call	CHU2_SE.MLT	todo	
+sound/097	sound	no constant call	CHU2_SE.MLT	todo	
+sound/098	sound	no constant call	CHU2_SE.MLT	todo	
+sound/099	sound	no constant call	CHU2_SE.MLT	todo	
+sound/100	sound	no constant call	CHU2_SE.MLT	todo	
+sound/101	sound	no constant call	CHU2_SE.MLT	todo	
+sound/102	sound	no constant call	CHU2_SE.MLT	todo	
+sound/103	sound	no constant call	CHU2_SE.MLT	todo	
+sound/104	sound	no constant call	CHU2_SE.MLT	todo	
+sound/105	sound	no constant call	CHU2_SE.MLT	todo	
+sound/106	sound	no constant call	CHU2_SE.MLT	todo	
+sound/107	sound	no constant call	CHU2_SE.MLT	todo	
+sound/108	sound	no constant call	CHU2_SE.MLT	todo	
+sound/109	sound	no constant call	CHU2_SE.MLT	todo	
+sound/110	sound	no constant call	CHU2_SE.MLT	todo	
+sound/111	sound	no constant call	CHU2_SE.MLT	todo	
+sound/112	sound	no constant call	CHU2_SE.MLT	todo	
+sound/113	sound	no constant call	CHU2_SE.MLT	todo	
+sound/114	sound	no constant call	CHU2_SE.MLT	todo	
+sound/115	sound	no constant call	CHU2_SE.MLT	todo	
+sound/116	sound	no constant call	CHU2_SE.MLT	todo	
+sound/117	sound	no constant call	CHU2_SE.MLT	todo	
+sound/118	sound	no constant call	CHU2_SE.MLT	todo	
+sound/119	sound	no constant call	CHU2_SE.MLT	todo	
+sound/120	sound	no constant call	CHU2_SE.MLT	todo	
+sound/121	sound	no constant call	CHU2_SE.MLT	todo	
+sound/122	sound	no constant call	CHU2_SE.MLT	todo	
+sound/123	sound	no constant call	CHU2_SE.MLT	todo	
+sound/124	sound	no constant call	CHU2_SE.MLT	todo	
+sound/125	sound	no constant call	CHU2_SE.MLT	todo	
+sound/126	sound	called at 8c027e4c 8c0589ac	CHU2_SE.MLT	todo	
+sound/127	sound	called at 8c027e86 8c0589e6	CHU2_SE.MLT	todo	
+sound-call/8c01a32c	sound-call	the cue is chosen at run time	8c01a32c	todo	
+sound-call/8c01a34c	sound-call	the cue is chosen at run time	8c01a34c	todo	
+sound-call/8c023aa6	sound-call	the cue is chosen at run time	8c023aa6	todo	
+sound-call/8c023abc	sound-call	the cue is chosen at run time	8c023abc	todo	
+sound-call/8c023ad2	sound-call	the cue is chosen at run time	8c023ad2	todo	
+sound-call/8c023ae8	sound-call	the cue is chosen at run time	8c023ae8	todo	
+sound-call/8c02403c	sound-call	the cue is chosen at run time	8c02403c	todo	
+sound-call/8c02fdac	sound-call	the cue is chosen at run time	8c02fdac	todo	
+sound-call/8c02fdd8	sound-call	the cue is chosen at run time	8c02fdd8	todo	
+sound-call/8c02ff0e	sound-call	the cue is chosen at run time	8c02ff0e	todo	
+sound-call/8c030242	sound-call	the cue is chosen at run time	8c030242	todo	
+sound-call/8c0302ca	sound-call	the cue is chosen at run time	8c0302ca	todo	
+sound-call/8c030458	sound-call	the cue is chosen at run time	8c030458	todo	
+sound-call/8c030e6c	sound-call	the cue is chosen at run time	8c030e6c	todo	
+sound-call/8c030eea	sound-call	the cue is chosen at run time	8c030eea	todo	
+sound-call/8c031076	sound-call	the cue is chosen at run time	8c031076	todo	
+sound-call/8c031f56	sound-call	the cue is chosen at run time	8c031f56	todo	
+sound-call/8c03200c	sound-call	the cue is chosen at run time	8c03200c	todo	
+sound-call/8c0371be	sound-call	the cue is chosen at run time	8c0371be	todo	
+sound-call/8c0371f2	sound-call	the cue is chosen at run time	8c0371f2	todo	
+sound-call/8c03b946	sound-call	the cue is chosen at run time	8c03b946	todo	
+sound-call/8c03b964	sound-call	the cue is chosen at run time	8c03b964	todo	
+sound-call/8c03b9b4	sound-call	the cue is chosen at run time	8c03b9b4	todo	
+sound-call/8c03ba6a	sound-call	the cue is chosen at run time	8c03ba6a	todo	
+sound-call/8c03c7a0	sound-call	the cue is chosen at run time	8c03c7a0	todo	
+sound-call/8c03c82a	sound-call	the cue is chosen at run time	8c03c82a	todo	
+sound-call/8c03cce2	sound-call	the cue is chosen at run time	8c03cce2	todo	
+sound-call/8c03cd6a	sound-call	the cue is chosen at run time	8c03cd6a	todo	
+sound-call/8c04b85a	sound-call	the cue is chosen at run time	8c04b85a	todo	
+sound-call/8c04b896	sound-call	the cue is chosen at run time	8c04b896	todo	
+sound-call/8c04b8d6	sound-call	the cue is chosen at run time	8c04b8d6	todo	
+sound-call/8c04b948	sound-call	the cue is chosen at run time	8c04b948	todo	
+sound-call/8c052350	sound-call	the cue is chosen at run time	8c052350	todo	
+sound-call/8c052366	sound-call	the cue is chosen at run time	8c052366	todo	
+sound-call/8c052d9e	sound-call	the cue is chosen at run time	8c052d9e	todo	
+sound-call/8c052db2	sound-call	the cue is chosen at run time	8c052db2	todo	
+sound-call/8c05367e	sound-call	the cue is chosen at run time	8c05367e	todo	
+sound-call/8c054a82	sound-call	the cue is chosen at run time	8c054a82	todo	
+sound-call/8c054a96	sound-call	the cue is chosen at run time	8c054a96	todo	
+sound-call/8c0551b4	sound-call	the cue is chosen at run time	8c0551b4	todo	
+sound-call/8c0551c6	sound-call	the cue is chosen at run time	8c0551c6	todo	
+sound-call/8c0559dc	sound-call	the cue is chosen at run time	8c0559dc	todo	
+sound-call/8c0559ee	sound-call	the cue is chosen at run time	8c0559ee	todo	
+sound-call/8c055a08	sound-call	the cue is chosen at run time	8c055a08	todo	
+sound-call/8c055a26	sound-call	the cue is chosen at run time	8c055a26	todo	
+sound-call/8c05d18e	sound-call	the cue is chosen at run time	8c05d18e	todo	
+sound-call/8c05d1ac	sound-call	the cue is chosen at run time	8c05d1ac	todo	
+music/04	music	CD track; asked for at 8c022f50 8c02650e 8c026652 8c02cdba	track04	todo	
+music/05	music	CD track; asked for at 8c027bde 8c058508	track05	todo	
+music/06	music	CD track; no constant call	track06	todo	
+music/07	music	CD track; no constant call	track07	todo	
+music/08	music	CD track; no constant call	track08	todo	
+music/09	music	CD track; asked for at 8c024406	track09	todo	
+music/10	music	CD track; no constant call	track10	todo	
+music/11	music	CD track; no constant call	track11	todo	
+music/12	music	CD track; asked for at 8c02a4c2 8c02aa72 8c02aaa2 8c02aba8 8c02abc8	track12	todo	
+music/13	music	CD track; asked for at 8c02b9d8	track13	todo	
+music/14	music	CD track; asked for at 8c0397ee	track14	todo	
+music/15	music	CD track; asked for at 8c02dcc6	track15	todo	
+music/16	music	CD track; asked for at 8c050abc	track16	todo	
+music/17	music	CD track; asked for at 8c028204 8c058ea8	track17	todo	
+music/18	music	CD track; no constant call	track18	todo	
+model/075f44	model	18 vertices, 3 strips	8c085f44	todo	
+model/076224	model	18 vertices, 7 strips	8c086224	todo	
+model/07653c	model	26 vertices, 8 strips	8c08653c	todo	
+model/0769b0	model	26 vertices, 8 strips	8c0869b0	todo	
+model/076e24	model	69 vertices, 28 strips	8c086e24	todo	
+model/07cfe0	model	11 vertices, 5 strips	8c08cfe0	todo	
+model/07d1fc	model	7 vertices, 2 strips	8c08d1fc	todo	
+model/07d358	model	7 vertices, 2 strips	8c08d358	todo	
+model/07d4b4	model	13 vertices, 7 strips	8c08d4b4	todo	
+model/07d72c	model	13 vertices, 7 strips	8c08d72c	todo	
+model/07d9a4	model	10 vertices, 4 strips	8c08d9a4	todo	
+model/07db74	model	10 vertices, 4 strips	8c08db74	todo	
+model/07dd44	model	25 vertices, 7 strips	8c08dd44	todo	
+model/07e16c	model	96 vertices, 38 strips	8c08e16c	todo	
+model/07efec	model	96 vertices, 38 strips	8c08efec	todo	
+model/07fe6c	model	96 vertices, 38 strips	8c08fe6c	todo	
+model/080cec	model	96 vertices, 38 strips	8c090cec	todo	
+model/081b6c	model	96 vertices, 38 strips	8c091b6c	todo	
+model/0829ec	model	96 vertices, 38 strips	8c0929ec	todo	
+model/08386c	model	96 vertices, 38 strips	8c09386c	todo	
+model/0846ec	model	96 vertices, 38 strips	8c0946ec	todo	
+model/08556c	model	9 vertices, 3 strips	8c09556c	todo	
+model/0856d8	model	9 vertices, 3 strips	8c0956d8	todo	
+model/085844	model	9 vertices, 2 strips	8c095844	todo	
+model/0859b4	model	9 vertices, 2 strips	8c0959b4	todo	
+model/085b24	model	10 vertices, 4 strips	8c095b24	todo	
+model/085cb4	model	33 vertices, 8 strips	8c095cb4	todo	
+model/086628	model	10 vertices, 4 strips	8c096628	todo	
+model/0867f8	model	7 vertices, 2 strips	8c0967f8	todo	
+model/086954	model	9 vertices, 3 strips	8c096954	todo	
+model/086ac0	model	7 vertices, 2 strips	8c096ac0	todo	
+model/087510	model	10 vertices, 4 strips	8c097510	todo	
+model/0876e0	model	12 vertices, 1 strips	8c0976e0	todo	
+model/0888ac	model	26 vertices, 8 strips	8c0988ac	todo	
+model/088c44	model	4 vertices, 1 strips	8c098c44	todo	
+model/088d30	model	7 vertices, 3 strips	8c098d30	todo	
+model/088e6c	model	5 vertices, 1 strips	8c098e6c	todo	
+model/088f68	model	6 vertices, 3 strips	8c098f68	todo	
+model/08908c	model	4 vertices, 1 strips	8c09908c	todo	
+model/08916c	model	5 vertices, 1 strips	8c09916c	todo	
+model/089268	model	7 vertices, 2 strips	8c099268	todo	
+model/0893a0	model	4 vertices, 1 strips	8c0993a0	todo	
+model/08948c	model	12 vertices, 4 strips	8c09948c	todo	
+model/089660	model	4 vertices, 1 strips	8c099660	todo	
+model/08974c	model	7 vertices, 3 strips	8c09974c	todo	
+model/0898c0	model	5 vertices, 1 strips	8c0998c0	todo	
+model/0899dc	model	20 vertices, 8 strips	8c0999dc	todo	
+model/089d90	model	4 vertices, 1 strips	8c099d90	todo	
+model/089e88	model	6 vertices, 3 strips	8c099e88	todo	
+model/089fe4	model	5 vertices, 1 strips	8c099fe4	todo	
+model/08a100	model	7 vertices, 2 strips	8c09a100	todo	
+model/08a268	model	4 vertices, 1 strips	8c09a268	todo	
+model/08a354	model	12 vertices, 8 strips	8c09a354	todo	
+model/08a5d0	model	11 vertices, 4 strips	8c09a5d0	todo	
+model/08a7f0	model	4 vertices, 1 strips	8c09a7f0	todo	
+model/08a8dc	model	10 vertices, 5 strips	8c09a8dc	todo	
+model/08aae4	model	31 vertices, 12 strips	8c09aae4	todo	
+model/08b070	model	11 vertices, 4 strips	8c09b070	todo	
+model/08b290	model	12 vertices, 5 strips	8c09b290	todo	
+model/08b4e0	model	11 vertices, 4 strips	8c09b4e0	todo	
+model/08b700	model	10 vertices, 4 strips	8c09b700	todo	
+model/08b8fc	model	4 vertices, 1 strips	8c09b8fc	todo	
+model/08b9e8	model	15 vertices, 6 strips	8c09b9e8	todo	
+model/08bcb4	model	74 vertices, 29 strips	8c09bcb4	todo	
+model/08c84c	model	74 vertices, 29 strips	8c09c84c	todo	
+model/08d3e4	model	74 vertices, 29 strips	8c09d3e4	todo	
+model/08df7c	model	74 vertices, 29 strips	8c09df7c	todo	
+model/08eb14	model	74 vertices, 29 strips	8c09eb14	todo	
+model/08f6ac	model	74 vertices, 29 strips	8c09f6ac	todo	
+model/090244	model	74 vertices, 29 strips	8c0a0244	todo	
+model/090ddc	model	74 vertices, 29 strips	8c0a0ddc	todo	
+model/0926d8	model	77 vertices, 30 strips	8c0a26d8	todo	
+model/093264	model	77 vertices, 30 strips	8c0a3264	todo	
+model/093df0	model	77 vertices, 30 strips	8c0a3df0	todo	
+model/09497c	model	77 vertices, 30 strips	8c0a497c	todo	
+model/095508	model	77 vertices, 30 strips	8c0a5508	todo	
+model/096094	model	77 vertices, 30 strips	8c0a6094	todo	
+model/096c20	model	77 vertices, 30 strips	8c0a6c20	todo	
+model/0977ac	model	77 vertices, 30 strips	8c0a77ac	todo	
+model/098338	model	8 vertices, 2 strips	8c0a8338	todo	
+model/098484	model	21 vertices, 6 strips	8c0a8484	todo	
+model/0987ec	model	21 vertices, 6 strips	8c0a87ec	todo	
+model/098b54	model	21 vertices, 6 strips	8c0a8b54	todo	
+model/098ebc	model	21 vertices, 6 strips	8c0a8ebc	todo	
+model/099224	model	113 vertices, 43 strips	8c0a9224	todo	
+model/09a374	model	113 vertices, 43 strips	8c0aa374	todo	
+model/09b4c4	model	113 vertices, 43 strips	8c0ab4c4	todo	
+model/09c614	model	113 vertices, 43 strips	8c0ac614	todo	
+model/09d764	model	113 vertices, 46 strips	8c0ad764	todo	
+model/09e8f0	model	113 vertices, 46 strips	8c0ae8f0	todo	
+model/09fa7c	model	64 vertices, 2 strips	8c0afa7c	todo	
+model/0a1e14	model	20 vertices, 4 strips	8c0b1e14	todo	
+model/0a2148	model	4 vertices, 1 strips	8c0b2148	todo	
+model/0a2234	model	24 vertices, 12 strips	8c0b2234	todo	
+model/0a2674	model	20 vertices, 7 strips	8c0b2674	todo	
+model/0a29dc	model	4 vertices, 1 strips	8c0b29dc	todo	
+model/0a2db4	model	16 vertices, 8 strips	8c0b2db4	todo	
+model/0a3078	model	32 vertices, 35 strips	8c0b3078	todo	
+model/0aa2c0	model	4 vertices, 2 strips	8c0ba2c0	todo	
+model/0aa3bc	model	4 vertices, 2 strips	8c0ba3bc	todo	
+model/0aa4b8	model	4 vertices, 2 strips	8c0ba4b8	todo	
+model/0aa5b4	model	4 vertices, 2 strips	8c0ba5b4	todo	
+model/0aa6b0	model	4 vertices, 2 strips	8c0ba6b0	todo	
+model/0aa7ac	model	4 vertices, 2 strips	8c0ba7ac	todo	
+model/0aa8a8	model	4 vertices, 2 strips	8c0ba8a8	todo	
+model/0aa9a4	model	4 vertices, 2 strips	8c0ba9a4	todo	
+model/0aaaa0	model	4 vertices, 2 strips	8c0baaa0	todo	
+model/0aab9c	model	4 vertices, 2 strips	8c0bab9c	todo	
+model/0aac98	model	4 vertices, 2 strips	8c0bac98	todo	
+model/0aad94	model	4 vertices, 2 strips	8c0bad94	todo	
+model/0aae90	model	4 vertices, 2 strips	8c0bae90	todo	
+model/0aaf8c	model	4 vertices, 2 strips	8c0baf8c	todo	
+model/0ab088	model	8 vertices, 2 strips	8c0bb088	todo	
+model/0ab1cc	model	6 vertices, 1 strips	8c0bb1cc	todo	
+model/0ab2dc	model	20 vertices, 20 strips	8c0bb2dc	todo	
+model/0ab6c0	model	34 vertices, 49 strips	8c0bb6c0	todo	
+model/0abe50	model	26 vertices, 37 strips	8c0bbe50	todo	
+model/0adb30	model	32 vertices, 1 strips	8c0bdb30	todo	
+model/0b0b90	model	6 vertices, 2 strips	8c0c0b90	todo	
+model/0b0cc8	model	6 vertices, 2 strips	8c0c0cc8	todo	
+model/0b0e00	model	6 vertices, 2 strips	8c0c0e00	todo	
+model/0b0f38	model	6 vertices, 2 strips	8c0c0f38	todo	
+model/0b1070	model	6 vertices, 4 strips	8c0c1070	todo	
+model/0b11c4	model	4 vertices, 2 strips	8c0c11c4	todo	
+model/0b12c0	model	4 vertices, 2 strips	8c0c12c0	todo	
+model/0b13bc	model	4 vertices, 2 strips	8c0c13bc	todo	
+model/0b14b8	model	6 vertices, 4 strips	8c0c14b8	todo	
+model/0b160c	model	4 vertices, 2 strips	8c0c160c	todo	
+picture/0GDTEX	picture	131104 bytes	0GDTEX.PVR	todo	
+file/1ST_READ.BIN	file	1532256 bytes	1ST_READ.BIN	todo	
+file/2_DP.BIN	file	2812580 bytes	2_DP.BIN	todo	
+picture/A24	picture	2080 bytes; 5 languages, 1 versions	A24.PVR	todo	
+picture/A24HIRA	picture	2080 bytes; 5 languages, 1 versions	A24HIRA.PVR	todo	
+picture/A24KATA	picture	2080 bytes; 5 languages, 1 versions	A24KATA.PVR	todo	
+picture/ATO1	picture	16416 bytes; 5 languages, 2 versions	ATO1.PVR	todo	
+picture/ATO2	picture	16416 bytes; 5 languages, 2 versions	ATO2.PVR	todo	
+picture/ATO30	picture	16416 bytes; 5 languages, 2 versions	ATO30.PVR	todo	
+picture/AWA01	picture	16416 bytes; 5 languages, 1 versions	AWA01.PVR	todo	
+picture/AWA02	picture	16416 bytes; 5 languages, 1 versions	AWA02.PVR	todo	
+picture/AWA03	picture	16416 bytes; 5 languages, 1 versions	AWA03.PVR	todo	
+picture/AWA04	picture	16416 bytes; 5 languages, 1 versions	AWA04.PVR	todo	
+picture/AWA05	picture	16416 bytes; 5 languages, 1 versions	AWA05.PVR	todo	
+picture/AWA06	picture	16416 bytes; 5 languages, 1 versions	AWA06.PVR	todo	
+picture/AWA07	picture	16416 bytes; 5 languages, 1 versions	AWA07.PVR	todo	
+picture/AWA08	picture	16416 bytes; 5 languages, 1 versions	AWA08.PVR	todo	
+picture/AWA09	picture	16416 bytes; 5 languages, 1 versions	AWA09.PVR	todo	
+picture/AWA10	picture	16416 bytes; 5 languages, 1 versions	AWA10.PVR	todo	
+picture/AWA11	picture	16416 bytes; 5 languages, 1 versions	AWA11.PVR	todo	
+picture/AWA12	picture	16416 bytes; 5 languages, 1 versions	AWA12.PVR	todo	
+picture/B24KANA	picture	2080 bytes; 5 languages, 1 versions	B24KANA.PVR	todo	
+picture/B24ROMA	picture	2080 bytes; 5 languages, 1 versions	B24ROMA.PVR	todo	
+file/BALOON.DAT	file	196993 bytes; 5 languages, 2 versions	BALOON.DAT	todo	
+file/BALOON.PRS	file	5790 bytes; 5 languages, 5 versions	BALOON.PRS	todo	
+picture/BALOON/b_fukida	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/b_hara	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/b_kado	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f1	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f2	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f3	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f4	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f5	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f6	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f7	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f8	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f9	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f10	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f11	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_f12	picture	5 languages	BALOON.PRS	todo	
+picture/BALOON/key_mini	picture	5 languages	BALOON.PRS	todo	
+file/BALOONINPUT.PRS	file	35647 bytes; 5 languages, 5 versions	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/keyboard1	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/pzinfo03	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/pzinfo02	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback01	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback02	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback03	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback04	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback05	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback06	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback07	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/grayback08	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/c24caps	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/a24kata	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/b24kana	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/b24roma	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/a24hira	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/a24	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/moji0	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/moji1	picture	5 languages	BALOONINPUT.PRS	todo	
+picture/BALOONINPUT/moji2	picture	5 languages	BALOONINPUT.PRS	todo	
+file/BALOON_R.DAT	file	196993 bytes; 5 languages, 2 versions	BALOON_R.DAT	todo	
+file/BATTLE.PRS	file	121289 bytes; 5 languages, 2 versions	BATTLE.PRS	todo	
+picture/BATTLE/playernumber	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect0	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect1	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect2	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect3	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect4	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect5	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect6	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stargeselect7	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stageselecttitle2	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stageselecttitle3	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stageselecttitle4	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/stageselecttitle5	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/orangedaen	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/bluedaen	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/panel0	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/panel1	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/ningen	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/cpu	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect0	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect1	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect2	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect3	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect4	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect5	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/panel2	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/panel3	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/textr	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/waku	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/yowai	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/kirai	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/suki	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/tuyoi	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/randamu	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/nasi	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect6	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/playerselect7	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE/titletuketasi	picture	5 languages	BATTLE.PRS	todo	
+picture/BATTLE	picture	2080 bytes; 5 languages, 1 versions	BATTLE.PVR	todo	
+file/BATTLEMODELS.PRS	file	85599 bytes; 5 languages, 2 versions	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/sphere_tx	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/ins	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/bluemado	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/itablue	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/itaorange	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/orangemado	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/itared	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/redmado	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/greenmado	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/itagreen	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/outs	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rue729	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rokefuta01	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rokefuta02	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rokefuta03	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rokefuta04	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk1	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk1s	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk2	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk2s	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk3	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk3s	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk4	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/newk4s	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/s01	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rfire01	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rfire04	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rfire03	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/rfire02	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka01	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka02	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka03	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka04	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka05	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/yuka06	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/kabetx01	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/kabetx02	picture	5 languages	BATTLEMODELS.PRS	todo	
+picture/BATTLEMODELS/kabetx03	picture	5 languages	BATTLEMODELS.PRS	todo	
+file/BATTLEPAUSE.PRS	file	45672 bytes; 5 languages, 2 versions	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox1	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox2	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox3	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox4	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox5	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox6	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox7	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/newwinbox8	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/pauseboard0	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/pauseboard1	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/yameru	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/tudukeru	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/fukidasi9	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/fukidasi10	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/fukidasi11	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/fukidasi12	picture	5 languages	BATTLEPAUSE.PRS	todo	
+picture/BATTLEPAUSE/yellowneko	picture	5 languages	BATTLEPAUSE.PRS	todo	
+file/BATTLEPOINT.PRS	file	7512 bytes; 5 languages, 2 versions	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battleselect	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/selectsetumei3	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battle1	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battle2	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battle3	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battle4	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLEPOINT/battle5	picture	5 languages	BATTLEPOINT.PRS	todo	
+picture/BATTLETEAM	picture	2080 bytes; 5 languages, 1 versions	BATTLETEAM.PVR	todo	
+file/BIGCHAO.PRS	file	3200 bytes; 5 languages, 1 versions	BIGCHAO.PRS	todo	
+picture/BIGCHAO/c_chao02	picture	5 languages	BIGCHAO.PRS	todo	
+picture/BIGCHAO/c_chao03	picture	5 languages	BIGCHAO.PRS	todo	
+picture/BIGCHAO/c_chao05	picture	5 languages	BIGCHAO.PRS	todo	
+picture/BIGCHAO/c_chao07	picture	5 languages	BIGCHAO.PRS	todo	
+picture/BILL	picture	2080 bytes; 5 languages, 1 versions	BILL.PVR	todo	
+picture/BLUEROCKET	picture	32800 bytes; 5 languages, 1 versions	BLUEROCKET.PVR	todo	
+picture/BOTTOM	picture	160 bytes; 5 languages, 1 versions	BOTTOM.PVR	todo	
+file/BTSTAGE25.DAT	file	11925 bytes; 5 languages, 1 versions	BTSTAGE25.DAT	todo	
+picture/BY12	picture	16416 bytes; 5 languages, 1 versions	BY12.PVR	todo	
+picture/C01	picture	160 bytes; 5 languages, 1 versions	C01.PVR	todo	
+picture/C02	picture	160 bytes; 5 languages, 1 versions	C02.PVR	todo	
+picture/C03	picture	160 bytes; 5 languages, 1 versions	C03.PVR	todo	
+picture/C04	picture	160 bytes; 5 languages, 1 versions	C04.PVR	todo	
+picture/C24CAPS	picture	2080 bytes; 5 languages, 1 versions	C24CAPS.PVR	todo	
+file/CAT.PRS	file	2641 bytes; 5 languages, 1 versions	CAT.PRS	todo	
+picture/CAT/c_cat01	picture	5 languages	CAT.PRS	todo	
+picture/CAT/c_cat02	picture	5 languages	CAT.PRS	todo	
+picture/CAT/c_cat03	picture	5 languages	CAT.PRS	todo	
+picture/CAT/c_cat04	picture	5 languages	CAT.PRS	todo	
+file/CHALLENGE.PRS	file	49365 bytes; 5 languages, 2 versions	CHALLENGE.PRS	todo	
+picture/CHALLENGE/stageselecttitle8	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/stageselecttitle9	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback0	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback5	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback6	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback7	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback1	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback2	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback3	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/selectback4	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/stargepanel0	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei1	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei2	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei0	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei3	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei4	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengesetumei5	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/puzzlefukidasi	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/orangedaen	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/bluedaen	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/challengenumber	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/star	picture	5 languages	CHALLENGE.PRS	todo	
+picture/CHALLENGE/check	picture	5 languages	CHALLENGE.PRS	todo	
+file/CHALLENGECLEAR.PRS	file	77301 bytes; 5 languages, 2 versions	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/challengeclear	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/challengemiss	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/yellowrocket	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/bluerocket	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/fukidasi7	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/rocketmoji24	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/puzzlesetumei0	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/rocketmoji26	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/netsousa00	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/challengepanel0	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/challengepanel1	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/challengepanel2	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/titleline0	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/titleline1	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new0	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new1	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new2	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new3	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new4	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new5	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new6	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new7	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new8	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/new9	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newa	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newb	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newc	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newd	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newe	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno0	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno1	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno2	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno3	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno4	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno5	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno6	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno7	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno8	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/winno9	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/plus50	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/nice	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/hiku	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/hatena	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum09	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum08	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum07	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum06	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum05	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum04	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum03	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum02	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum01	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crushnum00	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/crush	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/player1	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/player2	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/player3	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/player4	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/newfin	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+picture/CHALLENGECLEAR/saving	picture	5 languages	CHALLENGECLEAR.PRS	todo	
+file/CHALLENGEMENU.PRS	file	16043 bytes; 5 languages, 2 versions	CHALLENGEMENU.PRS	todo	
+picture/CHALLENGEMENU/scef	picture	5 languages	CHALLENGEMENU.PRS	todo	
+picture/CHALLENGEMENU/scd	picture	5 languages	CHALLENGEMENU.PRS	todo	
+file/CHALLENGEPAUSE.PRS	file	100008 bytes; 5 languages, 2 versions	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/pauseboard0	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/pauseboard1	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/yameru	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/tudukeru	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/fukidasi9	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/fukidasi10	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/fukidasi11	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/fukidasi12	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/yellowneko	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengeboard	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei1	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei2	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei0	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei3	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei4	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/challengesetumei5	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/ca	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/cb	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/cc	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/cd	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/ce	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/odainum01	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/odainum02	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/odainum03	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/odainum04	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/odainum05	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+picture/CHALLENGEPAUSE/cf	picture	5 languages	CHALLENGEPAUSE.PRS	todo	
+file/CHAO.PRS	file	11691 bytes; 5 languages, 1 versions	CHAO.PRS	todo	
+picture/CHAO/c_mouse06	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_mouse08	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao01	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao02	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao03	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao08	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao09	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao10	picture	5 languages	CHAO.PRS	todo	
+picture/CHAO/c_chao11	picture	5 languages	CHAO.PRS	todo	
+picture/CHAT	picture	2080 bytes; 5 languages, 1 versions	CHAT.PVR	todo	
+picture/CHAT_E	picture	2080 bytes; 5 languages, 1 versions	CHAT_E.PVR	todo	
+picture/CHI5	picture	16416 bytes; 5 languages, 1 versions	CHI5.PVR	todo	
+file/CHSTAGE25.DAT	file	11925 bytes; 5 languages, 1 versions	CHSTAGE25.DAT	todo	
+picture/CHU	picture	2080 bytes; 5 languages, 1 versions	CHU.PVR	todo	
+file/CHU2_SE.MLT	file	1891104 bytes; 5 languages, 2 versions	CHU2_SE.MLT	todo	
+picture/COUNT1	picture	8224 bytes; 5 languages, 1 versions	COUNT1.PVR	todo	
+picture/COUNT2	picture	8224 bytes; 5 languages, 1 versions	COUNT2.PVR	todo	
+picture/COUNT3	picture	8224 bytes; 5 languages, 1 versions	COUNT3.PVR	todo	
+picture/CRUSH	picture	16416 bytes; 1 languages, 1 versions	CRUSH.PVR	todo	
+picture/DD	picture	2080 bytes; 5 languages, 1 versions	DD.PVR	todo	
+picture/DIAL	picture	8224 bytes; 5 languages, 1 versions	DIAL.PVR	todo	
+picture/DOOR	picture	2080 bytes; 5 languages, 1 versions	DOOR.PVR	todo	
+file/DP2.INI	file	2217 bytes	DP2.INI	todo	
+file/DPETC/CHAT.DPS	file	18267 bytes	DPETC/CHAT.DPS	todo	
+file/DPETC/DP2.DPS	file	56123 bytes	DPETC/DP2.DPS	todo	
+file/DPETC/DP2SOUND.MLT	file	1781696 bytes	DPETC/DP2SOUND.MLT	todo	
+file/DPETC/MANATEE.DRV	file	36160 bytes	DPETC/MANATEE.DRV	todo	
+file/DPETC/MESSAGE.INI	file	43874 bytes	DPETC/MESSAGE.INI	todo	
+file/DPETC/SOFTKEY.DPS	file	67829 bytes	DPETC/SOFTKEY.DPS	todo	
+file/DPETC/VMS.DPS	file	7151 bytes	DPETC/VMS.DPS	todo	
+file/DPETC/VOICE.AFS	file	3661824 bytes	DPETC/VOICE.AFS	todo	
+picture/DPTEX/C_M_S	picture	524320 bytes	DPTEX/C_M_S.PVR	todo	
+picture/DPTEX/C_NAME	picture	67616 bytes	DPTEX/C_NAME.PVR	todo	
+picture/DPTEX/FLAGTEX001	picture	524320 bytes	DPTEX/FLAGTEX001.PVR	todo	
+picture/DPTEX/FLAGTEX002	picture	524320 bytes	DPTEX/FLAGTEX002.PVR	todo	
+picture/DPTEX/F_BGTEX01	picture	67616 bytes	DPTEX/F_BGTEX01.PVR	todo	
+picture/DPTEX/F_BGTEX02	picture	67616 bytes	DPTEX/F_BGTEX02.PVR	todo	
+picture/DPTEX/JYOUCYU0	picture	524320 bytes	DPTEX/JYOUCYU0.PVR	todo	
+picture/DPTEX/JYOUCYU1	picture	67616 bytes	DPTEX/JYOUCYU1.PVR	todo	
+picture/DPTEX/OPTION01	picture	67616 bytes	DPTEX/OPTION01.PVR	todo	
+picture/DPTEX/OPTION02	picture	67616 bytes	DPTEX/OPTION02.PVR	todo	
+picture/DPTEX/SKB_BASE	picture	67616 bytes	DPTEX/SKB_BASE.PVR	todo	
+picture/DPTEX/SKB_EISU	picture	67616 bytes	DPTEX/SKB_EISU.PVR	todo	
+picture/DPTEX/SKB_KANA	picture	67616 bytes	DPTEX/SKB_KANA.PVR	todo	
+picture/DPTEX/SKB_V102	picture	67616 bytes	DPTEX/SKB_V102.PVR	todo	
+picture/DPTEX/SU_ICO2	picture	524320 bytes	DPTEX/SU_ICO2.PVR	todo	
+picture/DPTEX/SU_ICON	picture	67616 bytes	DPTEX/SU_ICON.PVR	todo	
+picture/DPTEX/TAG_SU	picture	67616 bytes	DPTEX/TAG_SU.PVR	todo	
+picture/DPTEX/VMSPART2	picture	524320 bytes	DPTEX/VMSPART2.PVR	todo	
+picture/DPTEX/VMSPARTS	picture	524320 bytes	DPTEX/VMSPARTS.PVR	todo	
+picture/DPTEX/WALLPAPER	picture	174796 bytes	DPTEX/WALLPAPER.PVR	todo	
+picture/DPTEX/WARNING0	picture	524320 bytes	DPTEX/WARNING0.PVR	todo	
+picture/DPTEX/WARNING1	picture	131104 bytes	DPTEX/WARNING1.PVR	todo	
+picture/DPTEX/WARNING2	picture	131104 bytes	DPTEX/WARNING2.PVR	todo	
+file/EDITOR1.PRS	file	63724 bytes; 5 languages, 2 versions	EDITOR1.PRS	todo	
+picture/EDITOR1/pzedit01a	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzedit01b	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzedit01d	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzedit01e	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzedit02	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/saveok	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzinfo01	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzinfo02	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzinfo03	picture	5 languages	EDITOR1.PRS	todo	
+picture/EDITOR1/pzinfo06k	picture	5 languages	EDITOR1.PRS	todo	
+file/EDITOR2.PRS	file	46565 bytes; 5 languages, 5 versions	EDITOR2.PRS	todo	
+picture/EDITOR2/keyboard1	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/moji0	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/moji1	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/moji2	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/a24	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/a24hira	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/a24kata	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/b24kana	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/b24roma	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/top	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/bottom	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/left	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/right	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/c01	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/c02	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/c03	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/c04	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray0	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray1	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray2	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray3	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray4	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray5	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray6	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netbackgray7	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/pauseboard0	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/pauseboard1	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/yameru	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/tudukeru	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/fukidasi9	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/fukidasi10	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/fukidasi11	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/fukidasi12	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/yellowneko	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/netsetumei1	picture	5 languages	EDITOR2.PRS	todo	
+picture/EDITOR2/c24caps	picture	5 languages	EDITOR2.PRS	todo	
+file/EFFECT.PRS	file	43948 bytes; 5 languages, 1 versions	EFFECT.PRS	todo	
+picture/EFFECT/blue01	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue02	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue03	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue04	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue05	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue06	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue07	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/blue08	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green01	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green02	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green03	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green04	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green05	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green06	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green07	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/green08	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange01	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange02	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange03	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange04	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange05	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange06	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange07	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/orange08	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb01	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb02	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb03	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb04	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb05	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb06	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb07	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb08	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb09	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb10	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb11	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb12	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb13	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb14	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb15	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/firebomb16	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke01	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke02	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke03	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke04	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke05	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke06	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke07	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke08	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke09	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke10	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke11	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke12	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke13	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke14	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke15	picture	5 languages	EFFECT.PRS	todo	
+picture/EFFECT/smoke16	picture	5 languages	EFFECT.PRS	todo	
+file/ENDING.PRS	file	100356 bytes; 5 languages, 1 versions	ENDING.PRS	todo	
+picture/ENDING/zura256	picture	5 languages	ENDING.PRS	todo	
+picture/ENDING/zura128	picture	5 languages	ENDING.PRS	todo	
+file/ENDROCKET.PRS	file	3664 bytes; 5 languages, 1 versions	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_blue	picture	5 languages	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_yegr	picture	5 languages	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_red	picture	5 languages	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_rebl	picture	5 languages	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_green	picture	5 languages	ENDROCKET.PRS	todo	
+picture/ENDROCKET/s064_lok_yellow	picture	5 languages	ENDROCKET.PRS	todo	
+picture/EXIT	picture	2080 bytes; 5 languages, 1 versions	EXIT.PVR	todo	
+file/FOURADV.PRS	file	37488 bytes; 5 languages, 1 versions	FOURADV.PRS	todo	
+picture/FOURADV/disp01k	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/disp02k	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/disp03	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/tensu	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums00	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums01	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums02	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums03	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums04	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums05	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums06	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums07	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums08	picture	5 languages	FOURADV.PRS	todo	
+picture/FOURADV/nums09	picture	5 languages	FOURADV.PRS	todo	
+picture/FUKIDASI10	picture	4128 bytes; 5 languages, 1 versions	FUKIDASI10.PVR	todo	
+picture/FUKIDASI11	picture	16416 bytes; 5 languages, 1 versions	FUKIDASI11.PVR	todo	
+picture/FUKIDASI12	picture	4128 bytes; 5 languages, 1 versions	FUKIDASI12.PVR	todo	
+picture/FUKIDASI9	picture	16416 bytes; 5 languages, 1 versions	FUKIDASI9.PVR	todo	
+file/GAMEMENU.PRS	file	25747 bytes; 5 languages, 1 versions	GAMEMENU.PRS	todo	
+picture/GAMEMENU/rocket01	picture	5 languages	GAMEMENU.PRS	todo	
+picture/GAMEMENU/rocket02	picture	5 languages	GAMEMENU.PRS	todo	
+picture/GAMEMENU/disp01	picture	5 languages	GAMEMENU.PRS	todo	
+picture/GAMEMENU/disp02	picture	5 languages	GAMEMENU.PRS	todo	
+picture/GAMEMENU/disp03	picture	5 languages	GAMEMENU.PRS	todo	
+picture/GAMEMENU/time_num	picture	5 languages	GAMEMENU.PRS	todo	
+file/GAMEVOICE.PRS	file	11587 bytes; 5 languages, 2 versions	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw01	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw02	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw03	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw04	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw05	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw06	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw07	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw08	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw09	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw10	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw11	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw12	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw13	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw14	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw15	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw16	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw17	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw18	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw19	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw20	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw21	picture	5 languages	GAMEVOICE.PRS	todo	
+picture/GAMEVOICE/vw22	picture	5 languages	GAMEVOICE.PRS	todo	
+file/GMODE.PRS	file	103847 bytes; 5 languages, 2 versions	GMODE.PRS	todo	
+picture/GMODE/palback01	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palback02	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palback03	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palback04	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palback05	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palselect_chu	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palselect_info	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/palselect_title	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext_50hz	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext_60hz	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext_test	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext01	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext02	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext03a	picture	5 languages	GMODE.PRS	todo	
+picture/GMODE/paltext03b	picture	5 languages	GMODE.PRS	todo	
+file/GMODETEST.PRS	file	100074 bytes; 5 languages, 2 versions	GMODETEST.PRS	todo	
+picture/GMODETEST/test01	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test02	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test03	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test04	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test05	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test06	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test07	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/test08	picture	5 languages	GMODETEST.PRS	todo	
+picture/GMODETEST/palselect_title	picture	5 languages	GMODETEST.PRS	todo	
+picture/HAJI3	picture	8224 bytes; 5 languages, 1 versions	HAJI3.PVR	todo	
+file/HELP1.PRS	file	131199 bytes; 5 languages, 5 versions	HELP1.PRS	todo	
+picture/HELP1/4p01text	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/4p02text01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/4p02text02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/4p02text03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/4p02text04	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b01text	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b02graph01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b02graph02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b02graph03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b02graph04	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b03graph01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b03graph02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b03graph03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b03graph04	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text04	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text05	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text06	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b04text07	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text04	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text05	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b05text06	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b06text01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/b06text02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/bottom	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/helptop01	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/helptop02	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/helptop03	picture	5 languages	HELP1.PRS	todo	
+picture/HELP1/helptop04	picture	5 languages	HELP1.PRS	todo	
+file/HELP2.PRS	file	115366 bytes; 5 languages, 5 versions	HELP2.PRS	todo	
+picture/HELP2/hnum01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hnum02	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hnum03	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hnum04	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hnum05	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hnum06	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hp01text01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hp01text02	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/hp01text03	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle02	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle03	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle04	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle05	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle06	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle07	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle08	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/htitle09	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/info	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/left	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw01text01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw02graph01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw02graph02	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw02graph03	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw02graph04	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw03graph01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw03graph02	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw04graph01	picture	5 languages	HELP2.PRS	todo	
+picture/HELP2/nw04graph02	picture	5 languages	HELP2.PRS	todo	
+file/HELP3.PRS	file	95954 bytes; 5 languages, 5 versions	HELP3.PRS	todo	
+picture/HELP3/op01text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text03	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text06	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text07	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text08	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/op01text09	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe01text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe01text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe02text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe02text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe02text03	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pe02text04	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pressstart	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pz01text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pz01text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pz02text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/pz02text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/right	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/sc01text	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/sc02text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/sc02text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/sc02text03	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/tb01text01	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/tb01text02	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/tb01text03	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/tb01text04	picture	5 languages	HELP3.PRS	todo	
+picture/HELP3/top	picture	5 languages	HELP3.PRS	todo	
+picture/HISIGATA	picture	2080 bytes; 5 languages, 1 versions	HISIGATA.PVR	todo	
+picture/HISIWAKU	picture	2080 bytes; 5 languages, 1 versions	HISIWAKU.PVR	todo	
+picture/HOSIGATA	picture	2080 bytes; 5 languages, 1 versions	HOSIGATA.PVR	todo	
+picture/HOSIWAKU	picture	2080 bytes; 5 languages, 1 versions	HOSIWAKU.PVR	todo	
+picture/INFOPARTS	picture	8224 bytes; 5 languages, 2 versions	INFOPARTS.PVR	todo	
+picture/INS	picture	2764 bytes; 5 languages, 1 versions	INS.PVR	todo	
+picture/KABETX32	picture	2764 bytes; 5 languages, 1 versions	KABETX32.PVR	todo	
+picture/KAKUGATA	picture	2080 bytes; 5 languages, 1 versions	KAKUGATA.PVR	todo	
+picture/KAKUWAKU	picture	2080 bytes; 5 languages, 1 versions	KAKUWAKU.PVR	todo	
+picture/KANMURI	picture	2080 bytes; 5 languages, 1 versions	KANMURI.PVR	todo	
+picture/KEY	picture	2080 bytes; 5 languages, 1 versions	KEY.PVR	todo	
+file/KEYADD.PRS	file	1543 bytes; 5 languages, 1 versions	KEYADD.PRS	todo	
+picture/KEYADD/key_m01	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m02	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m03	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m04	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m05	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m06	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m07	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m08	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m09	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m10	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYADD/key_m11	picture	5 languages	KEYADD.PRS	todo	
+picture/KEYBOARD1	picture	262176 bytes; 5 languages, 1 versions	KEYBOARD1.PVR	todo	
+file/KEY_STAGE000.BIN	file	86365 bytes; 5 languages, 1 versions	KEY_STAGE000.BIN	todo	
+picture/KOME	picture	2080 bytes; 5 languages, 1 versions	KOME.PVR	todo	
+picture/KON2	picture	8224 bytes; 5 languages, 1 versions	KON2.PVR	todo	
+picture/LEFT	picture	160 bytes; 5 languages, 1 versions	LEFT.PVR	todo	
+picture/LOAD	picture	2080 bytes; 5 languages, 1 versions	LOAD.PVR	todo	
+picture/LOGO	picture	131104 bytes; 5 languages, 1 versions	LOGO.PVR	todo	
+picture/MAKE	picture	2080 bytes; 5 languages, 1 versions	MAKE.PVR	todo	
+file/MANATEE.DRV	file	36160 bytes; 5 languages, 1 versions	MANATEE.DRV	todo	
+picture/MARU	picture	2080 bytes; 5 languages, 1 versions	MARU.PVR	todo	
+picture/MARU20	picture	2080 bytes; 5 languages, 1 versions	MARU20.PVR	todo	
+picture/MEMO	picture	2080 bytes; 5 languages, 1 versions	MEMO.PVR	todo	
+file/MENU.PRS	file	50105 bytes; 5 languages, 2 versions	MENU.PRS	todo	
+picture/MENU/modeback0	picture	5 languages	MENU.PRS	todo	
+picture/MENU/modeback1	picture	5 languages	MENU.PRS	todo	
+picture/MENU/modeback2	picture	5 languages	MENU.PRS	todo	
+picture/MENU/modeback3	picture	5 languages	MENU.PRS	todo	
+picture/MENU/modeback4	picture	5 languages	MENU.PRS	todo	
+picture/MENU/modefukidasi	picture	5 languages	MENU.PRS	todo	
+picture/MENU/netsousa00	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji0	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji1	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji2	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji3	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji4	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji5	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji6	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji7	picture	5 languages	MENU.PRS	todo	
+picture/MENU/selectmoji8	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji0	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji1	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji2	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji3	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji4	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji5	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji6	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji8	picture	5 languages	MENU.PRS	todo	
+picture/MENU/fukidasimoji7	picture	5 languages	MENU.PRS	todo	
+picture/MENU/bluerocket2	picture	5 languages	MENU.PRS	todo	
+picture/MENU/yellowrocket2	picture	5 languages	MENU.PRS	todo	
+picture/MENU/middleneko0	picture	5 languages	MENU.PRS	todo	
+picture/MENU/middleneko1	picture	5 languages	MENU.PRS	todo	
+picture/MOJI0	picture	32800 bytes; 5 languages, 5 versions	MOJI0.PVR	todo	
+picture/MOJI1	picture	4128 bytes; 5 languages, 5 versions	MOJI1.PVR	todo	
+picture/MOJI2	picture	8224 bytes; 5 languages, 5 versions	MOJI2.PVR	todo	
+picture/MOU9	picture	16416 bytes; 5 languages, 1 versions	MOU9.PVR	todo	
+file/MOUSE.PRS	file	6561 bytes; 5 languages, 1 versions	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse01	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse02	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse03	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse05	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse04	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse06	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse07	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse08	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse09	picture	5 languages	MOUSE.PRS	todo	
+picture/MOUSE/c_mouse10	picture	5 languages	MOUSE.PRS	todo	
+picture/NAZO	picture	2080 bytes; 5 languages, 1 versions	NAZO.PVR	todo	
+picture/NEKO	picture	8224 bytes; 5 languages, 1 versions	NEKO.PVR	todo	
+picture/NETBACKGRAY0	picture	262176 bytes; 5 languages, 1 versions	NETBACKGRAY0.PVR	todo	
+picture/NETBACKGRAY1	picture	65568 bytes; 5 languages, 1 versions	NETBACKGRAY1.PVR	todo	
+picture/NETBACKGRAY2	picture	131104 bytes; 5 languages, 1 versions	NETBACKGRAY2.PVR	todo	
+picture/NETBACKGRAY3	picture	32800 bytes; 5 languages, 1 versions	NETBACKGRAY3.PVR	todo	
+picture/NETBACKGRAY4	picture	65568 bytes; 5 languages, 1 versions	NETBACKGRAY4.PVR	todo	
+picture/NETBACKGRAY5	picture	16416 bytes; 5 languages, 1 versions	NETBACKGRAY5.PVR	todo	
+picture/NETBACKGRAY6	picture	32800 bytes; 5 languages, 1 versions	NETBACKGRAY6.PVR	todo	
+picture/NETBACKGRAY7	picture	8224 bytes; 5 languages, 1 versions	NETBACKGRAY7.PVR	todo	
+file/NETBATTLE2.PRS	file	21530 bytes; 5 languages, 2 versions	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/netbattletaitle	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/dial	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/neko	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/netsetumei2	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/nezumi	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/newnetsetumei0	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/newrocketmoji0	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/newrocketmoji1	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/newrocketmoji2	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/netsetumei5	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/Rocketsetumei0	picture	4 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/Rocketsetumei1	picture	4 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/Rocketsetumei2	picture	4 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/yes	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/no	picture	5 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/rocketsetumei0	picture	1 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/rocketsetumei1	picture	1 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLE2/rocketsetumei2	picture	1 languages	NETBATTLE2.PRS	todo	
+picture/NETBATTLETAITLE	picture	32800 bytes; 5 languages, 2 versions	NETBATTLETAITLE.PVR	todo	
+file/NETGAMEWAKU.PRS	file	3485 bytes; 5 languages, 1 versions	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_b1	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_b2	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_b3	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_r1	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_r2	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_r3	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_y1	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_y2	picture	5 languages	NETGAMEWAKU.PRS	todo	
+picture/NETGAMEWAKU/waku_y3	picture	5 languages	NETGAMEWAKU.PRS	todo	
+file/NETKOUKOKU.PRS	file	105425 bytes; 5 languages, 5 versions	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_1a	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_1b	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_1c	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_1d	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_1e	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_2a	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_2b	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_2c	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_2d	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/chu_us_net_2e	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/netpub_info	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETKOUKOKU/netpub_info2	picture	5 languages	NETKOUKOKU.PRS	todo	
+picture/NETSETUMEI2	picture	32800 bytes; 5 languages, 2 versions	NETSETUMEI2.PVR	todo	
+picture/NETSETUMEI5	picture	131104 bytes; 5 languages, 2 versions	NETSETUMEI5.PVR	todo	
+picture/NETSOUSA0	picture	131104 bytes; 5 languages, 1 versions	NETSOUSA0.PVR	todo	
+picture/NETWORKSOUSA0	picture	131104 bytes; 5 languages, 2 versions	NETWORKSOUSA0.PVR	todo	
+picture/NEWNETSETUMEI0	picture	131104 bytes; 5 languages, 2 versions	NEWNETSETUMEI0.PVR	todo	
+picture/NEWROCKETMOJI0	picture	8224 bytes; 5 languages, 2 versions	NEWROCKETMOJI0.PVR	todo	
+picture/NEWROCKETMOJI1	picture	8224 bytes; 5 languages, 2 versions	NEWROCKETMOJI1.PVR	todo	
+picture/NEWROCKETMOJI2	picture	8224 bytes; 5 languages, 2 versions	NEWROCKETMOJI2.PVR	todo	
+picture/NEZUMI	picture	1056 bytes; 5 languages, 1 versions	NEZUMI.PVR	todo	
+picture/NICE	picture	16416 bytes; 1 languages, 1 versions	NICE.PVR	todo	
+picture/NO	picture	4128 bytes; 5 languages, 2 versions	NO.PVR	todo	
+picture/OK1	picture	4128 bytes; 5 languages, 1 versions	OK1.PVR	todo	
+picture/OME8	picture	16416 bytes; 5 languages, 1 versions	OME8.PVR	todo	
+picture/ONPU	picture	2080 bytes; 5 languages, 1 versions	ONPU.PVR	todo	
+file/OPTION.PRS	file	66163 bytes; 5 languages, 2 versions	OPTION.PRS	todo	
+picture/OPTION/optionback0	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionback1	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionback2	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionback3	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionback4	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/newsousa0	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/newsousa1	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/newsousa2	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/allmode	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/controller	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/record	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/menu	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/4pbattle	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionkomono0	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/optionkomono1	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan0	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan1	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan2	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan3	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan4	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan5	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan6	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/botan7	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/language	picture	5 languages	OPTION.PRS	todo	
+picture/OPTION/fkey	picture	5 languages	OPTION.PRS	todo	
+picture/OUTS	picture	2764 bytes; 5 languages, 1 versions	OUTS.PVR	todo	
+picture/OWA10	picture	16416 bytes; 5 languages, 1 versions	OWA10.PVR	todo	
+picture/PAUSEBOARD0	picture	131104 bytes; 5 languages, 1 versions	PAUSEBOARD0.PVR	todo	
+picture/PAUSEBOARD1	picture	65568 bytes; 5 languages, 1 versions	PAUSEBOARD1.PVR	todo	
+picture/PEKE	picture	2080 bytes; 5 languages, 1 versions	PEKE.PVR	todo	
+picture/PEN	picture	2080 bytes; 5 languages, 1 versions	PEN.PVR	todo	
+file/PIAN.PRS	file	5620 bytes; 5 languages, 1 versions	PIAN.PRS	todo	
+picture/PIAN/chu_p01	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p02	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p03	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p04	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p05	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p06	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p07	picture	5 languages	PIAN.PRS	todo	
+picture/PIAN/chu_p08	picture	5 languages	PIAN.PRS	todo	
+picture/PLAYER	picture	2080 bytes; 5 languages, 1 versions	PLAYER.PVR	todo	
+file/PLAYERCLEAR.PRS	file	151903 bytes; 5 languages, 2 versions	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox3	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox4	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox5	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox6	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox7	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox8	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/wintitle	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/drowtitle0	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/drowtitle1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/fukidasi6	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winstar0	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winstar1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno0	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno3	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno4	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno5	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno6	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno7	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno8	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/winno9	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/player1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/player2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/player3	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/player4	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox11	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox12	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox21	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox22	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox31	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox32	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox41	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/newwinbox42	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/ranking01	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/ranking02	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/ranking03	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/ranking04	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/congratulation0	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/congratulation1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/congratulation2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_blue	picture	10 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/nameita	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/namecpu	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/plus50	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/nice	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/hiku	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/hatena	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum09	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum08	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum07	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum06	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum05	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum04	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum03	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum02	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum01	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crushnum00	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/crush	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s128_sad3	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s128_sad2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s128_sad1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s128_lieti2	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s128_lieti1	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_yellow	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_yegr	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_white	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_red	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_rebl	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/s064_lok_green	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/rocket_blue	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/rocket_yellow	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/rocket_red	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PLAYERCLEAR/rocket_green	picture	5 languages	PLAYERCLEAR.PRS	todo	
+picture/PRESSSTART	picture	32800 bytes; 5 languages, 1 versions	PRESSSTART.PVR	todo	
+picture/PSO	picture	2080 bytes; 5 languages, 1 versions	PSO.PVR	todo	
+file/PUZZLE.PRS	file	66765 bytes; 5 languages, 2 versions	PUZZLE.PRS	todo	
+picture/PUZZLE/stageselecttitle6	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/stageselecttitle7	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback0	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback5	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback6	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback7	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback1	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback2	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback3	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectback4	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/selectsetumei2	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/puzzleselect	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/puzzlefukidasi	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/normal	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/hard	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/special	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/mania	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/download	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/original	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/orangedaen	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/bluedaen	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/puzzlenumber	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/star	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/check	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/tuketasi	picture	5 languages	PUZZLE.PRS	todo	
+picture/PUZZLE/nashi	picture	5 languages	PUZZLE.PRS	todo	
+file/PUZZLECLEAR.PRS	file	52889 bytes; 5 languages, 2 versions	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/excellent	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/puzzleclear	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/titleline0	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/titleline1	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new0	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new1	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new2	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new3	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new4	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new5	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new6	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new7	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new8	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/new9	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/newa	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/newb	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/newc	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/newd	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/newe	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/normal	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/hard	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/special	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/mania	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/download	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/original	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/challengeboard	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/puzzlesetumei0	picture	5 languages	PUZZLECLEAR.PRS	todo	
+picture/PUZZLECLEAR/saving	picture	5 languages	PUZZLECLEAR.PRS	todo	
+file/PUZZLEMENU.PRS	file	14008 bytes; 5 languages, 2 versions	PUZZLEMENU.PRS	todo	
+picture/PUZZLEMENU/pzleft01	picture	5 languages	PUZZLEMENU.PRS	todo	
+picture/PUZZLEMENU/pzleft02	picture	5 languages	PUZZLEMENU.PRS	todo	
+picture/PUZZLEMENU/pzright	picture	5 languages	PUZZLEMENU.PRS	todo	
+picture/PUZZLEMENU/stage	picture	5 languages	PUZZLEMENU.PRS	todo	
+file/PUZZLEMENU_A.PRS	file	18755 bytes; 5 languages, 2 versions	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/odainum01	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/odainum02	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/odainum03	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/odainum04	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/odainum05	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+picture/PUZZLEMENU_A/ca	picture	5 languages	PUZZLEMENU_A.PRS	todo	
+file/PUZZLEMENU_B.PRS	file	17820 bytes; 5 languages, 2 versions	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/odainum01	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/odainum02	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/odainum03	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/odainum04	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/odainum05	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+picture/PUZZLEMENU_B/cb	picture	5 languages	PUZZLEMENU_B.PRS	todo	
+file/PUZZLEMENU_C.PRS	file	18316 bytes; 5 languages, 2 versions	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/odainum01	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/odainum02	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/odainum03	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/odainum04	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/odainum05	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+picture/PUZZLEMENU_C/cc	picture	5 languages	PUZZLEMENU_C.PRS	todo	
+file/PUZZLEMENU_D.PRS	file	19277 bytes; 5 languages, 2 versions	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/odainum01	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/odainum02	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/odainum03	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/odainum04	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/odainum05	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+picture/PUZZLEMENU_D/cd	picture	5 languages	PUZZLEMENU_D.PRS	todo	
+file/PUZZLEMENU_E.PRS	file	16290 bytes; 5 languages, 2 versions	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/odainum01	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/odainum02	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/odainum03	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/odainum04	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/odainum05	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+picture/PUZZLEMENU_E/ce	picture	5 languages	PUZZLEMENU_E.PRS	todo	
+file/PUZZLEMENU_F.PRS	file	14021 bytes; 5 languages, 2 versions	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/odainum01	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/odainum02	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/odainum03	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/odainum04	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/odainum05	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+picture/PUZZLEMENU_F/cf	picture	5 languages	PUZZLEMENU_F.PRS	todo	
+file/PUZZLEPAUSE.PRS	file	30152 bytes; 5 languages, 2 versions	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/pauseboard0	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/pauseboard1	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/yameru	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/tudukeru	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/fukidasi9	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/fukidasi10	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/fukidasi11	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/fukidasi12	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/yellowneko	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei1	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei2	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei0	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei3	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei4	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PUZZLEPAUSE/challengesetumei5	picture	5 languages	PUZZLEPAUSE.PRS	todo	
+picture/PZEDIT01A	picture	174796 bytes; 5 languages, 1 versions	PZEDIT01A.PVR	todo	
+picture/PZEDIT01B	picture	174796 bytes; 5 languages, 1 versions	PZEDIT01B.PVR	todo	
+picture/PZEDIT01D	picture	174796 bytes; 5 languages, 1 versions	PZEDIT01D.PVR	todo	
+picture/PZEDIT01E	picture	174796 bytes; 5 languages, 1 versions	PZEDIT01E.PVR	todo	
+picture/PZEDIT02	picture	131104 bytes; 5 languages, 1 versions	PZEDIT02.PVR	todo	
+picture/PZINFO01	picture	32800 bytes; 5 languages, 2 versions	PZINFO01.PVR	todo	
+picture/PZINFO02	picture	32800 bytes; 5 languages, 1 versions	PZINFO02.PVR	todo	
+picture/PZINFO03	picture	32800 bytes; 5 languages, 2 versions	PZINFO03.PVR	todo	
+picture/PZINFO04	picture	65568 bytes; 5 languages, 2 versions	PZINFO04.PVR	todo	
+picture/PZINFO05	picture	32800 bytes; 5 languages, 2 versions	PZINFO05.PVR	todo	
+picture/PZINFO06	picture	8224 bytes; 5 languages, 2 versions	PZINFO06.PVR	todo	
+picture/PZINFO06K	picture	8224 bytes; 5 languages, 2 versions	PZINFO06K.PVR	todo	
+picture/PZINFO07	picture	16416 bytes; 5 languages, 2 versions	PZINFO07.PVR	todo	
+picture/PZINFO08	picture	32800 bytes; 5 languages, 2 versions	PZINFO08.PVR	todo	
+picture/PZLAND	picture	2080 bytes; 5 languages, 1 versions	PZLAND.PVR	todo	
+picture/PZLOAD	picture	2080 bytes; 5 languages, 1 versions	PZLOAD.PVR	todo	
+file/PZSTAGE100.DAT	file	153600 bytes; 5 languages, 2 versions	PZSTAGE100.DAT	todo	
+picture/RANK	picture	2080 bytes; 5 languages, 1 versions	RANK.PVR	todo	
+picture/RIGHT	picture	160 bytes; 5 languages, 1 versions	RIGHT.PVR	todo	
+picture/ROCKETSETUMEI0	picture	16416 bytes; 5 languages, 2 versions	ROCKETSETUMEI0.PVR	todo	
+picture/ROCKETSETUMEI1	picture	16416 bytes; 5 languages, 2 versions	ROCKETSETUMEI1.PVR	todo	
+picture/ROCKETSETUMEI2	picture	8224 bytes; 5 languages, 2 versions	ROCKETSETUMEI2.PVR	todo	
+file/ROCKET_EF.PRS	file	12292 bytes; 5 languages, 1 versions	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa01	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa02	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa03	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa04	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa05	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa06	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa07	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa08	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa09	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa10	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa11	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROCKET_EF/awa12	picture	5 languages	ROCKET_EF.PRS	todo	
+picture/ROUND	picture	32800 bytes; 5 languages, 2 versions	ROUND.PVR	todo	
+picture/RRINKU	picture	16416 bytes; 5 languages, 1 versions	RRINKU.PVR	todo	
+picture/RSETUDAN	picture	16416 bytes; 5 languages, 2 versions	RSETUDAN.PVR	todo	
+picture/RTUDUKERU	picture	8224 bytes; 5 languages, 2 versions	RTUDUKERU.PVR	todo	
+picture/SAN6	picture	16416 bytes; 5 languages, 1 versions	SAN6.PVR	todo	
+picture/SAVEOK	picture	8224 bytes; 5 languages, 1 versions	SAVEOK.PVR	todo	
+picture/SAVING	picture	32800 bytes; 5 languages, 1 versions	SAVING.PVR	todo	
+file/SEGALOGO.PRS	file	15984 bytes; 5 languages, 1 versions	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo0	picture	5 languages	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo1	picture	5 languages	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo2	picture	5 languages	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo3	picture	5 languages	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo4	picture	5 languages	SEGALOGO.PRS	todo	
+picture/SEGALOGO/segalogo5	picture	5 languages	SEGALOGO.PRS	todo	
+file/SG_DPLDR.BIN	file	14856 bytes; 5 languages, 1 versions	SG_DPLDR.BIN	todo	
+picture/SONIC_KAO	picture	2080 bytes; 5 languages, 1 versions	SONIC_KAO.PVR	todo	
+picture/START	picture	8224 bytes; 5 languages, 2 versions	START.PVR	todo	
+file/STUFFROLL1.PRS	file	106342 bytes; 5 languages, 1 versions	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr01	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr02	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr03	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr04	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr05	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr06	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr07	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr08	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr09	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/sr10	picture	5 languages	STUFFROLL1.PRS	todo	
+picture/STUFFROLL1/fire	picture	5 languages	STUFFROLL1.PRS	todo	
+file/STUFFROLL2.PRS	file	100134 bytes; 5 languages, 1 versions	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr11	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr12	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr13	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr14	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr15	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr16	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr17	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr18	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/sr19	picture	5 languages	STUFFROLL2.PRS	todo	
+picture/STUFFROLL2/chu_end	picture	5 languages	STUFFROLL2.PRS	todo	
+file/STUFFROLL3.PRS	file	22196 bytes; 5 languages, 1 versions	STUFFROLL3.PRS	todo	
+picture/STUFFROLL3/sr20	picture	5 languages	STUFFROLL3.PRS	todo	
+picture/STUFFROLL3/sr21	picture	5 languages	STUFFROLL3.PRS	todo	
+picture/STUFFROLL3/sr22	picture	5 languages	STUFFROLL3.PRS	todo	
+picture/SUP	picture	2080 bytes; 5 languages, 1 versions	SUP.PVR	todo	
+picture/SUTA7	picture	16416 bytes; 5 languages, 1 versions	SUTA7.PVR	todo	
+picture/TAI4	picture	16416 bytes; 5 languages, 1 versions	TAI4.PVR	todo	
+file/TEAMCLEAR.PRS	file	148152 bytes; 5 languages, 2 versions	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/teamwinbox5	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/teamwinbox6	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/teamwinbox7	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/teamwinbox8	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/wintitle	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/drowtitle0	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/drowtitle1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/fukidasi6	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winstar0	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winstar1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno0	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno2	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno3	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno4	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno5	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno6	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno7	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno8	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/winno9	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/player1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/player2	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/player3	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/player4	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/ranking01	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/ranking02	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/ranking03	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/ranking04	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/congratulation0	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/congratulation1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/congratulation2	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_blue	picture	10 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/nameita	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/namecpu	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/plus50	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/nice	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/hiku	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/hatena	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum09	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum08	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum07	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum06	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum05	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum04	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum03	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum02	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum01	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crushnum00	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/crush	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s128_sad3	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s128_sad2	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s128_sad1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s128_lieti2	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s128_lieti1	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_yellow	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_yegr	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_white	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_red	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_rebl	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/s064_lok_green	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/rocket_r_b	picture	5 languages	TEAMCLEAR.PRS	todo	
+picture/TEAMCLEAR/rocket_y_g	picture	5 languages	TEAMCLEAR.PRS	todo	
+file/TEAMPAUSE.PRS	file	41186 bytes; 5 languages, 2 versions	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/teamwinbox1	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/teamwinbox2	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/teamwinbox3	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/teamwinbox4	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/pauseboard0	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/pauseboard1	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/yameru	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/tudukeru	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/fukidasi9	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/fukidasi10	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/fukidasi11	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/fukidasi12	picture	5 languages	TEAMPAUSE.PRS	todo	
+picture/TEAMPAUSE/yellowneko	picture	5 languages	TEAMPAUSE.PRS	todo	
+file/TITLE.PRS	file	175215 bytes; 5 languages, 2 versions	TITLE.PRS	todo	
+picture/TITLE/newtitle0	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/newtitle1	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/newtittle2	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen0	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen1	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen2	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen3	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen4	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen5	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen6	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlegamen7	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/titlerocket	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/pressstart	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vmback01	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vmback02	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vmback03	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vmback04	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vmback05	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/pad	picture	5 languages	TITLE.PRS	todo	
+picture/TITLE/vm	picture	5 languages	TITLE.PRS	todo	
+picture/TITLEMENU	picture	65568 bytes; 5 languages, 2 versions	TITLEMENU.PVR	todo	
+picture/TOP	picture	160 bytes; 5 languages, 1 versions	TOP.PVR	todo	
+picture/TUDUKERU	picture	8224 bytes; 5 languages, 1 versions	TUDUKERU.PVR	todo	
+picture/TUGI11	picture	16416 bytes; 5 languages, 1 versions	TUGI11.PVR	todo	
+picture/WINNO0	picture	2080 bytes; 5 languages, 1 versions	WINNO0.PVR	todo	
+picture/WINNO1	picture	2080 bytes; 5 languages, 1 versions	WINNO1.PVR	todo	
+picture/WINNO2	picture	2080 bytes; 5 languages, 1 versions	WINNO2.PVR	todo	
+picture/WINNO3	picture	2080 bytes; 5 languages, 1 versions	WINNO3.PVR	todo	
+picture/WINNO4	picture	2080 bytes; 5 languages, 1 versions	WINNO4.PVR	todo	
+picture/WINNO5	picture	2080 bytes; 5 languages, 1 versions	WINNO5.PVR	todo	
+picture/WINNO6	picture	2080 bytes; 5 languages, 1 versions	WINNO6.PVR	todo	
+picture/WINNO7	picture	2080 bytes; 5 languages, 1 versions	WINNO7.PVR	todo	
+picture/WINNO8	picture	2080 bytes; 5 languages, 1 versions	WINNO8.PVR	todo	
+picture/WINNO9	picture	2080 bytes; 5 languages, 1 versions	WINNO9.PVR	todo	
+file/YAJIRUSI.PRS	file	5480 bytes; 5 languages, 1 versions	YAJIRUSI.PRS	todo	
+picture/YAJIRUSI/yp01	picture	5 languages	YAJIRUSI.PRS	todo	
+picture/YAJIRUSI/yp02	picture	5 languages	YAJIRUSI.PRS	todo	
+picture/YAJIRUSI/yp03	picture	5 languages	YAJIRUSI.PRS	todo	
+picture/YAJIRUSI/yp04	picture	5 languages	YAJIRUSI.PRS	todo	
+picture/YAJIRUSI/pressstart	picture	5 languages	YAJIRUSI.PRS	todo	
+picture/YAMERU	picture	8224 bytes; 5 languages, 1 versions	YAMERU.PVR	todo	
+picture/YELLOWNEKO	picture	16416 bytes; 5 languages, 1 versions	YELLOWNEKO.PVR	todo	
+picture/YELLOWROCKET	picture	32800 bytes; 5 languages, 1 versions	YELLOWROCKET.PVR	todo	
+picture/YES	picture	4128 bytes; 5 languages, 2 versions	YES.PVR	todo	
+folder/DPWWW	file	91 files	DPWWW	todo	
+folder/DPSS	file	68 files	DPSS	todo	
+folder/DPFONT	file	9 files	DPFONT	todo	
+text/8c07f6a0	text	135 strings, 1895 characters	8c07f6a0	todo	
+text/8c08008c	text	10 strings, 81 characters	8c08008c	todo	
+text/8c08016c	text	38 strings, 300 characters	8c08016c	todo	
+text/8c080394	text	28 strings, 217 characters	8c080394	todo	
+text/8c080568	text	310 strings, 3321 characters	8c080568	todo	
+text/8c081ac0	text	2 strings, 6 characters	8c081ac0	todo	
+text/8c081b20	text	120 strings, 360 characters	8c081b20	todo	
+text/8c082188	text	1 strings, 3 characters	8c082188	todo	
+text/8c082764	text	43 strings, 908 characters	8c082764	todo	
+text/8c082be8	text	1 strings, 4 characters	8c082be8	todo	
+text/8c082c38	text	107 strings, 1595 characters	8c082c38	todo	
+text/8c083544	text	1 strings, 6 characters	8c083544	todo	
+text/8c0835bc	text	19 strings, 156 characters	8c0835bc	todo	
+text/8c08374c	text	7 strings, 176 characters	8c08374c	todo	
+text/8c0838f4	text	149 strings, 3438 characters	8c0838f4	todo	
+text/8c084924	text	8 strings, 200 characters	8c084924	todo	
+text/8c084b10	text	4 strings, 72 characters	8c084b10	todo	
+text/8c084c24	text	9 strings, 157 characters	8c084c24	todo	
+text/8c084d60	text	19 strings, 160 characters	8c084d60	todo	
+text/8c0850a4	text	32 strings, 343 characters	8c0850a4	todo	
+text/8c0b4cf0	text	2 strings, 76 characters	8c0b4cf0	todo	
+text/8c0bfd28	text	29 strings, 998 characters	8c0bfd28	todo	
+text/8c0c01a8	text	27 strings, 1028 characters	8c0c01a8	todo	
+text/8c0c18ac	text	18 strings, 1469 characters	8c0c18ac	todo	
+text/8c0c1ec4	text	33 strings, 1591 characters	8c0c1ec4	todo	
+text/8c0c25dc	text	18 strings, 1121 characters	8c0c25dc	todo	
+text/8c0c2aa0	text	3 strings, 197 characters	8c0c2aa0	todo	
+text/8c0c31e0	text	18 strings, 1560 characters	8c0c31e0	todo	
+text/8c0c3854	text	33 strings, 1629 characters	8c0c3854	todo	
+text/8c0c3f60	text	19 strings, 1122 characters	8c0c3f60	todo	
+text/8c0c4424	text	39 strings, 1588 characters	8c0c4424	todo	
+text/8c0c4ec7	text	4 strings, 1152 characters	8c0c4ec7	todo	
+text/8c0c837a	text	19 strings, 684 characters	8c0c837a	todo	
+text/8c0c8790	text	12 strings, 194 characters	8c0c8790	todo	
+text/8c0cae9a	text	7 strings, 513 characters	8c0cae9a	todo	
+text/8c0cb118	text	4 strings, 103 characters	8c0cb118	todo	
+text/8c0cbcc5	text	15 strings, 480 characters	8c0cbcc5	todo	
+text/8c0cc138	text	11 strings, 167 characters	8c0cc138	todo	
+text/8c0cc249	text	15 strings, 480 characters	8c0cc249	todo	
+text/8c0cc6bc	text	10 strings, 144 characters	8c0cc6bc	todo	
+text/8c0cc7bd	text	15 strings, 476 characters	8c0cc7bd	todo	
+text/8c0ccc30	text	11 strings, 175 characters	8c0ccc30	todo	
+text/8c0ccd49	text	15 strings, 480 characters	8c0ccd49	todo	
+text/8c0cd1b8	text	12 strings, 204 characters	8c0cd1b8	todo	
+text/8c0cd2ed	text	15 strings, 480 characters	8c0cd2ed	todo	
+text/8c0d1c2c	text	4 strings, 240 characters	8c0d1c2c	todo	
+text/8c0d20fa	text	1 strings, 13 characters	8c0d20fa	todo	
+text/8c0dcfc2	text	1 strings, 4 characters	8c0dcfc2	todo	
+text/8c0df1ae	text	1 strings, 16 characters	8c0df1ae	todo	
+text/8c0df240	text	1 strings, 4 characters	8c0df240	todo	
+text/8c0ed1b0	text	1 strings, 12 characters	8c0ed1b0	todo	
+text/8c0eddf6	text	1 strings, 4 characters	8c0eddf6	todo	
+text/8c0f4ad0	text	1 strings, 12 characters	8c0f4ad0	todo	
+text/8c10fb42	text	1 strings, 6 characters	8c10fb42	todo	
+text/8c110124	text	1 strings, 16 characters	8c110124	todo	
+text/8c13a3a0	text	1 strings, 6 characters	8c13a3a0	todo	
+text/8c14bd28	text	1 strings, 6 characters	8c14bd28	todo	
+text/8c14c2e0	text	1 strings, 6 characters	8c14c2e0	todo	
+text/8c14c38a	text	2 strings, 20 characters	8c14c38a	todo	
+text/8c14cb26	text	1 strings, 8 characters	8c14cb26	todo	
+text/8c15b9b4	text	1 strings, 8 characters	8c15b9b4	todo	
+text/8c161b88	text	1 strings, 16 characters	8c161b88	todo	
+text/8c1754dc	text	1 strings, 45 characters	8c1754dc	todo	
+text/8c17568c	text	5 strings, 82 characters	8c17568c	todo	
+text/8c175774	text	2 strings, 292 characters	8c175774	todo	
+text/8c175930	text	5 strings, 74 characters	8c175930	todo	
+text/8c175a44	text	2 strings, 57 characters	8c175a44	todo	
+text/8c175b0c	text	2 strings, 85 characters	8c175b0c	todo	
+text/8c175eb4	text	7 strings, 281 characters	8c175eb4	todo	
+language/ENGLISH	language	220 files	ENGLISH	todo	
+language/FRENCH	language	220 files	FRENCH	todo	
+language/GERMAN	language	220 files	GERMAN	todo	
+language/JAPANIESE	language	220 files	JAPANIESE	todo	
+language/SPANISH	language	222 files	SPANISH	todo	

@@ -1,0 +1,1857 @@
+id	kind	name	address	status	evidence
+function/main.m/main	function	80 bytes	5604	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate glView]	function	12 bytes	5654	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate window]	function	12 bytes	5660	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationDidBecomeActive	function	48 bytes	566c	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationWillEnterForeground	function	48 bytes	569c	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate application	function	20 bytes	56cc	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationWillTerminate	function	88 bytes	56e0	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate dealloc]	function	80 bytes	5738	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate setWindow	function	40 bytes	5788	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate setGlView	function	40 bytes	57b0	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationWillResignActive	function	88 bytes	57d8	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationDidEnterBackground	function	88 bytes	5830	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate applicationDidReceiveMemoryWarning	function	40 bytes	5888	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate orientationChanged	function	136 bytes	58b0	todo	
+function/CCRAppDelegate.mm/-[CCRAppDelegate startApp	function	532 bytes	5938	todo	
+function/EAGLView.mm/-[EAGLView alertView	function	4 bytes	5b4c	todo	
+function/EAGLView.mm/-[EAGLView reloadScoresComplete	function	4 bytes	5b50	todo	
+function/EAGLView.mm/-[EAGLView m_gk_session]	function	12 bytes	5b54	todo	
+function/EAGLView.mm/-[EAGLView currentAchievement]	function	12 bytes	5b60	todo	
+function/EAGLView.mm/-[EAGLView currentLeaderBoard]	function	12 bytes	5b6c	todo	
+function/EAGLView.mm/-[EAGLView gameCenterManager]	function	12 bytes	5b78	todo	
+function/EAGLView.mm/-[EAGLView m_display_interval]	function	12 bytes	5b84	todo	
+function/EAGLView.mm/-[EAGLView setM_display_interval	function	12 bytes	5b90	todo	
+function/EAGLView.mm/-[EAGLView m_animation_timer]	function	12 bytes	5b9c	todo	
+function/EAGLView.mm/-[EAGLView setM_animation_timer	function	12 bytes	5ba8	todo	
+function/EAGLView.mm/-[EAGLView m_context]	function	12 bytes	5bb4	todo	
+function/EAGLView.mm/-[EAGLView showAlertWithTitle	function	92 bytes	5bc0	todo	
+function/EAGLView.mm/-[EAGLView unlockAchievement]	function	324 bytes	5c1c	todo	
+function/EAGLView.mm/-[EAGLView submitHighScore]	function	92 bytes	5d60	todo	
+function/EAGLView.mm/-[EAGLView achievementViewControllerDidFinish	function	188 bytes	5dbc	todo	
+function/EAGLView.mm/-[EAGLView showAchievements]	function	236 bytes	5e78	todo	
+function/EAGLView.mm/-[EAGLView leaderboardViewControllerDidFinish	function	188 bytes	5f64	todo	
+function/EAGLView.mm/-[EAGLView showLeaderboard]	function	284 bytes	6020	todo	
+function/EAGLView.mm/-[EAGLView processGameCenterAuth	function	56 bytes	613c	todo	
+function/EAGLView.mm/-[EAGLView sendData	function	100 bytes	6174	todo	
+function/EAGLView.mm/-[EAGLView session	function	840 bytes	61d8	todo	
+function/EAGLView.mm/-[EAGLView connectAgain	function	60 bytes	62a0	todo	
+function/EAGLView.mm/-[EAGLView connect]	function	272 bytes	62dc	todo	
+function/EAGLView.mm/-[EAGLView showPlaylistPicker]	function	68 bytes	63ec	todo	
+function/EAGLView.mm/-[EAGLView actionOpenMoreGames]	function	120 bytes	6430	todo	
+function/EAGLView.mm/-[EAGLView showMessageBox	function	84 bytes	64a8	todo	
+function/EAGLView.mm/-[EAGLView setAnimationInterval	function	60 bytes	64fc	todo	
+function/EAGLView.mm/-[EAGLView setAnimationTimer	function	36 bytes	6538	todo	
+function/EAGLView.mm/-[EAGLView stopAnimation]	function	108 bytes	655c	todo	
+function/EAGLView.mm/-[EAGLView layoutSubviews]	function	80 bytes	65c8	todo	
+function/EAGLView.mm/+[EAGLView layerClass]	function	28 bytes	6618	todo	
+function/EAGLView.mm/-[TestBedViewController mediaPickerDidCancel	function	76 bytes	6634	todo	
+function/EAGLView.mm/-[GCRootViewController loadView]	function	128 bytes	6680	todo	
+function/EAGLView.mm/+[PeerTracker vetPeerID	function	440 bytes	6700	todo	
+function/EAGLView.mm/-[TestBedViewController mediaPicker	function	336 bytes	68b8	todo	
+function/EAGLView.mm/-[EAGLView dealloc]	function	120 bytes	6a08	todo	
+function/EAGLView.mm/-[EAGLView moreGamesExit	function	148 bytes	6a80	todo	
+function/EAGLView.mm/-[EAGLView createFramebuffer]	function	164 bytes	6b14	todo	
+function/EAGLView.mm/-[EAGLView destroyFramebuffer]	function	52 bytes	6bb8	todo	
+function/EAGLView.mm/-[EAGLView startAnimation]	function	256 bytes	6bec	todo	
+function/EAGLView.mm/-[EAGLView sendDataDirect	function	204 bytes	6cec	todo	
+function/EAGLView.mm/-[EAGLView setM_context	function	40 bytes	6db8	todo	
+function/EAGLView.mm/-[EAGLView setGameCenterManager	function	40 bytes	6de0	todo	
+function/EAGLView.mm/-[EAGLView setCurrentLeaderBoard	function	40 bytes	6e08	todo	
+function/EAGLView.mm/-[EAGLView setCurrentAchievement	function	40 bytes	6e30	todo	
+function/EAGLView.mm/-[EAGLView setM_gk_session	function	40 bytes	6e58	todo	
+function/EAGLView.mm/-[EAGLView setM_animation_interval	function	40 bytes	6e80	todo	
+function/EAGLView.mm/-[EAGLView m_animation_interval]	function	44 bytes	6ea8	todo	
+function/EAGLView.mm/getAudioRoute	function	88 bytes	6ed4	todo	
+function/EAGLView.mm/truncateAndConvertName	function	360 bytes	6f2c	todo	
+function/EAGLView.mm/getDeviceName	function	88 bytes	7094	todo	
+function/EAGLView.mm/getMicroseconds	function	36 bytes	70ec	todo	
+function/EAGLView.mm/getMOTD	function	316 bytes	7110	todo	
+function/EAGLView.mm/-[EAGLView achievementSubmitted	function	448 bytes	724c	todo	
+function/EAGLView.mm/-[EAGLView scoreReported	function	404 bytes	740c	todo	
+function/EAGLView.mm/-[EAGLView receiveData	function	344 bytes	75a0	todo	
+function/EAGLView.mm/-[EAGLView touchesBegan	function	600 bytes	76f8	todo	
+function/EAGLView.mm/-[EAGLView setInitialOrientation]	function	112 bytes	7950	todo	
+function/EAGLView.mm/-[EAGLView touchesCancelled	function	468 bytes	79c0	todo	
+function/EAGLView.mm/-[EAGLView touchesEnded	function	468 bytes	7b94	todo	
+function/EAGLView.mm/-[EAGLView touchesMoved	function	944 bytes	7d68	todo	
+function/EAGLView.mm/-[TestBedViewController action]	function	316 bytes	8118	todo	
+function/EAGLView.mm/-[EAGLView disconnect]	function	168 bytes	84d4	todo	
+function/EAGLView.mm/-[EAGLView initWithFrame	function	2872 bytes	857c	todo	
+function/EAGLView.mm/-[EAGLView drawView]	function	2354 bytes	90b4	todo	
+function/BHFont.cpp/BHLib_GetStringPixelWidth	function	172 bytes	99e8	todo	
+function/BHFont.cpp/BHLib_CleanupFont	function	24 bytes	9a94	todo	
+function/BHFont.cpp/BHLib_WrapText	function	636 bytes	9aac	todo	
+function/BHFont.cpp/BHLib_CreateFont	function	152 bytes	9d28	todo	
+function/BHFont.cpp/BHLib_PrintString	function	1600 bytes	9dc0	todo	
+function/BHList.cpp/BHLib_SearchList	function	32 bytes	a400	todo	
+function/BHRandomizer.cpp/BHLib_SeedRNG	function	64 bytes	a420	todo	
+function/BHRandomizer.cpp/BHLib_ReloadRNG	function	264 bytes	a460	todo	
+function/BHRandomizer.cpp/BHLib_GetRandomNumber	function	108 bytes	a568	todo	
+function/BHRender.cpp/BHLib_RenderTextureFastScale	function	312 bytes	a5d4	todo	
+function/BHRender.cpp/BHLib_RenderTextureFast	function	300 bytes	a70c	todo	
+function/BHRender.cpp/BHLib_RenderTextureFastScale3	function	328 bytes	a838	todo	
+function/BHRender.cpp/BHLib_RenderAlphaFilledRect	function	360 bytes	a980	todo	
+function/BHRender.cpp/BHLib_RenderFilledRect	function	356 bytes	aae8	todo	
+function/BHRender.cpp/BHLib_RenderTexture	function	504 bytes	ac4c	todo	
+function/BHResource.cpp/BHLib_GetResourceUncompressedSize	function	20 bytes	ae44	todo	
+function/BHResource.cpp/BHLib_GetRawResource	function	236 bytes	ae58	todo	
+function/BHResource.cpp/BHLib_ChangeResourceLocale	function	204 bytes	af44	todo	
+function/BHResource.cpp/BHLib_InitResource	function	328 bytes	b010	todo	
+function/BHResource.cpp/BHLib_CleanupResource	function	58 bytes	b158	todo	
+function/BHTexture.cpp/BHLib_SetTextureAnchor	function	276 bytes	b194	todo	
+function/BHTexture.cpp/BHLib_ReplaceTexture	function	88 bytes	b2a8	todo	
+function/BHTexture.cpp/BHLib_CleanupTexture	function	44 bytes	b300	todo	
+function/BHTexture.cpp/BHLib_CreateTexture	function	108 bytes	b32c	todo	
+function/BHTextureSpace.cpp/BHLib_GetTextureSpaceFreeSize	function	44 bytes	b398	todo	
+function/BHTextureSpace.cpp/createEmptyNode	function	52 bytes	b3c4	todo	
+function/BHTextureSpace.cpp/BHLib_CreateTextureSpace	function	96 bytes	b3f8	todo	
+function/BHTextureSpace.cpp/createAllocNode	function	36 bytes	b458	todo	
+function/BHTextureSpace.cpp/destroyEmptyNode	function	36 bytes	b47c	todo	
+function/BHTextureSpace.cpp/mergeFreeNodes	function	344 bytes	b4a0	todo	
+function/BHTextureSpace.cpp/destroyAllocNode	function	36 bytes	b5f8	todo	
+function/BHTextureSpace.cpp/BHLib_FreeTextureFromSpace	function	112 bytes	b61c	todo	
+function/BHTextureSpace.cpp/BHLib_ResetTextureSpace	function	112 bytes	b68c	todo	
+function/BHTextureSpace.cpp/BHLib_CleanupTextureSpace	function	88 bytes	b6fc	todo	
+function/BHTextureSpace.cpp/BHLib_SendTextureSpaceToVRAM	function	96 bytes	b754	todo	
+function/BHTextureSpace.cpp/BHLib_AllocFromTextureSpace	function	644 bytes	b7b4	todo	
+function/BHUnpackData.cpp/GetBitsAdd	function	100 bytes	ba38	todo	
+function/BHUnpackData.cpp/Get1Bit	function	32 bytes	ba9c	todo	
+function/BHUnpackData.cpp/GetVal	function	40 bytes	babc	todo	
+function/BHUnpackData.cpp/BHLib_UnpackData	function	410 bytes	bae4	todo	
+function/AppData.cpp/AppData::getActualResourceID	function	36 bytes	bc80	todo	
+function/AppData.cpp/AppData::getFirstTextID	function	32 bytes	bca4	todo	
+function/AppData.cpp/AppData::changeGameState	function	16 bytes	bcc4	todo	
+function/AppData.cpp/AppData::getOptionsDataChecksum	function	68 bytes	bcd4	todo	
+function/AppData.cpp/AppData::initializeOptionsData	function	64 bytes	bd18	todo	
+function/AppData.cpp/AppData::getGameDataChecksum	function	36 bytes	bd58	todo	
+function/AppData.cpp/AppData::initializeGameData	function	48 bytes	bd7c	todo	
+function/AppData.cpp/AppData::getTextureBuffer	function	12 bytes	bdac	todo	
+function/AppData.cpp/wide_strlen	function	20 bytes	bdb8	todo	
+function/AppData.cpp/wide_strcpy	function	24 bytes	bdcc	todo	
+function/AppData.cpp/wide_strcpy_from_narrow	function	24 bytes	bde4	todo	
+function/AppData.cpp/wide_strncpy	function	32 bytes	bdfc	todo	
+function/AppData.cpp/wide_strcat	function	60 bytes	be1c	todo	
+function/AppData.cpp/wide_itoa	function	280 bytes	be58	todo	
+function/AppData.cpp/wide_sprintf	function	176 bytes	bf70	todo	
+function/AppData.cpp/AppData::createTextureBuffers	function	100 bytes	c020	todo	
+function/AppData.cpp/AppData::addTSpaceEntry	function	128 bytes	c084	todo	
+function/AppData.cpp/AppData::loadBattleGraphics	function	1064 bytes	c104	todo	
+function/AppData.cpp/AppData::gluLookAt	function	356 bytes	c52c	todo	
+function/AppData.cpp/AppData::gluPerspective	function	136 bytes	c690	todo	
+function/AppData.cpp/AppData::setSongVolume	function	52 bytes	c718	todo	
+function/AppData.cpp/AppData::playSFX	function	212 bytes	c74c	todo	
+function/AppData.cpp/AppData::unloadSFX	function	52 bytes	c820	todo	
+function/AppData.cpp/AppData::unloadSFXGroup	function	52 bytes	c854	todo	
+function/AppData.cpp/AppData::stopSong	function	84 bytes	c888	todo	
+function/AppData.cpp/AppData::loadSFX	function	144 bytes	c8dc	todo	
+function/AppData.cpp/AppData::loadSFXGroup	function	72 bytes	c96c	todo	
+function/AppData.cpp/AppData::playSong	function	264 bytes	c9b4	todo	
+function/AppData.cpp/AppData::cleanupAudio	function	100 bytes	cabc	todo	
+function/AppData.cpp/AppData::initAudio	function	188 bytes	cb20	todo	
+function/AppData.cpp/AppData::flushRenderBuffers3	function	124 bytes	cbdc	todo	
+function/AppData.cpp/AppData::flushRenderBuffers	function	124 bytes	cc58	todo	
+function/AppData.cpp/AppData::bindTextureSpace	function	52 bytes	ccd4	todo	
+function/AppData.cpp/AppData::saveGameData	function	116 bytes	cd08	todo	
+function/AppData.cpp/AppData::saveOptionsData	function	100 bytes	cd7c	todo	
+function/AppData.cpp/AppData::saveVMUProgress	function	88 bytes	cde0	todo	
+function/AppData.cpp/AppData::loadGameData	function	124 bytes	ce38	todo	
+function/AppData.cpp/AppData::loadOptionsData	function	124 bytes	ceb4	todo	
+function/AppData.cpp/AppData::initializeAppState	function	24 bytes	cf30	todo	
+function/AppData.cpp/AppData::loadVMUProgress	function	96 bytes	cf48	todo	
+function/AppData.cpp/AppData::destroyTSpaceEntryNode	function	36 bytes	cfa8	todo	
+function/AppData.cpp/AppData::clearAllTSpaces	function	36 bytes	cfcc	todo	
+function/AppData.cpp/AppData::putTextureIntoTSpace	function	480 bytes	cff0	todo	
+function/AppData.cpp/AppData::defragTSpace	function	236 bytes	d1d0	todo	
+function/AppData.cpp/AppData::removeTextureFromTSpace	function	44 bytes	d2bc	todo	
+function/AppData.cpp/AppData::loadStrings	function	624 bytes	d2e8	todo	
+function/AppData.cpp/AppData::~AppData	function	172 bytes	d558	todo	
+function/AppData.cpp/AppData::AppData	function	500 bytes	d604	todo	
+function/AppData.cpp/AppData::handleInput	function	24 bytes	d7f8	todo	
+function/AppData.cpp/AppData::render	function	120 bytes	d810	todo	
+function/AppData.cpp/AppData::process	function	260 bytes	d888	todo	
+function/AppData.cpp/AppData::set3DView	function	844 bytes	d98c	todo	
+function/AppData.cpp/AppData::loadResources	function	212 bytes	dcd8	todo	
+function/AppData.cpp/AppData::setLocale	function	516 bytes	ddac	todo	
+function/AppData.cpp/AppData::setEndingMode	function	112 bytes	dfb0	todo	
+function/BHScreen.cpp/BHScreen::init	function	44 bytes	e020	todo	
+function/BHScreen.cpp/BHScreen::~BHScreen	function	144 bytes	e04c	todo	
+function/BHScreen.cpp/BHScreen::handleInput	function	52 bytes	e0dc	todo	
+function/BHScreen.cpp/BHScreen::render	function	364 bytes	e110	todo	
+function/BHScreen.cpp/BHScreen::process	function	188 bytes	e27c	todo	
+function/BHScreen.cpp/BHScreen::BHScreen	function	162 bytes	e338	todo	
+function/BHScreen.cpp/AppScreen::~AppScreen	function	32 bytes	e3dc	todo	
+function/SegaScreen.cpp/SegaScreen::handleInput	function	4 bytes	e3fc	todo	
+function/SegaScreen.cpp/SegaScreen::init	function	40 bytes	e400	todo	
+function/SegaScreen.cpp/SegaScreen::~SegaScreen	function	116 bytes	e428	todo	
+function/SegaScreen.cpp/SegaScreen::SegaScreen	function	164 bytes	e49c	todo	
+function/SegaScreen.cpp/SegaScreen::render	function	416 bytes	e540	todo	
+function/SegaScreen.cpp/SegaScreen::process	function	192 bytes	e6e0	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::init	function	36 bytes	e7a0	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::~SonicTeamScreen	function	124 bytes	e7c4	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::process	function	188 bytes	e840	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::handleInput	function	52 bytes	e8fc	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::render	function	356 bytes	e930	todo	
+function/SonicTeamScreen.cpp/SonicTeamScreen::SonicTeamScreen	function	162 bytes	ea94	todo	
+function/TitleScreen.cpp/TitleScreen::process	function	228 bytes	eb38	todo	
+function/TitleScreen.cpp/TitleScreen::init	function	88 bytes	ec1c	todo	
+function/TitleScreen.cpp/TitleScreen::~TitleScreen	function	108 bytes	ec74	todo	
+function/TitleScreen.cpp/TitleScreen::TitleScreen	function	284 bytes	ece0	todo	
+function/TitleScreen.cpp/TitleScreen::handleInput	function	52 bytes	edfc	todo	
+function/TitleScreen.cpp/TitleScreen::render	function	1064 bytes	ee30	todo	
+function/AppScreen.cpp/AppScreen::AppScreen	function	28 bytes	f258	todo	
+function/AppScreen.cpp/AppScreen::initMenuItem	function	60 bytes	f274	todo	
+function/AppScreen.cpp/AppScreen::updateMenuItemFromTouchEvent	function	242 bytes	f2b0	todo	
+function/MenuScreen.cpp/MenuScreen::~MenuScreen	function	108 bytes	f3a4	todo	
+function/MenuScreen.cpp/MenuScreen::process	function	372 bytes	f410	todo	
+function/MenuScreen.cpp/MenuScreen::handleInput	function	188 bytes	f584	todo	
+function/MenuScreen.cpp/MenuScreen::render	function	1648 bytes	f640	todo	
+function/MenuScreen.cpp/MenuScreen::init	function	1088 bytes	fcb0	todo	
+function/MenuScreen.cpp/MenuScreen::MenuScreen	function	398 bytes	100f0	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::~StageSelectScreen	function	108 bytes	10280	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::handleInput	function	1020 bytes	102ec	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::process	function	176 bytes	106e8	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::init	function	956 bytes	10798	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::render	function	4340 bytes	10b54	todo	
+function/StageSelectScreen.cpp/StageSelectScreen::StageSelectScreen	function	462 bytes	11c48	todo	
+function/PuzzleGameScreen.cpp/renderHudLeft	function	236 bytes	11e18	todo	
+function/PuzzleGameScreen.cpp/renderPuzzleHole	function	108 bytes	11f04	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::init	function	216 bytes	11f70	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::~PuzzleGameScreen	function	204 bytes	12048	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::PuzzleGameScreen	function	1512 bytes	12114	todo	
+function/PuzzleGameScreen.cpp/renderPuzzleHudiPhone	function	664 bytes	126fc	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::process	function	1236 bytes	12994	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::handleInput	function	1040 bytes	12e68	todo	
+function/PuzzleGameScreen.cpp/PuzzleGameScreen::render	function	1356 bytes	13278	todo	
+function/PuzzleGameScreen.cpp/renderPuzzleHudiPad	function	928 bytes	137c4	todo	
+function/arrow.cpp/AR_DeleteArrowsPuzzle	function	20 bytes	13b64	todo	
+function/arrow.cpp/AR_GetArrowdataPuzzle	function	28 bytes	13b78	todo	
+function/arrow.cpp/AR_ArrowPzExe	function	4 bytes	13b94	todo	
+function/arrow.cpp/AR_DrawInHand	function	32 bytes	13b98	todo	
+function/arrow.cpp/RemainCurrsor	function	16 bytes	13bb8	todo	
+function/arrow.cpp/AR_DeleteArrow	function	32 bytes	13bc8	todo	
+function/arrow.cpp/AR_AllDeleteArrow	function	92 bytes	13be8	todo	
+function/arrow.cpp/AR_ArrowExeLcl	function	96 bytes	13c44	todo	
+function/arrow.cpp/AR_StrikeArrow	function	24 bytes	13ca4	todo	
+function/arrow.cpp/AR_CatHitArrow	function	184 bytes	13cbc	todo	
+function/arrow.cpp/AR_DeleteArrowPzSp	function	152 bytes	13d74	todo	
+function/arrow.cpp/AR_PutArrowPzSp	function	164 bytes	13e0c	todo	
+function/arrow.cpp/AR_PutArrowLcl	function	280 bytes	13eb0	todo	
+function/arrow.cpp/AR_PutArrow	function	156 bytes	13fc8	todo	
+function/arrow.cpp/AR_ArrowExeNet	function	104 bytes	14064	todo	
+function/arrow.cpp/AR_RestartArrowPzManager	function	84 bytes	140cc	todo	
+function/arrow.cpp/AR_StartArrowPzManager	function	48 bytes	14120	todo	
+function/arrow.cpp/AR_StartArrow4Manager	function	148 bytes	14150	todo	
+function/arrow.cpp/AR_ArrowPzDraw2D	function	28 bytes	141e4	todo	
+function/arrow.cpp/AR_ArrowDraw2D	function	28 bytes	14200	todo	
+function/arrow.cpp/AR_ArrowPzDrawPriority	function	212 bytes	1421c	todo	
+function/arrow.cpp/AR_ArrowDrawPriority	function	268 bytes	142f0	todo	
+function/cat.cpp/CA_CatRocketIn	function	28 bytes	143fc	todo	
+function/cat.cpp/CA_CatHallIn	function	28 bytes	14418	todo	
+function/cat.cpp/CA_PutCat	function	140 bytes	14434	todo	
+function/cat.cpp/CA_PutCatPuzzle	function	100 bytes	144c0	todo	
+function/cat.cpp/CA_CatExe	function	656 bytes	14524	todo	
+function/cat.cpp/CA_CatExe_Fall	function	304 bytes	147b4	todo	
+function/cat.cpp/CA_CatDrawFall2D	function	44 bytes	148e4	todo	
+function/cat.cpp/CA_CatDrawSTScl2D	function	44 bytes	14910	todo	
+function/cat.cpp/CA_CatDrawST2D	function	44 bytes	1493c	todo	
+function/cat.cpp/CA_CatDrawFallPriority	function	96 bytes	14968	todo	
+function/cat.cpp/CA_CatDrawSTSclPriority	function	216 bytes	149c8	todo	
+function/cat.cpp/CA_CatDrawSTPriorityFrame0	function	268 bytes	14aa0	todo	
+function/cat.cpp/CA_CatDrawSTPriority	function	268 bytes	14bac	todo	
+function/collisions.cpp/SmpColLoopInit	function	24 bytes	14cb8	todo	
+function/collisions.cpp/SmpColColliEntry	function	68 bytes	14cd0	todo	
+function/collisions.cpp/SC_FS_REC_GoNext	function	172 bytes	14d14	todo	
+function/collisions.cpp/SC_FS_REC_AddScore	function	84 bytes	14dc0	todo	
+function/collisions.cpp/SC_FS_AddScore	function	108 bytes	14e14	todo	
+function/collisions.cpp/SC_CalcFieldScore	function	96 bytes	14e80	todo	
+function/collisions.cpp/SmpColAnalyze	function	244 bytes	14ee0	todo	
+function/dcwrap.cpp/getDeformerFlag	function	12 bytes	14fd4	todo	
+function/dcwrap.cpp/setDeformerFlag	function	12 bytes	14fe0	todo	
+function/dcwrap.cpp/njSubVector	function	52 bytes	14fec	todo	
+function/dcwrap.cpp/njAddVector	function	52 bytes	15020	todo	
+function/dcwrap.cpp/GetDemoFlag	function	4 bytes	15054	todo	
+function/dcwrap.cpp/VS_EasyVibRo	function	28 bytes	15058	todo	
+function/dcwrap.cpp/njSin	function	16 bytes	15074	todo	
+function/dcwrap.cpp/njCos	function	16 bytes	15084	todo	
+function/dcwrap.cpp/getField	function	124 bytes	15094	todo	
+function/dcwrap.cpp/getOptions	function	52 bytes	15110	todo	
+function/dcwrap.cpp/isRouletteActive	function	56 bytes	15144	todo	
+function/dcwrap.cpp/LevelSelect	function	12 bytes	1517c	todo	
+function/dcwrap.cpp/CoreSettingsInit	function	264 bytes	15188	todo	
+function/dcwrap.cpp/CoreReset	function	36 bytes	15290	todo	
+function/dcwrap.cpp/CoreInit	function	16 bytes	152b4	todo	
+function/dcwrap.cpp/njRandom	function	36 bytes	152c4	todo	
+function/dcwrap.cpp/njDistanceP2P	function	68 bytes	152e8	todo	
+function/dcwrap.cpp/njUnitVector	function	44 bytes	1532c	todo	
+function/dcwrap.cpp/njScalor	function	42 bytes	15358	todo	
+function/field.cpp/FI_GetFIPSp	function	60 bytes	15384	todo	
+function/field.cpp/FI_GetFieldCollision	function	44 bytes	153c0	todo	
+function/field.cpp/FI_ConvPosToFieldGrid	function	88 bytes	153ec	todo	
+function/field.cpp/FI_ConvFieldGridToPos	function	64 bytes	15444	todo	
+function/field.cpp/FI_CheckAndCorrectAngle	function	104 bytes	15484	todo	
+function/field.cpp/FI_CollisionEntryArrow	function	64 bytes	154ec	todo	
+function/field.cpp/FI_CollisionCancelArrow	function	44 bytes	1552c	todo	
+function/field.cpp/FI_ChangeCollision	function	40 bytes	15558	todo	
+function/field.cpp/FI_ChangeFieldCollisionID	function	44 bytes	15580	todo	
+function/field.cpp/FI_CheckWarp	function	128 bytes	155ac	todo	
+function/field.cpp/FI_GetCommentStrP	function	48 bytes	1562c	todo	
+function/field.cpp/FI_GetArrowdata	function	68 bytes	1565c	todo	
+function/field.cpp/FI_DrawFieldOnGame	function	48 bytes	156a0	todo	
+function/field.cpp/FI_DrawFieldPriority	function	88 bytes	156d0	todo	
+function/field.cpp/FI_GetAndConvertBtChField	function	196 bytes	15728	todo	
+function/field.cpp/FI_GetFIPNow	function	24 bytes	157ec	todo	
+function/field.cpp/FI_InitFieldCollision	function	280 bytes	15804	todo	
+function/field.cpp/FI_DrawFieldOnGameObjectsPriority	function	12 bytes	1591c	todo	
+function/field.cpp/FI_LoadAllMap	function	112 bytes	15928	todo	
+function/game.cpp/GA_ResetGameControlStr	function	24 bytes	15998	todo	
+function/game.cpp/GA_SetGameType	function	12 bytes	159b0	todo	
+function/game.cpp/GA_GetGameType	function	12 bytes	159bc	todo	
+function/game.cpp/GA_GetStageNumber	function	12 bytes	159c8	todo	
+function/game.cpp/GA_GetStageNumberTotal	function	20 bytes	159d4	todo	
+function/game.cpp/GA_SetStageNumber	function	32 bytes	159e8	todo	
+function/game.cpp/GA_OffGameFlag	function	12 bytes	15a08	todo	
+function/game.cpp/GA_GetGameFlag	function	12 bytes	15a14	todo	
+function/game.cpp/GA_SetCharaSpeed	function	12 bytes	15a20	todo	
+function/game.cpp/GA_GetFourBattleWorkPtr	function	28 bytes	15a2c	todo	
+function/game.cpp/GA_GetCharaType	function	40 bytes	15a48	todo	
+function/game.cpp/GA_OnGameFlag	function	100 bytes	15a70	todo	
+function/game.cpp/GA_GetMouseSpeed	function	48 bytes	15ad4	todo	
+function/game.cpp/GA_GetCatSpeed	function	36 bytes	15b04	todo	
+function/game.cpp/GA_ResetGameParamStr	function	32 bytes	15b28	todo	
+function/generator.cpp/GE_GetGeneratorNumber	function	12 bytes	15b48	todo	
+function/generator.cpp/GE_GetGeneratorPosition	function	40 bytes	15b54	todo	
+function/generator.cpp/GE_CatIsLost	function	12 bytes	15b7c	todo	
+function/generator.cpp/GE_MouseCountUp	function	20 bytes	15b88	todo	
+function/generator.cpp/GE_MouseCountDown	function	20 bytes	15b9c	todo	
+function/generator.cpp/GE_SetProhibitGenerator	function	12 bytes	15bb0	todo	
+function/generator.cpp/GE_SetChu2Fever	function	16 bytes	15bbc	todo	
+function/generator.cpp/GE_CancelChu2Fever	function	16 bytes	15bcc	todo	
+function/generator.cpp/GE_SetCatFever	function	56 bytes	15bdc	todo	
+function/generator.cpp/GE_StartGenerator4Manager	function	268 bytes	15c14	todo	
+function/generator.cpp/GE_Generator4Exe	function	360 bytes	15d20	todo	
+function/mathfunc.cpp/AdjustAngle	function	48 bytes	15e88	todo	
+function/mathfunc.cpp/SubAngle	function	16 bytes	15eb8	todo	
+function/mathfunc.cpp/DiffAngle	function	20 bytes	15ec8	todo	
+function/mathfunc.cpp/DistanceP2PXZ	function	40 bytes	15edc	todo	
+function/mouse.cpp/MO_ObakeCons	function	16 bytes	15f04	todo	
+function/mouse.cpp/MO_ObakeDest	function	16 bytes	15f14	todo	
+function/mouse.cpp/MO_GetRocketMouse	function	12 bytes	15f24	todo	
+function/mouse.cpp/MO_GetKilledMouse	function	28 bytes	15f30	todo	
+function/mouse.cpp/MO_GetHoleInMouse	function	28 bytes	15f4c	todo	
+function/mouse.cpp/MO_GetEatenMouse	function	12 bytes	15f68	todo	
+function/mouse.cpp/MO_StopHitorijime	function	16 bytes	15f74	todo	
+function/mouse.cpp/MO_StartHitorijime	function	12 bytes	15f84	todo	
+function/mouse.cpp/MO_CatHasCome	function	4 bytes	15f90	todo	
+function/mouse.cpp/MouseSeidFlagClear	function	12 bytes	15f94	todo	
+function/mouse.cpp/MO_PutMouse	function	164 bytes	15fa0	todo	
+function/mouse.cpp/MO_PutMousePuzzle	function	120 bytes	16044	todo	
+function/mouse.cpp/MO_MouseDest	function	12 bytes	160bc	todo	
+function/mouse.cpp/MO_MouseConst	function	12 bytes	160c8	todo	
+function/mouse.cpp/MO_MouseExe	function	616 bytes	160d4	todo	
+function/mouse.cpp/MO_MouseJimeExe	function	396 bytes	1633c	todo	
+function/mouse.cpp/MO_MouseExe_Fall	function	140 bytes	164c8	todo	
+function/mouse.cpp/MO_MouseExe_RideOn	function	112 bytes	16554	todo	
+function/mouse.cpp/MO_MouseExe_Eaten	function	84 bytes	165c4	todo	
+function/mouse.cpp/MO_ObakeExec	function	204 bytes	16618	todo	
+function/mouse.cpp/MO_MouseDrawFall2D	function	44 bytes	166e4	todo	
+function/mouse.cpp/MO_ObakeDraw2D	function	60 bytes	16710	todo	
+function/mouse.cpp/MO_MouseDrawFallPriority	function	188 bytes	1674c	todo	
+function/mouse.cpp/MO_MouseDrawSTPriority	function	340 bytes	16808	todo	
+function/mouse.cpp/MO_ObakeDrawPriority	function	340 bytes	1695c	todo	
+function/mouse.cpp/MO_MouseDrawST2D	function	84 bytes	16ab0	todo	
+function/mouse.cpp/MO_MouseDrawSTPriorityItem	function	18 bytes	16b04	todo	
+function/rocket.cpp/getFutaType	function	116 bytes	16b18	todo	
+function/rocket.cpp/RO_RocketHoleExec	function	4 bytes	16b8c	todo	
+function/rocket.cpp/RO_RocketHoleDraw2D	function	4 bytes	16b90	todo	
+function/rocket.cpp/RO_RocketMoveCons	function	20 bytes	16b94	todo	
+function/rocket.cpp/RO_RocketMoveDest	function	20 bytes	16ba8	todo	
+function/rocket.cpp/RO_RocketPukuPukuExec	function	56 bytes	16bbc	todo	
+function/rocket.cpp/RO_MakeRocketOwnerList	function	136 bytes	16bf4	todo	
+function/rocket.cpp/RO_GetRocketFieldGrid	function	28 bytes	16c7c	todo	
+function/rocket.cpp/RO_RocketSetPukuPuku	function	52 bytes	16c98	todo	
+function/rocket.cpp/RocketSmokeCons	function	8 bytes	16ccc	todo	
+function/rocket.cpp/RocketSmokeGameCons	function	8 bytes	16cd4	todo	
+function/rocket.cpp/CreateRocetSmoke	function	76 bytes	16cdc	todo	
+function/rocket.cpp/CreateRocetSmokeGame	function	48 bytes	16d28	todo	
+function/rocket.cpp/RocketSmokeGameExec	function	20 bytes	16d58	todo	
+function/rocket.cpp/RocketSmokeExec	function	20 bytes	16d6c	todo	
+function/rocket.cpp/RO_RocketMoveHoleExec	function	20 bytes	16d80	todo	
+function/rocket.cpp/RocketSmokeDrawGame2D	function	60 bytes	16d94	todo	
+function/rocket.cpp/RO_PuzzleRocketDraw2D	function	44 bytes	16dd0	todo	
+function/rocket.cpp/RO_RocketMoveDraw2D	function	44 bytes	16dfc	todo	
+function/rocket.cpp/RO_FutaOpenDraw2D	function	44 bytes	16e28	todo	
+function/rocket.cpp/RO_GoGoRocketDraw2D	function	52 bytes	16e54	todo	
+function/rocket.cpp/RocketSmokeDrawGamePriority	function	132 bytes	16e88	todo	
+function/rocket.cpp/RocketSmokeDrawPriority	function	52 bytes	16f0c	todo	
+function/rocket.cpp/RocketSmokeDraw2D	function	24 bytes	16f40	todo	
+function/rocket.cpp/RO_GoGoRocketPz	function	24 bytes	16f58	todo	
+function/rocket.cpp/RO_GetNetShuffleRocketsAssign	function	144 bytes	16f70	todo	
+function/rocket.cpp/RO_Rocket4Draw2D	function	196 bytes	17000	todo	
+function/rocket.cpp/RO_ShuffleRockets	function	524 bytes	170c4	todo	
+function/rocket.cpp/RO_RocketMoveExec	function	148 bytes	172d0	todo	
+function/rocket.cpp/RO_StartRocketPzManager	function	132 bytes	17364	todo	
+function/rocket.cpp/RO_StartRocket4Manager	function	140 bytes	173e8	todo	
+function/rocket.cpp/RO_PuzzleRocketExec	function	188 bytes	17474	todo	
+function/rocket.cpp/RO_FutaOpenExec	function	300 bytes	17530	todo	
+function/rocket.cpp/RO_GoGoRocketExec	function	88 bytes	1765c	todo	
+function/rocket.cpp/RO_Rocket4Exe	function	452 bytes	176b4	todo	
+function/rocket.cpp/RO_DrawRocketFuta2D	function	608 bytes	17878	todo	
+function/rocket.cpp/RO_PuzzleRocketDrawPriority	function	44 bytes	17ad8	todo	
+function/rocket.cpp/RO_RocketMoveDrawPriority	function	68 bytes	17b04	todo	
+function/rocket.cpp/RO_Rocket4DrawPriority	function	80 bytes	17b48	todo	
+function/rocket.cpp/RO_Rocket4DrawPriority3	function	12 bytes	17b98	todo	
+function/rocket.cpp/RO_Rocket4DrawPriority2	function	12 bytes	17ba4	todo	
+function/rocket.cpp/RO_Rocket4DrawPriority1	function	12 bytes	17bb0	todo	
+function/rocket.cpp/RO_Rocket4DrawPriority0	function	12 bytes	17bbc	todo	
+function/rocket.cpp/RO_FutaOpenDrawPriority	function	64 bytes	17bc8	todo	
+function/rocket.cpp/RO_GoGoRocketPriority	function	296 bytes	17c08	todo	
+function/sound.cpp/ChuSEStopAll	function	4 bytes	17d30	todo	
+function/sound.cpp/BGM_Pause	function	4 bytes	17d34	todo	
+function/sound.cpp/BGM_Release	function	4 bytes	17d38	todo	
+function/sound.cpp/BGM_Fadeout	function	4 bytes	17d3c	todo	
+function/sound.cpp/BGM_SetVolume	function	4 bytes	17d40	todo	
+function/sound.cpp/BGM_Change	function	28 bytes	17d44	todo	
+function/sound.cpp/BGM_Play	function	28 bytes	17d60	todo	
+function/sound.cpp/BGM_Stop2V	function	24 bytes	17d7c	todo	
+function/sound.cpp/BGM_Stop	function	24 bytes	17d94	todo	
+function/sound.cpp/SECallForMouse	function	36 bytes	17dac	todo	
+function/sound.cpp/ChuSECall	function	60 bytes	17dd0	todo	
+function/task.cpp/SmpTskInit	function	44 bytes	17e0c	todo	
+function/task.cpp/SmpTskExit	function	56 bytes	17e38	todo	
+function/task.cpp/SmpTskClearEntryFlags	function	32 bytes	17e70	todo	
+function/task.cpp/STESSCID_OneTurn	function	108 bytes	17e90	todo	
+function/task.cpp/SmpTskExeServerSpecifiedCharID	function	40 bytes	17efc	todo	
+function/task.cpp/SmpTskExeServer	function	16 bytes	17f24	todo	
+function/task.cpp/SmpTskDrawServer	function	52 bytes	17f34	todo	
+function/task.cpp/SmpTskEntry	function	80 bytes	17f68	todo	
+function/task.cpp/SmpTskDelete	function	76 bytes	17fb8	todo	
+function/task.cpp/SmpTskDeleteSpecifiedCharID	function	44 bytes	18004	todo	
+function/task.cpp/SmpTskEntryDrawFunction	function	28 bytes	18030	todo	
+function/task.cpp/SmpTskEntryConstFunction	function	28 bytes	1804c	todo	
+function/task.cpp/SmpTskEntryDestFunction	function	28 bytes	18068	todo	
+function/task.cpp/SmpTskEntryAll	function	64 bytes	18084	todo	
+function/task.cpp/SmpTskChangeExeFunction	function	28 bytes	180c4	todo	
+function/task.cpp/SmpTskChangeDrawFunction	function	28 bytes	180e0	todo	
+function/gametimer.cpp/TI_InitGlobalTimer	function	12 bytes	180fc	todo	
+function/gametimer.cpp/TI_AdvanceGlobalTimer	function	16 bytes	18108	todo	
+function/gametimer.cpp/TI_GetGlobalTime	function	12 bytes	18118	todo	
+function/gametimer.cpp/TI_SetBCDTimer	function	12 bytes	18124	todo	
+function/gametimer.cpp/TI_CountDownBCDTimer	function	108 bytes	18130	todo	
+function/gametimer.cpp/TI_GetGameBCDTime	function	88 bytes	1819c	todo	
+function/gametimer.cpp/TI_GetBCDTime	function	12 bytes	181f4	todo	
+function/gametimer.cpp/TI_SetGameTimer	function	12 bytes	18200	todo	
+function/gametimer.cpp/TI_CountUpGameTimer	function	16 bytes	1820c	todo	
+function/gametimer.cpp/TI_GetGameTime	function	12 bytes	1821c	todo	
+function/gametimer.cpp/TI_AdvanceRunningTimer	function	16 bytes	18228	todo	
+function/game_puzzle.cpp/PuzzleExec	function	4 bytes	18238	todo	
+function/game_puzzle.cpp/getPuzzleMode	function	12 bytes	1823c	todo	
+function/game_puzzle.cpp/getPuzzleType	function	60 bytes	18248	todo	
+function/game_puzzle.cpp/PuzzleDraw	function	16 bytes	18284	todo	
+function/game_puzzle.cpp/PuzzleLoop	function	1052 bytes	18294	todo	
+function/game_puzzle.cpp/PuzzleExit	function	28 bytes	186b0	todo	
+function/game_puzzle.cpp/PuzzleInit	function	88 bytes	186cc	todo	
+function/game_puzzle.cpp/drawPuzzleResult	function	1488 bytes	18724	todo	
+function/firebomb.cpp/FireBombExit	function	4 bytes	18cf4	todo	
+function/firebomb.cpp/FireB_OnPuzzleFlag	function	12 bytes	18cf8	todo	
+function/firebomb.cpp/FireB_OffPuzzleFlag	function	12 bytes	18d04	todo	
+function/firebomb.cpp/FireBombInit	function	60 bytes	18d10	todo	
+function/firebomb.cpp/FireBombControll	function	44 bytes	18d4c	todo	
+function/firebomb.cpp/FireBombDraw2D	function	24 bytes	18d78	todo	
+function/firebomb.cpp/FireBombDrawPriority	function	180 bytes	18d90	todo	
+function/focus.cpp/FocusExit	function	4 bytes	18e44	todo	
+function/focus.cpp/FocusInit	function	92 bytes	18e48	todo	
+function/focus.cpp/FocusControll	function	20 bytes	18ea4	todo	
+function/focus.cpp/FocusDraw2D	function	24 bytes	18eb8	todo	
+function/focus.cpp/drawCircle	function	36 bytes	18ed0	todo	
+function/focus.cpp/FocusDrawPriority	function	268 bytes	18ef4	todo	
+function/space.cpp/SpaceCons	function	20 bytes	19000	todo	
+function/space.cpp/SpaceExec	function	4 bytes	19014	todo	
+function/space.cpp/SpaceDrawPriority	function	4 bytes	19018	todo	
+function/space.cpp/SpaceDraw2D	function	28 bytes	1901c	todo	
+function/GameScreen.cpp/GameScreen::handleInput	function	4 bytes	19038	todo	
+function/GameScreen.cpp/GameScreen::render	function	80 bytes	1903c	todo	
+function/GameScreen.cpp/GameScreen::process	function	180 bytes	1908c	todo	
+function/GameScreen.cpp/GameScreen::init	function	40 bytes	19140	todo	
+function/GameScreen.cpp/GameScreen::~GameScreen	function	68 bytes	19168	todo	
+function/GameScreen.cpp/GameScreen::GameScreen	function	30 bytes	191ac	todo	
+function/render.cpp/Render::addRendernodeFixed	function	160 bytes	191cc	todo	
+function/render.cpp/Render::addRendernodeCustom	function	120 bytes	1926c	todo	
+function/render.cpp/Render::drawRendernodeListSplit	function	44 bytes	192e4	todo	
+function/render.cpp/Render::drawRendernodeListL	function	44 bytes	19310	todo	
+function/render.cpp/Render::process	function	204 bytes	1933c	todo	
+function/render.cpp/Render::init	function	64 bytes	19408	todo	
+function/render.cpp/Render::getFlashFlag	function	32 bytes	19448	todo	
+function/render.cpp/Render::setActiveFlash	function	12 bytes	19468	todo	
+function/render.cpp/Render::getGlowFlag	function	20 bytes	19474	todo	
+function/render.cpp/Render::setActiveGlow	function	12 bytes	19488	todo	
+function/render.cpp/Render_blit	function	320 bytes	19494	todo	
+function/render.cpp/Render::getAlphaRect	function	4 bytes	195d4	todo	
+function/render.cpp/Render::initOverlay	function	92 bytes	195d8	todo	
+function/render.cpp/Render::createPlayfield	function	1632 bytes	19634	todo	
+function/render.cpp/Render::createPlayfieldPreview	function	164 bytes	19c94	todo	
+function/render.cpp/Render::precalcTextures	function	168 bytes	19d38	todo	
+function/render.cpp/Render::clearRendernodeList	function	44 bytes	19de0	todo	
+function/render.cpp/Render::drawRendernodeListGE	function	68 bytes	19e0c	todo	
+function/render.cpp/Render::drawSideViewSplit	function	176 bytes	19e50	todo	
+function/render.cpp/Render::drawSideView	function	264 bytes	19f00	todo	
+function/render.cpp/Render::drawRendernodeList	function	40 bytes	1a008	todo	
+function/render.cpp/Render::drawRendernodeListTest	function	48 bytes	1a030	todo	
+function/render.cpp/Render::create	function	196 bytes	1a060	todo	
+function/render.cpp/Render::getGlowScale	function	120 bytes	1a124	todo	
+function/render.cpp/Render::printString	function	180 bytes	1a19c	todo	
+function/render.cpp/Render::drawImage	function	708 bytes	1a250	todo	
+function/render.cpp/Render::drawButton	function	248 bytes	1a514	todo	
+function/render.cpp/Render::drawFrame	function	584 bytes	1a60c	todo	
+function/render.cpp/Render::changeFieldTexture	function	284 bytes	1a854	todo	
+function/render.cpp/Render::drawRoulette	function	792 bytes	1a970	todo	
+function/render.cpp/Render::initializePlayfields	function	188 bytes	1ac88	todo	
+function/render.cpp/Render::drawImageSide	function	316 bytes	1ad44	todo	
+function/render.cpp/Render::drawBubble	function	1440 bytes	1ae80	todo	
+function/render.cpp/Render::createRouletteModel	function	340 bytes	1b420	todo	
+function/render.cpp/Render::drawImageSideRocket	function	200 bytes	1b574	todo	
+function/render.cpp/Render::drawPauseBanner	function	656 bytes	1b63c	todo	
+function/render.cpp/Render::destroy	function	32 bytes	1b8cc	todo	
+function/render.cpp/Render::drawOverlay	function	1196 bytes	1b8ec	todo	
+function/game_fourbattle.cpp/FourBattleExec	function	4 bytes	1bd98	todo	
+function/game_fourbattle.cpp/FB_GetFourBattleWorkPtr	function	8 bytes	1bd9c	todo	
+function/game_fourbattle.cpp/FB_GetWins	function	16 bytes	1bda4	todo	
+function/game_fourbattle.cpp/FB_GetResultType	function	12 bytes	1bdb4	todo	
+function/game_fourbattle.cpp/FB_SetRocketFlag	function	12 bytes	1bdc0	todo	
+function/game_fourbattle.cpp/FB_GetRocketFlag	function	12 bytes	1bdcc	todo	
+function/game_fourbattle.cpp/getFourBattleMode	function	12 bytes	1bdd8	todo	
+function/game_fourbattle.cpp/scoreteam2D	function	368 bytes	1bde4	todo	
+function/game_fourbattle.cpp/score4pb2D	function	368 bytes	1bf54	todo	
+function/game_fourbattle.cpp/getWinnerPlayer	function	96 bytes	1c0c4	todo	
+function/game_fourbattle.cpp/JudgeWinTeam	function	24 bytes	1c124	todo	
+function/game_fourbattle.cpp/JudgeWin	function	24 bytes	1c13c	todo	
+function/game_fourbattle.cpp/FourBattleDraw	function	96 bytes	1c154	todo	
+function/game_fourbattle.cpp/FB_Exe_GAME	function	260 bytes	1c1b4	todo	
+function/game_fourbattle.cpp/FourBattleLoop	function	1100 bytes	1c2b8	todo	
+function/game_fourbattle.cpp/FourBattleExit	function	24 bytes	1c704	todo	
+function/game_fourbattle.cpp/FourBattleInit	function	84 bytes	1c71c	todo	
+function/game_fourbattle.cpp/FB_NazoCamExec	function	556 bytes	1c770	todo	
+function/game_fourbattle.cpp/JudgeWinPriority	function	1224 bytes	1c99c	todo	
+function/game_fourbattle.cpp/JudgeWinTeamPriority	function	1088 bytes	1ce64	todo	
+function/roulette.cpp/RL_GetRoulette4Status	function	12 bytes	1d2a4	todo	
+function/roulette.cpp/RL_GetDeme	function	188 bytes	1d2b0	todo	
+function/roulette.cpp/RL_RollRoulette4	function	164 bytes	1d36c	todo	
+function/roulette.cpp/RL_RouletteManagerNet	function	148 bytes	1d410	todo	
+function/roulette.cpp/RL_RestartCommonBGM	function	40 bytes	1d4a4	todo	
+function/roulette.cpp/RL_ResetEventBGM	function	16 bytes	1d4cc	todo	
+function/roulette.cpp/RL_RouletteExec	function	580 bytes	1d4dc	todo	
+function/roulette.cpp/RL_Eve_ReplaceDest	function	24 bytes	1d720	todo	
+function/roulette.cpp/RL_Eve_HitorijimeDest	function	32 bytes	1d738	todo	
+function/roulette.cpp/RL_Eve_Hitorijime	function	64 bytes	1d758	todo	
+function/roulette.cpp/RL_Eve_NekoPresentDest	function	36 bytes	1d798	todo	
+function/roulette.cpp/RL_Eve_HikkoshiDest	function	36 bytes	1d7bc	todo	
+function/roulette.cpp/RL_Eve_SpeedDownDest	function	28 bytes	1d7e0	todo	
+function/roulette.cpp/RL_Eve_SpeedDown	function	60 bytes	1d7fc	todo	
+function/roulette.cpp/RL_Eve_SpeedUpDest	function	36 bytes	1d838	todo	
+function/roulette.cpp/RL_Eve_SpeedUp	function	80 bytes	1d85c	todo	
+function/roulette.cpp/RL_ENP_CheckNekoire	function	44 bytes	1d8ac	todo	
+function/roulette.cpp/RL_Eve_NekoPresent	function	284 bytes	1d8d8	todo	
+function/roulette.cpp/RL_Eve_NekoPreEnsyutsuExec	function	180 bytes	1d9f4	todo	
+function/roulette.cpp/RL_Eve_Hikkoshi	function	68 bytes	1daa8	todo	
+function/roulette.cpp/RL_Eve_Replace	function	68 bytes	1daec	todo	
+function/roulette.cpp/RL_Eve_Chu2FeverDest	function	36 bytes	1db30	todo	
+function/roulette.cpp/RL_Eve_Chu2Fever	function	68 bytes	1db54	todo	
+function/roulette.cpp/RL_Eve_NekoFeverDest	function	36 bytes	1db98	todo	
+function/roulette.cpp/RL_Eve_NekoFever	function	180 bytes	1dbbc	todo	
+function/roulette.cpp/RL_StartRoulette4Manager	function	164 bytes	1dc70	todo	
+function/roulette.cpp/RL_RouletteDraw2D	function	24 bytes	1dd14	todo	
+function/roulette.cpp/RL_RouletteDrawPriority	function	124 bytes	1dd2c	todo	
+function/roulette.cpp/RL_Eve_NekoPreEnsyutsuDraw2D	function	60 bytes	1dda8	todo	
+function/cursor.cpp/CU_PlayerTagCons	function	4 bytes	1dde4	todo	
+function/cursor.cpp/CU_CursorCons	function	28 bytes	1dde8	todo	
+function/cursor.cpp/CU_KillCursorPz	function	12 bytes	1de04	todo	
+function/cursor.cpp/CU_SetCursorLock	function	12 bytes	1de10	todo	
+function/cursor.cpp/CU_SetCursorUnlock	function	12 bytes	1de1c	todo	
+function/cursor.cpp/CU_SetCursorControlByParameter	function	20 bytes	1de28	todo	
+function/cursor.cpp/CU_GetCursorFGPosition	function	32 bytes	1de3c	todo	
+function/cursor.cpp/CU_CatHasCome	function	4 bytes	1de5c	todo	
+function/cursor.cpp/CU_PutArrow	function	28 bytes	1de60	todo	
+function/cursor.cpp/CU_CursorControlByParameter	function	60 bytes	1de7c	todo	
+function/cursor.cpp/CU_StartCursorCh0213Manager	function	228 bytes	1deb8	todo	
+function/cursor.cpp/CU_StartCursorCh02Manager	function	140 bytes	1df9c	todo	
+function/cursor.cpp/CU_StartCursorPzManager	function	80 bytes	1e028	todo	
+function/cursor.cpp/CU_ZanzoCursorExec	function	20 bytes	1e078	todo	
+function/cursor.cpp/CU_CursorNetExe	function	100 bytes	1e08c	todo	
+function/cursor.cpp/CU_CursorExe	function	412 bytes	1e0f0	todo	
+function/cursor.cpp/CU_StartCursor4Manager	function	372 bytes	1e28c	todo	
+function/cursor.cpp/CU_PlayerTagExec	function	184 bytes	1e400	todo	
+function/cursor.cpp/DispCursorPriority	function	160 bytes	1e4b8	todo	
+function/cursor.cpp/CU_PlayerTagDrawPriority	function	100 bytes	1e558	todo	
+function/cursor.cpp/CU_CursorDraw2D	function	48 bytes	1e5bc	todo	
+function/cursor.cpp/CU_ZanzoCursorDraw2D	function	24 bytes	1e5ec	todo	
+function/cursor.cpp/CU_PlayerTagDraw2D	function	52 bytes	1e604	todo	
+function/cursor.cpp/CU_CursorDrawPriority	function	104 bytes	1e638	todo	
+function/cursor.cpp/CU_ZanzoCursorDrawPriority	function	104 bytes	1e6a0	todo	
+function/cursor.cpp/CU_CursorDrawPrioritySquare	function	320 bytes	1e708	todo	
+function/compthink.cpp/CT_Random	function	60 bytes	1e848	todo	
+function/compthink.cpp/CT_MoveCursorToTargetPos	function	76 bytes	1e884	todo	
+function/compthink.cpp/CT_StartCompThink	function	104 bytes	1e8d0	todo	
+function/compthink.cpp/CT_CFRec	function	316 bytes	1e938	todo	
+function/compthink.cpp/CT_CheckFukuro	function	112 bytes	1ea74	todo	
+function/compthink.cpp/CT_CompThink0Exec	function	1648 bytes	1eae4	todo	
+function/score.cpp/SC_MakeRanking	function	208 bytes	1f154	todo	
+function/score.cpp/SC_NetScoreManager	function	76 bytes	1f224	todo	
+function/score.cpp/SC_InitScoreBoard	function	64 bytes	1f270	todo	
+function/score.cpp/SC_AddScore	function	92 bytes	1f2b0	todo	
+function/score.cpp/SC_CatHasCome	function	108 bytes	1f30c	todo	
+function/score.cpp/SC_StartNetScoreManager	function	16 bytes	1f378	todo	
+function/score.cpp/SC_GetCatDemerit	function	56 bytes	1f388	todo	
+function/playerselect.cpp/GetCpuSelectType	function	24 bytes	1f3c0	todo	
+function/stagepoint.cpp/GetWinPoint	function	12 bytes	1f3d8	todo	
+function/stagepoint.cpp/SetWinPoint	function	12 bytes	1f3e4	todo	
+function/pause.cpp/PA_InitPauseController	function	20 bytes	1f3f0	todo	
+function/pause.cpp/PA_SetPauseEnable	function	16 bytes	1f404	todo	
+function/pause.cpp/PA_SetPauseDisable	function	16 bytes	1f414	todo	
+function/pause.cpp/PA_ChangeFunctionInPause	function	12 bytes	1f424	todo	
+function/pause.cpp/PA_GetPausedPlayerNumber	function	12 bytes	1f430	todo	
+function/pause.cpp/PA_IsPaused	function	12 bytes	1f43c	todo	
+function/pause.cpp/PA_CancelPause	function	20 bytes	1f448	todo	
+function/pause.cpp/PA_PauseController	function	108 bytes	1f45c	todo	
+function/modulectrl.cpp/MC_GetGlobalMode	function	12 bytes	1f4c8	todo	
+function/modulectrl.cpp/MC_ChangeGlobalMode	function	28 bytes	1f4d4	todo	
+function/battlecount.cpp/BattleCountExit	function	4 bytes	1f4f0	todo	
+function/battlecount.cpp/BattleCountTexRelease	function	4 bytes	1f4f4	todo	
+function/battlecount.cpp/BattleCountInit	function	48 bytes	1f4f8	todo	
+function/battlecount.cpp/BattleCountControll	function	64 bytes	1f528	todo	
+function/battlecount.cpp/BattleCountDraw2D	function	24 bytes	1f568	todo	
+function/battlecount.cpp/BattleCountDrawPriority	function	240 bytes	1f580	todo	
+function/congra.cpp/DispCongraExec	function	112 bytes	1f670	todo	
+function/congra.cpp/GetAngleZX	function	148 bytes	1f6e0	todo	
+function/congra.cpp/CreateCongraRocket	function	44 bytes	1f774	todo	
+function/congra.cpp/CreateDispCongra	function	32 bytes	1f7a0	todo	
+function/congra.cpp/DispCongraCons	function	36 bytes	1f7c0	todo	
+function/congra.cpp/CongraRocketCons	function	284 bytes	1f7e4	todo	
+function/congra.cpp/CongraRocketExec	function	96 bytes	1f900	todo	
+function/congra.cpp/CongraRocketDraw2D	function	24 bytes	1f960	todo	
+function/congra.cpp/DispCongraDraw2D	function	24 bytes	1f978	todo	
+function/congra.cpp/DispCongraDrawPriority	function	184 bytes	1f990	todo	
+function/congra.cpp/CongraRocketDrawPriority	function	360 bytes	1fa48	todo	
+function/pausemenu.cpp/PM_PauseMenuFlagClear	function	4 bytes	1fbb0	todo	
+function/pausemenu.cpp/PM_PauseMenuForInGame_1	function	16 bytes	1fbb4	todo	
+function/pausemenu.cpp/ResRocSmokeCons	function	8 bytes	1fbc4	todo	
+function/pausemenu.cpp/ResRocFlashCons	function	20 bytes	1fbcc	todo	
+function/pausemenu.cpp/ResRocFlashDraw2D	function	24 bytes	1fbe0	todo	
+function/pausemenu.cpp/ResRocSmokeDraw2D	function	24 bytes	1fbf8	todo	
+function/pausemenu.cpp/ResultRocketDraw2D	function	24 bytes	1fc10	todo	
+function/pausemenu.cpp/ResRocFlashDrawPriority	function	108 bytes	1fc28	todo	
+function/pausemenu.cpp/ResRocSmokeDrawPriority	function	100 bytes	1fc94	todo	
+function/pausemenu.cpp/ResultRocketDrawPriority	function	116 bytes	1fcf8	todo	
+function/pausemenu.cpp/CreateResRocSmoke	function	56 bytes	1fd6c	todo	
+function/pausemenu.cpp/CreateResultRocket	function	36 bytes	1fda4	todo	
+function/pausemenu.cpp/ResRocFlashExec	function	72 bytes	1fdc8	todo	
+function/pausemenu.cpp/ResRocSmokeExec	function	20 bytes	1fe10	todo	
+function/pausemenu.cpp/ResultRocketCons	function	308 bytes	1fe24	todo	
+function/pausemenu.cpp/ResultRocketExec	function	368 bytes	1ff58	todo	
+function/pausemenu.cpp/PM_DispReach	function	168 bytes	200c8	todo	
+function/pausemenu.cpp/PM_PauseMenuForInGame	function	32 bytes	20170	todo	
+function/mouseitem.cpp/MousePaternDraw	function	96 bytes	20190	todo	
+function/mouseitem.cpp/MousePaternInit	function	84 bytes	201f0	todo	
+function/crushdraw.cpp/CrushDrawExit	function	4 bytes	20244	todo	
+function/crushdraw.cpp/CrushDrawInit	function	156 bytes	20248	todo	
+function/crushdraw.cpp/CrushDrawControll	function	32 bytes	202e4	todo	
+function/crushdraw.cpp/CrushNumberDraw	function	340 bytes	20304	todo	
+function/crushdraw.cpp/CrushDrawDraw2DPriority	function	300 bytes	20458	todo	
+function/crushdraw.cpp/CrushDrawDraw2D	function	24 bytes	20584	todo	
+function/roundcount.cpp/RoundCountExit	function	4 bytes	2059c	todo	
+function/roundcount.cpp/RoundCountInit	function	48 bytes	205a0	todo	
+function/roundcount.cpp/RoundCountControll	function	20 bytes	205d0	todo	
+function/roundcount.cpp/RoundCountDraw2D	function	24 bytes	205e4	todo	
+function/roundcount.cpp/RoundCountDrawPriority	function	424 bytes	205fc	todo	
+function/rankcrawn.cpp/RankCrawnExit	function	4 bytes	207a4	todo	
+function/rankcrawn.cpp/RankCrawnInit	function	44 bytes	207a8	todo	
+function/rankcrawn.cpp/RankCrawnControll	function	28 bytes	207d4	todo	
+function/rankcrawn.cpp/RankCrawnDraw2D	function	24 bytes	207f0	todo	
+function/rankcrawn.cpp/MapCrawnDraw2D	function	116 bytes	20808	todo	
+function/rankcrawn.cpp/GameWinRocketDraw	function	304 bytes	2087c	todo	
+function/rankcrawn.cpp/RankCrawnDrawPriority	function	524 bytes	209ac	todo	
+function/drawwatch.cpp/time2x	function	136 bytes	20bb8	todo	
+function/drawwatch.cpp/DrawTimeWatch	function	48 bytes	20c40	todo	
+function/drawwatch.cpp/drawClockSplit	function	484 bytes	20c70	todo	
+function/drawwatch.cpp/clock2D	function	484 bytes	20e54	todo	
+function/FourBattleGameScreen.cpp/renderFourBattleHud	function	764 bytes	21038	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::render	function	652 bytes	21334	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::~FourBattleGameScreen	function	100 bytes	215c0	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::FourBattleGameScreen	function	32 bytes	21624	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::process	function	372 bytes	21644	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::init	function	172 bytes	217b8	todo	
+function/FourBattleGameScreen.cpp/FourBattleGameScreen::handleInput	function	552 bytes	21864	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::assignFont	function	88 bytes	21a8c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::updateAmbientAnim	function	88 bytes	21ae4	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::loadTextures	function	228 bytes	21b3c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderCostumeMenuItems	function	2476 bytes	21c20	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderLanguageMenuItems	function	988 bytes	225cc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderGenericMenuItems	function	1060 bytes	229a8	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderSoundMenuItems	function	2304 bytes	22dcc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderMenuItems	function	48 bytes	236cc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initLanguageMenuItems	function	656 bytes	236fc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initSoundMenuItems	function	656 bytes	2398c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMainMenuItems	function	816 bytes	23c1c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initCostumeMenuItems	function	1000 bytes	23f4c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMenuItems	function	72 bytes	24334	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleLanguageMenuItemSelection	function	148 bytes	2437c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleMainMenuItemSelection	function	188 bytes	24410	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleMenuItemSelection	function	28 bytes	244cc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::init	function	104 bytes	244e8	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::~HelpOptionsScreen	function	100 bytes	24550	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::process	function	276 bytes	245b4	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleInput	function	1300 bytes	246c8	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::render	function	620 bytes	24bdc	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::HelpOptionsScreen	function	182 bytes	24e48	todo	
+function/HelpScreen.cpp/HelpScreen::process	function	356 bytes	24f00	todo	
+function/HelpScreen.cpp/HelpScreen::~HelpScreen	function	100 bytes	25064	todo	
+function/HelpScreen.cpp/HelpScreen::handleInput	function	588 bytes	250c8	todo	
+function/HelpScreen.cpp/HelpScreen::render	function	3844 bytes	25314	todo	
+function/HelpScreen.cpp/HelpScreen::init	function	716 bytes	26218	todo	
+function/HelpScreen.cpp/HelpScreen::HelpScreen	function	438 bytes	264e4	todo	
+function/nicedraw.cpp/NiceDrawInit	function	124 bytes	2669c	todo	
+function/nicedraw.cpp/NiceDrawExit	function	16 bytes	26718	todo	
+function/nicedraw.cpp/NiceDrawControll	function	32 bytes	26728	todo	
+function/nicedraw.cpp/NiceDrawDraw2D	function	24 bytes	26748	todo	
+function/nicedraw.cpp/NiceDrawDrawPriority	function	264 bytes	26760	todo	
+function/game_netfourbattle.cpp/NFB_GetWins	function	16 bytes	26868	todo	
+function/game_netfourbattle.cpp/NetFourBattleExec	function	4 bytes	26878	todo	
+function/game_netfourbattle.cpp/NFB_GetFourBattleWorkPtr	function	8 bytes	2687c	todo	
+function/game_netfourbattle.cpp/NFB_GetResultType	function	12 bytes	26884	todo	
+function/game_netfourbattle.cpp/NFB_SetRocketFlag	function	12 bytes	26890	todo	
+function/game_netfourbattle.cpp/NFB_GetRocketFlag	function	12 bytes	2689c	todo	
+function/game_netfourbattle.cpp/NFB_GetRound	function	12 bytes	268a8	todo	
+function/game_netfourbattle.cpp/getNetFourBattleMode	function	12 bytes	268b4	todo	
+function/game_netfourbattle.cpp/isPlayer	function	24 bytes	268c0	todo	
+function/game_netfourbattle.cpp/NetFourprepareData	function	120 bytes	268d8	todo	
+function/game_netfourbattle.cpp/NFB_Mode_Change	function	60 bytes	26950	todo	
+function/game_netfourbattle.cpp/NFB_LostNetGame	function	32 bytes	2698c	todo	
+function/game_netfourbattle.cpp/NetJudgeWinTeam	function	24 bytes	269ac	todo	
+function/game_netfourbattle.cpp/NetJudgeWin	function	24 bytes	269c4	todo	
+function/game_netfourbattle.cpp/NetFourBattleDraw	function	80 bytes	269dc	todo	
+function/game_netfourbattle.cpp/scoreN4pb2D	function	392 bytes	26a2c	todo	
+function/game_netfourbattle.cpp/FB_Exe_GAME	function	456 bytes	26bb4	todo	
+function/game_netfourbattle.cpp/NFB_ReturnServer	function	32 bytes	26d7c	todo	
+function/game_netfourbattle.cpp/NetFourBattleLoop	function	1584 bytes	26d9c	todo	
+function/game_netfourbattle.cpp/NetFourBattleExit	function	88 bytes	273cc	todo	
+function/game_netfourbattle.cpp/NetFourBattleInit	function	128 bytes	27424	todo	
+function/game_netfourbattle.cpp/FB_NetNazoCamExec	function	560 bytes	274a4	todo	
+function/game_netfourbattle.cpp/NetJudgeWinTeamPriority	function	980 bytes	276d4	todo	
+function/game_netfourbattle.cpp/NetJudgeWinPriority	function	1228 bytes	27aa8	todo	
+function/setudancheck.cpp/SetudanCheckControll	function	4 bytes	27f74	todo	
+function/setudancheck.cpp/SetudanCheckExit	function	4 bytes	27f78	todo	
+function/setudancheck.cpp/SetudanCheckInit	function	28 bytes	27f7c	todo	
+function/netgameinfo.cpp/NetGameWinUp	function	52 bytes	27f98	todo	
+function/netgameinfo.cpp/NetGameCountUp	function	28 bytes	27fcc	todo	
+function/netgameinfo.cpp/NGI_GameInfoInit	function	20 bytes	27fe8	todo	
+function/netgameinfo.cpp/NGI_SetGameTimer	function	168 bytes	27ffc	todo	
+function/netgameinfo.cpp/NGI_SetPoint	function	60 bytes	280a4	todo	
+function/delaycheck.cpp/DelayFlagCheck	function	232 bytes	280e0	todo	
+function/delaycheck.cpp/ConnectMissInit	function	12 bytes	281c8	todo	
+function/delaycheck.cpp/DelayCheckStart	function	876 bytes	281d4	todo	
+function/delaycheck.cpp/DelayCheckInit	function	28 bytes	28540	todo	
+function/delaycheck.cpp/PR_DataCheck	function	276 bytes	2855c	todo	
+function/delaycheck.cpp/DelayCheckMain	function	1028 bytes	28670	todo	
+function/ave_lib.cpp/udp_recievedataInit	function	4 bytes	28a74	todo	
+function/ave_lib.cpp/aveudp_open	function	8 bytes	28a78	todo	
+function/ave_lib.cpp/aveudp_close	function	4 bytes	28a80	todo	
+function/ave_lib.cpp/udp_receive	function	88 bytes	28a84	todo	
+function/ave_lib.cpp/aveudp_send	function	34 bytes	28adc	todo	
+function/netgameclear.cpp/NetGameClearInit	function	2 bytes	28b00	todo	
+function/netnamefont.cpp/NetNameExitFont	function	4 bytes	28b04	todo	
+function/netnamefont.cpp/NetNamePrintFontString	function	4 bytes	28b08	todo	
+function/gamevoice.cpp/GameVoiceControll	function	4 bytes	28b0c	todo	
+function/gamevoice.cpp/GameVoiceExit	function	4 bytes	28b10	todo	
+function/gamevoice.cpp/GameVoiceSet	function	4 bytes	28b14	todo	
+function/gamevoice.cpp/GameVoiceCreate	function	52 bytes	28b18	todo	
+function/udpsend.cpp/UdpSendExit	function	4 bytes	28b4c	todo	
+function/udpsend.cpp/UdpDataInit	function	164 bytes	28b50	todo	
+function/udpsend.cpp/PlayerPositionInit	function	52 bytes	28bf4	todo	
+function/udpsend.cpp/UdpSendInit	function	164 bytes	28c28	todo	
+function/udpsend.cpp/UdpSendControll	function	2112 bytes	28ccc	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::CLIENT_sendReadyData	function	68 bytes	2e788	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::SERVER_sendStartData	function	52 bytes	2e7cc	todo	
+function/NetFourBattleGameScreen.cpp/renderNetFourBattleHud	function	680 bytes	2e800	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::~NetFourBattleGameScreen	function	100 bytes	2eaa8	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::NetFourBattleGameScreen	function	32 bytes	2eb0c	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::process	function	652 bytes	2eb2c	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::init	function	252 bytes	2edb8	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::render	function	764 bytes	2eeb4	todo	
+function/NetFourBattleGameScreen.cpp/NetFourBattleGameScreen::handleInput	function	648 bytes	2f1b0	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::mutexPlayer	function	60 bytes	2f438	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::repositionSliderPanelItems	function	48 bytes	2f474	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CLIENT_sendClientIDData	function	92 bytes	2f4a4	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::SERVER_sendSettingsData	function	88 bytes	2f500	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::SERVER_sendLaunchData	function	52 bytes	2f558	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CALLBACK_clientConnectedToServer	function	36 bytes	2f58c	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CALLBACK_serverGotExitFromClient	function	244 bytes	2f5b0	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CALLBACK_serverGotJoinFromClient	function	108 bytes	2f6a4	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::setCoreVariables	function	208 bytes	2f710	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::initConnectVariables	function	232 bytes	2f7e0	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::SERVER_decodeReadyData	function	140 bytes	2f8c8	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CLIENT_decodeLaunchData	function	44 bytes	2f954	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::SERVER_sendPlayerData	function	240 bytes	2f980	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::renderSettingsPane	function	7200 bytes	2fa70	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::initSettingsPaneMenuItems	function	1588 bytes	31690	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CLIENT_decodeSettingsData	function	96 bytes	31cc4	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::handlePlayersPaneInput	function	1136 bytes	31d24	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::initPlayersPaneMenuItems	function	1956 bytes	32194	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CALLBACK_disconnected	function	132 bytes	32938	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::CLIENT_decodePlayerData	function	352 bytes	329bc	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::processSettingsPane	function	160 bytes	32b1c	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::processPlayersPane	function	360 bytes	32bbc	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::handleSettingsPaneInput	function	2032 bytes	32d24	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::renderPlayersPane	function	4764 bytes	33514	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::init	function	300 bytes	347b0	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::~PlayerSelectScreen	function	292 bytes	348dc	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::PlayerSelectScreen	function	996 bytes	34a00	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::process	function	804 bytes	34de4	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::handleInput	function	76 bytes	35108	todo	
+function/PlayerSelectScreen.cpp/PlayerSelectScreen::render	function	1596 bytes	35154	todo	
+function/game_challenge.cpp/ChallengeExec	function	4 bytes	35790	todo	
+function/game_challenge.cpp/GetChallengeType	function	12 bytes	35794	todo	
+function/game_challenge.cpp/getChallengeMouseCount	function	12 bytes	357a0	todo	
+function/game_challenge.cpp/getChallengeCatScore	function	16 bytes	357ac	todo	
+function/game_challenge.cpp/getChallengeInternalMode	function	12 bytes	357bc	todo	
+function/game_challenge.cpp/getChallengeTeamScore	function	16 bytes	357c8	todo	
+function/game_challenge.cpp/ChallengeDraw	function	44 bytes	357d8	todo	
+function/game_challenge.cpp/CalcDrawTimer	function	932 bytes	35804	todo	
+function/game_challenge.cpp/CH_EG_GoRocketScene	function	52 bytes	35ba8	todo	
+function/game_challenge.cpp/CH_EG_GoFailedScene	function	48 bytes	35bdc	todo	
+function/game_challenge.cpp/CH_Exe_GAME	function	428 bytes	35c0c	todo	
+function/game_challenge.cpp/drawChallengeBanner	function	380 bytes	35db8	todo	
+function/game_challenge.cpp/ChallengeLoop	function	1072 bytes	35f34	todo	
+function/game_challenge.cpp/ChallengeExit	function	28 bytes	36364	todo	
+function/game_challenge.cpp/ChallengeInit	function	92 bytes	36380	todo	
+function/game_challenge.cpp/drawChallengeClear	function	1512 bytes	363dc	todo	
+function/game_challenge.cpp/drawStartChallenge	function	1356 bytes	369c4	todo	
+function/game_challenge.cpp/drawChallengeFailed	function	248 bytes	36f10	todo	
+function/vmwrap.cpp/VMU::isTutorialCleared	function	20 bytes	37008	todo	
+function/vmwrap.cpp/VMU::setTutorialCleared	function	16 bytes	3701c	todo	
+function/vmwrap.cpp/VMU::initPuzzle	function	40 bytes	3702c	todo	
+function/vmwrap.cpp/VMU::initChallenge	function	32 bytes	37054	todo	
+function/vmwrap.cpp/VMU::isChallengeCleared	function	28 bytes	37074	todo	
+function/vmwrap.cpp/VMU::clearChallenge	function	96 bytes	37090	todo	
+function/vmwrap.cpp/VMU::isChallengeFinalAvailable	function	28 bytes	370f0	todo	
+function/vmwrap.cpp/VMU::isChallengeFinalAvailableNotCleared	function	28 bytes	3710c	todo	
+function/vmwrap.cpp/VMU::isChallengeClearedAll	function	28 bytes	37128	todo	
+function/vmwrap.cpp/VMU::getChallengeTime	function	16 bytes	37144	todo	
+function/vmwrap.cpp/VMU::isPuzzleCleared	function	56 bytes	37154	todo	
+function/vmwrap.cpp/VMU::setPuzzleExcellent	function	60 bytes	3718c	todo	
+function/vmwrap.cpp/VMU::clearPuzzle	function	60 bytes	371c8	todo	
+function/vmwrap.cpp/VMU::isLastPuzzleStage	function	60 bytes	37204	todo	
+function/vmwrap.cpp/VMU::save	function	32 bytes	37240	todo	
+function/vmwrap.cpp/VMU::freeData	function	24 bytes	37260	todo	
+function/vmwrap.cpp/VMU::init	function	60 bytes	37278	todo	
+function/vmwrap.cpp/VMU::getPuzzleMaxStage	function	60 bytes	372b4	todo	
+function/vmwrap.cpp/VMU::isCostumeAvailable	function	56 bytes	372f0	todo	
+function/ChallengeGameScreen.cpp/renderChallengeHud	function	1300 bytes	37328	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::init	function	208 bytes	3783c	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::~ChallengeGameScreen	function	212 bytes	3790c	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::ChallengeGameScreen	function	1772 bytes	379e0	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::process	function	1032 bytes	380cc	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::handleInput	function	704 bytes	384d4	todo	
+function/ChallengeGameScreen.cpp/ChallengeGameScreen::render	function	1216 bytes	38794	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::~ChallengeSelectScreen	function	108 bytes	38c54	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::handleInput	function	816 bytes	38cc0	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::process	function	160 bytes	38ff0	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::init	function	792 bytes	39090	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::render	function	5940 bytes	393a8	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::ChallengeSelectScreen	function	1218 bytes	3aadc	todo	
+function/TeamBattleGameScreen.cpp/renderTeamBattleHud	function	804 bytes	3afa0	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::render	function	716 bytes	3b2c4	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::~TeamBattleGameScreen	function	100 bytes	3b590	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::TeamBattleGameScreen	function	32 bytes	3b5f4	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::process	function	368 bytes	3b614	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::init	function	172 bytes	3b784	todo	
+function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::handleInput	function	552 bytes	3b830	todo	
+function/game_teambattle.cpp/TeamBattleExit	function	12 bytes	3ba58	todo	
+function/game_teambattle.cpp/TeamBattleLoop	function	12 bytes	3ba64	todo	
+function/game_teambattle.cpp/TeamBattleInit	function	12 bytes	3ba70	todo	
+function/inputs.cpp/Input::checkRect	function	88 bytes	3ba7c	todo	
+function/inputs.cpp/Input::setFlag	function	16 bytes	3bad4	todo	
+function/inputs.cpp/Input::clearFlag	function	20 bytes	3bae4	todo	
+function/inputs.cpp/Input::getFlag	function	20 bytes	3baf8	todo	
+function/inputs.cpp/Input::clearFlags	function	12 bytes	3bb0c	todo	
+function/inputs.cpp/Input::setArrowOrigin	function	36 bytes	3bb18	todo	
+function/inputs.cpp/Input::setTempCoords	function	36 bytes	3bb3c	todo	
+function/inputs.cpp/Input::invalidateArrow	function	16 bytes	3bb60	todo	
+function/inputs.cpp/Input::isArrowValid	function	20 bytes	3bb70	todo	
+function/inputs.cpp/Input::getArrowFieldX	function	24 bytes	3bb84	todo	
+function/inputs.cpp/Input::getArrowFieldY	function	28 bytes	3bb9c	todo	
+function/inputs.cpp/Input::getArrowField	function	12 bytes	3bbb8	todo	
+function/inputs.cpp/Input::getArrowType	function	220 bytes	3bbc4	todo	
+function/inputs.cpp/Input::setData	function	20 bytes	3bca0	todo	
+function/inputs.cpp/Input::getData	function	12 bytes	3bcb4	todo	
+function/inputs.cpp/Input::addRect	function	32 bytes	3bcc0	todo	
+function/inputs.cpp/Input::addButtonRect	function	116 bytes	3bce0	todo	
+function/inputs.cpp/Input::setLastPos	function	52 bytes	3bd54	todo	
+function/inputs.cpp/Input::udateCounter	function	40 bytes	3bd88	todo	
+function/inputs.cpp/Input::drawArrowInfo	function	624 bytes	3bdb0	todo	
+function/inputs.cpp/Input::init	function	96 bytes	3c020	todo	
+function/puzzlestage.cpp/PuzzleStageInit	function	116 bytes	3c080	todo	
+function/puzzlestage.cpp/PuzzleStageExit	function	20 bytes	3c0f4	todo	
+function/puzzlestage.cpp/PuzzleStageControll	function	48 bytes	3c108	todo	
+function/puzzlestage.cpp/PuzzleStageDraw2D	function	24 bytes	3c138	todo	
+function/puzzlestage.cpp/PuzzleStageDrawPriority	function	792 bytes	3c150	todo	
+function/EndScreen.cpp/EndScreen::init	function	40 bytes	3c468	todo	
+function/EndScreen.cpp/EndScreen::process	function	180 bytes	3c490	todo	
+function/EndScreen.cpp/EndScreen::~EndScreen	function	100 bytes	3c544	todo	
+function/EndScreen.cpp/EndScreen::EndScreen	function	344 bytes	3c5a8	todo	
+function/EndScreen.cpp/EndScreen::handleInput	function	28 bytes	3c700	todo	
+function/EndScreen.cpp/EndScreen::render	function	1060 bytes	3c71c	todo	
+function/fireflower.cpp/FireFlowerExit	function	4 bytes	3cb40	todo	
+function/fireflower.cpp/FireFlowerInit	function	68 bytes	3cb44	todo	
+function/fireflower.cpp/FireFlowerDraw	function	24 bytes	3cb88	todo	
+function/fireflower.cpp/FireFlowerDrawPriority	function	376 bytes	3cba0	todo	
+function/fireflower.cpp/FireFlowerControll	function	30 bytes	3cd18	todo	
+function/stars.cpp/StarsExec	function	244 bytes	3cd38	todo	
+function/stars.cpp/StarsDraw	function	196 bytes	3ce2c	todo	
+function/stars.cpp/StarsCons	function	332 bytes	3cef0	todo	
+function/PuzzleGameScreen_tutorial.cpp/PuzzleGameScreen::setTutorialStep	function	1256 bytes	3d03c	todo	
+function/PuzzleGameScreen_tutorial.cpp/PuzzleGameScreen::triggerTutorial	function	68 bytes	3d524	todo	
+function/PuzzleGameScreen_tutorial.cpp/PuzzleGameScreen::processTutorial	function	268 bytes	3d568	todo	
+function/PuzzleGameScreen_tutorial.cpp/PuzzleGameScreen::resetTutorial	function	120 bytes	3d674	todo	
+function/PuzzleGameScreen_tutorial.cpp/PuzzleGameScreen::drawTutorialDialog	function	672 bytes	3d6ec	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::processInput	function	708 bytes	3d98c	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::handleInput	function	92 bytes	3dc50	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::process	function	448 bytes	3dcac	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::~SplitFourBattleGameScreen	function	100 bytes	3de6c	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::SplitFourBattleGameScreen	function	32 bytes	3ded0	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::init	function	84 bytes	3def0	todo	
+function/SplitFourBattleGameScreen.cpp/SplitFourBattleGameScreen::render	function	56 bytes	3df44	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::processInput	function	708 bytes	3df7c	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::handleInput	function	96 bytes	3e240	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::process	function	448 bytes	3e2a0	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::~SplitTeamBattleGameScreen	function	100 bytes	3e460	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::SplitTeamBattleGameScreen	function	32 bytes	3e4c4	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::init	function	84 bytes	3e4e4	todo	
+function/SplitTeamBattleGameScreen.cpp/SplitTeamBattleGameScreen::render	function	56 bytes	3e538	todo	
+function/Split_helpers.cpp/Split::getLocalCoords	function	228 bytes	3e570	todo	
+function/Split_helpers.cpp/Split::renderTimer	function	272 bytes	3e654	todo	
+function/Split_helpers.cpp/renderTeamBattleHud	function	292 bytes	3e764	todo	
+function/Split_helpers.cpp/renderFourBattleHud	function	244 bytes	3e888	todo	
+function/Split_helpers.cpp/Split::render	function	1312 bytes	3e97c	todo	
+function/Split_helpers.cpp/Split::addInputRects	function	280 bytes	3ee9c	todo	
+function/ReviewRequest.mm/ReviewRequest::ShouldAskForReview	function	156 bytes	3efb4	todo	
+function/ReviewRequest.mm/-[ReviewRequestDelegate alertView	function	260 bytes	3f050	todo	
+function/ReviewRequest.mm/ReviewRequest::AskForReview	function	440 bytes	3f154	todo	
+function/GameCenterManager.m/-[GameCenterManager delegate]	function	12 bytes	3f30c	todo	
+function/GameCenterManager.m/-[GameCenterManager setDelegate	function	12 bytes	3f318	todo	
+function/GameCenterManager.m/-[GameCenterManager init]	function	52 bytes	3f324	todo	
+function/GameCenterManager.m/-[GameCenterManager mapPlayerIDtoPlayer	function	104 bytes	3f358	todo	
+function/GameCenterManager.m/-[GameCenterManager resetAchievements]	function	92 bytes	3f3c0	todo	
+function/GameCenterManager.m/__-[GameCenterManager resetAchievements]_block_invoke_1	function	40 bytes	3f41c	todo	
+function/GameCenterManager.m/__-[GameCenterManager submitAchievement	function	348 bytes	3f444	todo	
+function/GameCenterManager.m/-[GameCenterManager submitAchievement	function	400 bytes	3f474	todo	
+function/GameCenterManager.m/-[GameCenterManager reportScore	function	148 bytes	3f604	todo	
+function/GameCenterManager.m/__-[GameCenterManager reportScore	function	40 bytes	3f698	todo	
+function/GameCenterManager.m/-[GameCenterManager reloadHighScoresForCategory	function	184 bytes	3f6c0	todo	
+function/GameCenterManager.m/__-[GameCenterManager reloadHighScoresForCategory	function	48 bytes	3f778	todo	
+function/GameCenterManager.m/-[GameCenterManager authenticateLocalUser]	function	112 bytes	3f7a8	todo	
+function/GameCenterManager.m/__-[GameCenterManager authenticateLocalUser]_block_invoke_1	function	40 bytes	3f818	todo	
+function/GameCenterManager.m/__-[GameCenterManager callDelegateOnMainThread	function	40 bytes	3f840	todo	
+function/GameCenterManager.m/-[GameCenterManager dealloc]	function	56 bytes	3f868	todo	
+function/GameCenterManager.m/-[GameCenterManager callDelegate	function	172 bytes	3f8a0	todo	
+function/GameCenterManager.m/-[GameCenterManager callDelegateOnMainThread	function	76 bytes	3f94c	todo	
+function/GameCenterManager.m/__destroy_helper_block_8	function	24 bytes	3f998	todo	
+function/GameCenterManager.m/__destroy_helper_block_7	function	16 bytes	3f9b0	todo	
+function/GameCenterManager.m/__destroy_helper_block_6	function	24 bytes	3f9c0	todo	
+function/GameCenterManager.m/__destroy_helper_block_5	function	24 bytes	3f9d8	todo	
+function/GameCenterManager.m/__destroy_helper_block_4	function	16 bytes	3f9f0	todo	
+function/GameCenterManager.m/__destroy_helper_block_3	function	24 bytes	3fa00	todo	
+function/GameCenterManager.m/__destroy_helper_block_2	function	16 bytes	3fa18	todo	
+function/GameCenterManager.m/__destroy_helper_block_1	function	32 bytes	3fa28	todo	
+function/GameCenterManager.m/__copy_helper_block_8	function	36 bytes	3fa48	todo	
+function/GameCenterManager.m/__copy_helper_block_7	function	16 bytes	3fa6c	todo	
+function/GameCenterManager.m/__copy_helper_block_6	function	36 bytes	3fa7c	todo	
+function/GameCenterManager.m/__copy_helper_block_5	function	36 bytes	3faa0	todo	
+function/GameCenterManager.m/__copy_helper_block_4	function	16 bytes	3fac4	todo	
+function/GameCenterManager.m/__copy_helper_block_3	function	36 bytes	3fad4	todo	
+function/GameCenterManager.m/__copy_helper_block_2	function	16 bytes	3faf8	todo	
+function/GameCenterManager.m/__copy_helper_block_1	function	48 bytes	3fb08	todo	
+function/GameCenterManager.m/__-[GameCenterManager mapPlayerIDtoPlayer	function	216 bytes	3fb38	todo	
+function/GameCenterManager.m/-[GameCenterManager earnedAchievementCache]	function	20 bytes	3fd3c	todo	
+function/GameCenterManager.m/-[GameCenterManager setEarnedAchievementCache	function	44 bytes	3fd50	todo	
+function/GameCenterManager.m/+[GameCenterManager isGameCenterAvailable]	function	88 bytes	3fd7c	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::process	function	212 bytes	3fdd4	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::~GameCenterScreen	function	100 bytes	3fea8	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::handleInput	function	160 bytes	3ff0c	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::render	function	1248 bytes	3ffac	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::init	function	380 bytes	4048c	todo	
+function/GameCenterScreen.cpp/GameCenterScreen::GameCenterScreen	function	318 bytes	40608	todo	
+function/CreditsScreen.cpp/CreditsScreen::parse	function	1184 bytes	40748	todo	
+function/CreditsScreen.cpp/CreditsScreen::init	function	104 bytes	40be8	todo	
+function/CreditsScreen.cpp/CreditsScreen::process	function	228 bytes	40c50	todo	
+function/CreditsScreen.cpp/CreditsScreen::handleInput	function	52 bytes	40d34	todo	
+function/CreditsScreen.cpp/CreditsScreen::render	function	520 bytes	40d68	todo	
+function/CreditsScreen.cpp/CreditsScreen::~CreditsScreen	function	466 bytes	40f70	todo	
+function/CreditsScreen.cpp/CreditsScreen::CreditsScreen	function	352 bytes	4105c	todo	
+function/CreditsScreen.cpp/__gnu_cxx::new_allocator	function	32 bytes	412a4	todo	
+function/Comms.cpp/Comms::prepareOptData	function	44 bytes	41324	todo	
+function/Comms.cpp/Comms::queuesEmpty	function	60 bytes	41350	todo	
+function/Comms.cpp/Comms::resetSendCounters	function	20 bytes	4138c	todo	
+function/Comms.cpp/Comms::resetFrames	function	132 bytes	413a0	todo	
+function/Comms.cpp/Comms::prepareLocalSync	function	180 bytes	41424	todo	
+function/Comms.cpp/Comms::scheduleCommand	function	180 bytes	414d8	todo	
+function/Comms.cpp/Comms::setCommand	function	100 bytes	4158c	todo	
+function/Comms.cpp/Comms::resetPing	function	12 bytes	415f0	todo	
+function/Comms.cpp/Comms::sendPing	function	52 bytes	415fc	todo	
+function/Comms.cpp/Comms::getDeviceNumToPing	function	60 bytes	41630	todo	
+function/Comms.cpp/Comms::resetWatchdog	function	16 bytes	4166c	todo	
+function/Comms.cpp/Comms::resetWatchdogAll	function	36 bytes	4167c	todo	
+function/Comms.cpp/Comms::checkCommand	function	84 bytes	416a0	todo	
+function/Comms.cpp/Comms::updateFrameInfo	function	64 bytes	416f4	todo	
+function/Comms.cpp/Comms::updateSyncData	function	152 bytes	41734	todo	
+function/Comms.cpp/Comms::addQueueSendEntry	function	288 bytes	417cc	todo	
+function/Comms.cpp/Comms::addQueueEntry	function	76 bytes	418ec	todo	
+function/Comms.cpp/Comms::addDirectQueueEntry	function	60 bytes	41938	todo	
+function/Comms.cpp/Comms::destroyQueueEntryNode	function	36 bytes	41974	todo	
+function/Comms.cpp/Comms::destroyQueues	function	116 bytes	41998	todo	
+function/Comms.cpp/Comms::updateOpt	function	544 bytes	41a0c	todo	
+function/Comms.cpp/Comms::checkWatchdogs	function	84 bytes	41c2c	todo	
+function/Comms.cpp/Comms::updateWatchdog	function	72 bytes	41c80	todo	
+function/Comms.cpp/Comms::init	function	408 bytes	41cc8	todo	
+function/Comms.cpp/Comms::cleanup	function	372 bytes	41e60	todo	
+draw/renderHudLeft/drawImage(0x5c,0)	draw		11e18	todo	
+draw/renderHudLeft/drawImage(0x9d,4)	draw		11e18	todo	
+draw/renderHudLeft/drawImage(0x9d,5)	draw		11e18	todo	
+draw/renderHudLeft/drawImage(0x9d,0)	draw		11e18	todo	
+draw/renderHudLeft/drawImage(0x9d,6)	draw		11e18	todo	
+draw/renderPuzzleHole/drawImage(0x9d,3)	draw		11f04	todo	
+draw/renderPuzzleHole/drawImage(0x9d,7)	draw		11f04	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x68,5)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x5c,2)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x5c,3)	draw	2 places	126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x5c,4)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x5c,1)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x9d,3)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x54,0)	draw		126fc	todo	
+draw/renderPuzzleHudiPhone/drawImage(0x84,?)	draw	2 places	126fc	todo	
+cue/PuzzleGameScreen::handleInput/ChuSECall(0)	cue		12e68	todo	
+cue/PuzzleGameScreen::handleInput/ChuSECall(2)	cue	3 places	12e68	todo	
+cue/PuzzleGameScreen::handleInput/ChuSECall(?)	cue		12e68	todo	
+draw/PuzzleGameScreen::render/addRendernodeFixed(?,?)	draw	2 places	13278	todo	
+draw/PuzzleGameScreen::render/drawFrame(5,?)	draw		13278	todo	
+draw/renderPuzzleHudiPad/drawImage(0x5c,2)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x5c,3)	draw	2 places	137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x5c,4)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x9d,3)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x54,0)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x5c,1)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x84,?)	draw	2 places	137c4	todo	
+draw/renderPuzzleHudiPad/drawFrame(5,0x5a)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawFrame(5,0x2d0)	draw		137c4	todo	
+draw/renderPuzzleHudiPad/drawImage(0x68,5)	draw		137c4	todo	
+cue/AR_DeleteArrowPzSp/ChuSECall(3)	cue		13d74	todo	
+cue/AR_PutArrowPzSp/ChuSECall(0x13)	cue		13e0c	todo	
+cue/AR_PutArrowPzSp/ChuSECall(1)	cue		13e0c	todo	
+cue/AR_PutArrowPzSp/ChuSECall(0)	cue		13e0c	todo	
+cue/AR_PutArrow/ChuSECall(1)	cue		13fc8	todo	
+draw/AR_ArrowPzDraw2D/addRendernodeFixed(?,?)	draw		141e4	todo	
+draw/AR_ArrowDraw2D/addRendernodeFixed(?,?)	draw		14200	todo	
+draw/AR_ArrowPzDrawPriority/drawImage(0x54,0)	draw		1421c	todo	
+draw/AR_ArrowDrawPriority/drawImage(0x54,?)	draw		142f0	todo	
+cue/CA_CatExe/ChuSECall(7)	cue		14524	todo	
+draw/CA_CatDrawFall2D/addRendernodeCustom(?,?)	draw		148e4	todo	
+draw/CA_CatDrawSTScl2D/addRendernodeCustom(?,?)	draw		14910	todo	
+draw/CA_CatDrawST2D/addRendernodeCustom(?,?)	draw		1493c	todo	
+draw/CA_CatDrawFallPriority/drawImage(0x2b,?)	draw		14968	todo	
+draw/CA_CatDrawSTSclPriority/drawImage(?,?)	draw		149c8	todo	
+draw/CA_CatDrawSTSclPriority/drawImageSide(?,?)	draw		149c8	todo	
+draw/CA_CatDrawSTPriorityFrame0/drawImage(?,0)	draw		14aa0	todo	
+draw/CA_CatDrawSTPriorityFrame0/drawImageSide(?,0)	draw		14aa0	todo	
+draw/CA_CatDrawSTPriority/drawImage(0x9d,2)	draw		14bac	todo	
+draw/CA_CatDrawSTPriority/drawImage(?,?)	draw		14bac	todo	
+draw/CA_CatDrawSTPriority/drawImageSide(?,?)	draw		14bac	todo	
+draw/FI_DrawFieldOnGame/addRendernodeFixed(?,?)	draw	2 places	156a0	todo	
+draw/FI_DrawFieldPriority/drawImage(0x94,0)	draw		156d0	todo	
+cue/MO_MouseExe/ChuSECall(8)	cue		160d4	todo	
+cue/MO_MouseJimeExe/ChuSECall(8)	cue		1633c	todo	
+cue/MO_MouseExe_RideOn/SECallForMouse(6)	cue		16554	todo	
+draw/MO_MouseDrawFall2D/addRendernodeCustom(?,?)	draw		166e4	todo	
+draw/MO_ObakeDraw2D/addRendernodeCustom(?,?)	draw		16710	todo	
+draw/MO_MouseDrawFallPriority/drawImage(?,?)	draw		1674c	todo	
+draw/MO_MouseDrawSTPriority/drawImage(?,?)	draw		16808	todo	
+draw/MO_MouseDrawSTPriority/drawImageSide(?,?)	draw		16808	todo	
+draw/MO_ObakeDrawPriority/drawImage(?,?)	draw		1695c	todo	
+draw/MO_ObakeDrawPriority/drawImageSide(?,?)	draw		1695c	todo	
+draw/MO_MouseDrawST2D/addRendernodeCustom(?,?)	draw		16ab0	todo	
+draw/MO_MouseDrawST2D/addRendernodeFixed(?,?)	draw		16ab0	todo	
+draw/RocketSmokeDrawGame2D/addRendernodeCustom(?,?)	draw		16d94	todo	
+draw/RO_PuzzleRocketDraw2D/addRendernodeCustom(?,?)	draw		16dd0	todo	
+draw/RO_RocketMoveDraw2D/addRendernodeCustom(?,?)	draw		16dfc	todo	
+draw/RO_FutaOpenDraw2D/addRendernodeCustom(?,?)	draw		16e28	todo	
+draw/RO_GoGoRocketDraw2D/addRendernodeCustom(?,?)	draw		16e54	todo	
+draw/RocketSmokeDrawGamePriority/drawImage(0x92,?)	draw		16e88	todo	
+draw/RocketSmokeDrawPriority/drawImage(0x92,?)	draw		16f0c	todo	
+draw/RocketSmokeDraw2D/addRendernodeFixed(?,?)	draw		16f40	todo	
+draw/RO_Rocket4Draw2D/addRendernodeCustom(?,?)	draw	4 places	17000	todo	
+cue/RO_Rocket4Exe/ChuSECall(0x15)	cue		176b4	todo	
+draw/RO_DrawRocketFuta2D/drawImage(0x9d,1)	draw		17878	todo	
+draw/RO_DrawRocketFuta2D/drawImage(?,?)	draw		17878	todo	
+draw/RO_DrawRocketFuta2D/drawImage(0x99,?)	draw		17878	todo	
+draw/RO_DrawRocketFuta2D/drawImageSide(?,?)	draw		17878	todo	
+draw/RO_GoGoRocketPriority/drawImage(?,0)	draw		17c08	todo	
+draw/RO_GoGoRocketPriority/drawImageSideRocket(?,?)	draw		17c08	todo	
+cue/PuzzleInit/BGM_Play(0xd)	cue		186cc	todo	
+draw/drawPuzzleResult/drawFrame(5,?)	draw		18724	todo	
+draw/drawPuzzleResult/drawImage(0x80,0)	draw		18724	todo	
+draw/drawPuzzleResult/drawImage(0x85,0)	draw		18724	todo	
+draw/drawPuzzleResult/drawImage(0x82,0)	draw		18724	todo	
+draw/drawPuzzleResult/drawImage(0x84,?)	draw	2 places	18724	todo	
+draw/drawPuzzleResult/drawImage(0x86,0)	draw		18724	todo	
+draw/drawPuzzleResult/drawButton(?,?)	draw	3 places	18724	todo	
+draw/drawPuzzleResult/drawFrame(0,?)	draw		18724	todo	
+draw/FireBombDraw2D/addRendernodeFixed(?,?)	draw		18d78	todo	
+draw/FireBombDrawPriority/drawImage(0x71,?)	draw		18d90	todo	
+draw/FocusDraw2D/addRendernodeFixed(?,?)	draw		18eb8	todo	
+draw/drawCircle/drawImage(0x95,0)	draw		18ed0	todo	
+draw/SpaceDraw2D/addRendernodeFixed(?,?)	draw		1901c	todo	
+draw/Render::drawButton/drawImage(0x9e,1)	draw		1a514	todo	
+draw/Render::drawButton/drawImage(?,?)	draw		1a514	todo	
+draw/Render::drawFrame/drawImage(?,?)	draw	2 places	1a60c	todo	
+draw/Render::drawBubble/drawImage(?,?)	draw		1ae80	todo	
+draw/Render::drawBubble/drawImage(0x9c,?)	draw		1ae80	todo	
+draw/Render::drawPauseBanner/drawImage(0x79,0)	draw		1b63c	todo	
+draw/Render::drawPauseBanner/drawImage(0x79,1)	draw	2 places	1b63c	todo	
+draw/Render::drawPauseBanner/drawImage(0x79,2)	draw		1b63c	todo	
+draw/Render::drawPauseBanner/drawImage(0x79,3)	draw		1b63c	todo	
+draw/Render::drawPauseBanner/drawImage(0x79,?)	draw		1b63c	todo	
+draw/Render::drawOverlay/drawFrame(0,?)	draw	2 places	1b8ec	todo	
+draw/Render::drawOverlay/drawImage(0x5d,?)	draw	2 places	1b8ec	todo	
+draw/Render::drawOverlay/drawButton(?,?)	draw		1b8ec	todo	
+draw/scoreteam2D/drawImage(0x5f,?)	draw	3 places	1bde4	todo	
+draw/score4pb2D/drawImage(0x5f,?)	draw	3 places	1bf54	todo	
+draw/JudgeWinTeam/addRendernodeFixed(?,?)	draw		1c124	todo	
+draw/JudgeWin/addRendernodeFixed(?,?)	draw		1c13c	todo	
+draw/FourBattleDraw/addRendernodeFixed(?,?)	draw	2 places	1c154	todo	
+cue/FB_Exe_GAME/ChuSECall(?)	cue	5 places	1c1b4	todo	
+cue/FB_Exe_GAME/ChuSECall(0x7f)	cue	2 places	1c1b4	todo	
+cue/FB_Exe_GAME/BGM_Change(6)	cue	2 places	1c1b4	todo	
+draw/JudgeWinPriority/drawImage(0x87,4)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x87,?)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x88,0)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(?,?)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,0)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,2)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,4)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,6)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,1)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,3)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,5)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,7)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x5f,?)	draw	3 places	1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x6a,?)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x5d,?)	draw		1c99c	todo	
+draw/JudgeWinPriority/drawImage(0x91,0)	draw		1c99c	todo	
+draw/JudgeWinTeamPriority/drawImage(0x87,4)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x87,?)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x88,0)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x62,?)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(?,?)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x6a,?)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x6a,10)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x6a,0xb)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x5f,?)	draw	3 places	1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x5d,?)	draw		1ce64	todo	
+draw/JudgeWinTeamPriority/drawImage(0x91,0)	draw		1ce64	todo	
+cue/RL_RestartCommonBGM/BGM_Change(?)	cue		1d4a4	todo	
+cue/RL_RouletteExec/ChuSECall(0xb)	cue		1d4dc	todo	
+cue/RL_RouletteExec/ChuSECall(?)	cue		1d4dc	todo	
+cue/RL_RouletteExec/BGM_Change(?)	cue		1d4dc	todo	
+cue/RL_RouletteExec/ChuSECall(10)	cue		1d4dc	todo	
+cue/RL_Eve_NekoPresent/ChuSECall(7)	cue		1d8d8	todo	
+cue/RL_Eve_Hikkoshi/ChuSECall(0xc)	cue		1daa8	todo	
+cue/RL_Eve_Replace/ChuSECall(0xd)	cue		1daec	todo	
+cue/RL_Eve_NekoFever/ChuSECall(0x1b)	cue		1dbbc	todo	
+draw/RL_RouletteDraw2D/addRendernodeFixed(?,?)	draw		1dd14	todo	
+draw/RL_Eve_NekoPreEnsyutsuDraw2D/addRendernodeCustom(?,?)	draw		1dda8	todo	
+draw/DispCursorPriority/drawImage(0x60,?)	draw		1e4b8	todo	
+draw/CU_PlayerTagDrawPriority/drawImage(0x62,?)	draw		1e558	todo	
+draw/CU_CursorDraw2D/addRendernodeFixed(?,?)	draw	2 places	1e5bc	todo	
+draw/CU_ZanzoCursorDraw2D/addRendernodeFixed(?,?)	draw		1e5ec	todo	
+draw/CU_PlayerTagDraw2D/addRendernodeFixed(?,?)	draw		1e604	todo	
+draw/CU_ZanzoCursorDrawPriority/drawImage(0x61,?)	draw		1e6a0	todo	
+draw/CU_CursorDrawPrioritySquare/drawImage(0x60,4)	draw		1e708	todo	
+cue/PA_PauseController/ChuSECall(4)	cue		1f45c	todo	
+draw/BattleCountDraw2D/addRendernodeFixed(?,?)	draw		1f568	todo	
+draw/BattleCountDrawPriority/drawImage(?,?)	draw		1f580	todo	
+draw/CongraRocketDraw2D/addRendernodeFixed(?,?)	draw		1f960	todo	
+draw/DispCongraDraw2D/addRendernodeFixed(?,?)	draw		1f978	todo	
+draw/DispCongraDrawPriority/drawImage(0x90,0)	draw		1f990	todo	
+draw/DispCongraDrawPriority/drawImage(0x62,?)	draw	2 places	1f990	todo	
+draw/CongraRocketDrawPriority/drawImage(?,?)	draw		1fa48	todo	
+draw/CongraRocketDrawPriority/drawImage(0x62,?)	draw	2 places	1fa48	todo	
+draw/ResRocFlashDraw2D/addRendernodeFixed(?,?)	draw		1fbe0	todo	
+draw/ResRocSmokeDraw2D/addRendernodeFixed(?,?)	draw		1fbf8	todo	
+draw/ResultRocketDraw2D/addRendernodeFixed(?,?)	draw		1fc10	todo	
+draw/ResRocFlashDrawPriority/drawImage(0x87,4)	draw		1fc28	todo	
+draw/ResRocSmokeDrawPriority/drawImage(0x92,?)	draw		1fc94	todo	
+draw/ResultRocketDrawPriority/drawImage(0x5d,?)	draw		1fcf8	todo	
+cue/ResultRocketExec/ChuSECall(0x14)	cue		1ff58	todo	
+cue/PM_DispReach/ChuSECall(4)	cue		200c8	todo	
+draw/MousePaternDraw/drawImage(0x6e,?)	draw		20190	todo	
+draw/CrushNumberDraw/drawImage(0x66,?)	draw		20304	todo	
+draw/CrushDrawDraw2DPriority/drawImage(0x6f,0)	draw		20458	todo	
+draw/CrushDrawDraw2D/addRendernodeFixed(?,?)	draw		20584	todo	
+draw/RoundCountDraw2D/addRendernodeFixed(?,?)	draw		205e4	todo	
+draw/RoundCountDrawPriority/drawImage(0x6d,1)	draw		205fc	todo	
+draw/RoundCountDrawPriority/drawImage(0x5f,?)	draw	2 places	205fc	todo	
+draw/RankCrawnDraw2D/addRendernodeFixed(?,?)	draw		207f0	todo	
+draw/MapCrawnDraw2D/drawImage(0x5e,0)	draw		20808	todo	
+draw/GameWinRocketDraw/drawImage(0x67,?)	draw	2 places	2087c	todo	
+draw/RankCrawnDrawPriority/drawImage(0x5e,0)	draw	2 places	209ac	todo	
+draw/RankCrawnDrawPriority/drawImage(0x5e,?)	draw	2 places	209ac	todo	
+draw/DrawTimeWatch/addRendernodeFixed(?,?)	draw		20c40	todo	
+draw/drawClockSplit/drawImage(0x69,?)	draw	6 places	20c70	todo	
+draw/drawClockSplit/drawImage(0x69,10)	draw	2 places	20c70	todo	
+draw/drawClockSplit/drawImage(0x68,?)	draw	2 places	20c70	todo	
+draw/clock2D/drawImage(0x69,?)	draw	3 places	20e54	todo	
+draw/clock2D/drawImage(0x69,10)	draw		20e54	todo	
+draw/clock2D/drawImage(0x68,?)	draw		20e54	todo	
+draw/renderFourBattleHud/drawImage(0x68,6)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,?)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,1)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,2)	draw	2 places	21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,3)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,0)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x65,0)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x65,?)	draw	2 places	21038	todo	
+draw/renderFourBattleHud/drawImage(0x65,1)	draw		21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,4)	draw	2 places	21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,5)	draw		21038	todo	
+draw/FourBattleGameScreen::render/addRendernodeFixed(?,?)	draw		21334	todo	
+draw/FourBattleGameScreen::render/drawImage(0x62,0)	draw		21334	todo	
+draw/FourBattleGameScreen::render/drawImage(0x6a,?)	draw		21334	todo	
+draw/FourBattleGameScreen::render/drawImage(0x5d,?)	draw		21334	todo	
+draw/FourBattleGameScreen::render/drawImage(0x91,0)	draw		21334	todo	
+cue/FourBattleGameScreen::handleInput/ChuSECall(1)	cue		21864	todo	
+cue/FourBattleGameScreen::handleInput/ChuSECall(4)	cue		21864	todo	
+cue/FourBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	21864	todo	
+cue/FourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	21864	todo	
+draw/NiceDrawDraw2D/addRendernodeFixed(?,?)	draw		26748	todo	
+draw/NiceDrawDrawPriority/drawImage(0x70,0)	draw		26760	todo	
+draw/NetJudgeWinTeam/addRendernodeFixed(?,?)	draw		269ac	todo	
+draw/NetJudgeWin/addRendernodeFixed(?,?)	draw		269c4	todo	
+draw/NetFourBattleDraw/addRendernodeFixed(?,?)	draw		269dc	todo	
+draw/scoreN4pb2D/drawImage(0x5f,?)	draw	3 places	26a2c	todo	
+cue/FB_Exe_GAME/ChuSECall(0x11)	cue		26bb4	todo	
+cue/FB_Exe_GAME/ChuSECall(0x10)	cue		26bb4	todo	
+cue/FB_Exe_GAME/ChuSECall(0x12)	cue		26bb4	todo	
+cue/NFB_ReturnServer/ChuSECall(3)	cue		26d7c	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x87,4)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x87,?)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x88,0)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x62,?)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(?,?)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x6a,10)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x6a,0xb)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x5f,?)	draw	3 places	276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x5d,?)	draw		276d4	todo	
+draw/NetJudgeWinTeamPriority/drawImage(0x91,0)	draw		276d4	todo	
+draw/NetJudgeWinPriority/drawImage(0x87,4)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x87,?)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x88,0)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(?,?)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,0)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,2)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,4)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,6)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,1)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,3)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,5)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,7)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x5f,?)	draw	3 places	27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x6a,?)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x5d,?)	draw		27aa8	todo	
+draw/NetJudgeWinPriority/drawImage(0x91,0)	draw		27aa8	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,6)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,?)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,1)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,2)	draw	2 places	2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,3)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,0)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x65,?)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,4)	draw		2e800	todo	
+draw/renderNetFourBattleHud/drawImage(0x68,5)	draw		2e800	todo	
+draw/NetFourBattleGameScreen::init/addButtonRect(0x12,?)	draw		2edb8	todo	
+draw/NetFourBattleGameScreen::render/addRendernodeFixed(?,?)	draw		2eeb4	todo	
+draw/NetFourBattleGameScreen::render/drawImage(0x6a,?)	draw		2eeb4	todo	
+draw/NetFourBattleGameScreen::render/drawImage(0x5d,?)	draw		2eeb4	todo	
+draw/NetFourBattleGameScreen::render/drawImage(0x91,0)	draw		2eeb4	todo	
+draw/NetFourBattleGameScreen::render/drawImage(0x62,?)	draw		2eeb4	todo	
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(4)	cue		2f1b0	todo	
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(0)	cue		2f1b0	todo	
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	2f1b0	todo	
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(?)	cue		2f1b0	todo	
+cue/CH_EG_GoRocketScene/ChuSECall(0x15)	cue		35ba8	todo	
+cue/CH_EG_GoRocketScene/ChuSECall(0x1c)	cue		35ba8	todo	
+cue/CH_EG_GoFailedScene/ChuSECall(0x1b)	cue		35bdc	todo	
+cue/CH_Exe_GAME/ChuSECall(?)	cue		35c0c	todo	
+draw/drawChallengeBanner/drawImage(0x80,0)	draw		35db8	todo	
+draw/drawChallengeBanner/drawImage(0x81,0)	draw		35db8	todo	
+draw/drawChallengeBanner/drawImage(?,0)	draw		35db8	todo	
+draw/drawChallengeBanner/drawImage(0x84,?)	draw	2 places	35db8	todo	
+cue/ChallengeLoop/BGM_Play(0xc)	cue		35f34	todo	
+draw/drawChallengeClear/drawFrame(2,?)	draw	2 places	363dc	todo	
+draw/drawChallengeClear/drawFrame(1,?)	draw	3 places	363dc	todo	
+draw/drawChallengeClear/drawFrame(3,?)	draw		363dc	todo	
+draw/drawChallengeClear/drawButton(?,?)	draw	2 places	363dc	todo	
+draw/drawStartChallenge/drawFrame(0,?)	draw		369c4	todo	
+draw/drawStartChallenge/drawFrame(4,?)	draw		369c4	todo	
+draw/drawChallengeFailed/drawButton(?,?)	draw	2 places	36f10	todo	
+draw/renderChallengeHud/drawImage(0x68,6)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x68,?)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x68,1)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x68,2)	draw	2 places	37328	todo	
+draw/renderChallengeHud/drawImage(0x68,3)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x68,0)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x68,5)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x72,1)	draw		37328	todo	
+draw/renderChallengeHud/drawImage(0x5f,?)	draw	6 places	37328	todo	
+draw/renderChallengeHud/drawImage(0x72,?)	draw		37328	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(1)	cue		384d4	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(0)	cue		384d4	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(2)	cue	2 places	384d4	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(4)	cue		384d4	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(?)	cue		384d4	todo	
+draw/ChallengeGameScreen::render/addRendernodeFixed(?,?)	draw		38794	todo	
+draw/ChallengeGameScreen::render/drawFrame(5,?)	draw		38794	todo	
+draw/renderTeamBattleHud/drawImage(0x68,6)	draw		3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,?)	draw		3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,1)	draw		3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,2)	draw	2 places	3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,3)	draw		3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,0)	draw		3afa0	todo	
+draw/renderTeamBattleHud/drawImage(?,?)	draw	2 places	3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,4)	draw	5 places	3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,5)	draw		3afa0	todo	
+draw/TeamBattleGameScreen::render/addRendernodeFixed(?,?)	draw		3b2c4	todo	
+draw/TeamBattleGameScreen::render/drawImage(0x6a,?)	draw		3b2c4	todo	
+draw/TeamBattleGameScreen::render/drawImage(0x5d,?)	draw		3b2c4	todo	
+draw/TeamBattleGameScreen::render/drawImage(0x91,0)	draw		3b2c4	todo	
+draw/TeamBattleGameScreen::render/drawImage(0x62,0)	draw		3b2c4	todo	
+cue/TeamBattleGameScreen::handleInput/ChuSECall(1)	cue		3b830	todo	
+cue/TeamBattleGameScreen::handleInput/ChuSECall(4)	cue		3b830	todo	
+cue/TeamBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	3b830	todo	
+cue/TeamBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	3b830	todo	
+draw/Input::drawArrowInfo/drawImage(0x9b,?)	draw	5 places	3bdb0	todo	
+draw/PuzzleStageDraw2D/addRendernodeFixed(?,?)	draw		3c138	todo	
+draw/PuzzleStageDrawPriority/drawFrame(5,?)	draw	2 places	3c150	todo	
+draw/PuzzleStageDrawPriority/drawImage(0x85,0)	draw		3c150	todo	
+draw/PuzzleStageDrawPriority/drawImage(0x84,?)	draw	2 places	3c150	todo	
+cue/EndScreen::process/BGM_Play(0x10)	cue		3c490	todo	
+draw/FireFlowerDraw/addRendernodeFixed(?,?)	draw		3cb88	todo	
+draw/FireFlowerDrawPriority/drawImage(0x96,?)	draw		3cba0	todo	
+draw/FireFlowerDrawPriority/drawImage(0x97,?)	draw		3cba0	todo	
+draw/FireFlowerDrawPriority/drawImage(0x98,?)	draw		3cba0	todo	
+draw/StarsDraw/drawImage(0x9a,?)	draw		3ce2c	todo	
+draw/StarsDraw/drawImage(0x9a,0xb)	draw		3ce2c	todo	
+cue/PuzzleGameScreen::triggerTutorial/ChuSECall(2)	cue		3d524	todo	
+draw/PuzzleGameScreen::drawTutorialDialog/drawFrame(6,?)	draw		3d6ec	todo	
+draw/PuzzleGameScreen::drawTutorialDialog/drawImage(0x9c,8)	draw		3d6ec	todo	
+draw/PuzzleGameScreen::drawTutorialDialog/drawButton(?,?)	draw		3d6ec	todo	
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(1)	cue		3d98c	todo	
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(4)	cue		3d98c	todo	
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3d98c	todo	
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3d98c	todo	
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(1)	cue		3df7c	todo	
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(4)	cue		3df7c	todo	
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3df7c	todo	
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3df7c	todo	
+draw/Split::renderTimer/drawImage(0x68,0x11)	draw	2 places	3e654	todo	
+draw/Split::renderTimer/drawImage(0x68,?)	draw	2 places	3e654	todo	
+draw/Split::renderTimer/drawImage(0x68,0x10)	draw		3e654	todo	
+draw/Split::renderTimer/drawImage(0x68,5)	draw	2 places	3e654	todo	
+draw/renderTeamBattleHud/drawImage(0x6a,?)	draw		3e764	todo	
+draw/Split::render/addRendernodeFixed(?,?)	draw		3e97c	todo	
+draw/Split::render/drawImage(0x6a,?)	draw	2 places	3e97c	todo	
+draw/Split::render/drawImage(0x5d,?)	draw	2 places	3e97c	todo	
+draw/Split::render/drawImage(0x91,0)	draw	2 places	3e97c	todo	
+draw/Split::render/drawImage(0x62,?)	draw		3e97c	todo	
+picture/ccrpad/0000	picture	1024 x 63	record 0	todo	
+picture/ccrpad/0004	picture	1024 x 548	record 4	todo	
+picture/ccrpad/0024	picture	1024 x 217	record 24	todo	
+picture/ccrpad/0033	picture	322 x 230	record 33	todo	
+picture/ccrpad/0040	picture	258 x 84	record 40	todo	
+picture/ccrpad/0044	picture	257 x 157	record 44	todo	
+picture/ccrpad/0049	picture	910 x 910	record 49	todo	
+picture/ccrpad/0102	picture	204 x 34	record 102	todo	
+picture/ccrpad/0105	picture	100 x 145	record 105	todo	
+picture/ccrpad/0108	picture	910 x 780	record 108	todo	
+picture/ccrpad/0154	picture	112 x 81	record 154	todo	
+picture/ccrpad/0157	picture	340 x 248	record 157	todo	
+picture/ccrpad/0162	picture	460 x 76	record 162	todo	
+picture/ccrpad/0166	picture	780 x 132	record 166	todo	
+picture/ccrpad/0172	picture	120 x 59	record 172	todo	
+picture/ccrpad/0175	picture	910 x 780	record 175	todo	
+picture/ccrpad/0221	picture	116 x 116	record 221	todo	
+picture/ccrpad/0224	picture	144 x 37	record 224	todo	
+picture/ccrpad/0227	picture	468 x 23	record 227	todo	
+picture/ccrpad/0230	picture	352 x 34	record 230	todo	
+picture/ccrpad/0233	picture	264 x 38	record 233	todo	
+picture/ccrpad/0236	picture	24 x 229	record 236	todo	
+picture/ccrpad/0239	picture	900 x 320	record 239	todo	
+picture/ccrpad/0250	picture	910 x 780	record 250	todo	
+picture/ccrpad/0296	picture	324 x 120	record 296	todo	
+picture/ccrpad/0300	picture	272 x 65	record 300	todo	
+picture/ccrpad/0303	picture	220 x 34	record 303	todo	
+picture/ccrpad/0306	picture	244 x 205	record 306	todo	
+picture/ccrpad/0310	picture	452 x 71	record 310	todo	
+picture/ccrpad/0313	picture	592 x 311	record 313	todo	
+picture/ccrpad/0321	picture	220 x 175	record 321	todo	
+picture/ccrpad/0325	picture	308 x 102	record 325	todo	
+picture/ccrpad/0328	picture	616 x 203	record 328	todo	
+picture/ccrpad/0334	picture	240 x 95	record 334	todo	
+picture/ccrpad/0337	picture	1024 x 218	record 337	todo	
+picture/ccrpad/0346	picture	1016 x 214	record 346	todo	
+picture/ccrpad/0355	picture	1004 x 199	record 355	todo	
+picture/ccrpad/0364	picture	1024 x 352	record 364	todo	
+picture/ccrpad/0377	picture	672 x 61	record 377	todo	
+picture/ccrpad/0381	picture	612 x 75	record 381	todo	
+picture/ccrpad/0385	picture	604 x 57	record 385	todo	
+picture/ccrpad/0389	picture	640 x 71	record 389	todo	
+picture/ccrpad/0393	picture	772 x 62	record 393	todo	
+picture/ccrpad/0397	picture	780 x 66	record 397	todo	
+picture/ccrpad/0401	picture	996 x 133	record 401	todo	
+picture/ccrpad/0408	picture	620 x 71	record 408	todo	
+picture/ccrpad/0412	picture	764 x 63	record 412	todo	
+picture/ccrpad/0416	picture	780 x 66	record 416	todo	
+picture/ccrpad/0420	picture	1024 x 132	record 420	todo	
+picture/ccrpad/0427	picture	620 x 71	record 427	todo	
+picture/ccrpad/0431	picture	768 x 63	record 431	todo	
+picture/ccrpad/0435	picture	780 x 66	record 435	todo	
+picture/ccrpad/0439	picture	1012 x 189	record 439	todo	
+picture/ccrpad/0447	picture	512 x 78	record 447	todo	
+picture/ccrpad/0451	picture	584 x 77	record 451	todo	
+picture/ccrpad/0455	picture	556 x 82	record 455	todo	
+picture/ccrpad/0459	picture	1024 x 149	record 459	todo	
+picture/ccrpad/0466	picture	508 x 78	record 466	todo	
+picture/ccrpad/0470	picture	584 x 77	record 470	todo	
+picture/ccrpad/0474	picture	556 x 82	record 474	todo	
+picture/ccrpad/0478	picture	1024 x 148	record 478	todo	
+picture/ccrpad/0485	picture	508 x 78	record 485	todo	
+picture/ccrpad/0489	picture	584 x 77	record 489	todo	
+picture/ccrpad/0493	picture	556 x 82	record 493	todo	
+picture/ccrpad/0497	picture	1024 x 149	record 497	todo	
+picture/ccrpad/0504	picture	508 x 74	record 504	todo	
+picture/ccrpad/0508	picture	592 x 78	record 508	todo	
+picture/ccrpad/0512	picture	564 x 76	record 512	todo	
+picture/ccrpad/0516	picture	1008 x 149	record 516	todo	
+picture/ccrpad/0523	picture	508 x 74	record 523	todo	
+picture/ccrpad/0527	picture	592 x 78	record 527	todo	
+picture/ccrpad/0531	picture	564 x 76	record 531	todo	
+picture/ccrpad/0535	picture	1008 x 149	record 535	todo	
+picture/ccrpad/0542	picture	508 x 74	record 542	todo	
+picture/ccrpad/0546	picture	592 x 78	record 546	todo	
+picture/ccrpad/0550	picture	564 x 76	record 550	todo	
+picture/ccrpad/0554	picture	1008 x 149	record 554	todo	
+picture/ccrpad/0561	picture	264 x 198	record 561	todo	
+picture/ccrpad/0565	picture	304 x 66	record 565	todo	
+picture/ccrpad/0568	picture	96 x 66	record 568	todo	
+picture/ccrpad/0571	picture	968 x 305	record 571	todo	
+picture/ccrpad/0583	picture	968 x 305	record 583	todo	
+picture/ccrpad/0595	picture	968 x 305	record 595	todo	
+picture/ccrpad/0607	picture	968 x 305	record 607	todo	
+picture/ccrpad/0619	picture	968 x 305	record 619	todo	
+picture/ccrpad/0631	picture	968 x 305	record 631	todo	
+picture/ccrpad/0643	picture	160 x 41	record 643	todo	
+picture/ccrpad/0646	picture	252 x 52	record 646	todo	
+picture/ccrpad/0649	picture	244 x 34	record 649	todo	
+picture/ccrpad/0652	picture	136 x 68	record 652	todo	
+picture/ccrpad/0655	picture	136 x 34	record 655	todo	
+picture/ccrpad/0658	picture	188 x 168	record 658	todo	
+picture/ccrpad/0661	picture	464 x 134	record 661	todo	
+picture/ccrpad/0665	picture	180 x 21	record 665	todo	
+picture/ccrpad/0668	picture	84 x 26	record 668	todo	
+picture/ccrpad/0671	picture	504 x 238	record 671	todo	
+picture/ccrpad/0677	picture	200 x 34	record 677	todo	
+picture/ccrpad/0680	picture	612 x 507	record 680	todo	
+picture/ccrpad/0692	picture	264 x 128	record 692	todo	
+picture/ccrpad/0696	picture	124 x 66	record 696	todo	
+picture/ccrpad/0699	picture	424 x 32	record 699	todo	
+picture/ccrpad/0702	picture	200 x 264	record 702	todo	
+picture/ccrpad/0706	picture	108 x 36	record 706	todo	
+picture/ccrpad/0709	picture	176 x 58	record 709	todo	
+picture/ccrpad/0712	picture	176 x 58	record 712	todo	
+picture/ccrpad/0715	picture	148 x 50	record 715	todo	
+picture/ccrpad/0718	picture	176 x 58	record 718	todo	
+picture/ccrpad/0721	picture	156 x 200	record 721	todo	
+picture/ccrpad/0724	picture	156 x 200	record 724	todo	
+picture/ccrpad/0727	picture	156 x 200	record 727	todo	
+picture/ccrpad/0730	picture	156 x 200	record 730	todo	
+picture/ccrpad/0733	picture	156 x 200	record 733	todo	
+picture/ccrpad/0736	picture	156 x 200	record 736	todo	
+picture/ccrpad/0739	picture	484 x 76	record 739	todo	
+picture/ccrpad/0743	picture	172 x 50	record 743	todo	
+picture/ccrpad/0746	picture	152 x 47	record 746	todo	
+picture/ccrpad/0749	picture	120 x 47	record 749	todo	
+picture/ccrpad/0752	picture	204 x 106	record 752	todo	
+picture/ccrpad/0755	picture	104 x 50	record 755	todo	
+picture/ccrpad/0758	picture	260 x 58	record 758	todo	
+picture/ccrpad/0761	picture	440 x 177	record 761	todo	
+picture/ccrpad/0766	picture	176 x 49	record 766	todo	
+picture/ccrpad/0769	picture	324 x 118	record 769	todo	
+picture/ccrpad/0773	picture	512 x 132	record 773	todo	
+picture/ccrpad/0778	picture	512 x 132	record 778	todo	
+picture/ccrpad/0783	picture	512 x 132	record 783	todo	
+picture/ccrpad/0788	picture	512 x 132	record 788	todo	
+picture/ccrpad/0793	picture	512 x 132	record 793	todo	
+picture/ccrpad/0798	picture	512 x 132	record 798	todo	
+picture/ccrpad/0803	picture	280 x 34	record 803	todo	
+picture/ccrpad/0806	picture	164 x 159	record 806	todo	
+picture/ccrpad/0809	picture	832 x 640	record 809	todo	
+picture/ccrpad/0828	picture	124 x 126	record 828	todo	
+picture/ccrpad/0831	picture	488 x 65	record 831	todo	
+picture/ccrpad/0834	picture	452 x 63	record 834	todo	
+picture/ccrpad/0837	picture	448 x 66	record 837	todo	
+picture/ccrpad/0840	picture	64 x 132	record 840	todo	
+picture/ccrpad/0843	picture	48 x 21	record 843	todo	
+picture/ccrpad/0846	picture	624 x 195	record 846	todo	
+picture/ccrpad/0852	picture	212 x 170	record 852	todo	
+picture/ccrpad/0856	picture	488 x 285	record 856	todo	
+picture/ccrpad/0863	picture	200 x 76	record 863	todo	
+picture/ccrpad/0866	picture	780 x 132	record 866	todo	
+picture/ccrpad_en/0000	picture	520 x 265	record 0	todo	
+picture/ccrpad_en/0007	picture	612 x 39	record 7	todo	
+picture/ccrpad_en/0010	picture	188 x 163	record 10	todo	
+picture/ccrpad_en/0014	picture	612 x 38	record 14	todo	
+picture/ccrpad_en/0017	picture	612 x 38	record 17	todo	
+picture/ccrpad_en/0020	picture	612 x 232	record 20	todo	
+picture/ccrpad_en/0027	picture	360 x 244	record 27	todo	
+picture/ccrpad_en/0032	picture	380 x 514	record 32	todo	
+picture/ccrpad_en/0040	picture	380 x 514	record 40	todo	
+picture/ccrpad_en/0048	picture	380 x 49	record 48	todo	
+picture/ccrpad_en/0051	picture	436 x 76	record 51	todo	
+picture/ccrpad_en/0055	picture	92 x 51	record 55	todo	
+picture/ccrpad_en/0058	picture	92 x 63	record 58	todo	
+picture/ccrpad_en/0061	picture	792 x 81	record 61	todo	
+picture/ccrpad_en/0065	picture	388 x 276	record 65	todo	
+picture/ccrpad_en/0071	picture	596 x 200	record 71	todo	
+picture/ccrpad_en/0077	picture	156 x 56	record 77	todo	
+text/ccrpad_en/0080	text	8 characters	record 0080	todo	
+text/ccrpad_en/0081	text	6 characters	record 0081	todo	
+text/ccrpad_en/0082	text	9 characters	record 0082	todo	
+text/ccrpad_en/0083	text	17 characters	record 0083	todo	
+text/ccrpad_en/0084	text	14 characters	record 0084	todo	
+text/ccrpad_en/0085	text	78 characters	record 0085	todo	
+text/ccrpad_en/0086	text	16 characters	record 0086	todo	
+text/ccrpad_en/0087	text	19 characters	record 0087	todo	
+text/ccrpad_en/0088	text	16 characters	record 0088	todo	
+text/ccrpad_en/0089	text	23 characters	record 0089	todo	
+text/ccrpad_en/0090	text	36 characters	record 0090	todo	
+text/ccrpad_en/0091	text	27 characters	record 0091	todo	
+text/ccrpad_en/0092	text	19 characters	record 0092	todo	
+text/ccrpad_en/0093	text	33 characters	record 0093	todo	
+text/ccrpad_en/0094	text	20 characters	record 0094	todo	
+text/ccrpad_en/0095	text	11 characters	record 0095	todo	
+text/ccrpad_en/0096	text	6 characters	record 0096	todo	
+text/ccrpad_en/0097	text	8 characters	record 0097	todo	
+text/ccrpad_en/0098	text	10 characters	record 0098	todo	
+text/ccrpad_en/0099	text	8 characters	record 0099	todo	
+text/ccrpad_en/0100	text	7 characters	record 0100	todo	
+text/ccrpad_en/0101	text	4 characters	record 0101	todo	
+text/ccrpad_en/0102	text	4 characters	record 0102	todo	
+text/ccrpad_en/0103	text	11 characters	record 0103	todo	
+text/ccrpad_en/0104	text	9 characters	record 0104	todo	
+text/ccrpad_en/0105	text	11 characters	record 0105	todo	
+text/ccrpad_en/0106	text	3 characters	record 0106	todo	
+text/ccrpad_en/0107	text	2 characters	record 0107	todo	
+text/ccrpad_en/0108	text	10 characters	record 0108	todo	
+text/ccrpad_en/0109	text	6 characters	record 0109	todo	
+text/ccrpad_en/0110	text	15 characters	record 0110	todo	
+text/ccrpad_en/0111	text	9 characters	record 0111	todo	
+text/ccrpad_en/0112	text	11 characters	record 0112	todo	
+text/ccrpad_en/0113	text	7 characters	record 0113	todo	
+text/ccrpad_en/0114	text	28 characters	record 0114	todo	
+text/ccrpad_en/0115	text	21 characters	record 0115	todo	
+text/ccrpad_en/0116	text	27 characters	record 0116	todo	
+text/ccrpad_en/0117	text	75 characters	record 0117	todo	
+text/ccrpad_en/0118	text	111 characters	record 0118	todo	
+text/ccrpad_en/0119	text	105 characters	record 0119	todo	
+text/ccrpad_en/0120	text	143 characters	record 0120	todo	
+text/ccrpad_en/0121	text	53 characters	record 0121	todo	
+text/ccrpad_en/0122	text	22 characters	record 0122	todo	
+text/ccrpad_en/0123	text	42 characters	record 0123	todo	
+text/ccrpad_en/0124	text	122 characters	record 0124	todo	
+text/ccrpad_en/0125	text	48 characters	record 0125	todo	
+text/ccrpad_en/0126	text	76 characters	record 0126	todo	
+text/ccrpad_en/0127	text	3216 characters	record 0127	todo	
+text/ccrpad_en/0128	text	19 characters	record 0128	todo	
+text/ccrpad_en/0129	text	3 characters	record 0129	todo	
+text/ccrpad_en/0130	text	13 characters	record 0130	todo	
+text/ccrpad_en/0131	text	43 characters	record 0131	todo	
+text/ccrpad_en/0132	text	37 characters	record 0132	todo	
+text/ccrpad_en/0133	text	33 characters	record 0133	todo	
+text/ccrpad_en/0134	text	14 characters	record 0134	todo	
+text/ccrpad_en/0135	text	9 characters	record 0135	todo	
+text/ccrpad_en/0136	text	7 characters	record 0136	todo	
+text/ccrpad_en/0137	text	4 characters	record 0137	todo	
+text/ccrpad_en/0138	text	4 characters	record 0138	todo	
+text/ccrpad_en/0139	text	7 characters	record 0139	todo	
+text/ccrpad_en/0140	text	11 characters	record 0140	todo	
+text/ccrpad_en/0141	text	3 characters	record 0141	todo	
+text/ccrpad_en/0142	text	4 characters	record 0142	todo	
+text/ccrpad_en/0143	text	16 characters	record 0143	todo	
+text/ccrpad_en/0144	text	4 characters	record 0144	todo	
+text/ccrpad_en/0145	text	8 characters	record 0145	todo	
+text/ccrpad_en/0146	text	15 characters	record 0146	todo	
+text/ccrpad_en/0147	text	9 characters	record 0147	todo	
+text/ccrpad_en/0148	text	10 characters	record 0148	todo	
+text/ccrpad_en/0149	text	25 characters	record 0149	todo	
+text/ccrpad_en/0150	text	14 characters	record 0150	todo	
+text/ccrpad_en/0151	text	10 characters	record 0151	todo	
+text/ccrpad_en/0152	text	13 characters	record 0152	todo	
+text/ccrpad_en/0153	text	20 characters	record 0153	todo	
+text/ccrpad_en/0154	text	12 characters	record 0154	todo	
+text/ccrpad_en/0155	text	12 characters	record 0155	todo	
+text/ccrpad_en/0156	text	10 characters	record 0156	todo	
+text/ccrpad_en/0157	text	16 characters	record 0157	todo	
+text/ccrpad_en/0158	text	14 characters	record 0158	todo	
+text/ccrpad_en/0159	text	12 characters	record 0159	todo	
+text/ccrpad_en/0160	text	16 characters	record 0160	todo	
+text/ccrpad_en/0161	text	16 characters	record 0161	todo	
+text/ccrpad_en/0162	text	14 characters	record 0162	todo	
+text/ccrpad_en/0163	text	19 characters	record 0163	todo	
+text/ccrpad_en/0164	text	18 characters	record 0164	todo	
+text/ccrpad_en/0165	text	18 characters	record 0165	todo	
+text/ccrpad_en/0166	text	14 characters	record 0166	todo	
+text/ccrpad_en/0167	text	19 characters	record 0167	todo	
+text/ccrpad_en/0168	text	5 characters	record 0168	todo	
+text/ccrpad_en/0169	text	9 characters	record 0169	todo	
+text/ccrpad_en/0170	text	12 characters	record 0170	todo	
+text/ccrpad_en/0171	text	4 characters	record 0171	todo	
+text/ccrpad_en/0172	text	6 characters	record 0172	todo	
+text/ccrpad_en/0173	text	4 characters	record 0173	todo	
+text/ccrpad_en/0174	text	6 characters	record 0174	todo	
+text/ccrpad_en/0175	text	4 characters	record 0175	todo	
+text/ccrpad_en/0176	text	7 characters	record 0176	todo	
+text/ccrpad_en/0177	text	5 characters	record 0177	todo	
+text/ccrpad_en/0178	text	8 characters	record 0178	todo	
+text/ccrpad_en/0179	text	8 characters	record 0179	todo	
+text/ccrpad_en/0180	text	9 characters	record 0180	todo	
+text/ccrpad_en/0181	text	17 characters	record 0181	todo	
+text/ccrpad_en/0182	text	48 characters	record 0182	todo	
+text/ccrpad_en/0183	text	17 characters	record 0183	todo	
+text/ccrpad_en/0184	text	4 characters	record 0184	todo	
+text/ccrpad_en/0185	text	6 characters	record 0185	todo	
+text/ccrpad_en/0186	text	3 characters	record 0186	todo	
+text/ccrpad_en/0187	text	5 characters	record 0187	todo	
+text/ccrpad_en/0188	text	20 characters	record 0188	todo	
+text/ccrpad_en/0189	text	144 characters	record 0189	todo	
+text/ccrpad_en/0190	text	82 characters	record 0190	todo	
+text/ccrpad_en/0191	text	55 characters	record 0191	todo	
+text/ccrpad_en/0192	text	73 characters	record 0192	todo	
+text/ccrpad_en/0193	text	48 characters	record 0193	todo	
+text/ccrpad_en/0194	text	109 characters	record 0194	todo	
+text/ccrpad_en/0195	text	53 characters	record 0195	todo	
+text/ccrpad_en/0196	text	72 characters	record 0196	todo	
+text/ccrpad_en/0197	text	65 characters	record 0197	todo	
+text/ccrpad_en/0198	text	52 characters	record 0198	todo	
+text/ccrpad_en/0199	text	52 characters	record 0199	todo	
+text/ccrpad_en/0200	text	71 characters	record 0200	todo	
+text/ccrpad_en/0201	text	49 characters	record 0201	todo	
+text/ccrpad_en/0202	text	64 characters	record 0202	todo	
+text/ccrpad_en/0203	text	106 characters	record 0203	todo	
+text/ccrpad_en/0204	text	28 characters	record 0204	todo	
+text/ccrpad_en/0205	text	18 characters	record 0205	todo	
+text/ccrpad_en/0206	text	48 characters	record 0206	todo	
+text/ccrpad_en/0207	text	44 characters	record 0207	todo	
+text/ccrpad_en/0208	text	7 characters	record 0208	todo	
+text/ccrpad_en/0209	text	8 characters	record 0209	todo	
+text/ccrpad_en/0210	text	8 characters	record 0210	todo	
+text/ccrpad_en/0211	text	7 characters	record 0211	todo	
+text/ccrpad_en/0212	text	7 characters	record 0212	todo	
+text/ccrpad_en/0213	text	8 characters	record 0213	todo	
+text/ccrpad_en/0214	text	44 characters	record 0214	todo	
+text/ccrpad_en/0215	text	45 characters	record 0215	todo	
+text/ccrpad_en/0216	text	67 characters	record 0216	todo	
+text/ccrpad_en/0217	text	69 characters	record 0217	todo	
+text/ccrpad_en/0218	text	66 characters	record 0218	todo	
+text/ccrpad_en/0219	text	11 characters	record 0219	todo	
+text/ccrpad_en/0220	text	11 characters	record 0220	todo	
+text/ccrpad_en/0221	text	12 characters	record 0221	todo	
+text/ccrpad_en/0222	text	4 characters	record 0222	todo	
+text/ccrpad_en/0223	text	4 characters	record 0223	todo	
+text/ccrpad_en/0224	text	6 characters	record 0224	todo	
+text/ccrpad_en/0225	text	10 characters	record 0225	todo	
+text/ccrpad_en/0226	text	5 characters	record 0226	todo	
+text/ccrpad_en/0227	text	8 characters	record 0227	todo	
+text/ccrpad_en/0228	text	4 characters	record 0228	todo	
+text/ccrpad_en/0229	text	10 characters	record 0229	todo	
+text/ccrpad_en/0230	text	10 characters	record 0230	todo	
+text/ccrpad_en/0231	text	5 characters	record 0231	todo	
+text/ccrpad_en/0232	text	6 characters	record 0232	todo	
+text/ccrpad_en/0233	text	4 characters	record 0233	todo	
+text/ccrpad_en/0235	text	12 characters	record 0235	todo	
+text/ccrpad_en/0236	text	10 characters	record 0236	todo	
+text/ccrpad_en/0237	text	6 characters	record 0237	todo	
+text/ccrpad_en/0238	text	8 characters	record 0238	todo	
+text/ccrpad_en/0239	text	13 characters	record 0239	todo	
+text/ccrpad_en/0240	text	4 characters	record 0240	todo	
+text/ccrpad_en/0241	text	5 characters	record 0241	todo	
+text/ccrpad_en/0242	text	12 characters	record 0242	todo	
+text/ccrpad_en/0243	text	10 characters	record 0243	todo	
+text/ccrpad_en/0244	text	13 characters	record 0244	todo	
+text/ccrpad_en/0245	text	14 characters	record 0245	todo	
+text/ccrpad_en/0246	text	15 characters	record 0246	todo	
+text/ccrpad_en/0247	text	12 characters	record 0247	todo	
+text/ccrpad_en/0248	text	10 characters	record 0248	todo	
+text/ccrpad_en/0249	text	10 characters	record 0249	todo	
+text/ccrpad_en/0250	text	12 characters	record 0250	todo	
+text/ccrpad_en/0251	text	15 characters	record 0251	todo	
+text/ccrpad_en/0252	text	10 characters	record 0252	todo	
+text/ccrpad_en/0253	text	7 characters	record 0253	todo	
+text/ccrpad_en/0254	text	10 characters	record 0254	todo	
+text/ccrpad_en/0255	text	4 characters	record 0255	todo	
+text/ccrpad_en/0256	text	10 characters	record 0256	todo	
+text/ccrpad_en/0257	text	9 characters	record 0257	todo	
+text/ccrpad_en/0258	text	8 characters	record 0258	todo	
+text/ccrpad_en/0259	text	12 characters	record 0259	todo	
+text/ccrpad_en/0260	text	15 characters	record 0260	todo	
+text/ccrpad_en/0261	text	8 characters	record 0261	todo	
+text/ccrpad_en/0262	text	11 characters	record 0262	todo	
+text/ccrpad_en/0263	text	11 characters	record 0263	todo	
+text/ccrpad_en/0264	text	5 characters	record 0264	todo	
+text/ccrpad_en/0265	text	8 characters	record 0265	todo	
+text/ccrpad_en/0266	text	8 characters	record 0266	todo	
+text/ccrpad_en/0267	text	13 characters	record 0267	todo	
+text/ccrpad_en/0268	text	9 characters	record 0268	todo	
+text/ccrpad_en/0269	text	11 characters	record 0269	todo	
+text/ccrpad_en/0270	text	11 characters	record 0270	todo	
+text/ccrpad_en/0271	text	14 characters	record 0271	todo	
+text/ccrpad_en/0272	text	12 characters	record 0272	todo	
+text/ccrpad_en/0273	text	12 characters	record 0273	todo	
+text/ccrpad_en/0274	text	9 characters	record 0274	todo	
+text/ccrpad_en/0275	text	9 characters	record 0275	todo	
+text/ccrpad_en/0276	text	7 characters	record 0276	todo	
+text/ccrpad_en/0277	text	12 characters	record 0277	todo	
+text/ccrpad_en/0278	text	11 characters	record 0278	todo	
+text/ccrpad_en/0279	text	10 characters	record 0279	todo	
+text/ccrpad_en/0280	text	24 characters	record 0280	todo	
+text/ccrpad_en/0281	text	9 characters	record 0281	todo	
+text/ccrpad_en/0282	text	8 characters	record 0282	todo	
+text/ccrpad_en/0283	text	10 characters	record 0283	todo	
+text/ccrpad_en/0284	text	11 characters	record 0284	todo	
+text/ccrpad_en/0285	text	12 characters	record 0285	todo	
+text/ccrpad_en/0286	text	11 characters	record 0286	todo	
+text/ccrpad_en/0287	text	11 characters	record 0287	todo	
+text/ccrpad_en/0288	text	10 characters	record 0288	todo	
+text/ccrpad_en/0289	text	15 characters	record 0289	todo	
+text/ccrpad_en/0290	text	10 characters	record 0290	todo	
+text/ccrpad_en/0291	text	8 characters	record 0291	todo	
+text/ccrpad_en/0292	text	10 characters	record 0292	todo	
+text/ccrpad_en/0293	text	9 characters	record 0293	todo	
+text/ccrpad_en/0294	text	18 characters	record 0294	todo	
+text/ccrpad_en/0295	text	10 characters	record 0295	todo	
+text/ccrpad_en/0296	text	12 characters	record 0296	todo	
+text/ccrpad_en/0297	text	13 characters	record 0297	todo	
+text/ccrpad_en/0298	text	8 characters	record 0298	todo	
+text/ccrpad_en/0299	text	10 characters	record 0299	todo	
+text/ccrpad_en/0300	text	10 characters	record 0300	todo	
+text/ccrpad_en/0301	text	16 characters	record 0301	todo	
+text/ccrpad_en/0302	text	16 characters	record 0302	todo	
+text/ccrpad_en/0303	text	11 characters	record 0303	todo	
+text/ccrpad_en/0304	text	7 characters	record 0304	todo	
+text/ccrpad_en/0305	text	16 characters	record 0305	todo	
+text/ccrpad_en/0306	text	5 characters	record 0306	todo	
+text/ccrpad_en/0307	text	11 characters	record 0307	todo	
+text/ccrpad_en/0308	text	14 characters	record 0308	todo	
+text/ccrpad_en/0309	text	13 characters	record 0309	todo	
+text/ccrpad_en/0310	text	8 characters	record 0310	todo	
+text/ccrpad_en/0311	text	9 characters	record 0311	todo	
+text/ccrpad_en/0312	text	11 characters	record 0312	todo	
+text/ccrpad_en/0313	text	14 characters	record 0313	todo	
+text/ccrpad_en/0314	text	12 characters	record 0314	todo	
+text/ccrpad_en/0315	text	9 characters	record 0315	todo	
+text/ccrpad_en/0316	text	12 characters	record 0316	todo	
+text/ccrpad_en/0317	text	13 characters	record 0317	todo	
+text/ccrpad_en/0318	text	12 characters	record 0318	todo	
+text/ccrpad_en/0319	text	11 characters	record 0319	todo	
+text/ccrpad_en/0320	text	12 characters	record 0320	todo	
+text/ccrpad_en/0321	text	8 characters	record 0321	todo	
+text/ccrpad_en/0322	text	11 characters	record 0322	todo	
+text/ccrpad_en/0323	text	5 characters	record 0323	todo	
+text/ccrpad_en/0324	text	10 characters	record 0324	todo	
+text/ccrpad_en/0325	text	5 characters	record 0325	todo	
+text/ccrpad_en/0326	text	12 characters	record 0326	todo	
+text/ccrpad_en/0327	text	9 characters	record 0327	todo	
+text/ccrpad_en/0328	text	8 characters	record 0328	todo	
+text/ccrpad_en/0329	text	5 characters	record 0329	todo	
+text/ccrpad_en/0330	text	10 characters	record 0330	todo	
+text/ccrpad_en/0331	text	22 characters	record 0331	todo	
+text/ccrpad_en/0332	text	8 characters	record 0332	todo	
+text/ccrpad_en/0334	text	5 characters	record 0334	todo	
+sound/000	sound	11142 bytes	sfx/000.ogg	todo	
+sound/001	sound	8912 bytes	sfx/001.ogg	todo	
+sound/002	sound	17738 bytes	sfx/002.ogg	todo	
+sound/003	sound	10609 bytes	sfx/003.ogg	todo	
+sound/004	sound	17846 bytes	sfx/004.ogg	todo	
+sound/005	sound	21784 bytes	sfx/005.ogg	todo	
+sound/006	sound	7791 bytes	sfx/006.ogg	todo	
+sound/007	sound	20957 bytes	sfx/007.ogg	todo	
+sound/008	sound	18197 bytes	sfx/008.ogg	todo	
+sound/009	sound	13083 bytes	sfx/009.ogg	todo	
+sound/010	sound	13768 bytes	sfx/010.ogg	todo	
+sound/011	sound	13208 bytes	sfx/011.ogg	todo	
+sound/012	sound	19070 bytes	sfx/012.ogg	todo	
+sound/013	sound	31700 bytes	sfx/013.ogg	todo	
+sound/014	sound	13439 bytes	sfx/014.ogg	todo	
+sound/015	sound	13156 bytes	sfx/015.ogg	todo	
+sound/016	sound	13547 bytes	sfx/016.ogg	todo	
+sound/017	sound	13498 bytes	sfx/017.ogg	todo	
+sound/018	sound	13450 bytes	sfx/018.ogg	todo	
+sound/019	sound	13466 bytes	sfx/019.ogg	todo	
+sound/020	sound	13600 bytes	sfx/020.ogg	todo	
+sound/021	sound	56581 bytes	sfx/021.ogg	todo	
+sound/022	sound	26949 bytes	sfx/022.ogg	todo	
+sound/023	sound	19815 bytes	sfx/023.ogg	todo	
+sound/024	sound	19606 bytes	sfx/024.ogg	todo	
+sound/025	sound	15332 bytes	sfx/025.ogg	todo	
+sound/026	sound	19120 bytes	sfx/026.ogg	todo	
+sound/027	sound	16776 bytes	sfx/027.ogg	todo	
+sound/028	sound	23875 bytes	sfx/028.ogg	todo	
+sound/117	sound	15887 bytes	sfx/117.ogg	todo	
+sound/118	sound	17141 bytes	sfx/118.ogg	todo	
+sound/119	sound	18401 bytes	sfx/119.ogg	todo	
+sound/120	sound	19556 bytes	sfx/120.ogg	todo	
+sound/121	sound	18464 bytes	sfx/121.ogg	todo	
+sound/122	sound	23372 bytes	sfx/122.ogg	todo	
+sound/123	sound	16503 bytes	sfx/123.ogg	todo	
+sound/124	sound	19623 bytes	sfx/124.ogg	todo	
+sound/125	sound	14565 bytes	sfx/125.ogg	todo	
+sound/126	sound	17287 bytes	sfx/126.ogg	todo	
+sound/127	sound	18296 bytes	sfx/127.ogg	todo	
+sound/J024	sound	16415 bytes	sfx/J024.ogg	todo	
+sound/J117	sound	25007 bytes	sfx/J117.ogg	todo	
+sound/J118	sound	23735 bytes	sfx/J118.ogg	todo	
+sound/J119	sound	30171 bytes	sfx/J119.ogg	todo	
+sound/J120	sound	26538 bytes	sfx/J120.ogg	todo	
+sound/J121	sound	25135 bytes	sfx/J121.ogg	todo	
+sound/J122	sound	25639 bytes	sfx/J122.ogg	todo	
+sound/J123	sound	24429 bytes	sfx/J123.ogg	todo	
+sound/J124	sound	25970 bytes	sfx/J124.ogg	todo	
+sound/J125	sound	25981 bytes	sfx/J125.ogg	todo	
+sound/J126	sound	26313 bytes	sfx/J126.ogg	todo	
+sound/J127	sound	25182 bytes	sfx/J127.ogg	todo	
+sound/M00	sound	723566 bytes	song/M00.ogg	todo	
+sound/M01	sound	1219097 bytes	song/M01.ogg	todo	
+sound/M02	sound	265579 bytes	song/M02.ogg	todo	
+sound/M03	sound	552206 bytes	song/M03.ogg	todo	
+sound/M04	sound	546655 bytes	song/M04.ogg	todo	
+sound/M05	sound	169509 bytes	song/M05.ogg	todo	
+sound/M06	sound	283743 bytes	song/M06.ogg	todo	
+sound/M07	sound	736581 bytes	song/M07.ogg	todo	
+sound/M08	sound	501682 bytes	song/M08.ogg	todo	
+sound/M09	sound	525218 bytes	song/M09.ogg	todo	
+sound/M10	sound	596151 bytes	song/M10.ogg	todo	
+sound/M11	sound	542192 bytes	song/M11.ogg	todo	
+sound/M12	sound	811382 bytes	song/M12.ogg	todo	
+sound/M13	sound	160101 bytes	song/M13.ogg	todo	
+sound/M14	sound	32041 bytes	song/M14.ogg	todo	
+language/en	language	pack ccrpad_en	ccrpad_en	todo	
+language/fr	language	pack ccrpad_fr	ccrpad_fr	todo	
+language/it	language	pack ccrpad_it	ccrpad_it	todo	
+language/de	language	pack ccrpad_de	ccrpad_de	todo	
+language/es	language	pack ccrpad_es	ccrpad_es	todo	
+language/ja	language	pack ccrpad_ja	ccrpad_ja	todo	
