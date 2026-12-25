@@ -874,6 +874,7 @@ struct App {
     // The GBA's Download corner: six ready-made characters (gba/characters.bin). Its pretend home page, in Help, counts each visit (0x08018F90: byte 0x030035BC from 4, up to 10) and opens the corner at 8 (0x0801A3EC), the fourth visit.
     static constexpr uint32_t kDownloadVisits = 4, kMostVisits = 6;
     bool downloadCornerOpen() { loadProgress(); return helpVisits >= kDownloadVisits || settings.unlockAll || getenv("CCR_CLEAR_ALL"); }
+    int helpDownload = 0; SDL_FPoint helpPointer{120, 80};   // the character picked on the home page, and where its pointer was
     void countHelpVisit() { loadProgress(); if (helpVisits < kMostVisits) { ++helpVisits; if (!saveProgress()) --helpVisits; } }
     std::vector<ccr::GbaCharSlot> gbaCharacters; std::string gbaCharactersRoot;
     const std::vector<ccr::GbaCharSlot>& downloadCharacters() {   // Sonic Team Original 1 mice, 1 cats, 2 mice ... or none without a GBA ROM
@@ -5019,29 +5020,34 @@ struct CreditsMode : Screen {
 struct RetStair {
     int wait = 0; bool lit = false;
     static int x(int i) { return 70 + 80 * i; }
-    static int y(int i) { return 90 + 90 * i; }
-    static int hit(int px, int py, int rows) { for (int i = 0; i < rows; ++i) if (px >= x(i) && px <= x(i) + 335 && py >= y(i) && py <= y(i) + 60) return i; return -1; }
+    static int y(int i, int rows = 6) { return 90 + (rows > 6 ? 78 : 90) * i; }   // a seventh row, for something the game did not have, needs them closer
+    static int hit(int px, int py, int rows) { for (int i = 0; i < rows; ++i) if (px >= x(i) && px <= x(i) + 335 && py >= y(i, rows) && py <= y(i, rows) + 60) return i; return -1; }
     bool tap(App& a, int row, int& sel) { const bool again = lit && sel == row; sel = row; lit = true; if (!again) { a.playSfx(2); wait = 15; } return again; }
     bool tick() { return wait && --wait == 0; }
     bool wake() { return !std::exchange(lit, true); }
 };
+#include "gba_help_mode.hpp"
+static constexpr const char* kGbaHomePage = "GBA Home Page";
 struct HelpMode : Screen {
     int phase = 0x14, a34 = -1, topic = -1, page = 0, sel = 0, mascot = 0, leaveTo = 0; bool a31 = false, a32 = false, leave = false; double a20 = 500000.0, t = 0;
     static constexpr int N = 6; static constexpr int key[N] = {0x169, 0x16a, 0x16b, 0x16c, 0x16d, 0x16e}; static constexpr int pagesN[N] = {6, 2, 2, 1, 1, 1}, firstKey[N] = {367, 373, 375, 377, 378, 379};   // DAT 0xe78ac: (page count, first text key)
-    static constexpr int px[N] = {145, 225, 305, 385, 465, 545}, py[N] = {173, 263, 353, 433, 523, 613};
+    static constexpr int px[N + 1] = {145, 225, 305, 385, 465, 545, 625}, py[N + 1] = {173, 263, 353, 433, 523, 613, 703};
+    static int rows(App& a) { return GbaHelpMode::available(a) ? N + 1 : N; }   // the game's six, then the GBA's home page when its ROM is installed
+    static constexpr int kBack = 99;
+    void open(App& a, int row) { if (row == N) { sel = N; phase = 0x16; a20 = 0; leaveTo = 2; } else { topic = row; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; } }
     static bool ok(App& a) { return a.retReady() || a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
     int music() override { return phase == 0x14 ? -1 : 5; }
     // sizes below are the anchored frame sizes (BHLib_SetTextureAnchor: size shorts - 2), as init (0x26218) and render (0x25314) read them
     static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
-    int hit(App& a, float lx, float ly) { for (int i = 0; i < N; i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 6; return -1; }
+    int hit(App& a, float lx, float ly) { for (int i = 0; i < rows(a); i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return kBack; return -1; }
     void event(App& a, const SDL_Event& e) override {
         if (const MenuPress press(e); phase == 0x15 && (press.cancel || press.ok || press.dx || press.dy || press.page)) {
             if (a34 < 0) {
                 if (stair.wait) return;
                 if (a.retReady() && !press.cancel && stair.wake()) { a.playSfx(0); return; }
                 if (press.cancel) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; }
-                else if (press.ok) { a.playSfx(2); topic = sel; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
-                else if (press.dy && sel + press.dy >= 0 && sel + press.dy < N) { sel += press.dy; a.playSfx(0); }
+                else if (press.ok) { a.playSfx(2); open(a, sel); }
+                else if (press.dy && sel + press.dy >= 0 && sel + press.dy < rows(a)) { sel += press.dy; a.playSfx(0); }
             } else if (a34 == 1) {
                 const int to = page + (press.dx ? press.dx : press.page);
                 if (press.cancel) { a20 = 0; a32 = true; a34 = 2; a.playSfx(3); }
@@ -5053,8 +5059,8 @@ struct HelpMode : Screen {
         if (a.retReady()) { phoneTap(a, e); return; }
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int x = (int)lx, y = (int)ly;
         if (a34 < 0) {   // topic list
-            int h = hit(a, lx, ly); if (h < 0) return; int before = sel; if (h < 6) sel = h;
-            if (before == h || h == 6 || ccrIsTouchMouse(e)) { a.playSfx(2); if (h == 6) { phase = 0x16; a20 = 0; leaveTo = 1; return; } topic = h; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
+            int h = hit(a, lx, ly); if (h < 0) return; int before = sel; if (h != kBack) sel = h;
+            if (before == h || h == kBack || ccrIsTouchMouse(e)) { a.playSfx(2); if (h == kBack) { phase = 0x16; a20 = 0; leaveTo = 1; return; } open(a, h); }
             else a.playSfx(0); return; }
         if (a34 != 1) return;   // page view: left / right half = previous / next page, the bar's arrows, the back area
         const int cnt = pagesN[topic]; auto prev = [&] { if (page == 0) return; page--; a.playSfx(2); }; auto next = [&] { if (page >= cnt - 1) return; page++; a.playSfx(2); };
@@ -5063,13 +5069,12 @@ struct HelpMode : Screen {
         else if (340 <= x && x <= 420 && 700 <= y && y <= 768) prev(); else if (600 <= x && x <= 680 && 700 <= y && y <= 768) next(); }
     // ---- the phone layout (iOS 1.1.2 HelpScreen, device class 7: handleInput 0x256a8, render 0x2596c, init 0x26b2c)
     RetStair stair;
-    void phoneOpen(int t) { topic = t; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; }
     void phoneTap(App& a, const SDL_Event& e) {
         int x, y; if (!a.retPoint(e, x, y)) return;
         if (a34 < 0) {
             if (stair.wait) return;
             if (x <= 84 && y >= 556) { a.playSfx(3); phase = 0x16; a20 = 0; leaveTo = 1; return; }
-            if (const int h = RetStair::hit(x, y, N); h >= 0 && stair.tap(a, h, sel)) phoneOpen(h);
+            if (const int h = RetStair::hit(x, y, rows(a)); h >= 0 && stair.tap(a, h, sel)) open(a, h);
             return;
         }
         if (a34 != 1) return;
@@ -5080,7 +5085,7 @@ struct HelpMode : Screen {
     }
     void phoneDraw(App& a) {
         const bool ja = a.lang == 5; const int font = ja ? 0 : 2; const SDL_Color ink{16, 16, 112, 255}; a.retBegin(); a.retTiles(0x1a, 8, 0, 0);
-        if (a31 || a34 < 0) { a.retQuad(0x20, 0, 22, 6); for (int i = 0; i < N; ++i) a.retBar(RetStair::x(i), RetStair::y(i), a.retText(0x1aa + i), stair.lit && i == sel, mascot); }
+        if (a31 || a34 < 0) { a.retQuad(0x20, 0, 22, 6); for (int i = 0; i < rows(a); ++i) a.retBar(RetStair::x(i), RetStair::y(i, rows(a)), i < N ? a.retText(0x1aa + i) : App::Wide(kGbaHomePage, kGbaHomePage + strlen(kGbaHomePage)), stair.lit && i == sel, mascot, 255, i == N); }
         else {
             a.retFill(25, 83, 900, 442, {255, 255, 255, 255}); a.retQuad(0x22, 0, 22, 80); a.retQuad(0x22, 2, 928, 80);
             for (int i = 0; i <= 74; ++i) { const float x = i < 74 ? 32.0f + 12.0f * (float)i : 916.0f; a.retQuad(0x22, 1, x, 80); a.retQuad(0x22, 3, x, 520); }
@@ -5092,14 +5097,14 @@ struct HelpMode : Screen {
         a.retQuad(0x18, 0, 0, 556); if (!(phase == 0x15 && a34 == 1)) a.retFade(a20);
     }
     void tick(App& a) override {
-        if (stair.tick() && phase == 0x15 && a34 < 0) phoneOpen(sel);
+        if (stair.tick() && phase == 0x15 && a34 < 0) open(a, sel);
         if (phase == 0x14) { a20 -= 16384.0; if (a20 <= 0) { a20 = 0; phase = 0x15; } }
         else if (phase == 0x16) { a20 += 16384.0; if (a20 >= 500000.0) { a20 = 500000.0; leave = true; } }
         else if (phase == 0x15) {
             if (a34 == 2) { a20 += 16384.0; if (a20 >= 500000.0) { a20 = 500000.0; if (!a32) a34 = 0; else { a32 = false; topic = -1; a34 = -1; phase = 0x14; } a31 = false; } }
             else if (a34 == 0) { a20 -= 16384.0; if (a20 <= 0) { a20 = 0; a34 = 1; } }
             else if (a34 != 1) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } } } }
-    const char* next() override { if (!leave) return nullptr; leave = false; return "OPTIONS"; }
+    const char* next() override { if (!leave) return nullptr; leave = false; return leaveTo == 2 ? "GBA_HELP" : "OPTIONS"; }
     // the frame of a page: filled panel, side edges and a top / bottom row of 8 px tiles (offsets of the pad layout)
     void panel(App& a) {   // render 0x25314: edges at (208, 87) and (W - 208 - right width); (W - 2 * (208 + left width)) / tile width tiles, then one more ending at the right edge
         if (a.hlFrm.sz.size() < 4) return;
@@ -5117,8 +5122,8 @@ struct HelpMode : Screen {
         if (a31 || a34 < 0) {
             { const SDL_Point h = asz(a.hlHdr, 0); a.rtex(a.hlHdr, 0, 208, 50, h.x, h.y); }
             const SDL_Point bar = asz(a.mnBars, 0);   // the menu items' size (init: the bar frame's size shorts)
-            for (int i = 0; i < N; i++) { const SDL_Point b = asz(a.mnBars, i == sel ? 1 : 0); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], b.x, b.y);
-                if (const std::string* s = a.hdString(key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + bar.x / 2), (float)py[i] + ((float)bar.y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+            for (int i = 0; i < rows(a); i++) { const SDL_Point b = asz(a.mnBars, i == sel ? 1 : 0); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], b.x, b.y);
+                static const std::string home = kGbaHomePage; if (const std::string* s = i < N ? a.hdString(key[i]) : &home) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + bar.x / 2), (float)py[i] + ((float)bar.y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
                 if (i == sel) { const SDL_Point m = asz(a.mnMasc, mascot); a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.x), (float)(py[i] + (bar.y - m.y) / 2), m.x, m.y); } } }
         else {
             panel(a); { const SDL_Point t = asz(a.hlTab, 0); a.rtex(a.hlTab, 0, 208, 50, t.x, t.y); }
@@ -6370,8 +6375,11 @@ struct DcHelpMode : Screen {
         return true;
     }
     struct Quad { int frame; float x, y, w, h; };
-    int sel = 0, page = -1, first = 0, last = 0; bool leave = false, tutorial = false;
-    static int rows(App& a) { return HdMenuMode::basicsAvailable(a) ? 10 : 9; }   // the disc's nine, then the mobile versions' playable Tutorial when its files are installed
+    int sel = 0, page = -1, first = 0, last = 0; bool leave = false, tutorial = false, home = false;
+    // the disc's nine, then the mobile versions' playable Tutorial and the GBA's home page when their files are installed
+    static int tutorialRow(App& a) { return HdMenuMode::basicsAvailable(a) ? 9 : -1; }
+    static int homeRow(App& a) { return GbaHelpMode::available(a) ? (tutorialRow(a) < 0 ? 9 : 10) : -1; }
+    static int rows(App& a) { return 9 + (tutorialRow(a) >= 0) + (homeRow(a) >= 0); }
     std::vector<std::vector<Quad>> pages; std::vector<int> pageEntry;   // pages of every Help entry (dc_help_pages.bin, layouts read from Flycast frames)
     static bool available(App& a) { return a.dcHelp.tex && a.dcHelp.fr.size() == 4; }
     void loadPages(App& a) {
@@ -6389,7 +6397,7 @@ struct DcHelpMode : Screen {
             else if (what == 2) { a.playSfx(1); if (--page < first) page = -1; }
             else if (what == 3) { a.playSfx(1); page = -1; }
             return; }
-        if (what == 0 && sel == 9) { a.playSfx(1); tutorial = true; return; }
+        if (what == 0 && sel >= 9) { a.playSfx(1); (sel == homeRow(a) ? home : tutorial) = true; return; }
         if (what == 0) { loadPages(a); first = last = -1; for (int i = 0; i < (int)pages.size(); ++i) if (pageEntry[i] == sel) { if (first < 0) first = i; last = i; } if (first >= 0) { a.playSfx(1); page = first; return; } }
         if (what == 0) a.playSfx(1);
         if (what == 0 || what == 2) leave = true;   // the pages of the other entries are not built yet: back to Mode Select
@@ -6430,7 +6438,7 @@ struct DcHelpMode : Screen {
             }
         }
     }
-    const char* next() override { if (std::exchange(tutorial, false)) return "BASICS"; return std::exchange(leave, false) ? "MENU" : nullptr; }
+    const char* next() override { if (std::exchange(tutorial, false)) return "BASICS"; if (std::exchange(home, false)) return "GBA_HELP"; return std::exchange(leave, false) ? "MENU" : nullptr; }
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         clearDcWhite(a.ren);
@@ -6441,7 +6449,7 @@ struct DcHelpMode : Screen {
         const Sheet& sh = a.dcHelp;
         auto put = [&](int f, int x, int y) { const SDL_Rect& r = sh.fr[f]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
         put(0, 16, 48); put(1, 104, 88); put(2, 280, 160); put(3, 16, 320);
-        if (rows(a) > 9 && a.hdFont1.box.size() > 91) a.drawTitle("Tutorial", 282.0f, 160.0f + 9 * 29 + 12.0f, 300.0f, 33.0f / (float)a.hdFont1.box[91].y, 1, 1, {33, 32, 110, 255});
+        for (int i = 9; i < rows(a); ++i) { const char* name = i == homeRow(a) ? kGbaHomePage : "Tutorial"; const float mid = 160.0f + (float)i * 29 + 12.0f; const SDL_Color navy{33, 32, 110, 255}; if (a.hdFont1.box.size() > 91) a.drawTitle(name, 282.0f, mid, 300.0f, 33.0f / (float)a.hdFont1.box[91].y, 1, 1, navy); else a.drawTitle(name, 282.0f, mid, 300.0f, 24.0f, 2, 1, navy); }
         const int y = 160 + sel * 29;   // entry pitch measured from the frame: nine entries in the 256-high list
         SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
         for (int i = 0; i < 22; ++i) { const SDL_Rect d{240, y + i, 30 - std::abs(i - 11) * 30 / 11, 1}; SDL_RenderFillRect(a.ren, &d); }
@@ -11086,9 +11094,18 @@ int main(int argc, char** argv) {
             }
             mode = std::move(battle);
         }
-        else if (name == "HELP" && app.dcLook && DcHelpMode::available(app)) { mode = std::make_unique<DcHelpMode>(); app.countHelpVisit(); }
-        else if (name == "HELP" && HelpMode::ok(app)) { mode = std::make_unique<HelpMode>(); app.countHelpVisit(); }
-        else if (name == "HELP" && DcHelpMode::available(app)) { mode = std::make_unique<DcHelpMode>(); app.countHelpVisit(); }
+        else if ((name == "GBA_HELP" || name == "GBA_HELP_BACK") && GbaHelpMode::available(app)) {
+            auto m = std::make_unique<GbaHelpMode>(); if (name == "GBA_HELP_BACK") { m->section = GbaHelpMode::Downloads2; m->x = app.helpPointer.x; m->y = app.helpPointer.y; }
+            if (const char* at = getenv("CCR_HELP_PAGE")) sscanf(at, "%d:%d", &m->section, &m->sub);   // headless captures: section:page
+            mode = std::move(m);
+        }
+        else if (name == "HELP_DOWNLOAD") { auto m = std::make_unique<GbaCharEditMode>(); m->home = "GBA_HELP_BACK"; m->fromHelp = true; m->original = app.helpDownload; m->pickOriginal(app); mode = std::move(m); }
+        else if ((name == "HELP" || name == "HELP_LIST") && (DcHelpMode::available(app) || HelpMode::ok(app))) {
+            const bool back = name == "HELP_LIST";   // from the GBA's home page: its row stays marked
+            if (!GbaHelpMode::available(app)) app.countHelpVisit();   // without its pictures, opening Help counts as a visit to the home page
+            if (DcHelpMode::available(app) && (app.dcLook || !HelpMode::ok(app))) { auto m = std::make_unique<DcHelpMode>(); if (back) m->sel = std::max(0, DcHelpMode::homeRow(app)); mode = std::move(m); }
+            else { auto m = std::make_unique<HelpMode>(); if (back) { m->sel = HelpMode::rows(app) - 1; m->stair.lit = true; } mode = std::move(m); }
+        }
         else if (name == "CREDITS" && CreditsMode::ok(app)) mode = std::make_unique<CreditsMode>(app);
         else if (name == "DC_EDIT" && app.dcEditor.tex) mode = std::make_unique<DcEditMode>();
         else if ((name == "DC_STAFFROLL" || name == "DC_STAFFROLL_CHAO" || name == "DC_STAFFROLL_PLAIN") && app.dcStaffRoll.tex)

@@ -43,7 +43,7 @@ struct GbaCharEditMode : Screen {
     void pickOriginal(App& a) { const auto& all = a.downloadCharacters(); if (original >= (int)all.size()) return; incoming = all[(size_t)original]; row = row / 2 * 2 + original % 2; openList(a, Save); }   // starts on a file of its kind
     void keepOriginal(App& a) {   // straight into the file under its own name, as on the GBA, and back to the corner; the drawing in the editor stays
         if (!a.saveGbaSlot(row, *incoming)) { page = List; a.playSfx(0x13); return; }
-        incoming.reset(); action = Load; page = Download; a.playSfx(2);
+        incoming.reset(); action = Load; page = Download; a.playSfx(2); leave = fromHelp;
     }
     void openList(App& a, int what) { action = what; page = List; release(); a.playSfx(2); }
     void press(App& a, int button, bool finger) {   // one of the four action buttons
@@ -102,7 +102,7 @@ struct GbaCharEditMode : Screen {
     bool onBackButton(App& a) override { back(a); return true; }
     void back(App& a) {
         if (paused) { paused = pauseQuit = false; a.playSfx(2); return; }
-        if (page == Name) { closeName(List); a.playSfx(3); } else if (page == Ask) answer(a, false); else if (page == Download) { page = List; a.playSfx(3); } else if (page == List && incoming) { incoming.reset(); action = Load; page = Download; a.playSfx(3); } else if (page == List) { page = Edit; a.playSfx(3); }
+        if (page == Name) { closeName(List); a.playSfx(3); } else if (page == Ask) answer(a, false); else if (page == Download) { page = List; a.playSfx(3); } else if (page == List && incoming) { incoming.reset(); action = Load; page = Download; a.playSfx(3); leave = fromHelp; } else if (page == List) { page = Edit; a.playSfx(3); }
         else { paused = true; pauseQuit = false; release(); a.playSfx(4); }
     }
     void quit(App& a) { a.playSfx(2); paused = false; leave = true; }
@@ -171,6 +171,7 @@ struct GbaCharEditMode : Screen {
         else if (page == Edit && tool == Color && (heldA || heldB)) { ++heldTicks; if (heldTicks >= kRepeatDelay && (heldTicks - kRepeatDelay) % kRepeatEvery == 0) changeChannel(a, heldA ? 1 : -1); }
         if (page == Edit && tool == Animation && ++animationTicks >= kAnimationTicks) { animationTicks = 0; shownBox = (shownBox + 1) % Slot::kFrames; }
     }
+    bool fromHelp = false;   // opened by a button of the GBA home page's Download corner: only to choose a file for the character
     const char* home = "OPTIONS";   // the screen it was opened from: the Costumes page or settings, or the main menu ("MENU")
     const char* next() override { return std::exchange(leave, false) ? home : nullptr; }
 
@@ -367,7 +368,7 @@ struct GbaCharEditMode : Screen {
         }
         p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);
         { const SDL_Rect on = rowRect(Disc, row); p.rim({on.x + 2, on.y + 2, boxes - on.x - 6, on.h - 3}, 3, kRed); }
-        if (hasDownloads(a)) {   // the GBA's Download corner is on its Help pages, which the port does not have
+        if (hasDownloads(a)) {   // the GBA's Download corner is on its Help's home page; it can be reached from here too
             discBar(p, {6, 434, 628, 38}); cross(p, 26, 453); p.text("Select", 44, 453, 26, kBlack, 84, 1); round(a, BtnA, 152, 453, 28); p.text("/Start Enter", 168, 453, 26, kBlack, 148, 1); round(a, BtnB, 340, 453, 28); p.text("Go back", 358, 453, 26, kBlack, 92, 1);
             for (const int x : {132, 320, 454}) p.fill({x, 436, 2, 34}, kPurple);
             round(a, BtnX, 474, 453, 28); if (a.downloadCornerOpen()) p.text("Download corner", 491, 453, 26, kBlack, 140, 1); else { p.text("Download corner", 491, 444, 20, kClosed, 140, 1); p.text("(Under construction)", 491, 462, 20, kClosed, 140, 1); }

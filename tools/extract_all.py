@@ -243,6 +243,9 @@ def do_gba(src, work, assets, entry):
     import export_gba_sound
     note = export_gba_sound.export(rom_path, os.path.join(out, 'sound.bin'))   # its own tunes and sounds
     if note: entry['sound_note'] = note
+    import export_gba_help
+    note = export_gba_help.export(rom_path, os.path.join(out, 'help.bin'))   # the pages of its Help
+    if note: entry['help_note'] = note
 
 
 def clear_dreamcast_cache(assets):
