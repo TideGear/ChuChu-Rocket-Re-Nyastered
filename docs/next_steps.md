@@ -6,7 +6,8 @@ What was being worked on, for whoever continues. Published release: v2026.12.24.
 
 1. **Nothing missed**: "no graphics, content, features, modes, animation, music, sound from either Dreamcast or Mobile; GBA fully accounted for in terms of exclusive stuff." Compare every version's code and data with the port, add what is missing, record it in `docs/audit.md` ("Content inventory"), then tell the owner plainly what was missing.
 2. **Fire HD tablet as a performance test**: setup time against the phone, 60 fps in both looks, loading, layout.
-3. **Faster setup, then the Device Pack**: both written; neither timed on the tablet yet.
+3. **Faster setup, then the Device Pack**: timed on the tablet 2026-12-25: setup about 5 minutes (was 58), pack 3:15, settings kept. Done but for a look at the new messages and progress bar (trial build 2026.12.24.6).
+4. **Full content audit** (2026-12-25): the current milestone, [full_audit.md](full_audit.md). It replaces the inventory in request 1.
 
 ## Inventory: still to check
 
@@ -22,7 +23,7 @@ What was being worked on, for whoever continues. Published release: v2026.12.24.
 ## Tablet (Fire HD, connected by USB; the owner does all Android pickers)
 
 - Old setup: 58 min, phone 10-11 min. PC with the new setup: 2:14 (was 17:53). Busy Dreamcast battle, title and menus: 59.1-60.1 fps; Mobile menu 59.6-60.1.
-- On it now: trial build 2026.12.24.5 and the new pack `Download/ChuChuRocket-new.ccrpack`; `ChuChuRocket.ccrpack` beside it is the old one. New setup, 2026-12-25: 4:40-4:50 from the first log line to Done (conversion 2:37, the rest is the copy to the shared folder), all 17 files used, settings kept (there were no saves), old files deleted by the game within about a minute. Next: Add Game Files (Options > Re-Nyastered Settings) > Use a Pack, timed; saves must stay.
+- On it now: trial build 2026.12.24.5 and the new pack `Download/ChuChuRocket-new.ccrpack`; `ChuChuRocket.ccrpack` beside it is the old one. New setup, 2026-12-25: 4:40-4:50 from the first log line to Done (conversion 2:37, the rest is the copy to the shared folder), all 17 files used, settings kept (there were no saves), old files deleted by the game within about a minute.
 - With no iOS art the Mobile menu refused Options, which also hid Add Game Files. It now opens the Dreamcast Options, or setup itself on Android when there is none (not in build .5; only the Dreamcast Options case is checked, on the PC).
 - Then Mobile battle speed and the roulette (Unlock All on for the test, restore it). Look is Auto again.
 - Afterwards clear `debug.ccr.perf` and `debug.ccr.norouter`, and ask before removing the originals and the pack from Download.
