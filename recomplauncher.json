@@ -216,6 +216,7 @@
     "{data}/assets/imports",
     "{data}/assets/settings.ini",
     "{data}/assets/controls.ini",
-    "{data}/assets/online.txt"
+    "{data}/assets/online.txt",
+    "{data}/assets/gba_stages"
   ]
 }

@@ -62,7 +62,7 @@ public:
 
 inline bool isSave(const std::string& name) {   // name inside assets, with '/'
     static const char* const files[] = {"progress.bin", "extra_clears.bin", "challenge.bin", "challenge_gba.bin", "options.bin", "online.txt", "settings.ini", "controls.ini", "gba_char_slot0.bin", "gba_char_slot1.bin", "gba_char_slot2.bin", "gba_char_slot3.bin", "gba_char_slot4.bin", "gba_char_slot5.bin", "gba_char_slot6.bin", "gba_char_slot7.bin"};
-    static const char* const folders[] = {"imports", "puzzle_edit", "logs"};
+    static const char* const folders[] = {"imports", "puzzle_edit", "gba_stages", "logs"};
     for (const char* f : files) if (name == f) return true;
     for (const char* f : folders) if (name == f || name.rfind(std::string(f) + "/", 0) == 0) return true;
     return false;

@@ -5,12 +5,12 @@ struct GbaHelpMode : Screen {
     enum Section { Downloads1 = 7, Downloads2 = 9, Connecting, Connected, Menu };   // 0..6 and 8: pages of text
     struct Data {
         static constexpr uint32_t kStart = 0x23d878;
-        std::string all;
-        const uint8_t* at(uint32_t rom) const { return (const uint8_t*)all.data() + (rom - kStart); }
+        std::string all; uint32_t start = kStart;
+        const uint8_t* at(uint32_t rom) const { return (const uint8_t*)all.data() + (rom - start); }
         int half(uint32_t rom) const { const uint8_t* p = at(rom); return p[0] | p[1] << 8; }
         uint32_t color(uint32_t rom) const { const int c = half(rom); auto up = [](int v) { return (uint32_t)(v * 255 / 31); }; return 0xff000000u | up(c >> 10 & 31) << 16 | up(c >> 5 & 31) << 8 | up(c & 31); }   // ABGR8888
         std::vector<uint8_t> unpack(uint32_t rom) const {   // the GBA's LZ77
-            const size_t from = rom - kStart; const uint8_t* d = (const uint8_t*)all.data(); const size_t size = d[from + 1] | d[from + 2] << 8 | d[from + 3] << 16; std::vector<uint8_t> out; out.reserve(size);
+            const size_t from = rom - start; const uint8_t* d = (const uint8_t*)all.data(); const size_t size = d[from + 1] | d[from + 2] << 8 | d[from + 3] << 16; std::vector<uint8_t> out; out.reserve(size);
             for (size_t p = from + 4; out.size() < size && p < all.size();) { const int flags = d[p++]; for (int b = 7; b >= 0 && out.size() < size && p + 1 < all.size(); --b) {
                 if (!(flags >> b & 1)) { out.push_back(d[p++]); continue; }
                 const size_t back = (size_t)((d[p] & 15) << 8 | d[p + 1]) + 1; int n = (d[p] >> 4) + 3; p += 2; if (back > out.size()) return out;

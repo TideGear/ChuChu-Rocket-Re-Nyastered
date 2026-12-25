@@ -75,7 +75,8 @@ struct GbaCharEditMode : Screen {
         SDL_StartTextInput();
     }
     void closeName(Page to) { page = to; SDL_StopTextInput(); }
-    void save(App& a) {
+    virtual std::string nameLine(int k) const { return k ? "character that you wish to save." : "Please enter the name of the"; }
+    virtual void save(App& a) {
         slot.name = name; slot.header = {1, 1};
         if (a.saveGbaSlot(row, slot)) { closeName(Edit); a.playSfx(2); } else a.playSfx(0x13);
     }
@@ -100,17 +101,17 @@ struct GbaCharEditMode : Screen {
 
     // ---- input
     bool onBackButton(App& a) override { back(a); return true; }
-    void back(App& a) {
+    virtual void back(App& a) {
         if (paused) { paused = pauseQuit = false; a.playSfx(2); return; }
         if (page == Name) { closeName(List); a.playSfx(3); } else if (page == Ask) answer(a, false); else if (page == Download) { page = List; a.playSfx(3); } else if (page == List && incoming) { incoming.reset(); action = Load; page = Download; a.playSfx(3); leave = fromHelp; } else if (page == List) { page = Edit; a.playSfx(3); }
         else { paused = true; pauseQuit = false; release(); a.playSfx(4); }
     }
-    void quit(App& a) { a.playSfx(2); paused = false; leave = true; }
+    virtual void quit(App& a) { a.playSfx(2); paused = false; leave = true; }
     void direction(App& a, int dx, int dy, bool down) {
         if (!down) { if (dx && heldX == dx) heldX = 0; if (dy && heldY == dy) heldY = 0; heldTicks = 0; return; }
         if (dx) heldX = dx; if (dy) heldY = dy; heldTicks = 0; step(a, dx, dy);
     }
-    void step(App& a, int dx, int dy) {
+    virtual void step(App& a, int dx, int dy) {
         pencil = true;
         if (paused) { if (dx) { pauseQuit = dx > 0; a.playSfx(0); } return; }
         if (page == Name) { moveKey(a, dx, dy); return; }
@@ -120,7 +121,7 @@ struct GbaCharEditMode : Screen {
         if (tool == Write) move(a, dx, dy);
         else if (tool == Color) { if (dx) { channel = (channel + dx + 3) % 3; a.playSfx(0); } else changeChannel(a, -dy); }
     }
-    void button(App& a, int which) {   // A, B, X, Y on a controller or their keys
+    virtual void button(App& a, int which) {   // A, B, X, Y on a controller or their keys
         if (paused) { if (which == BtnA) { if (pauseQuit) quit(a); else back(a); } else if (which == BtnB) back(a); return; }
         if (page == Name) { if (which == BtnA) typeKey(a); else if (which == BtnB) back(a); else if (which == BtnX) backSpace(a); return; }
         if (page == Ask) { if (which == BtnA) answer(a, true); else if (which == BtnB) answer(a, false); return; }
@@ -128,11 +129,11 @@ struct GbaCharEditMode : Screen {
         if (page == Download) { if (which == BtnA) pickOriginal(a); else if (which == BtnB) back(a); return; }
         pencil = true; heldTicks = 0; if (which == BtnA) heldA = true; if (which == BtnB) heldB = true; press(a, which, false);
     }
-    void start(App& a) {
+    virtual void start(App& a) {
         if (paused) { back(a); return; }
         if (page == Name) save(a); else if (page == List) pickRow(a); else if (page == Download) pickOriginal(a); else if (page == Edit) back(a);
     }
-    void shoulder(App& a, int by) { if (paused) return; if (page == Name) { keyPage ^= 1; a.playSfx(0); } else if (page == Edit) stepTool(a, by); }
+    virtual void shoulder(App& a, int by) { if (paused) return; if (page == Name) { keyPage ^= 1; a.playSfx(0); } else if (page == Edit) stepTool(a, by); }
     void event(App& a, const SDL_Event& e) override {
         if (e.type == SDL_TEXTINPUT) { if (page == Name) for (const char* c = e.text.text; *c; ++c) typeChar(a, *c); return; }
         if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) { keyboard(a, e.key.keysym.sym, e.type == SDL_KEYDOWN, e.key.repeat != 0); return; }
@@ -207,7 +208,7 @@ struct GbaCharEditMode : Screen {
         float lx = 0, ly = 0; const bool motion = e.type == SDL_MOUSEMOTION; if (s == Disc) SDL_RenderSetLogicalSize(a.ren, 640, 480); else SDL_RenderSetLogicalSize(a.ren, GW, GH);
         ccrWindowToLogical(a.ren, motion ? e.motion.x : e.button.x, motion ? e.motion.y : e.button.y, &lx, &ly); x = (int)std::floor(lx) - (s == Tablet ? kTabletX : 0); y = (int)std::floor(ly) - (s == Tablet ? kTabletY : 0); return true;
     }
-    void pointer(App& a, const SDL_Event& e, bool down) {
+    virtual void pointer(App& a, const SDL_Event& e, bool down) {
         if (down && ccrIsTouchMouse(e)) pencil = false;   // nor the hand
         const Skin s = skin(a); int x = 0, y = 0; if (!toCanvas(a, e, s, x, y)) return; const SDL_Point at{x, y}; const Layout& l = layout(s);
         auto in = [&](const SDL_Rect& r) { return r.w > 0 && SDL_PointInRect(&at, &r); };
@@ -404,7 +405,7 @@ struct GbaCharEditMode : Screen {
     }
     void drawDiscName(App& a, const Pen& p) const {
         static constexpr SDL_Color cell{255, 238, 156, 255}, edge{255, 98, 16, 255}, cyan{0, 238, 255, 255};
-        discBackground(a); p.text("Please enter the name of the", 320, 34, 30, kBlack); p.text("character that you wish to save.", 320, 68, 30, kBlack);
+        discBackground(a); p.text(nameLine(0), 320, 34, 30, kBlack); p.text(nameLine(1), 320, 68, 30, kBlack);
         const SDL_Rect field{182, 98, 13 * kNameLength + 16, 38}; p.rim(field, 3, {90, 74, 139, 255}); p.fill(field, {255, 246, 139, 255}); drawName(p, field, 26, kBlack, cyan);
         for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) { const SDL_Rect k = keyRect(Disc, r, c); p.rim({k.x + 1, k.y + 1, k.w - 2, k.h - 2}, 3, edge); }
         for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) {
@@ -460,7 +461,7 @@ struct GbaCharEditMode : Screen {
         p.plate(yesRect(p.s, true), 3, "Yes", kWhite); p.plate(yesRect(p.s, false), 2, "No", kWhite);
     }
     void drawMobileName(App& a, const Pen& p) const {
-        p.text("Please enter the name of the", 480, 40, 36, kInk); p.text("character that you wish to save.", 480, 82, 36, kInk); const SDL_Rect field{160, 130, 32 * kNameLength, 54}; p.rim(field, 4, kInk); p.fill(field, kWhite); drawName(p, field, 40, kInk, {238, 156, 17, 255});
+        p.text(nameLine(0), 480, 40, 36, kInk); p.text(nameLine(1), 480, 82, 36, kInk); const SDL_Rect field{160, 130, 32 * kNameLength, 54}; p.rim(field, 4, kInk); p.fill(field, kWhite); drawName(p, field, 40, kInk, {238, 156, 17, 255});
         for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) {
             const SDL_Rect k = keyRect(p.s, r, c); const bool on = r == keyRow && c == keyCol; p.fill(k, kInk); p.fill({k.x + 2, k.y + 2, k.w - 4, k.h - 4}, on ? SDL_Color{238, 156, 17, 255} : kWhite);
             if (const char* t = r == 0 ? (c == 12 ? "<" : c == 13 ? ">" : "Back Space") : wideRow(r) && c >= 14 ? (r == 1 ? "Delete" : r == 4 ? "Space" : "Enter") : nullptr) p.text(t, (float)k.x + (float)k.w * 0.5f, (float)k.y + (float)k.h * 0.5f, r == 0 && c < 14 ? 36.0f : 28.0f, kInk, (float)k.w - 8); }

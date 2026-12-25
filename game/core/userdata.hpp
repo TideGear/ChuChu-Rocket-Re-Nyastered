@@ -24,6 +24,7 @@ struct Settings {
     std::string battleNextBoard = "next";   // Board of the next battle round: "next" (the following board, GA_SetStageNumber(stage + 1)) or "random" (GBA Start Immediately: a random board, redrawn up to 5 times while it equals the last one, 0x080213B4)
     std::string battleCats = "dreamcast";   // Battle cats: "dreamcast" (a cat in a rocket takes a third, rounded up) or "gba" (cats grow after 50 mice, a big cat takes half, over 99 it leaves; docs/gba_notes.md "GBA cats")
     int handicap[4] = {0, 0, 0, 0};   // 4P/Team handicap per human player, 0-5 (GBA 0x08003466): levels 1-4 cut what a cat takes by 20% steps, 5 = nothing
+    int gbaWins[2] = {0, 0};     // rounds won in online 4P and Team matches (the GBA's Records count those of link cable matches, 0x08005C68), up to 49999
     bool gbaRoulette = false;    // Battle: the GBA game's 13 roulette outcomes and weights (needs the GBA ROM at setup)
     std::string rouletteGraphics = "auto";   // labels on the roulette drum: "dreamcast" or "hd" (GBA pictures for the GBA-only names), "gba", or "auto" (HD when installed, else Dreamcast)
     std::string presentation = "auto";   // screens, menus, HUDs and fonts: "dreamcast", "mobile", or "auto" (Dreamcast when its art is installed, else mobile)
@@ -108,6 +109,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "battle_next_board") { if (v == "next" || v == "random") s.battleNextBoard = v; }
         else if (k == "battle_cats") { if (v == "dreamcast" || v == "gba") s.battleCats = v; }
         else if (k == "battle_handicap") { int h[4] = {0, 0, 0, 0}; if (sscanf(v.c_str(), "%d %d %d %d", h, h + 1, h + 2, h + 3) == 4) for (int p = 0; p < 4; p++) s.handicap[p] = std::max(0, std::min(5, h[p])); }
+        else if (k == "gba_wins") { int w[2] = {0, 0}; if (sscanf(v.c_str(), "%d %d", w, w + 1) == 2) for (int i = 0; i < 2; i++) s.gbaWins[i] = std::max(0, std::min(49999, w[i])); }
         else if (k == "gba_roulette") s.gbaRoulette = parseBool(v, s.gbaRoulette);
         else if (k == "roulette_graphics") { if (v == "auto" || v == "dreamcast" || v == "hd" || v == "gba") s.rouletteGraphics = v; }
         else if (k == "window_width") s.width = std::max(0, atoi(v.c_str()));
@@ -151,10 +153,11 @@ inline std::string settingsText(const Settings& s) {
         "battle_time = %d\nbattle_speed = %d\nbattle_mice = %d\nbattle_arrow = %d\n\n"
         "# Dreamcast Options General values: output, Jump Pack, Music Test 0-14, and SE Test 0-127.\n"
         "sound_output = %d\njump_pack = %d\nmusic_test = %d\nse_test = %d\n\n"
+        "# Rounds won in online 4P Battle and Team Battle matches.\ngba_wins = %d %d\n\n"
         "# Log detail: 0 = off, 1 = sessions and match results, 2 = also every screen change.\nlog_level = %d\n\n"
         "# The log file (logs/ccr.log) rotates when it reaches this many kilobytes; this many old files are kept.\nlog_max_kb = %d\nlog_keep_files = %d\n",
         s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.mobileLayout.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle, s.dlcSkin.c_str(),
-        s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest,
+        s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest, s.gbaWins[0], s.gbaWins[1],
         s.logLevel, s.logMaxKb, s.logKeepFiles);
     return b;
 }

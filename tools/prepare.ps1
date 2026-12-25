@@ -67,7 +67,7 @@ try {
             $save = Join-Path $keepFrom $name
             if (Test-Path -LiteralPath $save -PathType Leaf) { Copy-Item -LiteralPath $save -Destination $newAssets }
         }
-        foreach ($dir in 'imports', 'puzzle_edit', 'logs') { $keep = Join-Path $keepFrom $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse -Force } }
+        foreach ($dir in 'imports', 'puzzle_edit', 'gba_stages', 'logs') { $keep = Join-Path $keepFrom $dir; if (Test-Path -LiteralPath $keep -PathType Container) { Copy-Item -LiteralPath $keep -Destination $newAssets -Recurse -Force } }
         if ($keepFrom -eq $legacy) { Write-Output "Kept your saves and settings from $legacy" }
     }
     if ($oldExists) {

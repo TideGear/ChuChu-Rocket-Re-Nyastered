@@ -26,7 +26,7 @@ import java.util.zip.ZipInputStream;
 final class PackImport {
     static final String SUFFIX = ".ccrpack";
     static final List<String> SAVE_FILES = Arrays.asList("progress.bin", "extra_clears.bin", "challenge.bin", "challenge_gba.bin", "options.bin", "online.txt", "settings.ini", "controls.ini", "gba_char_slot0.bin", "gba_char_slot1.bin", "gba_char_slot2.bin", "gba_char_slot3.bin", "gba_char_slot4.bin", "gba_char_slot5.bin", "gba_char_slot6.bin", "gba_char_slot7.bin");
-    static final List<String> SAVE_FOLDERS = Arrays.asList("imports", "puzzle_edit", "logs");
+    static final List<String> SAVE_FOLDERS = Arrays.asList("imports", "puzzle_edit", "gba_stages", "logs");
     private static final Pattern NUMBERS = Pattern.compile("\\{\"ccrpack\": (\\d{1,4}), \"files\": (\\d{1,6}), \"bytes\": (\\d{1,12})\\}\\s*");
 
     private static long[] header(ZipInputStream zip) throws IOException {   // files, bytes; null: not a pack

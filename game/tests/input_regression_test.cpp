@@ -3410,6 +3410,55 @@ int main(int argc, char** argv) {
             { HM h; int good = 0; for (int l : {0, 1, 2, 3, 4, 5}) for (int s = 0; s <= HM::Menu; ++s) for (int k = 0; k <= HM::lastSub(s); ++k) { app.lang = l; h.go(s, k); h.loadPage(app); good += h.page != nullptr && h.corner != 0; } check(good == 6 * 26, "All 26 pictures are there in every language"); }
             app.saveDir = savedDir; app.testRun = run; app.settings.unlockAll = unlock; app.helpVisits = visits; app.lang = lang; gApp = was; app.forgetGbaSlots(); fs::remove_all(dir);
         }
+        if (app.gbaRomInstalled()) {   // stages made with stage creation: made, saved, chosen and played
+            namespace fs = std::filesystem; using G = ccr::GbaStage; using SE = GbaStageEditMode; const fs::path dir = fs::temp_directory_path() / "ccr_made_test"; fs::remove_all(dir); fs::create_directories(dir);
+            App* const was = gApp; gApp = &app; const std::string savedDir = app.saveDir, savedNext = app.settings.battleNextBoard; const bool run = app.testRun; const int set = app.stageSet; app.saveDir = dir.string(); app.testRun = false; app.forgetMade(); gMadePage = false;
+            auto press = [&](Screen& to, std::initializer_list<SDL_Keycode> keys) { for (SDL_Keycode k : keys) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; to.event(app, e); e.type = SDL_KEYUP; to.event(app, e); } };
+            constexpr SDL_Keycode kA = SDLK_RETURN, kB = SDLK_BACKSPACE, kX = SDLK_c, kY = SDLK_v, kL = SDLK_q, kR = SDLK_TAB;
+            {   // 4P: the refusals, then a board with everything
+                SE ed; press(ed, {kA}); check(ed.view == SE::Board && ed.kind == G::FourPlayer && ed.toolId() == G::Walls, "Stage creation: 4 Player Battle opens the board on Walls");
+                press(ed, {kA}); check(ed.made.wall(0, 0, SE::BtnA), "Stage creation: a wall"); press(ed, {kA}); check(!ed.made.wall(0, 0, SE::BtnA), "Stage creation: and away again");
+                press(ed, {kL, kL, kA}); check(ed.view == SE::Message && ed.message == G::NeedHatch, "Stage creation: a board without a hatch is not saved"); press(ed, {kA, kB}); check(ed.message == G::NoFiles, "Stage creation: nothing to load yet"); press(ed, {kA});
+                press(ed, {kR, kR, kR, kA, SDLK_RIGHT, kB, SDLK_RIGHT, kX, SDLK_RIGHT, kY, SDLK_RIGHT, kA}); check(ed.view == SE::Message && ed.message == G::BlueFull, "Stage creation: one blue rocket only");
+                press(ed, {kA, kR, kA, kL, kL, kL, kL, kA}); check(ed.view == SE::Slots && ed.slotAction == SE::Save, "Stage creation: a complete board asks where to save"); press(ed, {SDLK_DOWN, kA});
+                check(ed.view == SE::Board && app.made(G::FourPlayer, 1) && fs::exists(dir / "gba_stages" / "battle02.bin"), "Stage creation: the board is on disk"); app.forgetMade(); check(app.made(G::FourPlayer, 1) && *app.made(G::FourPlayer, 1) == ed.made, "Stage creation: and comes back the same");
+                press(ed, {kR, kA}); check(ed.view == SE::Trial && ed.battle, "Stage creation: Play runs the board"); for (int i = 0; i < 400; ++i) ed.tick(app); check(!ed.battle->sim.ents.empty(), "Stage creation: mice come out"); press(ed, {kB}); check(ed.view == SE::Board, "Stage creation: B stops it");
+            }
+            auto keep = [&](int kind, int slot, const char* name, std::initializer_list<std::array<int, 4>> uses) { G g; for (const auto& u : uses) g.use(kind, u[0], u[1], u[2], u[3]); g.name = name; check(app.saveMade(kind, slot, g), "a made stage is saved"); };
+            keep(G::FourPlayer, 24, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 1, 11, 0}, {G::Rockets, 2, 0, 8}, {G::Rockets, 3, 11, 8}}); keep(G::Team, 3, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 0, 11, 8}, {G::Rockets, 1, 11, 0}, {G::Rockets, 1, 0, 8}});
+            keep(G::GetMice, 0, "Two steps", {{G::Mice, G::BtnR, 0, 0}, {G::Rockets, 0, 2, 0}}); keep(G::CatSoccer, 4, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 0, 11, 8}, {G::Rockets, 1, 11, 0}, {G::Rockets, 1, 0, 8}});
+            auto choose = [&](auto& cs, auto selected, const char* what) {   // the page switch, an empty place, and E5 in both Challenge select screens
+                press(cs, {SDLK_TAB}); check(gMadePage && cs.stages.list.size() == 25 && cs.stages.list[0].src == App::kMadeSource && cs.stages.list[1].src < 0 && stageTitle(cs.stages.list[0]) == "Two steps", what); (void)selected; };
+            if (ChallengeSelectMode::available(app)) {
+                ChallengeSelectMode cs; check(cs.load(app, 5), "Challenge select loads"); choose(cs, cs.selected, "Challenge select: Tab opens the made stages"); check(cs.selected == 0, "the cursor goes to the first place");
+                press(cs, {SDLK_RIGHT, SDLK_RETURN}); check(!cs.next(), "an empty place does not start"); cs.draw(app, 1); press(cs, {SDLK_LEFT, SDLK_LEFT}); check(cs.selected == 24, "E5 is open at once"); cs.draw(app, 1); app.nextStage = -1; press(cs, {SDLK_RETURN}); const char* to = cs.next(); check(to && std::string(to) == "CHALLENGE_FROM_SELECT" && app.nextStage == 24, "and starts"); app.nextStage = -1; press(cs, {SDLK_TAB}); check(!gMadePage && cs.stages.list[0].src != App::kMadeSource, "Tab goes back to the game's own");
+            }
+            {
+                HdChallengeSelectMode cs; if (cs.load(app)) { gMadePage = false; cs.phase = 0x29; choose(cs, cs.sel, "mobile Challenge select: Tab opens the made stages"); cs.sel = 1; cs.start(app, 1); check(cs.phase == 0x29, "an empty place does not start on the mobile screen"); cs.sel = 24; check(cs.finalAvailable(), "the mobile E5 is open"); cs.start(app, 24); check(cs.phase == 0x2a && cs.chosen == 24, "and starts too"); }
+            }
+            {   // playing: the rules of the kind, the made records, on to the next made stage
+                gMadePage = true; ChallengeMode play; check(play.load(app.root, 24) && play.cur == 24 && play.battle && play.bgame.type == 4 && play.bgame.gba, "a made E5 is Cat soccer"); check(!challengeFinal(24), "and not the last stage");
+                ChallengeMode first; check(first.load(app.root, 0) && !first.battle && first.game.gba, "a made A1 is a puzzle kind with the GBA's speeds"); first.saveResult(app); const auto r = app.madeRecord();
+                check(r.mask == 1 && !fs::exists(dir / "challenge.bin") && !first.mobileUnlock && !first.chaoRollQueued, "a clear goes into the made records only"); first.nextStageRequested = true; first.tick(app); check(first.cur == 24, "Next stage goes to the next place with a stage"); first.nextStageRequested = true; first.tick(app); check(first.cur == 0, "and round");
+                app.saveMade(G::GetMice, 0, *app.made(G::GetMice, 0)); check(app.madeRecord().mask == 0, "saving over a stage clears its record");
+            }
+            for (int team = 0; team < 2; ++team) {
+                gMadePage = true; app.settings.battleNextBoard = "next"; BattleMode b; const int slot = team ? 3 : 24; check(b.load(app.root, slot, 7, nullptr, team) && b.place() == slot && (int)b.stages.list.size() == (team ? 1 : 2), "a made board is played"); b.nextRound(); check(b.place() == (team ? 3 : 1), "the next round takes the next made board");
+                gMadePage = false; app.settings.battleNextBoard = "random"; BattleMode mix; check(mix.load(app.root, 2, 7, nullptr, team) && mix.place() == 2 && (int)mix.stages.list.size() == (team ? 25 : 26), "the GBA's random boards include the made ones"); app.settings.battleNextBoard = savedNext;
+            }
+            if (DcBattleSetupMode::available(app)) {
+                DcBattleSetupMode st; st.phase = 1; check(st.load(app), "battle select loads"); press(st, {SDLK_TAB}); check(gMadePage && st.stages.list[1].src == App::kMadeSource && st.stages.list[0].src < 0, "Battle Stage Select: Tab opens the made boards"); press(st, {SDLK_RETURN}); check(!st.next(), "an empty board does not start"); st.draw(app, 1); press(st, {SDLK_LEFT}); check(st.stage == 24 && st.chosenStage(29) == 24, "25 is a board there, not a random one"); st.draw(app, 1); press(st, {SDLK_RETURN}); check(st.next() != nullptr, "and starts"); gMadePage = false;
+            }
+            {
+                BattleSetupMode st; st.frame.state = 0x25; st.frame.pane = 1; press(st, {SDLK_TAB}); check(gMadePage && st.settings.stage == 0, "mobile battle set-up: Tab opens the made boards"); st.settingsResult(app, st.settings.act(26, false)); check(st.frame.state == 0x25 && !st.settings.launching, "an empty board does not start there"); st.settings.stage = 1; st.settingsResult(app, st.settings.act(26, false)); check(st.frame.state == 0x27, "a made one does"); gMadePage = false;
+            }
+            {   // puzzles: a stage set of their own, gone with the last one
+                gMadePuzzles = [](Stages& out) { return gApp->madePuzzles(out); }; Stages none; check(!loadStageSet(app.root, 6, none), "no set without a made puzzle"); keep(G::Puzzle, 2, "Round trip", {{G::Mice, G::BtnR, 0, 4}, {G::Solution, G::BtnA, 5, 4}, {G::Rockets, G::BtnA, 5, 1}}); app.forgetMade();
+                Stages own; check(loadStageSet(app.root, 6, own) && own.list.size() == 1 && stageTitle(own.list[0]) == "Round trip" && own.list[0].stock[North] == 1, "a made puzzle is in the set My Puzzles with its arrows");
+                app.stageSet = 6; StageSelectMode sel; check(sel.load(app.root, 0) && sel.stages.list.size() == 1 && app.stageSet == 6, "Puzzle Select shows it"); app.deleteMade(G::Puzzle, 2); StageSelectMode after; check(after.load(app.root, 0) && app.stageSet == 0, "and shows the hundred again when it is deleted");
+            }
+            app.stageSet = set; app.saveDir = savedDir; app.testRun = run; app.forgetMade(); gMadePage = false; gApp = was; fs::remove_all(dir);
+        }
         {
             using CE = GbaCharEditMode; CE ce;
             auto send = [&](CE& to, SDL_Keycode sym, bool down = true) { SDL_Event ev{}; ev.type = down ? SDL_KEYDOWN : SDL_KEYUP; ev.key.keysym.sym = sym; to.event(app, ev); };
@@ -3465,6 +3514,27 @@ int main(int argc, char** argv) {
                   applyRuleSet(app.settings, "dreamcast"); app.portSettingChange(App::PortRuleSet, 1); app.portSettingChange(App::PortRuleSet, 1); check(ruleSetName(app.settings) == "dreamcast", "Rule Set skips the GBA without its ROM"); app.portSettingChange(App::PortRuleSet, -1); check(ruleSetName(app.settings) == "mobile", "in both directions"); app.settings = mine; }
                 for (const int set : {0, 1, 2, 4, 5}) { Stages found; check(!loadStageSet(app.root, set, found), "Without its source files a puzzle set is not offered"); }
               app.root = rom; app.rouletteLabels = RouletteLabels(); std::filesystem::remove_all(none); check(app.gbaRomInstalled() && app.gbaPuzzlesInstalled() && app.gbaRouletteInstalled(), "With the GBA ROM they are"); }
+            if (GbaEndingMode::available(app)) {   // the GBA's ending
+                uint32_t kept[4]; app.loadProgress(); memcpy(kept, app.clr, sizeof kept); memset(app.clr, 0, sizeof app.clr); app.clr[0] = 0x1ffffff;
+                GbaEndingMode roll(app, GbaEndingMode::Puzzles); check(roll.unlocked == 0 && roll.music() == App::kGbaRoll, "GBA ending: after Normal, Hard can be selected");
+                for (int i = 0; i < 300; ++i) roll.tick(app); check(roll.y == 0x68 + 100, "GBA ending: the roll moves a line every third frame");
+                key(roll, SDLK_BACKSPACE); for (int i = 0; i < 100; ++i) roll.tick(app); check(roll.y == 0x68 + 200, "GBA ending: B held makes it three times as fast");
+                while (roll.y < GbaEndingMode::kStop) roll.tick(app); for (int i = 0; i < 100; ++i) roll.tick(app); check(roll.y == GbaEndingMode::kStop && !roll.card, "GBA ending: it rests at the last lines");
+                for (int i = 0; i < 300 && !roll.card; ++i) roll.tick(app); check(roll.card && !roll.next(), "GBA ending: the words follow"); key(roll, SDLK_RETURN); check(roll.next() != nullptr, "GBA ending: A leaves");
+                app.clr[1] = app.clr[2] = app.clr[3] = 0x1ffffff; check(GbaEndingMode(app, GbaEndingMode::Puzzles).unlocked == -1 && GbaEndingMode(app, GbaEndingMode::Challenge).unlocked == -1 && GbaEndingMode(app, GbaEndingMode::All2500).unlocked == 3, "GBA ending: what follows the roll");
+                memcpy(app.clr, kept, sizeof kept);
+                const bool wasGba = gChallengeGba, wasPage = gMadePage, wasRun = app.testRun; gMadePage = false; app.testRun = true; const uint32_t mask = app.challengeMask; ChallengeMode ch; ch.cur = 24;
+                gChallengeGba = true; ch.saveResult(app); ch.confirmResult(app); ch.back = true; const char* to = ch.next(); check(to && std::string(to) == "GBA_ENDING" && app.gbaEnding == GbaEndingMode::Challenge, "GBA Challenge: stage 25 opens the GBA's ending");
+                gChallengeGba = false; ch.saveResult(app); check(!ch.gbaEnd, "the Dreamcast and mobile Challenge keep their own ending"); gChallengeGba = wasGba; gMadePage = wasPage; app.testRun = wasRun; app.challengeMask = mask; app.gbaEnding = -1;
+            }
+            if (app.gbaBank.data.empty()) app.gbaBank.load(app.root + "/gba/sound.bin");
+            if (!app.gbaBank.data.empty()) {   // the GBA's BGM Test, SE Test and Records
+                app.portSettingChange(App::PortGbaTunes, 1); check(app.portSettingLabel(App::PortGbaTunes) == "GBA BGM Test: 00" && app.optionsSong(true) == App::kGbaSong + 1, "GBA BGM Test: the first tune plays");
+                app.portSettingChange(App::PortGbaTunes, -1); check(app.tuneTest == 17 && app.optionsSong(true) == App::kGbaSong + 23, "GBA BGM Test: back from the first tune comes the last"); app.portSettingChange(App::PortGbaTunes, 1); check(app.tuneTest == -1 && app.optionsSong(true) == 5, "GBA BGM Test: after the last tune the menu's own returns");
+                app.portSettingChange(App::PortGbaTunes, 1); check(app.optionsSong(false) == 5 && app.tuneTest == -1, "GBA BGM Test ends when the page closes");
+                app.portSettingChange(App::PortGbaSounds, -1); check(app.portSettingLabel(App::PortGbaSounds) == "GBA SE Test: 43" && !app.gbaClips[75].empty(), "GBA SE Test: the 44th sound"); app.optionsSong(false);
+                const int won = app.settings.gbaWins[0]; app.settings.gbaWins[0] = 7; check(app.portSettingHelp(App::PortGbaRecords).find("4P 7, Team") != std::string::npos, "GBA Records show the rounds won"); app.settings.gbaWins[0] = won;
+            }
             if (app.dcOptions.fr.size() >= 10 && !app.costumeSkins().empty()) {
                 DcOptionsMode o; o.page = 0; o.genRow = 0; o.genCharacter = 0; app.settings.characterStyle = 0; app.settings.dlcSkin.clear();
                 key(o, SDLK_LEFT); check(app.settings.dlcSkin == app.costumeSkins().back(), "Dreamcast Character row reaches the Download costumes");
@@ -3486,7 +3556,7 @@ int main(int argc, char** argv) {
                         SDL_Event click{}; click.type = SDL_MOUSEBUTTONDOWN; click.button.button = SDL_BUTTON_LEFT; click.button.x = wx; click.button.y = wy; DcModeSelect c; c.selected = i == 0 ? 1 : 0; c.event(app, click); check(c.selected == i, "a click picks the Mode Select row under it"); }
                 }
                 app.gbaRomFound = false;
-                check(HdMenuMode::count(app) == rows - 1 && HdMenuMode::barY(app, 1) == HdMenuMode::py[1], "Without the GBA game's files the Mobile menu has no Character Edit and its first places");
+                check(HdMenuMode::count(app) == rows - (app.dcEditor.tex ? 1 : 2) && HdMenuMode::barY(app, 1) == HdMenuMode::py[1], "Without the GBA game's files the Mobile menu has no Character Edit, no stage creation without the disc either, and its first places");
                 DcModeSelect d; d.selected = 5; key(d, SDLK_DOWN); check(DcModeSelect::rowCount(app) == 8 && d.selected == 6, "nor has Mode Select");
                 app.gbaRomFound = true;
             }

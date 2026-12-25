@@ -138,3 +138,25 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 - Main loop `0x0801874C` jumps by section: 0-6 and 8 are pages of text, 7 and 9 the Download corner, 10 Connecting, 11 Connected, 12 the menu. Opening `0x080192B8`, page drawing `0x080194B0`, picture loader `0x08019624`, pointer `0x080193C0`, return from a download `0x08019358`.
 - The visit byte `0x030035BC` runs from 4 to 10 and decides how many menu entries are open; the newest is marked New!. Holding B + SELECT + START on a text page shows the player's own cat walking by.
 - `tools/export_gba_help.py` copies ROM `0x23D878`-`0x338A00` to `gba/help.bin`. `game/app/gba_help_mode.hpp` draws from it in every look. It opens from the "GBA Home Page" row of Help. The ROM has no Italian, so Italian shows English.
+
+## Stage creation (disassembly and emulator, 2026-12-25)
+
+- Lists: modes `0x0801179C`, Challenge kinds `0x080116B4`. Editor `0x08010FF8`, opening on Walls at cell 0,0 with tune 11. SELECT steps the tools (sound 4), START pauses. File `0x08013308`: A Save, B Read, L Create New (asks), R Delete. Play `0x0801343C`: the board runs without a cursor or a clock (`0x0800C2EC`), R fast, A normal, B back; it closes 128 frames after an end. Walls `0x08013708`, the other tools `0x08013B48`-`0x080141F4`.
+- Limits: 100 mice, 20 cats, 12 arrows, 4 hatches, 30 goals; 4P one rocket a color, Team and Cat soccer two a side. Saving needs `SaveOK` (`0x03002F80`): 4P, Team and Cat soccer a hatch and all rockets, 100 mice a hatch, a puzzle one win in Play since its last change.
+- 25 places each for 4P, Team and Puzzle, 5 for each Challenge kind. Only Challenge stages and puzzles get a comment. Saving over a place clears its record (`0x0801F794`).
+- The stage selects have a second page, "Original" (R), with those 25 places instead of 24 and "?" or "Fin"; an empty one shows "None" and refuses. After a round the next made stage follows. With random boards the draw covers the 24 and the made ones of that kind (`0x080213B4`).
+- Port: rules in `core/gba_stage.hpp`, checked by `gba_stage_test` against the ROM (8,320 presses, `tools/oracle/make_gba_stage_golden.py`); screens in `game/app/gba_stage_edit_mode.hpp`. Files are `gba_stages/*.bin` in the save folder; puzzles use Puzzle Edit's own files and appear in Puzzle Select as "My Puzzles". Cat soccer keeps the port's two-color teams, so its words say blue/red and yellow/green. The ROM has no Italian; those words are ours, and the Japanese ones are in kana, shown when the BIOS letters are installed, otherwise in English.
+- The GBA shows every rocket of a Cat soccer or 100 mice board; the Dreamcast and mobile games show one for each player (`RO_StartRocket4Manager`), so the port does that on their boards only.
+
+## Records (2026-12-25)
+
+- The page 0x08017EB8 shows the rounds won in 4P and Team matches (0x030042C8, 0x03003D54; counted only over the link cable, at the end of a match, 0x08005C68, up to 49999), the puzzles solved (0x030033D0, counted at 0x0801F30C), and Stage Challenge's total time and cleared stages. L + R + START clears them all.
+- The port has them in the settings page of every look as "GBA Records". Online matches take the link cable's place. L + R + START on the Dreamcast Records page also clears the rounds won; solved puzzles stay, because they open the puzzle groups.
+
+## Ending (2026-12-25)
+
+- Opened (0x0801BA38) by either button after the result when a puzzle group is completed, or its 25th puzzle is solved again (0x0800B294, 0x0800C150), after every clear of Challenge stage 25 (0x080082E4), and once when all 2500 puzzles are solved (counted at 0x0800B250).
+- The staff roll is 11 pages of 256 lines. It moves one line every third frame, every frame with B held, and rests 180 beats at line 0x9F1 (0x0801B92C). Tune 13 plays at tempo 0xF3; the BGM Test plays it at 0x100.
+- Then 0x0801B694: a swinging cat with the words about Hard, Special or Mania, or the card for the 2500 puzzles, which comes out of a mosaic. After Mania and after Challenge nothing follows. The ROM goes back to its logos.
+- The maps at file offset 0x36BAF4-0x3705F3 belong to an earlier arrangement of the same pages; no code reads them.
+- The port: `game/app/gba_ending_mode.hpp`, pictures from `gba/ending.bin` (`tools/export_gba_ending.py`). It follows the GBA's boards (Puzzle 100: GBA, Challenge: GBA, the 2500 puzzles); the other versions' boards keep their own endings. Esc or Android's Back go past the roll (not in the ROM).
