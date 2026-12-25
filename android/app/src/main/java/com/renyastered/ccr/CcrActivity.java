@@ -55,6 +55,11 @@ public class CcrActivity extends SDLActivity {
         }
     }
 
+    // Called by the game: the Add Game Files row in its settings, for home screens without an icon menu.
+    public void openSetup() {
+        runOnUiThread(() -> startActivity(new Intent(this, SetupActivity.class).putExtra(SetupActivity.AGAIN, true)));
+    }
+
     @Override
     protected String[] getLibraries() {
         return new String[] { "main" };

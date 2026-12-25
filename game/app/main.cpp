@@ -9,6 +9,9 @@
 #include <SDL.h>
 #include <ctime>
 #include <optional>
+#ifdef __ANDROID__
+#include <jni.h>
+#endif
 #include "../core/battle.hpp"
 #include "../core/tutorial.hpp"
 #include "../core/dc_cursor.hpp"
@@ -475,6 +478,16 @@ struct App {
     // This port's own settings rows, shared by the mobile Options page and the Dreamcast Options "Re-Nyastered Settings" page (neither original has them).
     enum PortRow { PortLook, PortSound, Port3d, PortRuleSet, PortCpu, PortGbaRoulette, PortBattleCats, PortBattleField, PortNextBoard, PortRouletteArt, PortUnlock, PortPuzzleBoards, PortBattleBoards, PortChallengeBoards, PortLayout, PortVibration, PortControlMethod, PortFullscreen, PortVsync, PortFilter, PortLog, PortPack, PortRemap, PortCharEdit, PortRowCount };   // PortCharEdit opens the GBA character editor; PortPack makes the file for another device (setup/pack.hpp)
     ccr::pack::Job packJob;
+#ifdef __ANDROID__
+    // Android is always full screen, so its row opens setup instead: some home screens (Fire tablets) show no menu when the app's icon is held.
+    static void openAndroidSetup() {
+        JNIEnv* env = static_cast<JNIEnv*>(SDL_AndroidGetJNIEnv()); jobject activity = env ? static_cast<jobject>(SDL_AndroidGetActivity()) : nullptr; if (!activity) return;
+        jclass type = env->GetObjectClass(activity);
+        if (jmethodID open = env->GetMethodID(type, "openSetup", "()V")) env->CallVoidMethod(activity, open);
+        if (env->ExceptionCheck()) env->ExceptionClear();
+        env->DeleteLocalRef(type); env->DeleteLocalRef(activity);
+    }
+#endif
     std::string packFolder() const { std::error_code e; const auto up = std::filesystem::absolute(root, e).lexically_normal(); return (up.has_filename() ? up : up.parent_path()).parent_path().string(); }   // beside the assets folder: on Android the CCRR folder
     static const char* choiceName(const std::string& v) { return v == "dreamcast" ? "Dreamcast" : v == "mobile" ? "Mobile" : "Auto"; }
     static std::string nextChoice(const std::string& v, int dir) { static const char* const order[3] = {"auto", "dreamcast", "mobile"}; int i = v == "dreamcast" ? 1 : v == "mobile" ? 2 : 0; return order[(i + 3 + (dir < 0 ? -1 : 1)) % 3]; }
@@ -498,7 +511,11 @@ struct App {
         case PortUnlock: return std::string("Unlock All: ") + (st.unlockAll ? "On" : "Off");
         case PortVibration: return std::string("Vibration: ") + (st.vibration ? "On" : "Off") + (padHasRumble() ? "" : " (No Pad)");
         case PortControlMethod: return std::string("Control Method: ") + (st.controlMethod == "rotate" ? "Rotate A/B" : st.controlMethod == "dpad" ? "A + D-pad" : "Pro");
+#ifdef __ANDROID__
+        case PortFullscreen: return "Add Game Files";
+#else
         case PortFullscreen: return std::string("Fullscreen: ") + (st.fullscreen ? "On" : "Off");
+#endif
         case PortVsync: return std::string("VSync: ") + (st.vsync ? "On" : "Off");
         case PortFilter: return std::string("Scaling: ") + (st.filter == "nearest" ? "Nearest" : st.filter == "linear" ? "Linear" : st.filter.c_str());
         case PortLog: snprintf(b, sizeof b, "Log Detail: %d", st.logLevel); return b;
@@ -527,7 +544,11 @@ struct App {
         case PortChallengeBoards: return "Stage Challenge: DC/Mobile stages, or the GBA's 25 stages with their own rules and records.";
         case PortVibration: return "Rumble the controller on mouse-rocket arrivals, departures and wins.";
         case PortControlMethod: return "Controller arrow placement: Pro (4 buttons), Rotate A/B, or hold A/B + D-pad.";
+#ifdef __ANDROID__
+        case PortFullscreen: return "Opens setup again, for more original files or a Device Pack. Your progress and settings are kept.";
+#else
         case PortFullscreen: return "Fill the whole screen instead of a window.";
+#endif
         case PortVsync: return "Wait for the display refresh, which stops tearing.";
         case PortFilter: return "Linear: a smooth picture. Nearest: sharp pixels.";
         case PortLog: return "How much goes into logs/ccr.log: 0 nothing, 1 sessions and results, 2 also every screen.";
@@ -586,7 +607,11 @@ struct App {
             st.controlMethod = methods[(idx + (dir < 0 ? 2 : 1)) % 3];
             break;
         }
+#ifdef __ANDROID__
+        case PortFullscreen: openAndroidSetup(); return;
+#else
         case PortFullscreen: st.fullscreen = !st.fullscreen; if (win) SDL_SetWindowFullscreen(win, st.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0); break;
+#endif
         case PortVsync: st.vsync = !st.vsync; vsync = st.vsync; if (ren) SDL_RenderSetVSync(ren, vsync); break;
         case PortFilter: st.filter = st.filter == "linear" ? "nearest" : "linear"; break;
         case PortLog: st.logLevel = (st.logLevel + (dir < 0 ? 2 : 1)) % 3; break;

@@ -120,7 +120,7 @@ public class SetupActivity extends Activity {
         root.addView(buttons);
 
         statusView = new TextView(this);
-        statusView.setText(again ? "To do this later, hold the app's icon and choose Add Game Files." : "Waiting for game files...");
+        statusView.setText(again ? "To do this later, choose Add Game Files in Options > Settings, or hold the app's icon." : "Waiting for game files...");
         statusView.setTextColor(Color.WHITE);
         statusView.setTextSize(14);
         statusView.setGravity(Gravity.CENTER);

@@ -22,7 +22,7 @@ What was being worked on, for whoever continues. Published release: v2026.12.24.
 ## Tablet (Fire HD, connected by USB; the owner does all Android pickers)
 
 - Old setup: 58 min, phone 10-11 min. PC with the new setup: 2:14 (was 17:53). Busy Dreamcast battle, title and menus: 59.1-60.1 fps; Mobile menu 59.6-60.1.
-- On it now: trial build 2026.12.24.3 (before the lift-off commits) and the new pack `Download/ChuChuRocket-new.ccrpack`; `ChuChuRocket.ccrpack` beside it is the old one. Hold the icon > Add Game Files > Use a Pack, and read the time from the log; saves must stay. Then Select Game Folder > `Download/ChuChu_Originals` to time the new setup.
+- On it now: trial build 2026.12.24.3 (before the lift-off commits) and the new pack `Download/ChuChuRocket-new.ccrpack`; `ChuChuRocket.ccrpack` beside it is the old one. The Fire home screen has no icon menu: builds after 2026.12.24.3 have Add Game Files in Options > Settings, in place of the Fullscreen row. Add Game Files > Use a Pack, and read the time from the log; saves must stay. Then Select Game Folder > `Download/ChuChu_Originals` to time the new setup.
 - Then Mobile battle speed and the roulette (Unlock All on for the test, restore it). Put Look back from Mobile to Auto.
 - Afterwards clear `debug.ccr.perf` and `debug.ccr.norouter`, and ask before removing the originals and the pack from Download.
 - With the measured times: `Progress.WEIGHTS` in `tools/extract_all.py`, then the setup tests.
