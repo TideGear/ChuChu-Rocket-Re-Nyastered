@@ -848,6 +848,7 @@ struct App {
         for (size_t at = 0; at < all.size(); at += ccr::GbaCharSlot::kSerializedBytes) { ccr::GbaCharSlot one; if (ccr::GbaCharSlot::deserialize({all.begin() + (ptrdiff_t)at, all.begin() + (ptrdiff_t)(at + ccr::GbaCharSlot::kSerializedBytes)}, one)) gbaCharacters.push_back(one); }
         return gbaCharacters;
     }
+    struct BattleReturn { bool set = false, team = false; int stage = 0, points = 3; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0}; } battleReturn;   // the Dreamcast battle setup a match was started from
     int nextStage = -1;   // stage chosen on the stage-select screen (consumed when the puzzle starts)
     Sheet atlas, cat, mouse, gold, digits, crowns, timefont, font;
     BattlePreviewAtlas battlePreviewAtlas;
@@ -1178,6 +1179,10 @@ struct App {
         SDL_SetTextureColorMod(s.inner, r, g, bl); SDL_SetTextureAlphaMod(s.inner, al); SDL_SetTextureBlendMode(s.inner, mode);
         SDL_RenderCopyF(ren, s.inner, &w, &d);
     }
+    // The pieces of dc_pause: the board (its two textures are neighbours in the sheet; the transparent bottom row is left out, it would tint the HUD underneath), the RESUME and QUIT boxes in orange and
+    // blue with their end caps, the balloon's tip, the two words and the player plate.
+    enum DcPausePiece { DpBoard, DpBoxA, DpCapA, DpBoxB, DpCapB, DpTip, DpResume, DpQuit, DpPlate };
+    static constexpr SDL_Rect kDcPausePieces[] = {{0, 0, 384, 255}, {0, 256, 128, 64}, {384, 128, 32, 64}, {128, 256, 128, 64}, {416, 128, 32, 64}, {384, 0, 64, 128}, {256, 256, 128, 32}, {384, 256, 128, 32}, {0, 320, 256, 64}};
     static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
         FILE* f = fopen((base + ".tex.bin").c_str(), "rb"); if (!f) return false;
         uint32_t wh[2]; if (fread(wh, 4, 2, f) != 2) { fclose(f); return false; }
@@ -1201,7 +1206,15 @@ struct App {
         // frame, which belongs to its neighbour (a white one-pixel line along the cursor frame, under the Mode Select labels, ... - user report 2026-12-01; nearest
         // filtering shows it too). Dreamcast sheets with several frames are therefore re-packed with every frame in its own cell and its edge texels repeated one
         // pixel outward, the same clamp the original gets from one texture per sprite. Frame rectangles keep their size, so drawing and 640x480 output are unchanged.
-        if (n > 1 && !getenv("CCR_NO_ATLAS_PAD") && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {
+        // The Dreamcast pause sheets are stored as one frame each; their pieces are listed here so that they get the same treatment (lines beside the RESUME tip and the player plate at 1920x1200, 2026-12-24).
+        {
+            const std::string name = base.substr(base.find_last_of('/') + 1);
+            if (name == "dc_pause") s.fr.assign(std::begin(kDcPausePieces), std::end(kDcPausePieces));
+            else if (name == "dc_pause_boxes") { s.fr.clear(); for (int p = 0; p < 4; ++p) s.fr.push_back({160 * p, 0, 160, 128}); }
+            else if (name == "dc_pause_team") s.fr = {{0, 0, 320, 128}, {320, 0, 320, 128}};
+            else if (name == "dc_pause_marks") { s.fr.clear(); for (int x = 0; x + 64 <= s.w; x += 64) s.fr.push_back({x, 0, 64, 64}); }
+        }
+        if (s.fr.size() > 1 && !getenv("CCR_NO_ATLAS_PAD") && !(getenv("CCR_ATLAS_SKIP") && base.find(getenv("CCR_ATLAS_SKIP")) != std::string::npos)) {
             const int atlasW = 2048; int cx = 0, cy = 0, rowH = 0, atlasH = 0; std::vector<SDL_Point> cells;
             for (const SDL_Rect& r : s.fr) {
                 if (r.w < 0 || r.h < 0 || r.w + 2 > atlasW) { cells.clear(); break; }   // an empty frame (an unused slot) draws nothing and only keeps its place
@@ -1968,7 +1981,7 @@ struct App {
         SDL_SetTextureColorMod(sheet.tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet.tex, 255); SDL_SetTextureBlendMode(sheet.tex, SDL_BLENDMODE_BLEND);
     }
     void dcWinMark(int tile, float x, float y, float scale) {
-        constexpr float k = GW / 640.0f; const SDL_Rect r{64 * tile, 0, 64, 64}; const SDL_FRect d{x * k, y * k, 64 * scale * k, 64 * scale * k};
+        constexpr float k = GW / 640.0f; const SDL_Rect r = dcPauseMarks.fr[(size_t)tile]; const SDL_FRect d{x * k, y * k, 64 * scale * k, 64 * scale * k};
         SDL_RenderCopyF(ren, dcPauseMarks.tex, &r, &d);
     }
     void drawDcBattleResult(bool team, const int* scores, const int* wins, int winner, bool draw, int wp, int reach, bool rocketShown) {
@@ -2075,30 +2088,22 @@ struct App {
     }
     void drawDcPause(float dy, float playerPlateY = -1.0f, bool quitSelected = false) {
         if (!dcPause.tex) return;
-        struct Part { SDL_Rect src; float x, y, w, h; bool flip; };
+        struct Part { DcPausePiece piece; float x, y; bool flip; };
         // QUIT highlighted (Flycast Puzzle pause after RIGHT, local/quit 2340): the orange box and its cap move to the QUIT side and the blue ones to RESUME, mirrored.
-        // The exported board pieces have a transparent bottom row. Excluding it avoids filtered alpha tinting the HUD underneath at non-integer output scales.
         static const Part quitParts[] = {
-            {{0, 0, 256, 255}, 132, 144, 256, 255, false}, {{256, 0, 128, 255}, 388, 144, 128, 255, false},
-            {{128, 256, 128, 64}, 133, 199, 128, 64, true}, {{416, 128, 32, 64}, 255, 199, 32, 64, false},
-            {{0, 256, 128, 64}, 379, 199, 128, 64, true}, {{384, 128, 32, 64}, 353, 199, 32, 64, true},
-            {{384, 0, 64, 128}, 285, 196, 64, 128, true},
-            {{256, 256, 128, 32}, 144, 205, 128, 32, false}, {{384, 256, 128, 32}, 400, 205, 128, 32, false}};
+            {DpBoard, 132, 144, false}, {DpBoxB, 133, 199, true}, {DpCapB, 255, 199, false}, {DpBoxA, 379, 199, true}, {DpCapA, 353, 199, true},
+            {DpTip, 285, 196, true}, {DpResume, 144, 205, false}, {DpQuit, 400, 205, false}};
         static const Part parts[] = {
-            {{0, 0, 256, 255}, 132, 144, 256, 255, false}, {{256, 0, 128, 255}, 388, 144, 128, 255, false},
-            {{0, 256, 128, 64}, 133, 199, 128, 64, false}, {{384, 128, 32, 64}, 255, 199, 32, 64, false},
-            {{128, 256, 128, 64}, 379, 199, 128, 64, false}, {{416, 128, 32, 64}, 353, 199, 32, 64, true},
-            {{384, 0, 64, 128}, 285, 196, 64, 128, true},
-            {{256, 256, 128, 32}, 144, 205, 128, 32, false}, {{384, 256, 128, 32}, 400, 205, 128, 32, false}};
+            {DpBoard, 132, 144, false}, {DpBoxA, 133, 199, false}, {DpCapA, 255, 199, false}, {DpBoxB, 379, 199, false}, {DpCapB, 353, 199, true},
+            {DpTip, 285, 196, true}, {DpResume, 144, 205, false}, {DpQuit, 400, 205, false}};
         for (const Part& pt : quitSelected ? quitParts : parts) {
-            // The two board pieces abut at x 388; their edge texels blend to transparent under bilinear scaling and leave a hairline, so each piece is drawn one logical pixel wider (towards its neighbour).
-            const int grow = 0;
+            const SDL_Rect& src = dcPause.fr[pt.piece];
             // Exact float rectangles: rounding to the 1.6x grid put the board at 143.75 on the 640 x 480 screen and blurred every texel row (Flycast draws it on whole pixels).
-            const SDL_FRect dst{pt.x * 1.6f - (pt.x > 300 && grow ? 1.0f : 0.0f), (pt.y + dy) * 1.6f, pt.w * 1.6f + grow, pt.h * 1.6f};
-            SDL_RenderCopyExF(ren, dcPause.tex, &pt.src, &dst, 0.0, nullptr, pt.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+            const SDL_FRect dst{pt.x * 1.6f, (pt.y + dy) * 1.6f, src.w * 1.6f, src.h * 1.6f};
+            SDL_RenderCopyExF(ren, dcPause.tex, &src, &dst, 0.0, nullptr, pt.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
         }
         if (playerPlateY >= 0) {   // Fixed pause-overlay name plate, separate from animated gameplay-tag task 0x8c013e5e: 256 x 64 at x 230 (Battle y 270, Challenge y 400 in Flycast frames)
-            const SDL_Rect src{0, 320, 256, 64}, dst{368, (int)std::lround(playerPlateY * 1.6f), 410, 102};
+            const SDL_Rect src = dcPause.fr[DpPlate], dst{368, (int)std::lround(playerPlateY * 1.6f), 410, 102};
             SDL_RenderCopy(ren, dcPause.tex, &src, &dst);
         }
     }
@@ -8737,8 +8742,9 @@ struct DcBattleSetupMode : Screen {
     int phase = 0, col = 0, row = 0, stage = 0, points = 3, ticks = 0; bool team = false; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0};
     bool cpuPopup = false; int cpuPopupCursor = 0;
     Stages stages; const char* destination = nullptr; bool leave = false;
-    static bool available(App& a) { return a.dcLook && a.dcBattleSetup.tex && a.dcBattleSetup.fr.size() == 30 && a.useModels3d(); }
+    static bool available(App& a) { return a.dcLook && a.dcBattleSetup.tex && a.dcBattleSetup.fr.size() >= 30 && a.useModels3d(); }
     bool load(App& a) { return loadBattleBoards(a.root, stages, a.gbaBattleBoards()) && stages.list.size() >= 24; }   // boards 0..23 and Random (chosenStage)
+    void resume(const App::BattleReturn& r) { phase = 1; team = r.team; stage = r.stage; points = r.points; for (int i = 0; i < 4; ++i) { human[i] = r.human[i]; type[i] = r.type[i]; } }
     int level(int p) const { return human[p] ? -1 : (type[p] == 5 ? -2 : type[p]); }   // -1 human, -2 none
     bool canStart() const { for (int p = 0; p < 4; ++p) if (human[p]) return true; return false; }
     void act(App& a, int what) {   // 0 activate, 1 start game, 2 back, 3 points -1, 4 points +1
@@ -8841,9 +8847,7 @@ struct DcBattleSetupMode : Screen {
             }
             if (d == 2) col = (col + 3) % 4; else if (d == 3) col = (col + 1) % 4; else if (d == 0) row = (row + 3) % 4; else row = (row + 1) % 4;
         } else {
-            int r = stage / 5, c = stage % 5;
-            if (d == 2) c = (c + 4) % 5; else if (d == 3) c = (c + 1) % 5; else if (d == 0) r = (r + 4) % 5; else r = (r + 1) % 5;
-            stage = r * 5 + c;
+            stage = (stage + (d == 2 ? 24 : d == 3 ? 1 : d == 0 ? 20 : 5)) % 25;   // Left and Right run on through the numbers, 1 to 25 and round (RAM 0x1ae8bc in Flycast)
         }
         a.playSfx(0);
     }
@@ -8902,15 +8906,17 @@ struct DcBattleSetupMode : Screen {
             }
             put(20, 32, 112); put(21, 16, 300); put(22, 16, 372); put(23 + points - 1, 88, 304);
             const SDL_Rect aperture{364, 244, 252, 187}; SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture);
-            const Stage& st = stages.list[stage == 24 ? 0 : stage].st;
+            const Stage& st = stages.list[(size_t)stage < stages.list.size() ? stage : 0].st;   // "?" has a board of its own, the 25th
             a.board(st, 0, 0, ChallengeSelectMode::preview);   // Battle boards: floor yuka01 (purple and tan), wall colour 0
             const Model3D* lids[] = {a.models3d.find("lid1"), a.models3d.find("lid2"), a.models3d.find("lid3"), a.models3d.find("lid4")};
             for (int r = 0; r < kRows; ++r) for (int c = 0; c < kCols; ++c) {
                 const int tile = st.tiles[r * kCols + c];
                 if (tile < 1 || tile > 4 || !lids[tile - 1]) continue;
-                a.models3d.drawDcRocketDome(a.ren, *lids[tile - 1], {ChallengeSelectMode::preview.x(c + 0.5f), ChallengeSelectMode::preview.y(r + 0.5f)}, ChallengeSelectMode::preview.camera, ChallengeSelectMode::preview.cell / 15.0f, 1.0f, ChallengeSelectMode::preview.cameraDistance, nullptr);
+                const int half = team ? (tile - 1) & 1 : tile - 1;   // Team Battle: both rockets of a team show blue over red or orange over green (Flycast, local/setup_speed/bq/t)
+                a.models3d.drawDcRocketDome(a.ren, *lids[half], {ChallengeSelectMode::preview.x(c + 0.5f), ChallengeSelectMode::preview.y(r + 0.5f)}, ChallengeSelectMode::preview.camera, ChallengeSelectMode::preview.cell / 15.0f, 1.0f, ChallengeSelectMode::preview.cameraDistance, team ? lids[half + 2] : nullptr);
             }
-            if (stage == 24) {   // Flycast Team Battle Stage Select '?' preview (local/night22/dc_setup_cap/team4__02230.bmp)
+            if (stage == 24 && sh.fr.size() > 30) { SDL_RenderSetClipRect(a.ren, &aperture); put(30, 372, 264); SDL_RenderSetClipRect(a.ren, nullptr); }   // BATTLE_textr, quad from the Flycast draw list (local/setup_speed/bq/q)
+            else if (stage == 24) {   // a setup made before 2026-12-24 has no picture: Flycast Team Battle Stage Select '?' preview (local/night22/dc_setup_cap/team4__02230.bmp)
                 auto centered = [&](const char* s, int y, int h) {
                     const int x = aperture.x + (aperture.w - a.textWidth(s, h)) / 2;
                     a.text(s, x + 2, y + 2, h, 24);
@@ -9891,7 +9897,8 @@ struct BattleMode : Screen {
     int nextBoard() {   // settings battle_next_board: "next" = GA_SetStageNumber(stage + 1, wrapping to 0); "random" = the GBA rule (0x080213B4): a draw mod the board count, redrawn up to 5 times while it equals the last board (the port's own generator, not the ROM's LCG)
         const int n = (int)stages.list.size(); if (!randomNextBoard || n < 2) return (cur + 1) % n;
         int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
-    const char* next() override { if (online) { const bool out = back || quitToStages; back = quitToStages = false; return out ? "NET_ROOM" : nullptr; } if (quitToStages) { quitToStages = false; return "STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
+    const char* next() override { if (online) { const bool out = back || quitToStages; back = quitToStages = false; return out ? "NET_ROOM" : nullptr; } /* Dreamcast: Quit (0x8c01a38c) and the end of the match (0x8c0282b4) both set mode 7, which opens the Stage Select of 4P or Team Battle (Flycast, local/setup_speed/bq, 2026-12-24). */
+        if (quitToStages || (back && dcProjection && gApp && gApp->battleReturn.set)) { quitToStages = back = false; return "DC_BATTLE_STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
     void draw(App& a, float alpha) override {
         const PhoneScope scope(a, phoneArt); const int GW = cw(), GH = ch();   // the canvas of this battle
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
@@ -10057,15 +10064,13 @@ struct BattleMode : Screen {
         if (panes == 1) ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {
             if (game.teamMode && a.dcPauseTeam.tex) {   // Team Battle: four quads at y 352 (Flycast team pause frame): 256 x 128 at x 16 and 320, 64 x 128 at x 272 and 576
-                static const int srcX[4] = {0, 256, 320, 576}, srcW[4] = {256, 64, 256, 64}, dstX[4] = {16, 272, 320, 576};
-                for (int i = 0; i < 4; ++i) {
-                    const SDL_Rect src{srcX[i], 0, srcW[i], 128}, dst{(int)std::lround(dstX[i] * 1.6f), 563, (int)std::lround(srcW[i] * 1.6f), 205};
-                    SDL_RenderCopy(a.ren, a.dcPauseTeam.tex, &src, &dst);
+                for (int t = 0; t < 2; ++t) {   // each pair of quads is one piece of the sheet
+                    const SDL_FRect dst{(16 + 304 * t) * 1.6f, 352 * 1.6f, 320 * 1.6f, 128 * 1.6f};
+                    SDL_RenderCopyF(a.ren, a.dcPauseTeam.tex, &a.dcPauseTeam.fr[t], &dst);
                 }
             } else if (a.dcPauseBoxes.tex) for (int p = 0; p < 4; ++p) {   // the score panels become the four win boxes (Flycast Battle pause frame, 640 x 480): 128 x 128 at x 16 + 152p, y 320, with a 32 x 128 end piece
-                const SDL_Rect big{160 * p, 0, 128, 128}, end{160 * p + 128, 0, 32, 128};
-                const SDL_Rect bigDst{(int)std::lround((16 + 152 * p) * 1.6f), 512, 205, 205}, endDst{(int)std::lround((144 + 152 * p) * 1.6f), 512, 51, 205};
-                SDL_RenderCopy(a.ren, a.dcPauseBoxes.tex, &big, &bigDst); SDL_RenderCopy(a.ren, a.dcPauseBoxes.tex, &end, &endDst);
+                const SDL_FRect dst{(16 + 152 * p) * 1.6f, 512, 256, 128 * 1.6f};   // drawn as one piece: two rounded ones left a line between them at 1920x1200
+                SDL_RenderCopyF(a.ren, a.dcPauseBoxes.tex, &a.dcPauseBoxes.fr[p], &dst);
             }
             if (a.dcPauseMarks.tex) {   // three 64 x 64 rockets per box (Flycast pause frames): the sheet's grey rocket for rounds not won, the player's colour for each win (marks: white, blue, yellow, red, green, rebl, yegr)
                 const int count = game.teamMode ? 2 : 4;
@@ -10073,7 +10078,7 @@ struct BattleMode : Screen {
                     const bool won = k < wins[p];
                     const int tile = won ? (game.teamMode ? 5 + p : 1 + p) : 0;
                     const float x = game.teamMode ? 191.0f + 150.0f * p + 40.0f * k : 38.0f + 152.0f * p + 40.0f * k, y = game.teamMode ? 395.0f : 361.0f;
-                    const SDL_Rect src{64 * tile, 0, 64, 64}, dst{(int)std::lround(x * 1.6f), (int)std::lround(y * 1.6f), 102, 102};
+                    const SDL_Rect src = a.dcPauseMarks.fr[tile], dst{(int)std::lround(x * 1.6f), (int)std::lround(y * 1.6f), 102, 102};
                     SDL_RenderCopy(a.ren, a.dcPauseMarks.tex, &src, &dst);
                 }
             }
@@ -10206,8 +10211,11 @@ static void adaptRasterScale(ModelPack& pack, double& smoothed, double sampleMs,
 
 // Adds one display frame to the 60 Hz tick accumulator. On a display running at the tick rate, timer jitter alone would give 0 or 2 ticks on some frames (visible stutter),
 // so such a frame counts as exactly one tick. The difference is kept in `debt` and repaid as a whole tick, so the game speed stays exact on 59.94 Hz or 57 Hz displays too.
-static void paceFrame(double& acc, double& debt, double frameDt, double dt, bool vsync) {
-    if (vsync && std::fabs(frameDt - dt) < 0.0025) {
+// Whether the display runs at the tick rate is judged by `usual`, the running average of the frame times (0 at the start): a slow tablet hands its frames over after 10 to 26 ms although the display
+// shows them evenly, one per refresh, and going by each single time made everything stand still on some frames and jump on others (Fire HD 10, the title's rocket, 2026-12-24).
+static void paceFrame(double& acc, double& debt, double& usual, double frameDt, double dt, bool vsync) {
+    usual = usual <= 0 ? frameDt : usual + (std::min(frameDt, 4 * dt) - usual) * 0.05;
+    if (vsync && std::fabs(usual - dt) < 0.0025 && frameDt < 2.2 * dt) {
         debt += acc + frameDt - dt; acc = dt;
         if (debt >= dt) { acc += dt; debt -= dt; }
         else if (debt <= -dt) { acc = 0; debt += dt; }
@@ -10223,7 +10231,8 @@ static void paceFrame(double& acc, double& debt, double frameDt, double dt, bool
 // display inside the first draw call of the next frame instead of in Present.
 struct FrameTrace {
     enum Phase { Events, Ticks, Music, Draw, Present, Count };
-    bool on = false; double phase[Count] = {}; std::vector<double> work, intervals; Uint64 mark = 0; double cpuMark = 0; std::string screen;
+    bool on = false; double phase[Count] = {}; std::vector<double> work, intervals; Uint64 mark = 0; double cpuMark = 0; std::string screen; int still = 0, jumps = 0;   // frames without a tick and with more than one
+    void moved(int ticks) { still += ticks < 1; jumps += ticks > 1; }
     FrameTrace() {
         on = getenv("CCR_PERF") != nullptr;
 #ifdef __ANDROID__
@@ -10249,8 +10258,8 @@ struct FrameTrace {
         double sum = 0, isum = 0; for (double x : work) sum += x; for (double x : intervals) isum += x;
         const size_t lateFrames = (size_t)std::count_if(intervals.begin(), intervals.end(), [](double x) { return x > 20.0; });
         std::sort(work.begin(), work.end());
-        SDL_Log("perf %s fps %.1f late %d/120 cpu avg %.2f p95 %.2f max %.2f ms scale %.2f", screen.c_str(), 1000.0 * intervals.size() / isum, (int)lateFrames, sum / work.size(), work[114], work.back(), scale);
-        work.clear(); intervals.clear();
+        SDL_Log("perf %s fps %.1f still %d jumps %d late %d/120 cpu avg %.2f p95 %.2f max %.2f ms scale %.2f", screen.c_str(), 1000.0 * intervals.size() / isum, still, jumps, (int)lateFrames, sum / work.size(), work[114], work.back(), scale);
+        work.clear(); intervals.clear(); still = jumps = 0;
     }
 };
 
@@ -10516,7 +10525,8 @@ int main(int argc, char** argv) {
     const bool randomBattles = !app.headless && argc <= 3 + shift;
     if (randomBattles) app.battleRandom.title();
     const auto battleSeed = [&] { return app.battleRandom.live ? app.battleRandom.mobile.u32() : seed; };
-    auto enter = [&](const std::string& name) -> bool {
+    auto enter = [&](const std::string& wanted) -> bool {
+        const std::string name = wanted == "DC_BATTLE_STAGES" && !DcBattleSetupMode::available(app) ? "MENU" : wanted;
         trace.screen = name;
         if (randomBattles && (name == "STARTUP" || name == "TITLE" || name == "DC_TITLE")) app.battleRandom.title();
         app.log.write(2, ("screen " + name).c_str());
@@ -10555,7 +10565,11 @@ int main(int argc, char** argv) {
         else if (name == "STAGES") { auto m = std::make_unique<StageSelectMode>(); if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
         else if (name == "GBA_CHAR_EDIT" || name == "MENU_CHAR_EDIT") { auto m = std::make_unique<GbaCharEditMode>(); if (name == "MENU_CHAR_EDIT") m->home = "MENU"; mode = std::move(m); }
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
-        else if ((name == "BATTLE" || name == "TEAM_BATTLE") && DcBattleSetupMode::available(app)) { auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; } mode = std::move(m); }
+        else if ((name == "BATTLE" || name == "TEAM_BATTLE" || name == "DC_BATTLE_STAGES") && DcBattleSetupMode::available(app)) {
+            auto m = std::make_unique<DcBattleSetupMode>(); m->team = name == "TEAM_BATTLE"; if (!m->load(app)) { puts("cannot load battle stages"); return false; }
+            if (name == "DC_BATTLE_STAGES") m->resume(app.battleReturn);
+            mode = std::move(m);
+        }
         else if ((name == "DC_NET_LOBBY" || name == "NET_ROOM" || name == "NET_HOST" || name == "NET_JOIN") && (DcNetMode::available(app) || MobileNetMode::available(app))) {
             if (app.online.client() && app.online.client()->where == net::Client::InMatch) app.online.client()->backToRoom();
             if (DcNetMode::available(app)) mode = std::make_unique<DcNetMode>(app); else mode = std::make_unique<MobileNetMode>(app, name == "NET_HOST");
@@ -10569,6 +10583,8 @@ int main(int argc, char** argv) {
             const uint32_t pick = app.battleRandom.live ? (uint32_t)(app.battleRandom.dreamcast.next() * 24.0f) : seed;   // stage "?": the original's own draw is not traced
             if (!battle->load(app.root, setup.chosenStage(pick), battleSeed(), nullptr, setup.team ? 1 : -1)) { puts("cannot load battle stages"); return false; }
             battle->winPoint = setup.points - 1;
+            app.battleReturn.set = true; app.battleReturn.team = setup.team; app.battleReturn.stage = battle->cur; app.battleReturn.points = setup.points;   // "?" comes back as the stage that was drawn, later rounds do not change it
+            for (int i = 0; i < 4; ++i) { app.battleReturn.human[i] = setup.human[i]; app.battleReturn.type[i] = setup.type[i]; }
             for (int i = 0; i < SDL_NumJoysticks(); ++i) if (SDL_IsGameController(i)) { SDL_Event event{}; event.type = SDL_CONTROLLERDEVICEADDED; event.cdevice.which = i; battle->event(app, event); }
             mode = std::move(battle);
         }
@@ -10944,7 +10960,7 @@ int main(int argc, char** argv) {
         (void)sec; app.finishSongLoad(); app.stopWarming(); mode.reset(); app.releaseTextures(); SDL_Quit(); return 0;
     }
     if (app.useModels3d()) app.models3d.warm(app.ren);   // load the 3D pack and its GPU textures during startup, not on the first frame of the first 3D screen
-    Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0;
+    Uint64 last = SDL_GetPerformanceCounter(); double paceDebt = 0, paceUsual = 0;
     std::function<void()> frame = [&]() {
         trace.begin();
         SDL_Event e;
@@ -10997,7 +11013,7 @@ int main(int argc, char** argv) {
         Uint64 now = SDL_GetPerformanceCounter();
         double frameDt = (double)(now - last) / (double)SDL_GetPerformanceFrequency();
         last = now;
-        paceFrame(acc, paceDebt, frameDt, dt, app.vsync);
+        paceFrame(acc, paceDebt, paceUsual, frameDt, dt, app.vsync); trace.moved((int)(acc / dt + 1e-9));
         while (acc >= dt) { bool a1 = false, a2 = false;   // controller-only quit: hold the two quit buttons on any pad
             for (SDL_GameController* c : openControllers.devices) { if (SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitA) && SDL_GameControllerGetButton(c, (SDL_GameControllerButton)app.padMap.quitB)) a1 = a2 = true; }
             if (app.quitHold.tick(a1, a2, app.padMap.quitHoldTicks)) { app.log.write(1, "quit: controller quit combo held"); app.quit = true; break; }

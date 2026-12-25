@@ -1943,10 +1943,10 @@ int main(int argc, char** argv) {
         {   // frame pacing: one tick per frame on a jittery 60 Hz display, and exactly 60 ticks per second at every display rate
             const double step = 1.0 / 60.0;
             auto run = [&](double hz, double jitterMs, int frames, int& worst) {
-                double acc = 0, debt = 0; int ticks = 0; worst = 0;
+                double acc = 0, debt = 0, usual = 0; int ticks = 0; worst = 0;
                 for (int i = 0; i < frames; ++i) {
                     const double wobble = jitterMs / 1000.0 * ((i & 1) ? 1 : -1);
-                    paceFrame(acc, debt, 1.0 / hz + wobble, step, true);
+                    paceFrame(acc, debt, usual, 1.0 / hz + wobble, step, true);
                     int n = 0; while (acc >= step) { acc -= step; ++n; }
                     ticks += n; worst = std::max(worst, std::abs(n - 1));
                 }
@@ -1954,6 +1954,16 @@ int main(int argc, char** argv) {
             };
             int worst = 0;
             check(std::abs(run(60.0, 1.5, 3600, worst) - 3600) <= 1 && worst == 0, "a jittery 60 Hz display gets exactly one tick per frame");
+            {   // a slow tablet (Fire HD 10): frames handed over after 10 to 26 ms, shown evenly at 60.08 Hz
+                double acc = 0, debt = 0, usual = 0, late = 0; int ticks = 0, odd = 0; uint32_t r = 1;
+                for (int i = 0; i < 7200; ++i) {
+                    r = r * 1664525u + 1013904223u; const double next = (r >> 16) / 65536.0 * 0.0095;   // how late this frame is handed over
+                    paceFrame(acc, debt, usual, 1.0 / 60.08 + next - late, step, true); late = next;
+                    int n = 0; while (acc >= step) { acc -= step; ++n; }
+                    ticks += n; if (i >= 60) odd += n != 1;
+                }
+                check(odd <= 14 && std::abs(ticks - 7200 * 60.0 / 60.08) <= 2.0, "a tablet's uneven frame times still give one tick per frame, at the right speed");
+            }
             for (double hz : {30.0, 50.0, 57.0, 59.94, 65.0, 75.0, 90.0, 120.0, 144.0}) {
                 const int frames = (int)(hz * 60);
                 check(std::abs(run(hz, 0.5, frames, worst) - frames * 60.0 / hz) <= 2.0, "the game speed is 60 ticks per second at every display rate");
@@ -2870,7 +2880,7 @@ int main(int argc, char** argv) {
         check(battle.paused && battle.pauseQuit, "Dreamcast Battle pause ignores B and Y");
         join.cbutton.button = SDL_CONTROLLER_BUTTON_A;
         battle.event(app, join);
-        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "STAGES" && !battle.quitToStages,
+        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "DC_BATTLE_STAGES" && !battle.quitToStages,
               "Dreamcast Battle A accepts Quit and routes to Stage Select");
         battle.game.teamMode = true;
         join.cbutton.button = app.padMap.pause;
@@ -2879,7 +2889,7 @@ int main(int argc, char** argv) {
         battle.event(app, join);
         join.cbutton.button = SDL_CONTROLLER_BUTTON_A;
         battle.event(app, join);
-        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "STAGES" && !battle.quitToStages,
+        check(!battle.paused && battle.quitToStages && std::string(battle.next()) == "DC_BATTLE_STAGES" && !battle.quitToStages,
               "Dreamcast Team Battle shares pause selection and Quit routing to Stage Select");
         battle.game.teamMode = false;
         join.cbutton.button = app.padMap.pause;
@@ -3234,6 +3244,12 @@ int main(int argc, char** argv) {
             check(!setup.cpuPopup && setup.type[1] == 2,
                   "DcBattleSetupMode Escape cancels CPU-type pop-up without changing type");
             setup.phase = 1; setup.stage = 24;
+            {   // back from a match: Battle's own Stage Select with the setup as it was (original mode 7), and a cursor that runs on through the numbers (0x8c023af6)
+                DcBattleSetupMode again; App::BattleReturn r; r.set = r.team = true; r.stage = 0; r.points = 4; r.human[1] = true; r.type[2] = 3; again.resume(r);
+                check(again.phase == 1 && again.team && again.stage == 0 && again.points == 4 && again.level(1) == -1 && again.level(2) == 3, "Dreamcast Battle returns to its own Stage Select with the same setup");
+                auto press = [&](SDL_Keycode k) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; again.event(app, e); return again.stage; };
+                check(press(SDLK_LEFT) == 24 && press(SDLK_RIGHT) == 0 && press(SDLK_UP) == 20 && press(SDLK_LEFT) == 19 && press(SDLK_RIGHT) == 20 && press(SDLK_DOWN) == 0, "Dreamcast Battle Stage Select runs on through the numbers");
+            }
             check(setup.chosenStage(29) == 5, "DcBattleSetupMode stage '?' chooses seed % 24");
             if (DcBattleSetupMode::available(app) && setup.load(app)) setup.draw(app, 1.0f);
         }
