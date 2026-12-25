@@ -2756,10 +2756,19 @@ int main(int argc, char** argv) {
 
         BattleMode four;
         check(four.load(app.root, 0, 1), "vibration Four Battle load");
+        four.game.puku[0] = 1.5f; four.game.puku[1] = 1.02f;
+        four.game.tick();
+        check(std::fabs(four.game.puku[0] - 1.45f) < 1e-4f && four.game.puku[1] == 1.0f, "rockets shrink back after a mouse enters in every look");
         four.game.score.player[1] = 10;
-        four.endRound();
+        four.mode = 3;
+        four.tickAfter(app);
+        int open = 0, openCell = -1;
+        for (int c = 0; c < kCols * kRows; ++c) if (!four.after.lids[(size_t)c].parked) { ++open; openCell = c; }
+        check(open == 1 && openCell == four.game.sim.rocketPos[1][1] * kCols + four.game.sim.rocketPos[1][0], "only the winner's rocket lifts off when the clock stops");
         check(app.vibrationPending, "Four Battle winner departure requests rumble");
         app.flushVibration();
+        four.endRound();
+        check(!app.vibrationPending, "the result panels do not rumble again");
         four.intro = 120; four.mode = 5; four.sub5 = 3; four.cnt5 = 238;
         four.tickBattle(app);
         check(!app.vibrationPending, "no early congratulations rumble");
@@ -2772,6 +2781,8 @@ int main(int argc, char** argv) {
         battle.game.teamMode = true;
         battle.game.score.team[0] = 12;
         battle.game.score.team[1] = 30;
+        battle.mode = 3;
+        battle.tickAfter(app);
         battle.endRound();
         check(app.vibrationPending, "Team winner departure requests rumble");
         struct Motors { int calls = 0; Uint16 low = 0, high = 0; } motors;
@@ -2814,6 +2825,8 @@ int main(int argc, char** argv) {
         teamZero.game.score.team[0] = 30;
         teamZero.game.score.team[1] = 12;
         app.settings.vibration = false;
+        teamZero.mode = 3;
+        teamZero.tickAfter(app);
         teamZero.endRound();
         check(!app.vibrationPending, "disabled vibration suppresses Team departure");
         app.settings.vibration = true;
@@ -2824,6 +2837,8 @@ int main(int argc, char** argv) {
         check(tie.load(app.root, 0, 1), "Team Battle draw result load");
         tie.game.teamMode = true;
         tie.game.score.team[0] = tie.game.score.team[1] = 30;
+        tie.mode = 3;
+        tie.tickAfter(app);
         tie.endRound();
         check(!app.vibrationPending, "draw has no departure rumble");
         app.settings.vibration = oldVibration;

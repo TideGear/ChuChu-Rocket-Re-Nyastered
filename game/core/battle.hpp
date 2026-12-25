@@ -87,7 +87,7 @@ public:
     bool teamMode = false;                          // Team Battle (GA game type 1): teams are the player parity (0 and 2 against 1 and 3); changes the roulette events' opponents and the rocket shuffle table
     // RO_RocketSetPukuPuku adds 0.2 per mouse entering, capped at 1.5.
     float puku[4] = {1.0f, 1.0f, 1.0f, 1.0f};
-    float rocketPulseDecay = 0.0f; // Dreamcast Battle task 0x8c01c380 uses 0.05.
+    float rocketPulseDecay = 0.05f; // every pass, down to 1: Dreamcast task 0x8c01c380, RO_RocketPukuPukuExec (iPad 0x16bbc), which both rocket managers start.
     static constexpr int kArrowTtl = 600, kArrowSlots = 3;
     Sim sim; Boxed<Generator> gen; Scoreboard score; Boxed<Roulette> roulette;   // table = first 128 draws of a fresh RNG with the battle seed (as verified in roulette_test)
     int frame = 0, clock = 0, roundFrames = 60 * 180;   // clock = frames the round countdown has run: it stops while the roulette wheel task is alive (FourBattleLoop phase 2 counts the timers only when RL_GetRoulette4Status() == 0)

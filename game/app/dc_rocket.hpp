@@ -10,7 +10,7 @@ struct DcRocketLid {
     float opening = 0;
     int age = 0;
     bool parked = false;   // Battle: only the winner's domes open at the end of a round, the others stay shut
-    std::vector<int> smokeBirths;
+    std::vector<int> smokeBirths, puffs;   // the Dreamcast's 15-pass smoke; the mobile games' 30-tick one
     static bool visibleAtLaunchAge(int launchAge) { return launchAge != 0; }
     // The original Puzzle snapshots show shared rocket scale 1.20 with the launch flag clear (age 9), then 1.15 after the flag sets and launch tasks replace the parked domes (age 10). The writer that produces the pre-launch value is not yet established.
     static float launchScaleAtAge(int launchAge) { return launchAge == -1 ? 1.2f : 1.0f; }
@@ -18,7 +18,8 @@ struct DcRocketLid {
         ++age;
         // 0x8c01b8a0 spawns before the body rises; 0x8c01cbfa retires
         // the stationary smoke task at animation frame 15.
-        if (age <= 201 && !(globalTime & 7)) smokeBirths.push_back(age);
+        if (age <= 201 && !(globalTime & 7)) { smokeBirths.push_back(age); puffs.push_back(age); }
+        puffs.erase(std::remove_if(puffs.begin(), puffs.end(), [&](int born) { return age - born > 30; }), puffs.end());
         smokeBirths.erase(std::remove_if(smokeBirths.begin(), smokeBirths.end(),
             [&](int born) { return age - born >= 16; }), smokeBirths.end());
         switch (phase) {
