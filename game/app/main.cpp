@@ -2812,6 +2812,9 @@ struct App {
         x2 += step / 2; drawImage(0x69, (gameBcd >> 12) & 0xf, (float)x2, y, 0, 0.8f, 255);
         drawImage(0x69, (gameBcd >> 8) & 0xf, (float)(x2 + step), y, 0, 0.8f, 255);
         const int secs = ((bcd >> 16) & 0xf) * 60 + ((bcd >> 12) & 0xf) * 10 + ((bcd >> 8) & 0xf), lit = total > 0 ? secs * 10 / total : 0;
+        hdTimeGauge(lit);
+    }
+    void hdTimeGauge(int lit) {   // the nine rockets of clock2D, in battles and Stage Challenge alike
         float gy = layF(0xac); const float gx = layF(0xa8);
         for (int k = 0; k < 9; k++) { drawImage(0x68, k <= 2 ? 15 : 14, gx, gy, 0, 1.0f, k >= lit ? 0x40 : 0xf0); gy -= layF(0xb0); }
     }
@@ -3473,12 +3476,24 @@ struct App {
                 const int grey = 0x80 + (int)(16.0f * std::sin(((ang >> 2) & 0xffff) * (6.283185307f / 65536.0f)));
                 SDL_SetTextureColorMod(t, (Uint8)grey, (Uint8)grey, (Uint8)grey); SDL_SetTextureAlphaMod(t, 0xc0);
             }
+            if (b.dim && !t && cur.tex) SDL_SetTextureAlphaMod(cur.tex, (Uint8)(0x80 + (int)(64.0f * std::sin(((((b.player << 14) + 0x1000 * b.dimTicks) >> 2) & 0xffff) * (6.283185307f / 65536.0f)))));   // CU_CursorDrawPrioritySquare (Android 0x2ba14)
             bracketStill = b.dim && t; cursor(b.cx, b.cy, b.player, b.ticks, true, field); bracketStill = false;
             if (b.dim && t) { SDL_SetTextureColorMod(t, 255, 255, 255); SDL_SetTextureAlphaMod(t, 255); }
+            if (b.dim && !t && cur.tex) SDL_SetTextureAlphaMod(cur.tex, 255);
         }
     }
     void cursor(int cx, int cy, int player, int ticks, bool bracket = false, FieldLayout field = {}) {
         cursorAt(field.x(cx + 0.5f), field.y(cy + 0.5f), player, ticks, bracket, field.scale());
+    }
+    // Mobile looks: a computer's pointer (CU_CursorDrawPriority, DispCursorPriority: iPad 0x1e638, 0x1e4b8), half a cell right and down of its cell's middle, where the arrow's tip then is. People have none there: they touch.
+    void mobileCpuCursor(int cx, int cy, int player, int ticks, FieldLayout field) { cursorAt(field.x(cx + 0.5f) + field.cell / 2.0f, field.y(cy + 0.5f) + field.cell / 2.0f, player, ticks, false, field.scale()); }
+    // Mobile looks: "1P" to "4P" over a person's rocket as a battle starts (CU_PlayerTagExec, iPad 0x1e400, image 0x62): it bobs for 180 ticks, then falls off the screen. In field units.
+    void drawPlayerTag(int player, int tick, int cellX, int cellY, FieldLayout field) {
+        constexpr float step = 6.283185307f / 16.0f; float x = (cellX + 0.5f) * kCell, z = (cellY + 0.5f) * kCell;
+        for (int i = 0; i < std::min(tick, 180); ++i) z -= 2.5f * std::sin(((i + 4 * player) & 15) * step);
+        const float angle = ((179 + 4 * player) & 15) * step; float vz = std::cos(angle);
+        for (int i = 180; i < tick && z <= 700.0f; ++i) { vz += 0.2f; x += std::sin(angle); z += vz; }
+        if (field.y(z / kCell) < GH + 100 && (imgLog || imgSheet(0x62))) drawImage(0x62, player, field.x(x / kCell), field.y(z / kCell), 0, 1.0f, 255);
     }
     void mouseCursorAt(float x, float y, int player, int ticks, float fieldScale) {
         if (useDcCursors()) { cursorAt(x, y, player, ticks, false, fieldScale); return; }
@@ -8958,7 +8973,7 @@ struct ChallengeMode : Screen {
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
-        if (dc && supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.queueBracket(at.first, at.second, p, cticks, (simRef().coll[at.second][at.first] & 0xF00) != 0, 18);
+        if (supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.queueBracket(at.first, at.second, p, cticks, (simRef().coll[at.second][at.first] & 0xF00) != 0, 18);
         { const bool fc = supportedNow() && !touchInput && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
         const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
@@ -8981,7 +8996,7 @@ struct ChallengeMode : Screen {
         if (!a.dcLook && drag.on && !paused && phase() == ChallengeGame::Play && !(simRef().coll[drag.cy][drag.cx] & 0xF00)) drag.draw(a, field, 15, 0);
         const bool fieldCursor = supportedNow() && !touchInput && phase() <= ChallengeGame::Play;
         if (fieldCursor) cursorTrail.draw(a, 0, field.cell, dc);
-        if (dc && supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.drawDcBattlePadCursor(field.x(at.first + 0.5f), field.y(at.second + 0.5f), p, cticks + 2);
+        if (supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) { if (dc) a.drawDcBattlePadCursor(field.x(at.first + 0.5f), field.y(at.second + 0.5f), p, cticks + 2); else a.mobileCpuCursor(at.first, at.second, p, cticks, field); }
         if (fieldCursor && mouseCursor && aim.inside)
             a.mouseCursorAt(aim.x, aim.y, 0, cticks, field.scale());
         else if (fieldCursor && dc) {
@@ -9972,7 +9987,7 @@ struct BattleMode : Screen {
     }
     PadAim padAim[4]{{37.5f, 37.5f}, {142.5f, 37.5f}, {37.5f, 97.5f}, {142.5f, 97.5f}}; KeyCursor kb;
     std::array<CursorTrail, 4> cursorTrails;
-    std::array<SDL_FPoint, 4> playerTagStart;
+    std::array<SDL_FPoint, 4> playerTagStart; int tagCell[4][2]{};
     FieldLayout field;
     bool dcProjection = false;
     bool phoneArt = false;   // the phone layout's battle (960 x 640)
@@ -10217,6 +10232,7 @@ game.sfx = [this](int id) {
         const float toNative = 640.0f / (float)cw();
         const float cursorInset = dcProjection ? 0.0f : field.cell / 2.0f;
         for (int p = 0; p < 4; ++p) {
+            tagCell[p][0] = game.sim.rocketPos[p][0]; tagCell[p][1] = game.sim.rocketPos[p][1];
             playerTagStart[p] = {(padAim[p].logicalX(1.0f, field) - cursorInset) * toNative - 130,
                                  (padAim[p].logicalY(1.0f, field) - cursorInset) * toNative -
                                      (dcProjection ? 20.0f : 35.0f)};
@@ -10685,14 +10701,14 @@ game.sfx = [this](int id) {
         const bool blindSolo = eventKind == GbaBlindfold && humans == 1, blindShared = eventKind == GbaBlindfold && humans != 1;
         auto brackets = [&] { for (int p = 0; p < 4; ++p) {
             if (panes == 2 && p != paneIdx) continue;
-            const bool cpuCursor = lv[p] >= 0 && dcProjection;
+            const bool cpuCursor = lv[p] >= 0;
             if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
             const bool mouse = p == me && mouseCursor && !cpuCursor;
-            if ((lv[p] >= 0 && !cpuCursor) || (mouse && !aim.inside)) continue;
+            if (mouse && !aim.inside) continue;
             const auto [cpuX, cpuY] = cpuCursor ? cursorCell(p) : std::pair<int, int>{-1, -1};
             const int x = cpuCursor ? cpuX : mouse ? aim.cellX() : curX[p];
             const int y = cpuCursor ? cpuY : mouse ? aim.cellY() : curY[p];
-            if ((dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection ? cursorTicks : game.sim.now, dcProjection && (game.sim.coll[y][x] & 0xF00));
+            if (cpuCursor || (dcProjection && !mouse) || (game.sim.coll[y][x] & 0xF00)) a.queueBracket(x, y, p, dcProjection || cpuCursor ? cursorTicks : game.sim.now, (dcProjection || cpuCursor) && (game.sim.coll[y][x] & 0xF00));
         } };
         if (!blindShared && !scene) brackets();
         if (scene) a.models3d.beginDepthScene(a.ren);
@@ -10748,8 +10764,8 @@ game.sfx = [this](int id) {
         gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(field); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
         if (!scene) for (int p = 0; p < 4; ++p) {
-            const bool cpuCursor = lv[p] >= 0 && dcProjection;
-            if (lv[p] >= 0 && !cpuCursor) continue;
+            const bool cpuCursor = lv[p] >= 0;
+            if (cpuCursor && !dcProjection) { const auto [cx, cy] = cursorCell(p); a.mobileCpuCursor(cx, cy, p, cursorTicks, field); continue; }
             if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
             if (!cpuCursor && p == me && mouseCursor) {
                 if (aim.inside) a.mouseCursorAt(aim.x, aim.y, p, cursorTicks, field.scale());
@@ -10764,8 +10780,10 @@ game.sfx = [this](int id) {
             for (int p = 0; p < 4; ++p)
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
+        else if (!a.dcLook && !scene) for (int p = 0; p < 4; ++p) if (lv[p] < 0) a.drawPlayerTag(p, taskAge, tagCell[p][0], tagCell[p][1], field);
         if (!phoneArt && !dcHud && !dcResult && !scene) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
+          a.hdTimeGauge(left / 60 * 10 / std::max(1, game.roundFrames / 60));   // FourBattleDraw: DrawTimeWatch((time option + 1) * 60)
           int mm = seconds / 60, ss = seconds % 60;
           const float y = 84.0f; float x = 78.0f; const float step = 14.0f;
           if (a.hdTime.tex) {
