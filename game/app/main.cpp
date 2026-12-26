@@ -125,25 +125,6 @@ static void ccrResetLogicalViewport(SDL_Renderer* ren) {
     if (lw > 0 && lh > 0) SDL_RenderSetLogicalSize(ren, lw, lh);
     else SDL_RenderSetViewport(ren, nullptr);
 }
-static void ccrSetLogicalSubViewport(SDL_Renderer* ren, int lw, int lh, const SDL_Rect& sub, float subScale) {
-    int ow = 0, oh = 0;
-    if (lw <= 0 || lh <= 0 || SDL_GetRendererOutputSize(ren, &ow, &oh) < 0 || ow <= 0 || oh <= 0) {
-        SDL_RenderSetViewport(ren, &sub);
-        SDL_RenderSetScale(ren, subScale, subScale);
-        return;
-    }
-    const float scale = std::min(ow / (float)lw, oh / (float)lh);
-    const float ox = (ow - lw * scale) * 0.5f, oy = (oh - lh * scale) * 0.5f;
-    SDL_RenderSetLogicalSize(ren, 0, 0);
-    const SDL_Rect phys{
-        (int)std::lround(ox + sub.x * scale),
-        (int)std::lround(oy + sub.y * scale),
-        std::max(1, (int)std::lround(sub.w * scale)),
-        std::max(1, (int)std::lround(sub.h * scale))
-    };
-    SDL_RenderSetViewport(ren, &phys);
-    SDL_RenderSetScale(ren, scale * subScale, scale * subScale);
-}
 static bool ccrIsTouchMouse(const SDL_Event& e) {
     if (e.type == SDL_MOUSEMOTION) return e.motion.which == SDL_TOUCH_MOUSEID;
     if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) return e.button.which == SDL_TOUCH_MOUSEID;
@@ -2523,7 +2504,7 @@ struct App {
 
     // HD 1.0 iPad renderFourBattleHud and renderTeamBattleHud (-788),
     // followed by score4pb2D or scoreteam2D (-784) before the field (-780).
-    void drawBattleHud(bool team, bool showScores, const Scoreboard& score, const int* lv = nullptr) {   // lv: seats 2 to 4 say "Computer" unless a person plays there
+    void drawBattleHud(bool team, bool showScores, const Scoreboard& score, const int* lv = nullptr, bool column = true) {   // lv: seats 2 to 4 say "Computer" unless a person plays there; column: the bar with the clock (Split::render has none)
         const auto computer = [&](int p) { return !lv || lv[p] >= 0; };
         auto panel = [&](int id, int frame, float x, float y, int alpha = 255) {
             if (imgLog || (id != 0x65 && id != 0x68)) {
@@ -2536,8 +2517,7 @@ struct App {
                 SDL_SetTextureAlphaMod(sheet.tex, 255);
             }
         };
-        for (int frame = 6; frame <= 13; ++frame) panel(0x68, frame, 82, 62 + 92 * (frame - 6));
-        panel(0x68, 0, 68, 88);
+        if (column) { for (int frame = 6; frame <= 13; ++frame) panel(0x68, frame, 82, 62 + 92 * (frame - 6)); panel(0x68, 0, 68, 88); }
         if (team) {
             panel(0x6a, 8, 374, 685);
             if (computer(2)) panel(0x68, 4, 319, 703, 222);
@@ -2551,7 +2531,7 @@ struct App {
                 if (p != 0 && computer(p)) panel(0x68, 4, x - 1, 658);
             }
         }
-        panel(0x68, 5, 82, 720);
+        if (column) panel(0x68, 5, 82, 720);
         if (!showScores) return;
 
         for (int p = 0; p < (team ? 2 : 4); ++p) {
@@ -2818,6 +2798,22 @@ struct App {
         const int secs = ((bcd >> 16) & 0xf) * 60 + ((bcd >> 12) & 0xf) * 10 + ((bcd >> 8) & 0xf), lit = total > 0 ? secs * 10 / total : 0;
         hdTimeGauge(lit);
     }
+    void splitTimer(int seconds, int lit) {   // Split::renderTimer 0x3e654 and drawClockSplit 0x20c70: the clock bar in the middle, once for each side of the table
+        auto both = [&](int id, int frame, float x, float y, float scale, int alpha = 255) { drawImage(id, frame, 512 + x, 383 + y, 0, scale, alpha); drawImage(id, frame, 512 - x, 383 - y, 6, scale, alpha); };
+        both(0x68, 0x11, 0, 75, 1); for (int k = 0; k < 7; ++k) both(0x68, 0x12 + k, 0, 121.0f + 46.0f * (float)k, 1); drawImage(0x68, 0x10, 512, 383, 0, 1.0f, 255); drawImage(0x68, 5, 512, 27, 6, 0.5f, 255); drawImage(0x68, 5, 512, 740, 0, 0.5f, 255);
+        const int digit[4] = {seconds / 60 % 10, 10, seconds % 60 / 10, seconds % 10}; static constexpr float at[2][4] = {{500, 508, 512, 520}, {520, 512, 508, 500}}; for (int k = 0; k < 4; ++k) { drawImage(0x69, digit[k], at[0][k], 409, 0, 0.4f, 255); drawImage(0x69, digit[k], at[1][k], 356, 6, 0.4f, 255); }
+        for (int k = 0; k < 9; ++k) { const int frame = k <= 2 ? 15 : 14, alpha = k >= lit ? 0x40 : 0xf0; drawImage(0x68, frame, 512, 705.0f - 22.0f * (float)k, 0, 0.5f, alpha); drawImage(0x68, frame, 512, 61.0f + 22.0f * (float)k, 4, 0.5f, alpha); }
+    }
+    SDL_Texture* splitTex[2] = {}; SDL_Point splitSize[2] = {};   // a player's board of the split screen, and what lies over it
+    SDL_Texture* splitTarget(int k, int w, int h) {
+        if (splitTex[k] && (splitSize[k].x != w || splitSize[k].y != h)) { SDL_DestroyTexture(splitTex[k]); splitTex[k] = nullptr; }
+        if (!splitTex[k]) {
+            splitTex[k] = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, w, h); splitSize[k] = {w, h}; if (!splitTex[k]) return nullptr;
+            static const SDL_BlendMode over = SDL_ComposeCustomBlendMode(SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD, SDL_BLENDFACTOR_ONE, SDL_BLENDFACTOR_ONE_MINUS_SRC_ALPHA, SDL_BLENDOPERATION_ADD);   // what is drawn on an empty picture is already multiplied by its strength
+            if (SDL_SetTextureBlendMode(splitTex[k], over) != 0) SDL_SetTextureBlendMode(splitTex[k], SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(splitTex[k], SDL_ScaleModeNearest);
+        }
+        SDL_SetRenderTarget(ren, splitTex[k]); SDL_RenderSetLogicalSize(ren, 0, 0); SDL_RenderSetViewport(ren, nullptr); SDL_RenderSetScale(ren, 1, 1); SDL_SetRenderDrawColor(ren, 0, 0, 0, 0); SDL_RenderClear(ren); return splitTex[k];
+    }
     void hdTimeGauge(int lit) {   // the nine rockets of clock2D, in battles and Stage Challenge alike
         float gy = layF(0xac); const float gx = layF(0xa8);
         for (int k = 0; k < 9; k++) { drawImage(0x68, k <= 2 ? 15 : 14, gx, gy, 0, 1.0f, k >= lit ? 0x40 : 0xf0); gy -= layF(0xb0); }
@@ -3036,8 +3032,8 @@ struct App {
         retImage(0x85, resume ? 2 : 1, 254, y - 31, 0, 1); retImage(0x85, resume ? 1 : 2, 686, y - 31, 1, 1);
         for (int k = 0; k < 2; ++k) retPrint(0, retText(0x1eb + k), k ? 718.0f : 228.0f, y - (ja ? 14.0f : 31.0f), {255, 255, 255, 255}, 1.6f, 0, 0, true);
     }
-    void retBattlePause(bool team, const int (&wins)[4], int winPoint, int reach, int by, bool resume) {
-        retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retPauseBanner(243, resume);
+    void retBattlePause(bool team, const int (&wins)[4], int winPoint, int reach, int by, bool resume, bool shade = true) {
+        if (shade) retFill(0, 0, kPhW, kPhH, {0, 0, 0, 0xc0}); retPauseBanner(243, resume);
         for (int p = 0; p < (team ? 2 : 4); ++p) {
             const float x = team ? 240.0f + 480.0f * (float)p : 120.0f + 240.0f * (float)p, y = team ? 594.0f : 564.0f; const int at = team ? 0x30c + winPoint * 0x14 + p * 0x64 : 0x19c + winPoint * 0x14;
             retImage(team ? 0x76 : 0x75, team ? p : 2 * p, x, y, 0, 1);
@@ -3426,8 +3422,19 @@ struct App {
         phButton(240, 200, 790, sel == 0, sparkle);   // Try again
         phButton(240, 245, 791, sel == 1, sparkle);   // Stage Select
     }
-    void drawIpadPauseBanner(bool conf) {   // Render::drawPauseBanner (0x1b63c) at (512, 400): Puzzle and Challenge (layout +0x65c / +0x660 = 512, 400)
-        const float bx = 512.0f, by = 400.0f, sc = 2.0f;   // layout +0x520 = 400, +0x568 = 2.0
+    // FourBattleGameScreen::render 0x21334, TeamBattleGameScreen::render 0x3b2c4: the banner higher than in Puzzle, the plate of who paused, and every player's win boxes. shift: Split::render has it over the middle of the board.
+    void drawIpadBattlePause(bool team, const int (&wins)[4], int winPoint, int reach, int by, bool conf, float shift = 0) {
+        drawIpadPauseBanner(conf, 512.0f + shift, 300.0f);
+        for (int p = 0; p < (team ? 2 : 4); ++p) {
+            const int at = team ? 0x30c + winPoint * 0x14 + p * 100 : 0x19c + winPoint * 0x14; const float x = team ? layF(0x2f0) + layF(0x2f8) * (float)p : layF(0x168) + layF(0x170) * (float)p, y = layF(team ? 0x2f4 : 0x16c);
+            drawImage(0x6a, team ? 10 + p : 2 * p, x, y, 0, 1.0f, 255);
+            for (int k = 0; k <= winPoint; ++k) drawImage(0x5d, team ? 4 + p : p, x + layF(at + 4 * k), y + layF(team ? 0x308 : 0x198), 0, 1.0f, k < wins[p] ? 255 : 0x22);
+            if (reach >> p & 1) drawImage(0x91, 0, x + layF(team ? p ? 0x300 : 0x2fc : 0x200), y + layF(team ? 0x304 : 0x204), 0, 1.0f, 255);
+        }
+        drawImage(0x62, by, layF(0x17c) + (team ? 0.0f : shift), layF(0x180), 0, 1.0f, 255);
+    }
+    void drawIpadPauseBanner(bool conf, float bx = 512.0f, float by = 400.0f) {   // Render::drawPauseBanner (0x1b63c) at (512, 400): Puzzle and Challenge (layout +0x65c / +0x660 = 512, 400)
+        const float sc = 2.0f;   // layout +0x520 = 400, +0x568 = 2.0
         blitFlip(hdPause, 0, bx, by, sc, false); blitFlip(hdPause, 1, bx - 10.0f, by - 2.0f, sc, conf);
         if (conf) { blitFlip(hdPause, 3, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 2, bx + 206.0f, by - 32.0f, sc, true); }
         else { blitFlip(hdPause, 2, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 3, bx + 206.0f, by - 32.0f, sc, true); }
@@ -7297,6 +7304,11 @@ struct DragGesture {
         wx0 = e.button.x; wy0 = e.button.y; x1 = x0; y1 = y0;
         return on;
     }
+    bool begin(float x, float y, FieldLayout field, bool phone) {   // already in the units of the board's own canvas (split screen)
+        phone_ = phone; touch = true; x0 = x1 = x; y0 = y1 = y; cx = (int)std::floor((x - field.left) / field.cell); cy = (int)std::floor((y - field.top) / field.cell);
+        return on = cx >= 0 && cx < kCols && cy >= 0 && cy < kRows;
+    }
+    int finish() { on = false; const float dx = x1 - x0, dy = y1 - y0; return dx * dx + dy * dy <= limit() ? -1 : direction(dx, dy); }
     // The threshold of the original (Input::getArrowType 0x3bb.. and drawArrowInfo 0x3bdb0): 18 units, 9 from a cell at the board's edge.
     float limit() const { return cx == 0 || cx == kCols - 1 || cy == 0 || cy == kRows - 1 ? 81.0f : 324.0f; }
     float x1 = 0, y1 = 0;
@@ -10024,7 +10036,53 @@ struct BattleMode : Screen {
     int cw() const { return phoneArt ? App::kPhW : GW; }
     int ch() const { return phoneArt ? App::kPhH : GH; }
     struct PhoneScope { App& a; bool was; PhoneScope(App& app, bool on) : a(app), was(app.phoneBattle) { a.phoneBattle = on; } ~PhoneScope() { a.phoneBattle = was; } };
-    bool splitScreen = false;
+    // Split screen (SplitFourBattleGameScreen 0x3d9c0, SplitTeamBattleGameScreen, Split::render 0x3e97c): an iPad flat on the table, a half-size board of the same battle for each player, the two at the far side turned round.
+    bool splitScreen = false, pane = false;   // pane: draw() is painting the picture of one board
+    struct Finger { DragGesture drag; SDL_FingerID id = 0; int held = 0; } fingers[4];
+    static constexpr SDL_FingerID kMouseFinger = -7;
+    bool splitView() const { return splitScreen && !dcProjection; }
+    int seatOf(int p) const { return game.teamMode ? (p & 1) << 1 | p >> 1 : p; }   // 0 near left, 1 near right, 2 far right, 3 far left; a team sits on one side
+    float seatX(int seat) const { return phoneArt ? (float)cw() * (seat == 0 ? 0.0f : seat == 2 ? 1.0f : 0.5f) : seat == 0 ? -57.0f : seat == 2 ? 1081.0f : 512.0f; }   // where the board's own x 0 lies; the phone's score column needs the whole quarter
+    int splitPlayer(float sx, float sy, float& lx, float& ly) const {   // Split::getLocalCoords 0x3e570
+        const int seat = sy >= (float)ch() / 2 ? sx >= (float)cw() / 2 : sx >= (float)cw() / 2 ? 2 : 3; const float side = seat >= 2 ? -2.0f : 2.0f;
+        lx = (sx - seatX(seat)) * side; ly = (sy - (float)ch() / 2) * side; for (int p = 0; p < 4; ++p) if (seatOf(p) == seat) return p; return 0;
+    }
+    void splitRelease(int p) { Finger& f = fingers[p]; if (!f.drag.on) return; const int cx = f.drag.cx, cy = f.drag.cy, d = f.drag.finish(); if (d >= 0) place(p, cx, cy, d); }
+    void splitPress(App& a, SDL_FingerID id, float sx, float sy) {
+        tapped = true; if (mode >= 4) return;
+        float lx = 0, ly = 0; const int p = splitPlayer(sx, sy, lx, ly);
+        auto in = [&](float x, float y, float x0, float y0, float x1, float y1) { return x >= x0 && x <= x1 && y >= y0 && y <= y1; };
+        if (paused) {
+            bool resume = false, quit = false;
+            if (phoneArt) { auto rect = [&](int r) { const int at = 0x648 + 0x10 * r; return in(lx, ly, a.retLayF(at), 158, a.retLayF(at + 8), a.retLayF(at + 12)); }; resume = rect(1); quit = rect(2); }
+            else {   // Split::addInputRects 0x3ee9c: 0x16 to 0x19, 0x1a to 0x1d
+                resume = in(sx, sy, 39, 490, 169, 540) || in(sx, sy, 608, 490, 738, 540) || in(sx, sy, 856, 226, 984, 278) || in(sx, sy, 286, 226, 416, 281);
+                quit = in(sx, sy, 288, 490, 418, 540) || in(sx, sy, 856, 490, 986, 540) || in(sx, sy, 608, 226, 738, 276) || in(sx, sy, 39, 226, 169, 276);
+            }
+            if (resume) { if (pauseQuit) { pauseQuit = false; a.playSfx(0); } else { paused = false; a.playSfx(2); } }
+            else if (quit) { if (!pauseQuit) { pauseQuit = true; a.playSfx(0); } else { paused = pauseQuit = false; a.playSfx(2); back = true; } }
+            return;
+        }
+        if (mode == 2 && (phoneArt ? in(lx, ly, 0, 9, 118, 124) || in(lx, ly, a.layF(0x62c), a.layF(0x630), a.layF(0x634), a.layF(0x638)) : in(sx, sy, 480, 727, 540, 744) || in(sx, sy, 480, 18, 540, 36))) { togglePause(a); if (paused) pausedBy = p; return; }
+        if (mode != 2 || !mine(p)) return;
+        Finger& f = fingers[p]; if (f.drag.begin(lx, ly, field, phoneArt)) { f.id = id; f.held = 45; }   // Input::setLastPos 0x3bd54: 45 ticks
+    }
+    bool splitEvent(App& a, const SDL_Event& e) {   // every finger on the glass by itself; the mouse is one more
+        const int GW = cw(), GH = ch(); SDL_RenderSetLogicalSize(a.ren, GW, GH); float sx = 0, sy = 0; SDL_FingerID id = kMouseFinger; int kind = -1;
+        if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) {
+            int ww = 0, wh = 0; SDL_GetWindowSize(SDL_RenderGetWindow(a.ren), &ww, &wh); id = e.tfinger.fingerId; kind = e.type == SDL_FINGERDOWN ? 0 : e.type == SDL_FINGERMOTION ? 1 : 2;
+            ccrWindowToLogical(a.ren, (int)std::lround(e.tfinger.x * (float)ww), (int)std::lround(e.tfinger.y * (float)wh), &sx, &sy); touchInput = true;
+        } else if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP || e.type == SDL_MOUSEMOTION) {
+            mouseCursor = false; if (ccrIsTouchMouse(e) || (e.type != SDL_MOUSEMOTION && e.button.button != SDL_BUTTON_LEFT)) return true;   // the finger has its own event
+            kind = e.type == SDL_MOUSEBUTTONDOWN ? 0 : e.type == SDL_MOUSEMOTION ? 1 : 2; ccrWindowToLogical(a.ren, kind == 1 ? e.motion.x : e.button.x, kind == 1 ? e.motion.y : e.button.y, &sx, &sy);
+        } else return false;
+        if (kind == 0) { splitPress(a, id, sx, sy); return true; }
+        for (int p = 0; p < 4; ++p) if (Finger& f = fingers[p]; f.drag.on && f.id == id) {
+            const float side = seatOf(p) >= 2 ? -2.0f : 2.0f; f.drag.x1 = (sx - seatX(seatOf(p))) * side; f.drag.y1 = (sy - (float)GH / 2) * side; f.held = 45; if (kind == 2) splitRelease(p);
+        }
+        return true;
+    }
+    int pauseReach() const { int reach = 0; if (!(gTime & 0x20)) for (int p = 0; p < (game.teamMode ? 2 : 4); ++p) if (wins[p] == winPoint) reach |= 1 << p; return reach; }   // PM_DispReach
     // Online: the match runs in the controller's rollback session. `game` is then a copy of the predicted battle, `me` the first player at this device (player 1 offline), who has the mouse, the keyboard and the touch screen.
     net::Online* online = nullptr; int me = 0, netSerial = 0, netRollbacks = 0, netShown = 0, netStep = 0, clockSeen = 0, viewRound = 0; bool netOk = false, pointerSeen[4] = {}; SDL_Point lastTouch{-1, -1};
     struct NetCue { int tick, id; }; std::vector<NetCue> netNew, netPlayed; std::deque<PadInput> netQueue[4]; std::vector<SDL_FPoint> slip;
@@ -10289,6 +10347,7 @@ game.sfx = [this](int id) {
         if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
         if (e.type == SDL_CONTROLLERBUTTONDOWN) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
+        if (splitView() && splitEvent(a, e)) return;
         if (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) {
             const bool isTouch = ccrIsTouchMouse(e);
             if (isTouch) { touchInput = true; mouseCursor = false; }
@@ -10380,17 +10439,17 @@ game.sfx = [this](int id) {
                         if (phoneArt) { const int at = 0x648 + 0x10 * rect; return lx >= a.retLayF(at) && lx <= a.retLayF(at + 8) && ly >= 158.0f && ly <= a.retLayF(at + 12); }
                         return lx >= x0 && lx < x1 && ly >= y0 && ly < y1;
                     };
-                    if (inside(1, 128, 313, 403, 413)) {
+                    if (inside(1, 120, 210, 400, 320)) {
                         if (pauseQuit && !directTap) { pauseQuit = false; a.playSfx(0); }
                         else { paused = false; pauseQuit = false; a.playSfx(2); }
-                    } else if (inside(2, 590, 314, 881, 414)) {
+                    } else if (inside(2, 600, 210, 890, 320)) {
                         if (!pauseQuit && !directTap) { pauseQuit = true; a.playSfx(0); }
                         else { paused = false; pauseQuit = false; a.playSfx(2); back = true; }
                     }
                 }
                 return;
             }
-            if (!splitScreen && mode == 2 &&
+            if (mode == 2 &&
                 (dcProjection ? (lx >= 0.0f && lx < 185.0f && ly >= 40.0f && ly < 210.0f)
                               : (phoneArt ? lx >= 0.0f && lx < 118.0f && ly >= 9.0f && ly < 124.0f : lx >= 0.0f && lx < 165.0f && ly >= 20.0f && ly < 145.0f) ||   // the clock; and the Pause label, with the original's rect 0 (HD 1.0 layout +0x62c..+0x638)
                                 (lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)))) {
@@ -10398,17 +10457,8 @@ game.sfx = [this](int id) {
                 togglePause(a);
                 return;
             }
-            if (splitScreen && !dcProjection) {
-                dragPlayer = lx >= GW * 0.5f ? 1 : 0;
-                FieldLayout paneField = field;
-                paneField.left = (dragPlayer * GW * 0.5f) + field.left * 0.5f;
-                paneField.top = GH * 0.25f + field.top * 0.5f;
-                paneField.cell = field.cell * 0.5f;
-                drag.begin(a, e, paneField, phoneArt);
-            } else {
-                dragPlayer = me;
-                drag.begin(a, e, field, phoneArt); if (drag.on) lastTouch = {drag.cx, drag.cy};
-            }
+            dragPlayer = me;
+            drag.begin(a, e, field, phoneArt); if (drag.on) lastTouch = {drag.cx, drag.cy};
         }
         else if (e.type == SDL_MOUSEMOTION && drag.on) drag.move(a, e);
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(dragPlayer, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
@@ -10416,6 +10466,9 @@ game.sfx = [this](int id) {
     void tick(App& a) override { a.seatPads = pads; a.seatTeams = game.teamMode;
         const PhoneScope scope(a, phoneArt);
         if (back || quitToStages) return;
+        for (int p = 0; p < 4; ++p) if (Finger& f = fingers[p]; f.drag.on) {   // a finger that rests (or left its board) for 45 ticks counts as lifted; the wheel drops them all (SplitFourBattleGameScreen::process 0x3dcac)
+            if (mode != 2 || !dcBattleAcceptsArrow(false, game.activeTaskMask(), game.rollPending())) f.drag.on = false; else if (!paused && --f.held <= 0) splitRelease(p);
+        }
         tickBattle(a);
         // The iPad camera task switches StarsExec when the final win starts its rocket parade.
         a.stars.tick(mode == 5 && sub5 == 3);
@@ -10697,16 +10750,41 @@ game.sfx = [this](int id) {
         int b = cur; for (int k = 0; k < 6 && b == cur; ++k) { boardLcg = boardLcg * 1103515245u + 12345u; b = (int)((boardLcg >> 16) % (uint32_t)n); } return b; }
     const char* next() override { if (online) { const bool out = back || quitToStages; back = quitToStages = false; return out ? "NET_ROOM" : nullptr; } /* Dreamcast: Quit (0x8c01a38c) and the end of the match (0x8c0282b4) both set mode 7, which opens the Stage Select of 4P or Team Battle (Flycast, local/setup_speed/bq, 2026-12-24). */
         if (quitToStages || (back && dcProjection && gApp && gApp->battleReturn.set)) { quitToStages = back = false; return "DC_BATTLE_STAGES"; } if (back) { back = false; return "MENU"; } return nullptr; }
+    bool idlePointer(int p) const { return splitView() && lv[p] < 0 && !pads[p] && (p != me || touchInput); }   // split screen: a player who touches the glass has no pointer
     void draw(App& a, float alpha) override {
+        if (!splitView()) { drawView(a, alpha); return; }
+        const PhoneScope scope(a, phoneArt); const int GW = cw(), GH = ch(); int ow = 0, oh = 0; SDL_RenderSetLogicalSize(a.ren, GW, GH); if (SDL_GetRendererOutputSize(a.ren, &ow, &oh) != 0 || ow <= 0 || oh <= 0) return;
+        const float scale = std::min((float)ow / (float)GW, (float)oh / (float)GH); const int tw = std::max(1, (int)std::lround((float)GW * scale / 2)), th = std::max(1, (int)std::lround((float)GH * scale / 2));
+        const SDL_Point middle{(int)std::lround((float)ow / 2), (int)std::lround((float)oh / 2)};
+        auto plain = [&] { SDL_SetRenderTarget(a.ren, nullptr); SDL_RenderSetLogicalSize(a.ren, 0, 0); SDL_RenderSetViewport(a.ren, nullptr); SDL_RenderSetScale(a.ren, 1, 1); };
+        if (mode >= 4) {   // the results fill the screen and face the side that won
+            int won = drawFlag ? 0 : roundWinner; if (drawFlag) while (won < 3 && !mine(won)) ++won;
+            if (won < (game.teamMode ? 1 : 2)) { drawView(a, alpha); return; }
+            SDL_Texture* whole = a.splitTarget(0, 2 * tw, 2 * th); if (!whole) { drawView(a, alpha); return; }
+            drawView(a, alpha); plain(); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
+            const SDL_Rect to{middle.x - tw, middle.y - th, 2 * tw, 2 * th}; SDL_RenderCopyEx(a.ren, whole, nullptr, &to, 0, nullptr, (SDL_RendererFlip)(SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL)); SDL_RenderSetLogicalSize(a.ren, GW, GH); return;
+        }
+        SDL_Texture* board = a.splitTarget(0, tw, th); if (!board) { drawView(a, alpha); return; }
+        pane = true; drawView(a, alpha); pane = false; plain(); SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); a.stars.draw(a);
+        if (!phoneArt) { const int left = game.over ? 0 : std::max(0, game.roundFrames - game.clock); a.splitTimer((left + 59) / 60, left / 60 * 10 / std::max(1, game.roundFrames / 60)); }
+        auto put = [&](SDL_Texture* picture, int p) {   // seat 0's board lies 57 to the left and seat 2's 57 to the right: that part of it is off the glass
+            const int seat = seatOf(p), cut = !phoneArt && !(seat & 1) ? (int)std::lround(57.0f * scale) : 0; plain();
+            const SDL_Rect from{cut, 0, tw - cut, th}, to{seat == 1 ? middle.x : seat == 2 ? middle.x + cut : middle.x - tw, seat < 2 ? middle.y : middle.y - th, tw - cut, th};
+            SDL_RenderCopyEx(a.ren, picture, &from, &to, 0, nullptr, seat < 2 ? SDL_FLIP_NONE : (SDL_RendererFlip)(SDL_FLIP_HORIZONTAL | SDL_FLIP_VERTICAL)); SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        };
+        for (int p = 0; p < 4; ++p) put(board, p);
+        for (int p = 0; p < 4; ++p) if (const DragGesture& d = fingers[p].drag; d.on && !paused && intro >= 120 && !game.over && dcBattleAcceptsArrow(false, game.activeTaskMask(), game.rollPending()) && !(game.sim.coll[d.cy][d.cx] & 0xF00))
+            if (SDL_Texture* over = a.splitTarget(1, tw, th)) { SDL_RenderSetLogicalSize(a.ren, GW, GH); d.draw(a, field, 15, p); put(over, p); }
+        if (!paused) return;
+        SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0); const SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all);
+        for (int p = 0; p < 4; ++p) if (SDL_Texture* over = a.splitTarget(1, tw, th)) {
+            SDL_RenderSetLogicalSize(a.ren, GW, GH); if (phoneArt) a.retBattlePause(game.teamMode, wins, winPoint, pauseReach(), p, !pauseQuit, false); else a.drawIpadBattlePause(game.teamMode, wins, winPoint, pauseReach(), p, !pauseQuit, 68); put(over, p);
+        }
+    }
+    void drawView(App& a, float alpha) {
         const PhoneScope scope(a, phoneArt); const int GW = cw(), GH = ch();   // the canvas of this battle
-        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
-        const int panes = (splitScreen && !dcProjection) ? 2 : 1;
-        for (int paneIdx = 0; paneIdx < panes; ++paneIdx) {
-            if (panes == 2) {
-                const SDL_Rect vp{paneIdx * (GW / 2), GH / 4, GW / 2, GH / 2};
-                ccrSetLogicalSubViewport(a.ren, GW, GH, vp, 0.5f);
-            }
-        a.stars.draw(a);
+        SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, a.useDcBattleHud() ? 8 : 0, pane ? 0 : 255); SDL_RenderClear(a.ren);   // Dreamcast background plane (0, 0, 8) in the Battle and Team Battle frames
+        if (!pane) a.stars.draw(a);
         const bool scene = after.on && dcProjection; if (scene) aimAfter(a, still() ? 1.0f : alpha);   // the board seen by the wandering camera, without anything flat over it
         const Sim& shown = after.on ? after.sim : game.sim;
         if (dcProjection) if (const Model3D* sky = a.models3d.find("sky")) {
@@ -10721,7 +10799,7 @@ game.sfx = [this](int id) {
         const int seconds = (left + 59) / 60;
         const bool dcResult = mode >= 4 && a.hasDcResult();
         if (phoneArt) { if (mode < 4) a.retBattleHud(game.teamMode, game.score, lv, seconds, intro > 0 && !game.over); }
-        else if (!dcHud && !dcResult && !scene) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score, lv);
+        else if (!dcHud && !dcResult && !scene) a.drawBattleHud(game.teamMode, intro > 0 && !game.over, game.score, lv, !pane);
         const int cursorTicks = dcBattleCursorPasses(dcProjection, cursorTaskPasses, game.frame);
         const int eventKind = game.over ? -1 : game.activeEventKind();
         const bool night = eventKind == GbaNight; int humans = 0, human = 0;
@@ -10729,7 +10807,7 @@ game.sfx = [this](int id) {
         // GBA: the leader's own screen loses its mice and cats. Several players on one screen: a dark patch over every leader's rocket instead (this port's adaptation, docs/combine.md).
         const bool blindSolo = eventKind == GbaBlindfold && humans == 1, blindShared = eventKind == GbaBlindfold && humans != 1;
         auto brackets = [&] { for (int p = 0; p < 4; ++p) {
-            if (panes == 2 && p != paneIdx) continue;
+            if (idlePointer(p)) continue;
             const bool cpuCursor = lv[p] >= 0;
             if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
             const bool mouse = p == me && mouseCursor && !cpuCursor;
@@ -10788,12 +10866,13 @@ game.sfx = [this](int id) {
         if (!a.dcLook) a.drawFieldSigns(shown, field, dcProjection);   // over the crowns, under the pointers
         if (!a.dcLook && drag.on && !paused && intro >= 120 && !game.over && mine(dragPlayer) && dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending()) && !(game.sim.coll[drag.cy][drag.cx] & 0xF00)) drag.draw(a, field, 15, dragPlayer);
         if (!scene) for (int p = 0; p < 4; ++p)
-            if (lv[p] < 0) cursorTrails[p].draw(a, p, field.cell, dcProjection);
+            if (lv[p] < 0 && !idlePointer(p)) cursorTrails[p].draw(a, p, field.cell, dcProjection);
         // no trail behind a computer's pointer: 0x8c0145ee leaves ghosts only for a slot a controller moves (0x8c186cf4 + 20 p)
         gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(field); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
         if (!scene) for (int p = 0; p < 4; ++p) {
             const bool cpuCursor = lv[p] >= 0;
+            if (idlePointer(p)) continue;
             if (cpuCursor && !dcProjection) { const auto [cx, cy] = cursorCell(p); a.mobileCpuCursor(cx, cy, p, cursorTicks, field); continue; }
             if (!cpuCursor && ((p == me && touchInput) || (online && !mine(p) && !pointerSeen[p]))) continue;
             if (!cpuCursor && p == me && mouseCursor) {
@@ -10810,7 +10889,7 @@ game.sfx = [this](int id) {
                 if (lv[p] < 0) a.drawDcPlayerTag(p, taskAge, playerTagStart[p]);
         }
         else if (!a.dcLook && !scene) for (int p = 0; p < 4; ++p) if (lv[p] < 0) a.drawPlayerTag(p, taskAge, tagCell[p][0], tagCell[p][1], field);
-        if (!phoneArt && !dcHud && !dcResult && !scene) { if (panes == 1) ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
+        if (!phoneArt && !dcHud && !dcResult && !scene && !pane) { ccrResetLogicalViewport(a.ren);   // in-play timer (HD 1.0 clock2D 0x20e54): image 0x69 at scale 0.8; layout struct +0xf0 x = 78, +0xf8 step = 14, +0xf4 y = 84;
           // minutes at x, colon (frame 10) at x + step, tens at x + step + step / 2, ones at that + step; the value is TI_GetGameBCDTime = the BCD countdown rounded up to the next second
           a.hdTimeGauge(left / 60 * 10 / std::max(1, game.roundFrames / 60));   // FourBattleDraw: DrawTimeWatch((time option + 1) * 60)
           int mm = seconds / 60, ss = seconds % 60;
@@ -10826,7 +10905,7 @@ game.sfx = [this](int id) {
               const int frames[] = {mm % 10, 10, ss / 10, ss % 10};
               for (int i = 0; i < 4; ++i) a.blit(a.timefont, frames[i], 65.0f + i * 19.0f, y, scale);
           } }
-        if (panes == 1) ccrResetLogicalViewport(a.ren); if (!a.dcLook) for (auto& bn : banners) { if (bn.kind == 1) a.roundPanel(bn.mode, bn.tick); else a.battleCount(bn.mode, bn.tick); }
+        ccrResetLogicalViewport(a.ren); if (!a.dcLook) for (auto& bn : banners) { if (bn.kind == 1) a.roundPanel(bn.mode, bn.tick); else a.battleCount(bn.mode, bn.tick); }
         else { for (auto& bn : banners) { if (bn.kind == 1) a.drawDcRoundPanel(bn.mode, bn.tick); else a.drawDcBattleCount(bn.mode, bn.tick); }
             for (const auto& ph : phrases) if (ph.held >= 0 && (mode == 2 || mode == 3)) a.drawDcPhrase(ph.held, ph.x, ph.y, 1.3f, 1.0f);
             for (const auto& b : phraseBalloons) if (b.t > 0) a.drawDcPhrase(b.index, b.x - 2.0f * b.t, b.y + 1.4f * b.t, 1.3f + (b.t - 1) / 30.0f, (255.0f - 6.0f * b.t) / 255.0f); }   // iPad banner tasks drawn over the HUD (mobile art: not in the Dreamcast look)
@@ -10854,7 +10933,7 @@ game.sfx = [this](int id) {
         }
         if (mode >= 4) { int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int reach = 0; if (!(gTime & 0x20) && !matchOver) for (int p = 0; p < 4; p++) if (wins[p] == winPoint) reach |= 1 << p;   // PM_DispReach: blinks with the global time, none when the match is over
             if (dcResult) {
-                if (panes == 1) ccrResetLogicalViewport(a.ren);
+                ccrResetLogicalViewport(a.ren);
                 const int ts[2] = {game.score.team[0], game.score.team[1]};
                 if (mode == 4 || sub5 < 3) {   // the match-over phase that counts up to Congratulations no longer draws the panels (0x8c028280)
                 a.drawDcBattleResult(game.teamMode, game.teamMode ? ts : sc, wins, roundWinner, drawFlag != 0, winPoint, game.teamMode ? reach & 3 : reach, !rockets_.empty());
@@ -10873,7 +10952,7 @@ game.sfx = [this](int id) {
             if (congra && phoneArt && game.teamMode) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); for (int k = 0; k < 2; ++k) a.drawImage(0x62, roundWinner + 2 * k, a.retLayF(0x430 + 4 * k), a.retLayF(0x438), 0, 2.0f, 255); }
             else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
-        if (panes == 1) ccrResetLogicalViewport(a.ren);
+        ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {
             if (game.teamMode && a.dcPauseTeam.tex) {   // Team Battle: four quads at y 352 (Flycast team pause frame): 256 x 128 at x 16 and 320, 64 x 128 at x 272 and 576
                 for (int t = 0; t < 2; ++t) {   // each pair of quads is one piece of the sheet
@@ -10896,23 +10975,15 @@ game.sfx = [this](int id) {
             }
             a.drawDcPause(-60.0f, 270.0f, pauseQuit);
         }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
-        else if (paused) {
-            if (phoneArt) { int reach = 0; if (!(gTime & 0x20)) for (int p = 0; p < (game.teamMode ? 2 : 4); ++p) if (wins[p] == winPoint) reach |= 1 << p; a.retBattlePause(game.teamMode, wins, winPoint, reach, pausedBy, !pauseQuit); }
+        else if (paused && !pane) {
+            if (phoneArt) a.retBattlePause(game.teamMode, wins, winPoint, pauseReach(), pausedBy, !pauseQuit);
             else if (a.hdPause.tex) {
                 SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
                 SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0xc0);
                 SDL_Rect all{0, 0, GW, GH};
                 SDL_RenderFillRect(a.ren, &all);
-                a.drawIpadPauseBanner(!pauseQuit);
+                a.drawIpadBattlePause(game.teamMode, wins, winPoint, pauseReach(), pausedBy, !pauseQuit);
             }
-        }
-        if (panes == 2) a.text(paneIdx == 0 ? "P1" : "P2", phoneArt ? 136 : 24, 16, 28, 255);   // phone: on the board, clear of the clock
-        }
-        if (panes == 2) {
-            SDL_RenderSetLogicalSize(a.ren, GW, GH);
-            SDL_SetRenderDrawColor(a.ren, 220, 220, 240, 255);
-            const SDL_Rect div{GW / 2 - 1, GH / 4, 2, GH / 2};
-            SDL_RenderFillRect(a.ren, &div);
         }
         if (online) drawNotices(a);
     }

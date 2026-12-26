@@ -3740,8 +3740,9 @@ int main(int argc, char** argv) {
             check(splitDraw.load(app.root, 0, 1), "BattleMode split-screen draw load");
             splitDraw.splitScreen = true;
             splitDraw.dcProjection = false;
-            splitDraw.draw(app, 1.0f);
-            check(true, "BattleMode splitScreen=true renders two-pane viewport");
+            splitDraw.draw(app, 1.0f); check(SDL_GetRenderTarget(app.ren) == nullptr && !splitDraw.pane && app.splitTex[0], "Split screen: the board is painted once and put before every player");
+            splitDraw.paused = true; splitDraw.draw(app, 1.0f); check(app.splitTex[1] != nullptr, "Split screen: every player gets a pause panel"); splitDraw.paused = false;
+            splitDraw.mode = 4; splitDraw.roundWinner = 3; splitDraw.draw(app, 1.0f); check(SDL_GetRenderTarget(app.ren) == nullptr, "Split screen: the results of a far player turn round");
 
             const auto skins = app.availableDlcSkins();
             check(std::find(skins.begin(), skins.end(), "Cartoony") != skins.end() &&
@@ -3874,28 +3875,25 @@ int main(int argc, char** argv) {
                 check(cs.selected == 24, "ChallengeSelectMode navigates into End capsule when unlocked");
 
                 BattleMode splitInput;
-                splitInput.lv[0] = -1; splitInput.lv[1] = -1; splitInput.lv[2] = 3; splitInput.lv[3] = 3;
+                for (int& level : splitInput.lv) level = -1;
                 check(splitInput.load(app.root, 0, 1), "BattleMode split-screen input test loads");
-                splitInput.splitScreen = true;
-                splitInput.dcProjection = false;
-                splitInput.intro = 120;
-                const float p0x = splitInput.field.x(2.5f) * 0.5f, p0y = GH * 0.25f + splitInput.field.y(2.5f) * 0.5f;
-                const float p1x = GW * 0.5f + splitInput.field.x(4.5f) * 0.5f, p1y = GH * 0.25f + splitInput.field.y(4.5f) * 0.5f;
-                SDL_Event ev{};
-                ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)p0x; ev.button.y = (int)p0y;
-                splitInput.event(app, ev);
-                ev.type = SDL_MOUSEBUTTONUP; ev.button.x = (int)p0x + 30; ev.button.y = (int)p0y;
-                splitInput.event(app, ev);
-                ev.type = SDL_MOUSEBUTTONDOWN; ev.button.button = SDL_BUTTON_LEFT; ev.button.x = (int)p1x; ev.button.y = (int)p1y;
-                splitInput.event(app, ev);
-                ev.type = SDL_MOUSEBUTTONUP; ev.button.x = (int)p1x; ev.button.y = (int)p1y + 30;
-                splitInput.event(app, ev);
-                bool hasP0 = false, hasP1 = false;
-                for (const auto& ar : splitInput.game.sim.arrows) {
-                    if (ar.live && ar.owner == 0 && ar.x == 2 && ar.y == 2) hasP0 = true;
-                    if (ar.live && ar.owner == 1 && ar.x == 4 && ar.y == 4) hasP1 = true;
-                }
-                check(hasP0 && hasP1, "BattleMode splitScreen routes left/right pane touch/mouse independently to P1 and P2");
+                splitInput.splitScreen = true; splitInput.dcProjection = false; splitInput.intro = 120; splitInput.mode = 2;
+                int winW = 1, winH = 1; SDL_GetWindowSize(SDL_RenderGetWindow(app.ren), &winW, &winH);
+                auto finger = [&](uint32_t type, int id, float x, float y) { int wx = 0, wy = 0; SDL_RenderSetLogicalSize(app.ren, GW, GH); SDL_RenderLogicalToWindow(app.ren, x, y, &wx, &wy); SDL_Event t{}; t.type = type; t.tfinger.fingerId = id; t.tfinger.x = (float)wx / (float)winW; t.tfinger.y = (float)wy / (float)winH; splitInput.event(app, t); };
+                // Four fingers at once, each a player at their own side of the table: board (0, 0) lies at (35, 400), (604, 400) and, turned round, (989, 368), (420, 368); cells are 32 wide.
+                const float at[4][2] = {{35 + 2.5f * 32, 400 + 2.5f * 32}, {604 + 4.5f * 32, 400 + 4.5f * 32}, {989 - 5.5f * 32, 368 - 3.5f * 32}, {420 - 7.5f * 32, 368 - 6.5f * 32}};
+                const int cell[4][3] = {{2, 2, 3}, {4, 4, 3}, {5, 3, 1}, {7, 6, 1}};   // all four swipe to the right of the screen: left for the far side
+                splitInput.game.sim.coll[2][2] &= ~0xF00; for (const auto& t : cell) splitInput.game.sim.coll[t[1]][t[0]] &= ~0xF00;
+                for (int p = 0; p < 4; ++p) finger(SDL_FINGERDOWN, 10 + p, at[p][0], at[p][1]);
+                bool all = true; for (const auto& f : splitInput.fingers) all = all && f.drag.on; check(all, "Split screen: four fingers hold four players' boards at once");
+                for (int p = 0; p < 4; ++p) finger(SDL_FINGERMOTION, 10 + p, at[p][0] + 25, at[p][1]);
+                splitInput.draw(app, 1.0f);
+                for (int p = 0; p < 4; ++p) finger(SDL_FINGERUP, 10 + p, at[p][0] + 25, at[p][1]);
+                for (int p = 0; p < 4; ++p) { bool has = false; for (const auto& ar : splitInput.game.sim.arrows) has = has || (ar.live && ar.owner == p && ar.x == cell[p][0] && ar.y == cell[p][1] && ar.dir == cell[p][2]); check(has, "Split screen: each player's swipe puts their own arrow, seen from their side"); }
+                finger(SDL_FINGERDOWN, 20, 510, 27); check(splitInput.paused && splitInput.pausedBy >= 2, "Split screen: the far Pause label pauses");
+                finger(SDL_FINGERDOWN, 21, 100, 250); check(splitInput.paused && splitInput.pauseQuit, "Split screen: a far player's Quit is chosen first");
+                finger(SDL_FINGERDOWN, 22, 670, 515); check(splitInput.paused && !splitInput.pauseQuit, "Split screen: another player goes back to Resume");
+                finger(SDL_FINGERDOWN, 23, 350, 250); check(!splitInput.paused && !splitInput.back, "Split screen: a second touch on Resume goes on");
 
                 if (app.models3d.find("roulette")) {   // a roll repaints only the faces that differ: the same picture as painting all of it
                     const Model3D* drum = app.models3d.find("roulette"); const size_t tex = drum->matTex[drum->tris[0].mat]; bool same = true; int rolls = 0;
