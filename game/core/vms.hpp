@@ -81,6 +81,12 @@ inline int readPack(const std::vector<uint8_t>& data, std::vector<VmsPuzzle>& ou
     }
     return (int)out.size();
 }
+// A pack can carry a message for the player who solves all of it: two bytes per slot behind the 21-byte comment and its flag (block 0x1ff + 1, + 2), up to a 0x0d (0x8c02600a, 0x8c025fe6).
+inline std::string packPassword(const std::vector<uint8_t>& data) {
+    std::string text;
+    for (size_t k = 0; k < 25; k++) for (size_t b = 512; b < 514; b++) { const size_t at = kHeader + k * kSlot + b; if (at >= data.size()) return ""; if (data[at] == 0x0d) { while (!text.empty() && text.back() == 0) text.pop_back(); return text; } text += (char)data[at]; }
+    return "";
+}
 inline std::vector<uint8_t> writePack(const std::vector<VmsPuzzle>& puzzles, const uint8_t* header = nullptr) {
     if (puzzles.empty() || puzzles.size() > 25) return {};
     std::vector<uint8_t> v(kPackSize, 0);

@@ -42,7 +42,7 @@ struct DcNetMode : NetPages {
     }
     // ---- drawing (640 x 480)
     static void text(App& a, const std::string& s, float x, float y, SDL_Color c = {230, 230, 230, 255}) {
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, c.r, c.g, c.b); float at = x; for (const char ch : s) { if (ch == '\n') { at = x; y += 24; continue; } if (ch > 0x20 && ch <= 0x7e) { const SDL_FRect d{at, y, 12, 24}; SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[(size_t)(ch - 0x20)], &d); } at += 12; } SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
+a.dcText(s, x, y, c);
     }
     static void centred(App& a, const std::string& s, float y, SDL_Color c = {0, 0, 0, 255}) { size_t from = 0; while (from <= s.size()) { size_t end = s.find('\n', from); if (end == std::string::npos) end = s.size(); const std::string l = s.substr(from, end - from); text(a, l, std::floor(320 - 6.0f * (float)l.size()), y, c); y += 24; from = end + 1; } }
     static void box(App& a, int l, int t, int r, int b, SDL_Color c) {   // a window with the disc's light blue frame (0x8c04e460)

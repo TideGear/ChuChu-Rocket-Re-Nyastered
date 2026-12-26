@@ -45,7 +45,7 @@ Costume 0 always; costume 1 = save word at +0x7c (the cleared mask of puzzle gro
 - `0x8C02B518`: save word at 0x8C22D824 `& 0x1FFFFFF == 0x1FFFFFF` -> all 25 Stage Challenge stages cleared (same test as mobile `isChallengeClearedAll`).
 - `0x8C02B508`: the same save word tested against **0xFFFFFF (24 bits)** -> a Dreamcast-only check that 24 challenge stages are cleared (use not yet identified: possibly gating the last challenge stage or a character-related unlock).
 - `0x8C02C808`: `puzzleClearEnum(group)`: word `0x8C22D8A4 + 4*group` `& 0x1FFFFFF == 0x1FFFFFF` -> all 25 stages of that puzzle group cleared (same test as mobile).
-The 24-bit test gates Challenge stage 25; callers are in [combine.md](combine.md). The staff roll holds the messages for each unlock: Hard, Special, Mania, Chao, Pians. It has no others, except a password that belonged to the online service.
+The 24-bit test gates Challenge stage 25; callers are in [combine.md](combine.md). The staff roll holds the messages for each unlock: Hard, Special, Mania, Chao, Pians. It has one more: a downloaded puzzle pack can hide a message in its slots (PuzzleP does), shown in the staff roll when the whole pack is solved (`App::dcPackEnd`).
 
 ## GBA
 Puzzle groups, the home page counter and the characters: [gba_notes.md](gba_notes.md), Character Edit.

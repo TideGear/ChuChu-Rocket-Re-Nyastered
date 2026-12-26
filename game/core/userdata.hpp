@@ -37,6 +37,7 @@ struct Settings {
     std::string dlcSkin;         // Optional DLC character-pack .VMS stem (e.g. Cartoony, DEChar, UFOCow)
     int battleTime = 3, battleSpeed = 3, battleMice = 0, battleArrow = 0;
     int soundOutput = 1, jumpPack = 0, musicTest = 0, seTest = 0;
+    std::string phrases[12];     // Dreamcast Options, Keyboard F-key Settings: the phrases the player wrote (at most 24 bytes in the disc's text code); empty = the language's own
     int logLevel = 1;            // 0 = no log, 1 = sessions and results, 2 = also every screen change
     int logKeepFiles = 5;        // rotated log files kept
     int logMaxKb = 256;          // size at which the log rotates
@@ -73,6 +74,8 @@ inline Settings withoutGbaRules(Settings s) {   // the same settings where the G
 }
 inline std::string trim(std::string s) { const char* w = " \t\r\n"; s.erase(0, s.find_first_not_of(w)); const size_t e = s.find_last_not_of(w); s.erase(e == std::string::npos ? 0 : e + 1); return s; }
 inline bool parseBool(const std::string& v, bool def) { std::string t; for (char c : v) t += (char)tolower((unsigned char)c); if (t == "1" || t == "true" || t == "yes" || t == "on") return true; if (t == "0" || t == "false" || t == "no" || t == "off") return false; return def; }
+inline std::string hexText(const std::string& s) { std::string r; for (unsigned char c : s) { char b[3]; snprintf(b, sizeof b, "%02x", c); r += b; } return r; }
+inline std::string unhexText(const std::string& h) { std::string r; for (size_t i = 0; i + 1 < h.size(); i += 2) { const int c = (int)strtol(h.substr(i, 2).c_str(), nullptr, 16); if (c >= 0x20) r += (char)c; } return r; }
 inline Settings parseSettings(const std::string& text) {
     Settings s; size_t pos = 0;
     while (pos <= text.size()) {
@@ -114,6 +117,7 @@ inline Settings parseSettings(const std::string& text) {
         else if (k == "roulette_graphics") { if (v == "auto" || v == "dreamcast" || v == "hd" || v == "gba") s.rouletteGraphics = v; }
         else if (k == "window_width") s.width = std::max(0, atoi(v.c_str()));
         else if (k == "window_height") s.height = std::max(0, atoi(v.c_str()));
+        else if (k.rfind("phrase_f", 0) == 0) { const int n = atoi(k.c_str() + 8); if (n >= 1 && n <= 12) s.phrases[n - 1] = unhexText(v).substr(0, 24); }
         else if (k == "log_level") s.logLevel = std::max(0, std::min(2, atoi(v.c_str())));
         else if (k == "log_keep_files") s.logKeepFiles = std::max(1, std::min(50, atoi(v.c_str())));
         else if (k == "log_max_kb") s.logMaxKb = std::max(16, std::min(65536, atoi(v.c_str())));
@@ -159,7 +163,9 @@ inline std::string settingsText(const Settings& s) {
         s.fullscreen ? "true" : "false", s.vsync ? "true" : "false", s.filter.c_str(), s.width, s.height, s.cpuStyle.c_str(), s.puzzleBoards.c_str(), s.battleBoards.c_str(), s.challengeBoards.c_str(), s.battleField.c_str(), s.battleNextBoard.c_str(), s.battleCats.c_str(), s.handicap[0], s.handicap[1], s.handicap[2], s.handicap[3], s.gbaRoulette ? "true" : "false", s.rouletteGraphics.c_str(), s.presentation.c_str(), s.mobileLayout.c_str(), s.soundSource.c_str(), s.models3d ? "true" : "false", s.unlockAll ? "true" : "false", s.vibration ? "true" : "false", s.controlMethod.c_str(), s.characterStyle, s.dlcSkin.c_str(),
         s.battleTime, s.battleSpeed, s.battleMice, s.battleArrow, s.soundOutput, s.jumpPack, s.musicTest, s.seTest, s.gbaWins[0], s.gbaWins[1],
         s.logLevel, s.logMaxKb, s.logKeepFiles);
-    return b;
+    std::string text = b; bool any = false;
+    for (int i = 0; i < 12; ++i) if (!s.phrases[i].empty()) { if (!any) text += "\n# Dreamcast Options, Keyboard F-key Settings: the phrases written there, as hexadecimal bytes.\n"; any = true; text += "phrase_f" + std::to_string(i + 1) + " = " + hexText(s.phrases[i]) + "\n"; }
+    return text;
 }
 inline bool readFile(const std::string& path, std::string& out) { FILE* f = fopen(path.c_str(), "rb"); if (!f) return false; char buf[4096]; size_t n; out.clear(); while ((n = fread(buf, 1, sizeof buf, f)) > 0) out.append(buf, n); fclose(f); return true; }
 inline bool writeFile(const std::string& path, const std::string& data) { FILE* f = fopen(path.c_str(), "wb"); if (!f) return false; const bool ok = fwrite(data.data(), 1, data.size(), f) == data.size(); fclose(f); return ok; }

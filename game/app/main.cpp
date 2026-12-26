@@ -740,6 +740,18 @@ struct App {
     std::vector<int> dcAvailableCharacterStyles() {
         return dcCharacterChoices(dcCostumeUnlocked(1), dcCostumeUnlocked(2));
     }
+    // Dreamcast puzzle packs end in the staff roll when every puzzle of the pack is solved (0x8c02c012, on every further clear too), with the pack's hidden message when it has one.
+    struct PackEnd { bool found = false; int place = 0, count = 0; std::string password; };
+    PackEnd dcPackEnd(int set, const Stages::E& stage) const {
+        PackEnd r; std::error_code ec; const std::string dir = set == 3 ? gImportDir : set == 2 || set == 4 ? root + "/dlc" : ""; if (dir.empty()) return r;
+        for (const auto& e : std::filesystem::directory_iterator(dir, ec)) {
+            std::string ext = e.path().extension().string(); for (char& ch : ext) ch = (char)tolower((unsigned char)ch); if (ext != ".vms") continue;
+            std::string raw; if (!readFile(e.path().string(), raw)) continue; const std::vector<uint8_t> bytes(raw.begin(), raw.end()); std::vector<VmsPuzzle> puzzles; if (vms::readPack(bytes, puzzles) <= 0) continue;
+            for (size_t i = 0; i < puzzles.size(); ++i) if (!memcmp(puzzles[i].tiles, stage.st.tiles, 108) && (int)puzzles[i].arrows.size() == stage.stock[0] + stage.stock[1] + stage.stock[2] + stage.stock[3]) { r = {true, (int)i, (int)puzzles.size(), vms::packPassword(bytes)}; return r; }
+        }
+        return r;
+    }
+    std::string dcPassword; bool dcPasswordRoll = false;   // what the next staff roll shows
     std::vector<std::string> availableDlcSkins() const {
         std::vector<std::string> out;
         std::error_code ec;
@@ -1116,7 +1128,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeScore, dcWinRockets, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
+    Sheet dcBiosLatin, dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeScore, dcWinRockets, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -1202,6 +1214,65 @@ struct App {
         return dcTitleGlyphsAvailable(localized) ? localized : asciiFallback;
     }
     bool dcJapanese = false;   // the Dreamcast sheets come from the disc's Japanese folder
+    // ---- The texts the Dreamcast game prints with its ROM font. The program holds each line in English and in Japanese (French, German and Spanish use the English lines, but have
+    // their own keyboards and phrases); the port reads the Japanese ones from the player's own 1ST_READ.BIN, by their address in the program (loaded at 0x8c010000).
+    std::vector<uint8_t> dcProgram; bool dcProgramRead = false;
+    const uint8_t* dcProgramAt(uint32_t address, size_t size) {
+        if (!dcProgramRead) {
+            dcProgramRead = true;
+            if (FILE* f = fopen((root + "/dreamcast/files/1ST_READ.BIN").c_str(), "rb")) { uint8_t buf[16384]; size_t n; while ((n = fread(buf, 1, sizeof buf, f)) > 0) dcProgram.insert(dcProgram.end(), buf, buf + n); fclose(f); }
+            static const uint8_t ok[7] = {0x82, 0x6e, 0x82, 0x6a, 0x81, 0x49, 0};   // the first Japanese phrase, 0x8c0c8790: another build of the program has its texts elsewhere
+            if (dcProgram.size() < 0xb8797 || memcmp(dcProgram.data() + 0xb8790, ok, sizeof ok)) dcProgram.clear();
+        }
+        const size_t at = address - 0x8c010000u; return address >= 0x8c010000u && at + size <= dcProgram.size() ? dcProgram.data() + at : nullptr;
+    }
+    std::string dcProgramText(uint32_t address) { const uint8_t* p = dcProgramAt(address, 1); return p ? std::string((const char*)p, strnlen((const char*)p, (size_t)(dcProgram.data() + dcProgram.size() - p))) : std::string(); }
+    std::string dcProgramText(uint32_t table, int index) { const uint8_t* p = dcProgramAt(table + 4u * (uint32_t)index, 4); return p ? dcProgramText((uint32_t)p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24) : std::string(); }
+    // 0x81-0x9f always starts a two-byte character; 0xe0-0xfc does in Japanese and is an accented letter in the other languages.
+    static bool sjisLead(unsigned char c, bool japanese) { return (c >= 0x81 && c <= 0x9f) || (japanese && c >= 0xe0 && c <= 0xfc); }
+    const SDL_Rect* dcSjisFrame(uint16_t code) const {
+        const auto it = std::lower_bound(dcSjisCodes.begin(), dcSjisCodes.end(), code); const size_t at = (size_t)(it - dcSjisCodes.begin());
+        return dcBiosSjis.tex && it != dcSjisCodes.end() && *it == code && at < dcBiosSjis.fr.size() ? &dcBiosSjis.fr[at] : nullptr;
+    }
+    bool dcTextAvailable(const std::string& s) const {   // every character has its glyph
+        for (size_t i = 0; i < s.size(); ++i) {
+            const unsigned char ch = s[i];
+            if (sjisLead(ch, dcJapanese)) { if (i + 1 >= s.size() || !dcSjisFrame((uint16_t)(ch << 8 | (unsigned char)s[i + 1]))) return false; ++i; }
+            else if (ch >= 0xa0 && dcBiosLatin.fr.size() != 96) return false;
+        }
+        return true;
+    }
+    std::string dcLine(uint32_t japanese, const char* english) { if (!dcJapanese) return english; const std::string s = dcProgramText(japanese); return s.empty() || !dcTextAvailable(s) ? english : s; }
+    // Prints one of these texts: 12 x 24 letters, 24 x 24 full-width characters, '\n' goes 24 lines down; `k` scales it.
+    void dcText(const std::string& s, float x, float y, SDL_Color c = {255, 255, 255, 255}, float k = 1.0f, bool filtered = false) const {
+        const bool ansi = dcBiosAnsi.tex && dcBiosAnsi.fr.size() == 95; float at = x;
+        for (const Sheet* f : {&dcBiosAnsi, &dcBiosLatin, &dcBiosSjis}) if (f->tex) { SDL_SetTextureColorMod(f->tex, c.r, c.g, c.b); if (filtered) SDL_SetTextureScaleMode(f->tex, SDL_ScaleModeLinear); }
+        auto letter = [&](unsigned char ch, float px) {
+            const SDL_FRect d{px, y, 12 * k, 24 * k};
+            if (ch >= 0xa0) { if (dcBiosLatin.tex && dcBiosLatin.fr.size() == 96) SDL_RenderCopyF(ren, dcBiosLatin.tex, &dcBiosLatin.fr[ch - 0xa0], &d); }
+            else if (ch > 0x20 && ch <= 0x7e) { if (ansi) SDL_RenderCopyF(ren, dcBiosAnsi.tex, &dcBiosAnsi.fr[ch - 0x20], &d); else { const char one[2] = {(char)ch, 0}; SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, 255); drawBitmapFallbackText(ren, one, (int)px, (int)y); } }
+        };
+        for (size_t i = 0; i < s.size(); ++i) {
+            const unsigned char ch = s[i];
+            if (ch == '\n') { at = x; y += 24 * k; continue; }
+            if (sjisLead(ch, dcJapanese) && i + 1 < s.size()) {
+                const uint16_t code = (uint16_t)(ch << 8 | (unsigned char)s[++i]);
+                if (const SDL_Rect* f = dcSjisFrame(code)) { const SDL_FRect d{at, y, 24 * k, 24 * k}; SDL_RenderCopyF(ren, dcBiosSjis.tex, f, &d); }
+                else letter(code >= 0x824f && code <= 0x8258 ? (unsigned char)('0' + code - 0x824f) : code == 0x8148 ? '?' : code == 0x815e ? '/' : ' ', at + 6 * k);   // sheets of an older setup
+                at += 24 * k; continue;
+            }
+            letter(ch, at); at += 12 * k;
+        }
+        for (const Sheet* f : {&dcBiosAnsi, &dcBiosLatin, &dcBiosSjis}) if (f->tex) { SDL_SetTextureColorMod(f->tex, 255, 255, 255); if (filtered) SDL_SetTextureScaleMode(f->tex, SDL_ScaleModeNearest); }
+    }
+    // The twelve phrases of the comment keyboard's top row: the language's own (pointer tables in the program), or what the player wrote in Options > Keyboard F-key Settings.
+    std::string dcPhraseDefault(int key) {
+        static const char* const english[12] = {"OK!", "Hello!", "Nice to meet you!", "Let's play a game!", "I'll create a team.", "May I join?", "Let's start!", "Congrats! You're good!", "Play again?", "I need to go.", "How about one more game?", "See you later!"};   // 0x8c0cc1f8
+        const uint32_t table = lang == 1 ? 0x8c0cc76c : lang == 3 ? 0x8c0cccf8 : lang == 4 ? 0x8c0cd29c : lang == 5 ? 0x8c0c886c : 0;
+        const std::string s = table ? dcProgramText(table, key) : std::string(); return s.empty() || !dcTextAvailable(s) ? english[key] : s;
+    }
+    std::string dcPhrase(int key) { return settings.phrases[key].empty() ? dcPhraseDefault(key) : settings.phrases[key]; }
+    void setDcPhrase(int key, const std::string& s) { settings.phrases[key] = s == dcPhraseDefault(key) ? std::string() : s; }
     void loadDcSheets(const std::string& dir) {
         if (dcRoot.empty()) dcRoot = dir;
         dcJapanese = dir.find("dc_loc_ja") != std::string::npos;
@@ -1221,6 +1292,7 @@ struct App {
         freeSheet(dcOptions); loadSheet(dir + "dc_options", dcOptions);
         freeSheet(dcSelectClock); loadSheet(dcRoot + "dc_select_clock", dcSelectClock);
         freeSheet(dcBiosAnsi); loadSheet(dcRoot + "dc_bios_ansi", dcBiosAnsi);
+        freeSheet(dcBiosLatin); loadSheet(dcRoot + "dc_bios_latin", dcBiosLatin);
         freeSheet(dcBiosWide); loadSheet(dcRoot + "dc_bios_wide", dcBiosWide);   // full-width Shift-JIS glyphs (tools/export_dc_bios_font.py WIDE)
         freeSheet(dcBiosSjis); loadSheet(dcRoot + "dc_bios_sjis", dcBiosSjis); dcSjisCodes.clear();
         if (FILE* f = fopen((dcRoot + "dc_bios_sjis.codes.bin").c_str(), "rb")) { uint16_t n = 0; if (fread(&n, 2, 1, f) == 1) { dcSjisCodes.resize(n); if (fread(dcSjisCodes.data(), 2, n, f) != n) dcSjisCodes.clear(); } fclose(f); }
@@ -4147,13 +4219,13 @@ struct DcEditMode : Screen {
     };
     static int kbLangIndex(int lang) { return lang == 1 ? 1 : lang == 3 ? 2 : lang == 4 ? 3 : 0; }
     static constexpr uint16_t kKbJaKana[2][5][16] = {
-        // Page 0: Hiragana (1ST_READ.BIN 0x8c0c8510)
+        // Page 1: Hiragana (1ST_READ.BIN 0x8c0c8510)
         {{0x82a0, 0x82a9, 0x82b3, 0x82bd, 0x82c8, 0x82cd, 0x82dc, 0x82e2, 0x82e7, 0x82ed, 0x829f, 0x82e1, 0x8160, 0x8195, 0x8140, 0x8140},
          {0x82a2, 0x82ab, 0x82b5, 0x82bf, 0x82c9, 0x82d0, 0x82dd, 0x814a, 0x82e8, 0x82f0, 0x82a1, 0x82c1, 0x816f, 0x8170, 0x8169, 0x816a},
          {0x82a4, 0x82ad, 0x82b7, 0x82c2, 0x82ca, 0x82d3, 0x82de, 0x82e4, 0x82e9, 0x82f1, 0x82a3, 0x82e3, 0x8163, 0x8145, 0x8147, 0x8143},
          {0x82a6, 0x82af, 0x82b9, 0x82c4, 0x82cb, 0x82d6, 0x82df, 0x814b, 0x82ea, 0x8142, 0x82a5, 0x82ec, 0x8149, 0x8148, 0x8140, 0x8140},
          {0x82a8, 0x82b1, 0x82bb, 0x82c6, 0x82cc, 0x82d9, 0x82e0, 0x82e6, 0x82eb, 0x8141, 0x82a7, 0x82e5, 0x8175, 0x8176, 0x8140, 0x8140}},
-        // Page 1: Katakana (1ST_READ.BIN 0x8c0c85b5)
+        // Page 2: Katakana (1ST_READ.BIN 0x8c0c85b5)
         {{0x8341, 0x834a, 0x8354, 0x835e, 0x8369, 0x836e, 0x837d, 0x8384, 0x8389, 0x838f, 0x8340, 0x8383, 0x817c, 0x8181, 0x8140, 0x8140},
          {0x8343, 0x834c, 0x8356, 0x8360, 0x836a, 0x8371, 0x837e, 0x814a, 0x838a, 0x8392, 0x8342, 0x8362, 0x8196, 0x8168, 0x8183, 0x8184},
          {0x8345, 0x834e, 0x8358, 0x8363, 0x836b, 0x8374, 0x8380, 0x8386, 0x838b, 0x8393, 0x8344, 0x8385, 0x8165, 0x8166, 0x8162, 0x814f},
@@ -4162,18 +4234,45 @@ struct DcEditMode : Screen {
     };
     static int kbPageCount(int lang) { return lang == 0 ? 2 : 3; }
     static uint16_t kbSjisKey(int lang, int page, int row, int col) {
-        if (lang != 5 || page < 0 || page > 1 || row < 0 || row > 4 || col < 0 || col > 15) return 0;
-        const uint16_t code = kKbJaKana[page][row][col];
+        if (lang != 5 || page < 1 || page > 2 || row < 0 || row > 4 || col < 0 || col > 15) return 0;
+        const uint16_t code = kKbJaKana[page - 1][row][col];   // page 0 is the Latin one
         return code == 0x8140 ? 0 : code;
     }
     static const char* kbTypedRow(int lang, int page, int row) {
-        if (lang == 5) return kKbTypedLang[0][2][std::clamp(row, 0, 4)];   // Japanese page 2 is ASCII/symbols (0x8c0c865a)
+        if (lang == 5) return kKbTypedLang[0][2][std::clamp(row, 0, 4)];   // Japanese page 0 types ASCII (0x8c0c865a)
         const int li = kbLangIndex(lang);
         const int p = std::clamp(page, 0, kbPageCount(lang) - 1);
         return kKbTypedLang[li][p][std::clamp(row, 0, 4)];
     }
-    static constexpr const char* kKbPhrases[12] = {"OK!", "Hello!", "Nice to meet you!", "Let's play a game!", "I'll create a team.", "May I join?", "Let's start!",
-                                                   "Congrats! You're good!", "Play again?", "I need to go.", "How about one more game?", "See you later!"};
+    // What page `page` shows on a key: a full-width character, or a half-width one at the key's left edge (the tables' two-byte cells; pages 0-2 of the 36 row pointers, row 0 blank).
+    static std::string kbShown(App& a, int page, int row, int col) {
+        static constexpr uint32_t table[4] = {0x8c0cc0a4, 0x8c0cc628, 0x8c0ccb9c, 0x8c0cd128};
+        const std::string s = a.dcProgramText(a.lang == 5 ? 0x8c0c8700 : table[kbLangIndex(a.lang)], 6 * page + row + 1);
+        uint16_t code = 0;
+        if (!s.empty()) { if (2 * col + 1 >= (int)s.size()) return ""; const unsigned char hi = s[2 * col], lo = s[2 * col + 1]; if (hi < 0x81 || hi > 0x9f) return hi == ' ' ? "" : std::string(1, (char)hi); code = (uint16_t)(hi << 8 | lo); }
+        else if (a.lang == 5) code = kbSjisKey(5, page, row, col); else if (kbLangIndex(a.lang) == 0) code = kKbShown[page & 1][row][col];
+        if (code && code != 0x8140 && a.dcSjisFrame(code)) return {(char)(code >> 8), (char)(code & 0xff)};
+        return "";
+    }
+    // The accents the French, German and Spanish keyboards lay over plain letters (sprite 0x8c0caa3c; frames 24-34 of the keyboard sheet), by language and page.
+    struct KbAccent { int8_t lang, page, frame; int16_t x, y; };
+    static constexpr KbAccent kKbAccents[] = {
+        {1, 0, 8, 100, 316}, {1, 0, 9, 238, 316}, {1, 0, 9, 322, 316}, {1, 0, 3, 293, 319}, {1, 0, 8, 380, 373}, {1, 1, 1, 402, 375}, {1, 2, 10, 458, 348}, {1, 2, 8, 380, 373},
+        {3, 0, 0, 347, 318}, {3, 0, 7, 432, 344}, {3, 0, 7, 376, 372}, {3, 0, 7, 404, 372}, {3, 1, 7, 432, 345}, {3, 1, 7, 376, 373}, {3, 1, 7, 404, 373}, {3, 2, 1, 404, 429},
+        {4, 0, 5, 380, 318}, {4, 0, 2, 404, 317}, {4, 0, 6, 376, 372}, {4, 1, 4, 376, 319}, {4, 1, 3, 404, 319}, {4, 1, 6, 376, 373}, {4, 2, 6, 376, 372}};
+    static inline int keyboardPage = 0;   // the page stays as it was left
+    void kbTurn(App& a, int d) { const int n = kbPageCount(a.lang); titlePage = keyboardPage = (titlePage + d + n) % n; }   // R turns one page back, L one on
+    static int kbRememberedPage(App& a) { return keyboardPage < kbPageCount(a.lang) ? keyboardPage : 0; }
+    void kbType(App& a, const std::string& s) { for (size_t i = 0; i < s.size(); ++i) if (App::sjisLead((unsigned char)s[i], a.dcJapanese) && i + 1 < s.size()) { kbPutSjis((uint16_t)((unsigned char)s[i] << 8 | (unsigned char)s[i + 1])); ++i; } else kbPut(s[i]); }
+    void kbTypeUtf8(App& a, const char* text) {   // a PC keyboard: what the page's language can write
+        for (const unsigned char* p = (const unsigned char*)text; *p;) {
+            int code = *p, more = code >= 0xe0 && code < 0xf0 ? 2 : code >= 0xc0 && code < 0xe0 ? 1 : 0; if (more) code &= more == 2 ? 0x0f : 0x1f;
+            for (++p; more && (*p & 0xc0) == 0x80; --more, ++p) code = code << 6 | (*p & 0x3f);
+            if (code >= 0x20 && code <= 0x7e) kbPut((char)code);
+            else if (a.lang == 5) { const int kana = code >= 0x3041 && code <= 0x3093 ? 0x829f + code - 0x3041 : code >= 0x30a1 && code <= 0x30f6 ? 0x8340 + code - 0x30a1 + (code >= 0x30e0) : code == 0x30fc ? 0x815b : code == 0x3001 ? 0x8141 : code == 0x3002 ? 0x8142 : 0; if (kana && a.dcSjisFrame((uint16_t)kana)) kbPutSjis((uint16_t)kana); }
+            else if (code >= 0xa1 && code <= 0xff && a.dcBiosLatin.fr.size() == 96) kbPut((char)code);
+        }
+    }
     static bool kbWideRow(int row) { return row == 0 || row == 1 || row == 4 || row == 5; }
     void kbMove(int dx, int dy) {   // the highlight wraps both ways; a wide key is one stop (Flycast: Left from '`' lands on Delete, Up from row 0 on row 5)
         int row = titleKey / 16, col = titleKey % 16;
@@ -4181,7 +4280,7 @@ struct DcEditMode : Screen {
         if (dy) { row = (row + dy + 6) % 6; if (kbWideRow(row)) col = std::min(col, 14); }
         titleKey = row * 16 + col;
     }
-    static bool isSjisLead(unsigned char c) { return (c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xfc); }
+    static bool isSjisLead(unsigned char c) { return App::sjisLead(c, gApp && gApp->lang == 5); }
     static int sjisCharLenAt(const std::string& s, int pos) {
         if (pos < 0 || pos >= (int)s.size()) return 0;
         return (isSjisLead((unsigned char)s[pos]) && pos + 1 < (int)s.size()) ? 2 : 1;
@@ -4214,11 +4313,12 @@ struct DcEditMode : Screen {
         const int step = sjisCharLenAt(titleInput, titleCursor);
         if (step > 0) titleInput.erase((size_t)titleCursor, (size_t)step);
     }
-    void confirmTitle() { titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); if (!titleDone) savePuzzle(); }   // titleDone: the online screens use the keyboard and take the text themselves
+    bool titleNeedsText = false;   // the F-key page takes no empty phrase
+    void confirmTitle() { if (titleNeedsText && titleInput.empty()) return; titleConfirmed = true; titleEntry = false; SDL_StopTextInput(); if (!titleDone) savePuzzle(); }   // titleDone: the online screens use the keyboard and take the text themselves
     void acceptTitleKey() {   // A on the highlighted key
         const int row = titleKey / 16, col = titleKey % 16;
         if (row == 0) {
-            if (col < 12) { for (const char* p = kKbPhrases[col]; *p; ++p) kbPut(*p); }
+            if (col < 12) { if (gApp) kbType(*gApp, gApp->dcPhrase(col)); }
             else if (col == 12) { if (titleCursor > 0) --titleCursor; }
             else if (col == 13) { if (titleCursor < (int)titleInput.size()) ++titleCursor; }
             else kbBackspace();
@@ -4247,7 +4347,7 @@ struct DcEditMode : Screen {
         if (titleEntry) {   // Flycast: X backspaces, Y leaves the comment alone, Start saves.
             const int oldKey = titleKey, oldCursor = titleCursor, oldPage = titlePage;
             const bool key = e.type == SDL_KEYDOWN && !e.key.repeat, pad = e.type == SDL_CONTROLLERBUTTONDOWN;
-            if (e.type == SDL_TEXTINPUT) { for (const unsigned char* p = (const unsigned char*)e.text.text; *p; ++p) if (*p >= 0x20 && *p <= 0x7e) kbPut((char)*p); }   // port: a PC keyboard types directly
+            if (e.type == SDL_TEXTINPUT) kbTypeUtf8(a, e.text.text);   // port: a PC keyboard types directly
             else if (key) {
                 const SDL_Keycode k = e.key.keysym.sym;
                 if (k == SDLK_RETURN) confirmTitle();
@@ -4256,7 +4356,8 @@ struct DcEditMode : Screen {
                 else if (k == SDLK_DELETE) kbDelete();
                 else if (k == SDLK_LEFT) { titleCursor -= sjisPrevStep(titleInput, titleCursor); }
                 else if (k == SDLK_RIGHT) { titleCursor += sjisCharLenAt(titleInput, titleCursor); }
-                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) titlePage = (titlePage + 1) % kbPageCount(a.lang);
+                else if (k == SDLK_PAGEUP || k == SDLK_PAGEDOWN) kbTurn(a, k == SDLK_PAGEUP ? 1 : -1);
+                else if (k >= SDLK_F1 && k <= SDLK_F12 && k != SDLK_F11) kbType(a, a.dcPhrase(k - SDLK_F1));   // the phrase keys of a Dreamcast keyboard; F11 switches the window to full screen
             } else if (pad) {
                 switch (e.cbutton.button) {
                 case SDL_CONTROLLER_BUTTON_DPAD_LEFT: kbMove(-1, 0); break;
@@ -4267,7 +4368,8 @@ struct DcEditMode : Screen {
                 case SDL_CONTROLLER_BUTTON_X: kbBackspace(); break;
                 case SDL_CONTROLLER_BUTTON_B: titleEntry = false; SDL_StopTextInput(); fileScreen = 7; break;   // "Previous": back to the slot list
                 case SDL_CONTROLLER_BUTTON_START: confirmTitle(); break;
-                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: titlePage = (titlePage + 1) % kbPageCount(a.lang); break;
+                case SDL_CONTROLLER_BUTTON_LEFTSHOULDER: kbTurn(a, 1); break;
+                case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER: kbTurn(a, -1); break;
                 default: break;
                 }
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {   // port: click a key (key r, c at (32 + 28c, 286 + 28r))
@@ -4278,7 +4380,7 @@ struct DcEditMode : Screen {
                     const int row = dy / 28, col = std::min(dx / 28, kbWideRow(dy / 28) ? 14 : 15);
                     titleKey = row * 16 + col; acceptTitleKey();
                 } else if (lx >= 488 && lx < 626 && ly >= 316 && ly < 464) {
-                    if (ly < 364) titlePage = (titlePage + 1) % kbPageCount(a.lang);
+                    if (ly < 364) kbTurn(a, -1);
                     else if (ly < 412) confirmTitle();
                     else { titleEntry = false; SDL_StopTextInput(); fileScreen = 7; }
                 }
@@ -4310,7 +4412,7 @@ struct DcEditMode : Screen {
         if (fileScreen) {
             if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
                 float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
-                if (fileScreen == 3 || fileScreen == 4 || fileScreen == 5 || fileScreen == 6) {
+                if (fileScreen == 4 || messageScreen(fileScreen)) {
                     fileKey(a, false, false, false, true);
                 } else if (fileConfirm) {
                     if (lx >= 360 && lx < 515 && ly >= 258 && ly < 335) fileKey(a, false, false, ly >= 297, ly < 297);
@@ -4441,7 +4543,7 @@ struct DcEditMode : Screen {
     void fileKey(App& a, bool up, bool down, bool cancel, bool ok) {
         const bool save = fileScreen == 7, lists = save || fileScreen == 1 || fileScreen == 2;
         if (fileScreen == 8) return;   // the saving message takes no input
-        if (!lists) { if (ok || cancel) { if (fileScreen == 4) a.playSfx(3); fileScreen = 0; } return; }
+        if (!lists) { if (ok || cancel) { if (fileScreen == 4) a.playSfx(3); else if (messageScreen(fileScreen)) a.playSfx(2); fileScreen = 0; } return; }   // a window's A: 0x8c031cb4, cue 2
         if (fileConfirm) {
             if (cancel) { fileConfirm = false; a.playSfx(3); }
             else if (ok) { if (save) { a.playSfx(2); openKeyboard(); } else if (fileScreen == 1) loadSelected(); else deleteSelected(); }
@@ -4515,38 +4617,14 @@ struct DcEditMode : Screen {
     }
     void drawPuzzleTitle(App& a, const std::string& source, int index, int y, int shade) const {
         const bool hasAnsi = a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95;
-        const std::string title = hasAnsi && !source.empty() && a.dcTitleGlyphsAvailable(source)
+        const std::string title = hasAnsi && !source.empty() && a.dcTextAvailable(source)
             ? source : puzzleTitleForAsciiUi(source, index);
         const std::string label = std::to_string(index + 1) + ".  " + title;
         if (!hasAnsi) {
             a.text(label, (640 - a.textWidth(label, 20)) / 2, y, 20, shade);
             return;
         }
-        int width = 0;
-        for (size_t i = 0; i < label.size(); ++i) {
-            const unsigned char c = (unsigned char)label[i];
-            if (((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xef)) && i + 1 < label.size()) { ++i; width += 24; }
-            else width += 12;
-        }
-        int x = (640 - width) / 2;
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, (Uint8)shade, (Uint8)shade, (Uint8)shade);
-        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, (Uint8)shade, (Uint8)shade, (Uint8)shade);
-        for (size_t i = 0; i < label.size(); ++i) {
-            const unsigned char c = (unsigned char)label[i];
-            if (((c >= 0x81 && c <= 0x9f) || (c >= 0xe0 && c <= 0xef)) && i + 1 < label.size()) {
-                const uint16_t code = (uint16_t)(c << 8 | (unsigned char)label[++i]);
-                const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
-                if (a.dcBiosSjis.tex && it != a.dcSjisCodes.end() && *it == code && (size_t)(it - a.dcSjisCodes.begin()) < a.dcBiosSjis.fr.size()) {
-                    const SDL_Rect dst{x, y, 24, 24}; SDL_RenderCopy(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &dst);
-                }
-                x += 24;
-            } else {
-                if (c > 0x20 && c <= 0x7e) { const SDL_Rect dst{x, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &dst); }
-                x += 12;
-            }
-        }
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
-        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
+        a.dcText(label, (float)(640 - 12 * (int)label.size()) / 2, (float)y, {(Uint8)shade, (Uint8)shade, (Uint8)shade, 255});
     }
     bool puzzleCanSave() const {
         int mice = 0; for (int t : st.tiles) if (t >= T_MouseS && t < T_MouseS + 4) ++mice;
@@ -4564,7 +4642,7 @@ struct DcEditMode : Screen {
     void openKeyboard() {   // A on a free slot, the current file's slot, or Yes to overwrite: the keyboard starts from the current puzzle's comment (0x8c02fc9c)
         saveSlot = slotCursor; fileScreen = 0; fileConfirm = false;
         titleInput = currentComment; while (!titleInput.empty() && titleInput.back() == ' ') titleInput.pop_back();
-        titleKey = 16; titleCursor = 0; titlePage = 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
+        titleKey = 16; titleCursor = 0; titlePage = gApp ? kbRememberedPage(*gApp) : 0; titleConfirmed = false; titleEntry = true; SDL_StartTextInput();
     }
     VmsPuzzle currentPuzzle(int titleNumber) const {
         VmsPuzzle p; memcpy(p.tiles, st.tiles, sizeof p.tiles);
@@ -4602,6 +4680,8 @@ struct DcEditMode : Screen {
         static constexpr int cueOf[8] = {-1, -1, 1, 6, 27, 1, 11, 11};
         return cueOf[selectedTool];
     }
+    static bool messageScreen(int screen) { return screen == 3 || screen == 5 || screen == 6 || (screen >= kLimitMice && screen <= kLimitArrows); }   // the white windows over the board, closed with A
+    static constexpr int kLimitMice = 9, kLimitCats = 10, kLimitGoals = 11, kLimitArrows = 12;
     void edit(int button) {
         if (dialog) {   // File > Create: 'The current puzzle will be lost. Are you sure?' A = Yes clears the board, B = No
             if (button == 0) { st = Stage{}; arrows.clear(); saved = false; sim.load(st); prev.clear(); dialog = false; slotCursor = slotTop = 0; if (gApp && !scripting) gApp->playSfx(2); } else if (button == 1) { dialog = false; if (gApp && !scripting) gApp->playSfx(3); }   // Yes 2, No 3 (Flycast local/modecap/snd2)
@@ -4638,6 +4718,7 @@ struct DcEditMode : Screen {
         else if (tool == 2) {
             uint8_t& w = button == 0 ? st.hw[(cy + 1) * kCols + cx] : button == 1 ? st.vw[cy * 13 + cx + 1] : button == 2 ? st.vw[cy * 13 + cx] : st.hw[cy * kCols + cx];
             w ^= 1; }
+        if (limitError) fileScreen = tool == 3 ? kLimitMice : tool == 4 ? kLimitCats : tool == 6 ? kLimitGoals : kLimitArrows;   // 'You can only set up to ...'
         if (gApp && !scripting) { const int cue = editCue(tool, limitError); if (cue >= 0) gApp->playSfx(cue); }   // accepted edits: Walls 1, Mice 6, Cats 27, Solution 1, Rockets / Holes 11 (Flycast SE ring local/modecap/snd). Solution cap: cue 4 (FUN_8c02eca0).
         sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear();
     }
@@ -4653,23 +4734,9 @@ struct DcEditMode : Screen {
         const Sheet& files = a.dcEditorFiles;
         if (files.tex && files.fr.size() >= 2) {
             SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
-            auto text = [&](const char* value, int x, int y) {
-                // No BIOS does not mean no text: dc_bios_ansi normally holds the generated Roboto Mono fallback, then font57mixed covers a missing atlas.
-                const bool hasFont = a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95 &&
-                    ((a.dcBiosAnsi.fr[0].w == 12 && a.dcBiosAnsi.fr[0].h == 24) || (a.dcBiosAnsi.fr[0].w == 24 && a.dcBiosAnsi.fr[0].h == 48));   // the cell size, not the sheet size: padded sheets are re-packed
-                if (hasFont) {
-                    SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
-                    for (const unsigned char* c = (const unsigned char*)value; *c; ++c, x += 12)
-                        if (*c > 0x20 && *c <= 0x7e) { const SDL_Rect d{x, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[*c - 0x20], &d); }
-                    SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
-                } else {
-                    SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
-                    for (const unsigned char* c = (const unsigned char*)value; *c; ++c, x += 12)
-                        if (const uint8_t* glyph = font57mixed(*c)) for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col) if (glyph[row] >> (4 - col) & 1) { SDL_Rect d{x + col * 2, y + row * 3, 2, 3}; SDL_RenderFillRect(a.ren, &d); }
-                }
-            };
-            text(noDataPrompt(), 188, 50);
-            text("No puzzle data!", 228, 202);
+            const SDL_Color black{0, 0, 0, 255}; const bool erase = emptyFileAction == 2; const std::string prompt = a.dcLine(erase ? 0x8c0c01e2 : 0x8c0c01c3, noDataPrompt()), none = a.dcLine(0x8c0c023e, "No puzzle data!");
+            a.dcText(prompt, prompt != noDataPrompt() ? 140.0f : erase ? 176.0f : 188.0f, 50, black);
+            a.dcText(none, none != "No puzzle data!" ? 240.0f : 228.0f, 200, black);
             SDL_SetTextureColorMod(files.tex, 203, 203, 203);
             const SDL_Rect badge{444, 321, 76, 32};
             SDL_RenderCopy(a.ren, files.tex, &files.fr[1], &badge);
@@ -4691,11 +4758,10 @@ struct DcEditMode : Screen {
         piece(9, x + w - 2, y + h - 2, 1, 1); piece(4, x, y + h - 2, w / 8, 1); piece(10, x - 6, y + h - 2, 1, 1); piece(5, x - 6, y, 1, h / 8);
     }
     void biosText(App& a, const std::string& s, int x, int y, Uint8 r, Uint8 g, Uint8 b, bool thin = false, float dy = 0.0f) const {   // the BIOS 12 x 24 ANSI font (generated look-alike without a BIOS)
-        const Sheet& f = thin && a.dcBiosAnsiThin.tex && a.dcBiosAnsiThin.fr.size() == 95 ? a.dcBiosAnsiThin : a.dcBiosAnsi;
-        if (!f.tex || f.fr.size() != 95) { SDL_SetRenderDrawColor(a.ren, r, g, b, 255); drawBitmapFallbackText(a.ren, s.c_str(), x, y); return; }
-        SDL_SetTextureColorMod(f.tex, r, g, b); if (dy != 0.0f) SDL_SetTextureScaleMode(f.tex, SDL_ScaleModeLinear);
+        if (!thin || !a.dcBiosAnsiThin.tex || a.dcBiosAnsiThin.fr.size() != 95) { a.dcText(s, (float)x, y + dy, {r, g, b, 255}, 1.0f, dy != 0.0f); return; }
+        const Sheet& f = a.dcBiosAnsiThin; SDL_SetTextureColorMod(f.tex, r, g, b);
         for (unsigned char c : s) { if (c > 0x20 && c <= 0x7e) { const SDL_FRect d{(float)x, y + dy, 12, 24}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[c - 0x20], &d); } x += 12; }
-        SDL_SetTextureColorMod(f.tex, 255, 255, 255); if (dy != 0.0f) SDL_SetTextureScaleMode(f.tex, SDL_ScaleModeNearest);
+        SDL_SetTextureColorMod(f.tex, 255, 255, 255);
     }
     // Save / Load / Delete lists (Flycast local/kbcap/out save2, loadf, delf, scroll): the netbackgray screen, prompt at packed (y << 9 | x) 0x6492 / 0x64bc / 0x64b0,
     // the list window (32, 88, 168, 368) filled (8, 8, 128), the green (8, 128, 8) row y = (row - top) * 26 + 113, 28 high, names at (44, 115 + 26 i) in (230, 230, 230)
@@ -4704,7 +4770,8 @@ struct DcEditMode : Screen {
     void drawSlotScreen(App& a) {
         const Sheet& files = a.dcEditorFiles; const bool save = fileScreen == 7;
         SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
-        biosText(a, save ? "Select a location to save data." : fileScreen == 1 ? "Select a file to load." : "Select a file to delete.", save ? 146 : fileScreen == 1 ? 188 : 176, 50, 0, 0, 0);
+        { const char* english = save ? "Select a location to save data." : fileScreen == 1 ? "Select a file to load." : "Select a file to delete.";
+          const std::string prompt = a.dcLine(save ? 0x8c0c01a8 : fileScreen == 1 ? 0x8c0c01c3 : 0x8c0c01e2, english); biosText(a, prompt, prompt != english ? (save ? 176 : 140) : save ? 146 : fileScreen == 1 ? 188 : 176, 50, 0, 0, 0); }
         drawWindowFrame(a, 32, 88, 168, 368);
         SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); const SDL_FRect panel{32, 88, 168, 368}; SDL_RenderFillRectF(a.ren, &panel);
         const int cur = save ? slotCursor : listCursor, top = save ? slotTop : listTop, rows = save ? vms::kEditSlots : (int)listRows.size();
@@ -4723,7 +4790,7 @@ struct DcEditMode : Screen {
             drawWindowFrame(a, 224, 88, 241, 25);
             SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); const SDL_FRect box{224, 88, 241, 25}; SDL_RenderFillRectF(a.ren, &box);
             biosText(a, p->title.substr(0, 20), 224, 88, 230, 230, 230);
-        } else biosText(a, "No puzzle data!", 300, 200, 0, 0, 0);
+        } else { const std::string none = a.dcLine(0x8c0c023e, "No puzzle data!"); biosText(a, none, none != "No puzzle data!" ? 312 : 300, 200, 0, 0, 0); }
         if (files.fr.size() > 2) {
             SDL_SetTextureColorMod(files.tex, 203, 203, 203);
             const SDL_Rect src{files.fr[2].x, files.fr[2].y, 128, 91};
@@ -4731,8 +4798,7 @@ struct DcEditMode : Screen {
             SDL_RenderCopyF(a.ren, files.tex, &src, &dst);
             SDL_SetTextureColorMod(files.tex, 255, 255, 255);
         }
-        if (fileConfirm) drawQuestion(a, save ? std::vector<std::string>{" Puzzle data exists. If you", " continue, the data will be", "overwritten and the old data", " will be lost. Are you sure?"}
-                                               : fileScreen == 1 ? std::vector<std::string>{"The current puzzle", "will be lost.", "Are you sure?"} : std::vector<std::string>{"The selected puzzle", "will be deleted.", "Are you sure?"}, save);
+        if (fileConfirm) drawQuestion(a, save ? 1 : fileScreen == 1 ? 0 : 2);
     }
     // Measured against the Flycast frames (local/kbcap/out save2_01380, save3/loadf/delf_01460): the legend is pzinfo01 rows 0-90 over 112 x 89 at (512, 365)
     // (crop mean 5.7), the Yes / No box pzinfo02 (112 x 63 texels) over 111 x 61 at (381, 266) on Save and (388, 266) on Load / Delete (5.2-5.4); both shaded 0.8.
@@ -4741,14 +4807,34 @@ struct DcEditMode : Screen {
     bool slotListActive() const { return !fileConfirm && (fileScreen == 1 || fileScreen == 2 || fileScreen == 7); }
     SDL_FRect legendQuad() const { return {212.f + (legendX - 26.f) * (300.f / 114.f), 365, 112, 89}; }
 
-    void drawQuestion(App& a, const std::vector<std::string>& lines, bool save) const {   // white box (154, 160, 344, 96) = 0x1409a / 0x158; text (8, 8, 132)
+    // The white window (154, 160, 344, 96) = 0x1409a / 0x158, text (8, 8, 132), and its lines at the disc's places.
+    struct Line { uint32_t japanese; const char* english; int jx, jy, ex, ey; };   // a line exists in one language only when the other's part is 0
+    void drawWindowLines(App& a, std::initializer_list<Line> lines) const {
         SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); const SDL_Rect box{154, 160, 344, 96}; SDL_RenderFillRect(a.ren, &box);
-        static constexpr SDL_Point load[3] = {{218, 170}, {248, 194}, {248, 221}}, del[3] = {{212, 170}, {230, 194}, {248, 221}};   // 0x154da 0x184f8 0x1baf8 / 0x154d4 0x184e6 0x1baf8
-        for (size_t i = 0; i < lines.size(); ++i) {
-            const SDL_Point o = save ? SDL_Point{154, 160 + 24 * (int)i} : fileScreen == 1 ? load[i % 3] : del[i % 3];   // Save prints one string from 0x1409a, 24 px a line
-            biosText(a, lines[i], o.x, o.y, 8, 8, 132); }
+        bool japanese = a.dcJapanese; for (const Line& l : lines) if (l.japanese && a.dcLine(l.japanese, "").empty()) japanese = false;
+        for (const Line& l : lines) if (japanese ? l.japanese != 0 : l.english != nullptr) biosText(a, japanese ? a.dcLine(l.japanese, "") : l.english, japanese ? l.jx : l.ex, japanese ? l.jy : l.ey, 8, 8, 132);
+    }
+    void drawQuestion(App& a, int question) const {   // 0 the board is lost (Create, Load), 1 overwrite, 2 delete
+        if (question == 1) drawWindowLines(a, {{0x8c0c04e6, " Puzzle data exists. If you\n continue, the data will be\noverwritten and the old data\n will be lost. Are you sure?", 154, 160, 154, 160}});
+        else if (question == 0) drawWindowLines(a, {{0x8c0c024c, "The current puzzle", 194, 181, 218, 170}, {0x8c0c027e, "will be lost.", 230, 211, 248, 194}, {0, "Are you sure?", 0, 0, 248, 221}});
+        else drawWindowLines(a, {{0x8c0c0263, "The selected puzzle", 170, 181, 212, 170}, {0x8c0c027e, "will be deleted.", 230, 211, 230, 194}, {0, "Are you sure?", 0, 0, 248, 221}});
+        if (!dialog) drawYesNo(a, question == 1 ? 381.0f : 388.0f, 266);
+    }
+    static void drawYesNo(App& a, float x, float y) {
         const Sheet& sh = a.dcEditor;
-        if (sh.tex && sh.fr.size() > 5) { SDL_SetTextureColorMod(sh.tex, 203, 203, 203); const SDL_Rect src{sh.fr[5].x, sh.fr[5].y, 112, 63}; const SDL_FRect d{save ? 381.0f : 388.0f, 266, 111, 61}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); SDL_SetTextureColorMod(sh.tex, 255, 255, 255); }
+        if (sh.tex && sh.fr.size() > 5) { SDL_SetTextureColorMod(sh.tex, 203, 203, 203); const SDL_Rect src{sh.fr[5].x, sh.fr[5].y, 112, 63}; const SDL_FRect d{x, y, 111, 61}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); SDL_SetTextureColorMod(sh.tex, 255, 255, 255); }
+    }
+    // The windows that only tell something: over the board, 'A Enter' below at the right (jumps from 0x8c0322d2, 0x8c0324d0 and so on; seen in the recompiled game).
+    void drawMessage(App& a) const {
+        switch (fileScreen) {
+        case 3: drawWindowLines(a, {{0x8c0c028f, "Before you save, play", 158, 166, 200, 166}, {0x8c0c02ac, "the puzzle and make sure", 158, 196, 182, 196}, {0x8c0c02c9, "all mice can get to a goal.", 242, 226, 164, 226}}); break;
+        case 6: drawWindowLines(a, {{0x8c0c0395, "You cannot play the puzzle\n          unless\n at least 1 mouse is set.", 190, 172, 172, 172}}); break;
+        case kLimitMice: drawWindowLines(a, {{0x8c0c03d5, "You can only set up to\n       100 mice.", 154, 185, 190, 185}}); break;
+        case kLimitCats: drawWindowLines(a, {{0x8c0c0409, "You can only set up to\n       20 cats.", 178, 185, 190, 185}}); break;
+        case kLimitGoals: drawWindowLines(a, {{0x8c0c0439, "You can only set up to\n       30 goals.", 166, 185, 190, 185}}); break;
+        case kLimitArrows: drawWindowLines(a, {{0x8c0c046a, "You can only set up to\n       12 arrows.", 178, 185, 190, 185}}); break;
+        default: drawWindowLines(a, {{0, "The puzzle could not\n     be saved.", 0, 0, 202, 185}}); break; }   // this port's own: a full or read-only disk
+        const Sheet& f = a.dcEditorFiles; if (f.tex && f.fr.size() >= 2) { SDL_SetTextureColorMod(f.tex, 203, 203, 203); const SDL_FRect d{391, 262, 101, 42}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[1], &d); SDL_SetTextureColorMod(f.tex, 255, 255, 255); }
     }
     // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
     void drawPreviewBoard(App& a, const VmsPuzzle& p) {
@@ -4764,6 +4850,7 @@ struct DcEditMode : Screen {
     }
     void drawFileOverlay(App& a) {
         if (fileScreen == 4) { drawNoPuzzleData(a); return; }
+        if (messageScreen(fileScreen)) { drawMessage(a); return; }
         if (fileScreen == 8) {   // packed position 0x168b0 = (176, 180), BIOS font, colour 0x18 (black); the string's blank middle line puts 'Do not remove' 48 px lower
             if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty()) SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
             else { SDL_SetRenderDrawColor(a.ren, 214, 214, 214, 255); SDL_RenderFillRect(a.ren, nullptr); }
@@ -4780,19 +4867,22 @@ struct DcEditMode : Screen {
                 const std::string name = save ? vms::editFileName(top + i + 1) + (slotUsed[top + i] ? "  " + slotPuzzle[top + i].title : std::string()) : rowName(top + i) + "  " + (rowPuzzle(top + i) ? rowPuzzle(top + i)->title : std::string());
                 a.text(name, 140, y, 18, top + i == cur ? 255 : 205); }
             centered(fileConfirm ? "A YES     B NO" : "UP/DOWN SELECT     A ENTER     B CANCEL", 404, 16, 190);
-        } else if (fileScreen == 3) {
-            centered("PUZZLE CANNOT BE SAVED", 126, 26, 255);
-            centered("Before you save, play the puzzle", 200, 18, 230); centered("and make sure all mice can get to a goal.", 228, 18, 230);
-            centered("ENTER / A: OK", 350, 18, 190);
-        } else if (fileScreen == 4) {
-            centered("NO PUZZLE DATA!", 180, 28, 255); centered("ENTER / A: OK", 350, 18, 190);
-        } else if (fileScreen == 6) {
-            centered("You cannot play the puzzle", 170, 20, 230); centered("unless at least 1 mouse is set.", 202, 20, 230); centered("ENTER / A: OK", 350, 18, 190);
-        } else {
-            centered("PUZZLE FILE SAVE FAILED", 170, 26, 255); centered("Check writable storage and free slots.", 220, 18, 220); centered("ENTER / A: OK", 350, 18, 190);
         }
-        if (fileScreen >= 1 && fileScreen <= 5) centered("PORT STORAGE", 404, 12, 145);
+        if (fileScreen >= 1 && fileScreen <= 2) centered("PORT STORAGE", 404, 12, 145);
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
+    }
+    static void drawBalloon(App& a, const std::string& phrase, float left, float top) {   // width 9n + 13, text three quarters of its size
+        const Sheet& kb = a.dcEditorKeyboard; const float width = 9.0f * (float)phrase.size() + 13;
+        const SDL_FRect l{left, top, 8, 32}, r{left + width - 8, top, 8, 32}, m{left + 8, top, width - 16, 32}, t{left + 14, top, 8, 32};
+        SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[6], &m); SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[5], &l); SDL_RenderCopyExF(a.ren, kb.tex, &kb.fr[5], &r, 0, nullptr, SDL_FLIP_HORIZONTAL); SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[7], &t);
+        a.dcText(phrase, left + 5, top + 4, {0, 0, 0, 255}, 0.75f);
+    }
+    void drawField(App& a, bool cursor) const {
+        const float pulse = 0.625f + 0.375f * (1.0f - std::fabs((float)((ticks + 32) % 64) - 32.0f) / 32.0f);   // the green block's alpha: 0.625..1 and back over 64 frames (Flycast)
+        SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
+        SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); SDL_Rect field{titleX, 190, titleWide, 25}; SDL_RenderFillRect(a.ren, &field);
+        if (cursor && titleCursor < titleMax) { SDL_SetRenderDrawColor(a.ren, 32, 128, 32, (Uint8)(255 * pulse)); SDL_Rect cur{titleX + 12 * titleCursor, 190, 12, 24}; SDL_RenderFillRect(a.ren, &cur); }
+        a.dcText(titleInput, (float)titleX, 190, {230, 230, 230, 255});
     }
     void drawTitleEntry(App& a) const {   // the original comment screen (Flycast local/kbcap/w_00710): file background, prompt, field, key bed, legend, phrase balloon
         if (!titleEntry) return;
@@ -4805,39 +4895,10 @@ struct DcEditMode : Screen {
             return;
         }
         SDL_RenderCopy(a.ren, files.tex, &files.fr[0], nullptr);
-        auto ansi = [&](unsigned char c, float x, float y, float scale) {
-            if (c > 0x20 && c <= 0x7e) { const SDL_FRect d{x, y, 12 * scale, 24 * scale}; SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); } };
-        auto sjis = [&](uint16_t code, int x, int y) {
-            const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
-            if (!a.dcBiosSjis.tex || it == a.dcSjisCodes.end() || *it != code || (size_t)(it - a.dcSjisCodes.begin()) >= a.dcBiosSjis.fr.size()) return false;
-            SDL_SetTextureScaleMode(a.dcBiosSjis.tex, SDL_ScaleModeLinear);
-            // the key text layer is shown 458 / 456 of its size from the bed's corner and filtered, like the bed (offset -0.3, +1.5 measured: key-area MAE 16.5 -> 7.0)
-            constexpr float k = 458.0f / 456.0f; const SDL_FRect d{28 + (x - 28) * k - 0.3f, 282 + (y - 282) * k + 1.5f, 24 * k, 24 * k}; SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d);
-            SDL_SetTextureScaleMode(a.dcBiosSjis.tex, SDL_ScaleModeNearest); return true; };
-        auto line = [&](const char* text, int x, int y) { for (int i = 0; text[i]; ++i) ansi((unsigned char)text[i], (float)x + 12.0f * i, (float)y, 1.0f); };
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
-        if (titleHeader) titleHeader(a); else { line("Enter a comment", 228, 101); line("before saving.", 240, 131); }   // message table 0x8c0c0140 / 0x8c0c013c, placed as in the Flycast frame
-        const float pulse = 0.625f + 0.375f * (1.0f - std::fabs((float)((ticks + 32) % 64) - 32.0f) / 32.0f);   // the green blocks' alpha: 0.625..1 and back over 64 frames (Flycast)
-        SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND);
-        SDL_SetRenderDrawColor(a.ren, 8, 8, 128, 255); SDL_Rect field{titleX, 190, titleWide, 25}; SDL_RenderFillRect(a.ren, &field);
-        if (titleCursor < titleMax) { SDL_SetRenderDrawColor(a.ren, 32, 128, 32, (Uint8)(255 * pulse)); SDL_Rect cur{titleX + 12 * titleCursor, 190, 12, 24}; SDL_RenderFillRect(a.ren, &cur); }
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 230, 230, 230);
-        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 230, 230, 230);
-        for (size_t i = 0; i < titleInput.size();) {
-            if (isSjisLead((unsigned char)titleInput[i]) && i + 1 < titleInput.size()) {
-                const uint16_t code = (uint16_t)(((unsigned char)titleInput[i] << 8) | (unsigned char)titleInput[i + 1]);
-                const auto it = std::lower_bound(a.dcSjisCodes.begin(), a.dcSjisCodes.end(), code);
-                if (a.dcBiosSjis.tex && it != a.dcSjisCodes.end() && *it == code &&
-                    (size_t)(it - a.dcSjisCodes.begin()) < a.dcBiosSjis.fr.size()) {
-                    const SDL_FRect d{(float)titleX + 12.0f * (float)i, 190.0f, 24.0f, 24.0f};
-                    SDL_RenderCopyF(a.ren, a.dcBiosSjis.tex, &a.dcBiosSjis.fr[it - a.dcSjisCodes.begin()], &d);
-                }
-                i += 2;
-            } else {
-                ansi((unsigned char)titleInput[i], (float)titleX + 12.0f * (float)i, 190.0f, 1.0f);
-                ++i;
-            }
-        }
+        const SDL_Color black{0, 0, 0, 255}, ink{8, 8, 128, 255};
+        if (titleHeader) titleHeader(a);
+        else { const std::string first = a.dcLine(0x8c0c0214, "Enter a comment"), second = a.dcLine(0x8c0c0225, "before saving."); const bool ja = first != "Enter a comment"; a.dcText(first, ja ? 216.0f : 228.0f, 101, black); a.dcText(second, ja ? 168.0f : 240.0f, 131, black); }   // message table 0x8c0c0140 / 0x8c0c013c, placed as in the Flycast frame
+        drawField(a, true);
         const SDL_FRect bed{28, 282, 512 * 458.0f / 456.0f, 256 * 458.0f / 456.0f}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[0], &bed);   // the bed is drawn 458 / 456 of its size both ways (separators measured)
         { const int row = titleKey / 16, col = titleKey % 16; const bool wide = kbWideRow(row) && col >= 14;
           SDL_SetRenderDrawColor(a.ren, 32, 128, 32, 255); SDL_Rect hl{32 + 28 * col, 286 + 28 * row, wide ? 56 : 28, 28}; SDL_RenderFillRect(a.ren, &hl); }
@@ -4845,29 +4906,18 @@ struct DcEditMode : Screen {
         { const SDL_Rect d{431, 316, kb.fr[2].w, kb.fr[2].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[2], &d); }   // Delete (matched in the frame)
         { SDL_Rect top = kb.fr[3]; top.h = 32; SDL_Rect bottom = top; bottom.y += 32;   // Space and Enter (moji2 transposed)
           const SDL_Rect d1{430, 406, top.w, 32}, d2{430, 438, top.w, 32}; SDL_RenderCopy(a.ren, kb.tex, &top, &d1); SDL_RenderCopy(a.ren, kb.tex, &bottom, &d2); }
-        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 8, 8, 128);
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 8, 8, 128);
-        const bool isEn = kbLangIndex(a.lang) == 0 && a.lang != 5;
+        for (int k = 0; k < 12 && kb.fr.size() >= 24; ++k) if (!a.settings.phrases[k].empty()) { const SDL_Rect d{32 + 28 * k, 286, kb.fr[12 + k].w, kb.fr[12 + k].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[12 + k], &d); }   // a phrase of the player's own is marked F1 .. F12
         for (int r = 0; r < 5; ++r) for (int c = 0; c < 16; ++c) {
-            if (const uint16_t jaCode = kbSjisKey(a.lang, titlePage, r, c)) {
-                sjis(jaCode, 32 + 28 * c, 316 + 28 * r);
-                continue;
-            }
-            const char ch = kbTypedRow(a.lang, titlePage, r)[c];
-            if (isEn && kKbShown[titlePage][r][c] != 0x8140 && sjis(kKbShown[titlePage][r][c], 32 + 28 * c, 316 + 28 * r)) continue;   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key; glyph cells measured 1 left, 2 down
-            if (ch != ' ') ansi((unsigned char)ch, 37.0f + 28 * c, 318.0f + 28 * r, 1.0f);   // no BIOS glyph: the typed character, half width
+            // the key text layer is shown 458 / 456 of its size from the bed's corner and filtered, like the bed (offset -0.3, +1.5 measured: key-area MAE 16.5 -> 7.0)
+            constexpr float k = 458.0f / 456.0f; const float x = 28 + (4 + 28 * c) * k - 0.3f, y = 282 + (34 + 28 * r) * k + 1.5f;   // FUN_8c04ce76: row r from (32, 316 + 28r), 28 px a key
+            const std::string shown = kbShown(a, titlePage, r, c); const char ch = kbTypedRow(a.lang, titlePage, r)[c];
+            if (!shown.empty()) a.dcText(shown, x, y, ink, k, true);
+            else if (ch != ' ' && a.dcProgram.empty() && !kbSjisKey(a.lang, titlePage, r, c)) a.dcText(std::string(1, ch), 37.0f + 28 * c, 318.0f + 28 * r, ink);   // no such glyph or table: the typed character, half width
         }
-        if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
+        if (kb.fr.size() >= 35) for (const KbAccent& m : kKbAccents) if (m.lang == a.lang && m.page == titlePage) { const SDL_Rect d{m.x, m.y, kb.fr[24 + m.frame].w, kb.fr[24 + m.frame].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[24 + m.frame], &d); }
+        if (a.lang == 5 && kb.fr.size() >= 11) { const SDL_Rect d{510, 290, kb.fr[8 + titlePage].w, kb.fr[8 + titlePage].h}; SDL_RenderCopy(a.ren, kb.tex, &kb.fr[8 + titlePage], &d); }   // which page: A, hiragana, katakana
         SDL_SetTextureColorMod(kb.tex, 216, 216, 216); { const SDL_FRect d{494, 324, 122, 131}; SDL_RenderCopyF(a.ren, kb.tex, &kb.fr[4], &d); } SDL_SetTextureColorMod(kb.tex, 255, 255, 255);   // legend (pzinfo03, shaded, measured box)
-        if (titleKey < 12) {   // a highlighted phrase key shows its phrase in a balloon above it (Flycast edit_01080..01300: left 27 + 28k, width 9n + 13)
-            const char* phrase = kKbPhrases[titleKey]; const int n = (int)strlen(phrase); const float left = 27.0f + 28 * titleKey, width = 9.0f * n + 13;
-            const SDL_Rect cap = kb.fr[5], body = kb.fr[6], tail = kb.fr[7];
-            const SDL_FRect l{left, 256, 8, 32}, r{left + width - 8, 256, 8, 32}, m{left + 8, 256, width - 16, 32}, t{left + 14, 256, 8, 32};   // top border at 256 (Flycast)
-            SDL_RenderCopyF(a.ren, kb.tex, &body, &m); SDL_RenderCopyF(a.ren, kb.tex, &cap, &l); SDL_RenderCopyExF(a.ren, kb.tex, &cap, &r, 0, nullptr, SDL_FLIP_HORIZONTAL); SDL_RenderCopyF(a.ren, kb.tex, &tail, &t);
-            SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
-            for (int i = 0; i < n; ++i) ansi((unsigned char)phrase[i], left + 5 + 9.0f * i, 260, 0.75f);
-        }
-        SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
+        if (titleKey < 12) drawBalloon(a, a.dcPhrase(titleKey), 27.0f + 28 * titleKey, 256);   // a highlighted phrase key shows its phrase above it (Flycast edit_01080..01300)
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
     }
     void stepCue() { if (gApp) gApp->playSfx(0); }   // a tool step files cue 0 (Flycast SE ring)
@@ -4880,11 +4930,11 @@ struct DcEditMode : Screen {
         runScript();
         if (getenv("CCR_EDIT_DIALOG")) dialog = true;   // headless: show the Create dialog
         if (const char* fs = getenv("CCR_EDIT_FILES")) if (!filesHooked) { filesHooked = true; int scr = 7, cur = 0, ask = 0; sscanf(fs, "%d,%d,%d", &scr, &cur, &ask);   // headless: "screen,cursor,question" (7 save, 1 load, 2 delete)
-            refreshPuzzleFiles(scr == 1); fileScreen = scr == 7 || !listRows.empty() ? scr : 4; emptyFileAction = scr;
+            refreshPuzzleFiles(scr == 1); fileScreen = scr == 7 || messageScreen(scr) || !listRows.empty() ? scr : 4; emptyFileAction = scr;
             int& c = scr == 7 ? slotCursor : listCursor; int& tp = scr == 7 ? slotTop : listTop; c = std::max(0, std::min(cur, scr == 7 ? vms::kEditSlots - 1 : std::max(0, (int)listRows.size() - 1))); tp = std::max(0, c - 11); fileConfirm = ask != 0; }
         if (const char* k = getenv("CCR_EDIT_KEYBOARD")) if (!titleEntry && !titleConfirmed && titleInput.empty()) {   // headless: open the comment keyboard as "key,page,text" (cursor after the text)
             int key = 16, page = 0, used = 0; sscanf(k, "%d,%d,%n", &key, &page, &used);
-            titleEntry = true; titleKey = key & 127; titlePage = page & 1; titleInput = std::string(k + used).substr(0, 20); titleCursor = (int)titleInput.size(); }
+            titleEntry = true; titleKey = key & 127; titlePage = std::clamp(page, 0, kbPageCount(a.lang) - 1); titleInput = std::string(k + used).substr(0, 20); titleCursor = (int)titleInput.size(); }
         a.board(st, 2, 2, field);
         { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); a.cphasePrev = a.cphase; } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); a.cphasePrev = a.cphase; } }   // the editor's cats stand still
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)
@@ -4901,7 +4951,7 @@ struct DcEditMode : Screen {
                 }
             }
         }
-        if (!playing && !dialog && a.dcCursorBracket.tex) a.dcCursorAt(a.dcCursorBracket, (137.3f + cx * 42.4f) * 1.6f, (42.0f + cy * 42.4f) * 1.6f, 0, 42.4f * 1.6f);   // pitch 42.4 px per step, measured (the floor cells are 41.57 px)   // grid cursor over the frame: centre (137.3, 42.0) and size 42.4 measured from the white pixels of Flycast frame 2290 (best of a scale scan, bbox exact; its cursor task is unread, the pulse phase is open)
+        if (!playing && !dialog && !messageScreen(fileScreen) && a.dcCursorBracket.tex) a.dcCursorAt(a.dcCursorBracket, (137.3f + cx * 42.4f) * 1.6f, (42.0f + cy * 42.4f) * 1.6f, 0, 42.4f * 1.6f);   // pitch 42.4 px per step, measured (the floor cells are 41.57 px)   // grid cursor over the frame: centre (137.3, 42.0) and size 42.4 measured from the white pixels of Flycast frame 2290 (best of a scale scan, bbox exact; its cursor task is unread, the pulse phase is open)
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         const Sheet& sh = a.dcEditor; if (!sh.tex || sh.fr.size() < 5) { if (fileScreen) drawFileOverlay(a); drawTitleEntry(a); return; }
         SDL_SetTextureColorMod(sh.tex, 203, 203, 203);   // the HUD quads carry vertex intensity 0.8 = 203/255 in the PowerVR rule (stream base 0.800)
@@ -4915,31 +4965,14 @@ struct DcEditMode : Screen {
         quad(strip, 0.0f, 0.6211f, 0.9883f, 0.8711f, 372.5f, 401.5f, 631.9f, 466.5f);    // X Load / Y Save, X F.F., X / Y Facing, (empty)
         SDL_SetTextureColorMod(sh.tex, 255, 255, 255);
         if (saved && sh.fr.size() > 6) { SDL_SetTextureColorMod(sh.tex, 203, 203, 203); const SDL_Rect src{sh.fr[6].x, sh.fr[6].y, 64, 64}; const SDL_FRect d{32.8f, 404.8f, 76.8f, 76.8f}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); SDL_SetTextureColorMod(sh.tex, 255, 255, 255); }   // 'Save OK' from the first clear on (Flycast play2: scale 1.2 fitted, mean 8.3)
-        if (paused || (ticks % 40) < 20) {   // the current tool's row is boxed in red (255, 16, 16), 2 px, x 35..106, y 181 + 30 per tool (two points: File, Play), about 30 px high; solid while paused, otherwise blinking with a period of about 40 frames, 20 on / 20 off (90 Flycast frames 2200-2467, local/modecap/blink; the phase against the editor's entry is not derived, the port starts 'on' at its first tick)
+        if (!messageScreen(fileScreen) && (paused || (ticks % 40) < 20)) {   // the current tool's row is boxed in red (255, 16, 16), 2 px, x 35..106, y 181 + 30 per tool (two points: File, Play), about 30 px high; solid while paused, otherwise blinking with a period of about 40 frames, 20 on / 20 off (90 Flycast frames 2200-2467, local/modecap/blink; the phase against the editor's entry is not derived, the port starts 'on' at its first tick)
             const int y0 = 181 + 30 * tool;   // two measured boxes only: File rows 181..210, Play rows 211..239 (the pitch of the rest is extrapolated)
             SDL_SetRenderDrawColor(a.ren, 255, 16, 16, 255);
             const SDL_Rect top{35, y0, 72, 2}, bot{35, y0 + 27, 72, 2}, lef{35, y0, 2, 30}, rig{105, y0, 2, 30};
             SDL_RenderFillRect(a.ren, &top); SDL_RenderFillRect(a.ren, &bot); SDL_RenderFillRect(a.ren, &lef); SDL_RenderFillRect(a.ren, &rig); }
         if (paused && a.dcPause.tex) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit);   /* Puzzle draws it at 0; the editor frames fit 1.1 (scan, overlay error 7.2: edge-level, x offset 0 best) */ SDL_RenderSetLogicalSize(a.ren, 640, 480); }   // over the whole screen, after the dialog's place
         if (dialog) {
-            SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); const SDL_Rect box{154, 160, 344, 96}; SDL_RenderFillRect(a.ren, &box);
-            // 0x8c0321d0..2206: packed (y << 9) | x coordinates. The
-            // text canvas colour 0x8430 is ARGB1555 (8,8,132).
-            static const char* lines[3] = {"The current puzzle", "will be lost.", "Are you sure?"};
-            static constexpr SDL_Point origins[3] = {{218, 170}, {248, 194}, {248, 221}};
-            if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) {
-                // This atlas is normally generated Roboto Mono on no-BIOS setups.
-                SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 8, 8, 132);
-                for (int l = 0; l < 3; ++l) {
-                    int x = origins[l].x;
-                    for (const unsigned char* c = (const unsigned char*)lines[l]; *c; ++c, x += 12)
-                        if (*c > 0x20) { const SDL_Rect d{x, origins[l].y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[*c - 0x20], &d); }
-                }
-                SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
-            } else {
-                SDL_SetRenderDrawColor(a.ren, 8, 8, 132, 255);
-                for (int l = 0; l < 3; ++l) drawBitmapFallbackText(a.ren, lines[l], origins[l].x, origins[l].y);
-            }
+            drawQuestion(a, 0);   // 0x8c0321d0..2206
             if (sh.fr.size() > 5) {
                 // Complete original TA at dialog frame 3250: two triangles,
                 // including the half-texel skew on the lower-left UV.
@@ -5014,23 +5047,21 @@ struct DcStaffRollMode : Screen {
         // 0x8c0509da..09e0: pending -1 skips every unlock-text branch.
         if (!showUnlockText) return;
         auto done = [&](int g) { for (int k = 0; k < 25; ++k) if (!a.isCleared(g * 25 + k)) return false; return true; };
-        if (chaoUnlock) lines = {"You can now select Chao", "in the Options Menu!"};
-        else if (done(3)) lines = {"You can now select Pians", "in the Options Menu!"};
-        else if (done(2)) lines = {"You can now select", " \"Mania\"", "on the Stage Select Screen", "in Puzzle Mode."};
-        else if (done(1)) lines = {"You can now select", " \"Special\"", "on the Stage Select Screen", "in Puzzle Mode."};
-        else if (done(0)) lines = {"You can now select", " \"Hard\"", "on the Stage Select Screen", "in Puzzle Mode."};
-    }
-    void drawUnlockText(App& a, const std::string& text, int x, int y) const {
-        if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) {
-            for (unsigned char c : text) {
-                if (c > 0x20 && c <= 0x7e) { const SDL_Rect d{x, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); }
-                x += 12;
-            }
-            return;
+        struct Text { uint32_t japanese; const char* english; };
+        auto say = [&](std::initializer_list<Text> text) {   // the Japanese lines (0x8c05084a..0x8c0508f6) or the English ones (0x8c0509c0..0x8c050a94)
+            bool japanese = a.dcJapanese; for (const Text& t : text) if (t.japanese && a.dcLine(t.japanese, "").empty()) japanese = false;
+            for (const Text& t : text) if (japanese ? t.japanese != 0 : t.english != nullptr) lines.push_back(japanese ? a.dcLine(t.japanese, "") : t.english);
+        };
+        if (std::exchange(a.dcPasswordRoll, false)) {   // 0x8c050908, 0x8c050aa0: the message on the third line, shown only when the pack has one
+            if (!a.dcPassword.empty()) { const std::string head = a.dcLine(0x8c082a78, "The password is:"); lines = {head, "", a.dcPassword}; if (head != "The password is:") { lines.push_back(""); lines.push_back(a.dcLine(0x8c082a88, "")); } }
         }
-        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255);
-        drawBitmapFallbackText(a.ren, text.c_str(), x, y);
+        else if (chaoUnlock) say({{0x8c0829b4, "You can now select Chao"}, {0x8c0829d4, "in the Options Menu!"}});
+        else if (done(3)) say({{0x8c0829f0, "You can now select Pians"}, {0x8c0829d4, "in the Options Menu!"}});
+        else if (done(2)) say({{0x8c082a10, "You can now select"}, {0x8c082a34, " \"Mania\""}, {0x8c082a40, "on the Stage Select Screen"}, {0, "in Puzzle Mode."}});
+        else if (done(1)) say({{0x8c082a10, "You can now select"}, {0x8c082a5c, " \"Special\""}, {0x8c082a40, "on the Stage Select Screen"}, {0, "in Puzzle Mode."}});
+        else if (done(0)) say({{0x8c082a10, "You can now select"}, {0x8c082a6c, " \"Hard\""}, {0x8c082a40, "on the Stage Select Screen"}, {0, "in Puzzle Mode."}});
     }
+    void drawUnlockText(App& a, const std::string& text, int x, int y) const { a.dcText(text, (float)x, (float)y); }
     int music() override { return 12; }   // init 0x8c050abc queues CD track 16 through 0x8c012350; song index = track - 4
     void event(App&, const SDL_Event& e) override {   // 0x8c050c70: any of A / B / C / X / Y (pad pressed mask 0x60e) leaves, whether or not the roll has finished
         if (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) leave = true;
@@ -6605,11 +6636,13 @@ struct DcHelpMode : Screen {
 // each entry are not built yet: Enter returns to Mode Select.
 struct DcOptionsMode : Screen {
     bool onBackButton(App& a) override {
+        if (kb.titleEntry) { kb.onBackButton(a); return true; }
+        if (fConfirm) { answerPhrase(a, false); return true; }
         back(a);
         return true;
     }
     int sel = 0; bool leave = false, charEdit = false;
-    int page = -1, langRow = 1;   // page: -1 = the menu, 0 = General Settings, 2 = Records, 3 = Language (Flycast Options frames 2250, 2450, 3050); 1 and 4 are not built yet
+    int page = -1, langRow = 1;   // page: -1 = the menu, 0 = General Settings, 1 = Settings for 4P Battle and Team Battle, 2 = Records, 3 = Language, 4 = Keyboard F-key Settings (0x8c0557c0), 5 = this port's own
     // General Settings state (Flycast frame 2450): Character, Sound output, Jump Pack, Music test, SE test, Return to Initial Settings. The SE test selects one of the original dispatcher cues 0..127.
     int genRow = 0, genSound = 1, genJump = 0, genMusic = 0, genSe = 0;
     // Settings for 4P Battle and Team Battle (Flycast frame 2750): play time 1-3 minutes, game speed 1-5, '% of ? mice' Normal/High, arrow reset Off/On. Untraced and unwired like General Settings.
@@ -6619,46 +6652,45 @@ struct DcOptionsMode : Screen {
     // Dreamcast language list order (Japanese, English, Deutsch, Francais, Espanol) and the port's language numbers (en, fr, it, de, es, ja).
     static constexpr int kLangOf[5] = {5, 0, 3, 1, 4};
     static bool available(App& a) { return a.dcOptions.tex && a.dcOptions.fr.size() >= 3; }
-    // One line of an original Shift-JIS string (Options strings at 0x8c083060): ASCII at a 12 px advance, full-width codes at 24 px from the BIOS ROM font.
-    bool drawSjisLine(App& a, const std::string& s, int x, int y) const {
-        static const uint16_t wide[] = {0x8140, 0x8148, 0x815E, 0x824F, 0x8250, 0x8251, 0x8252, 0x8253, 0x8254, 0x8255, 0x8256, 0x8257, 0x8258};
-        if (!a.dcBiosAnsi.tex || a.dcBiosAnsi.fr.size() != 95 || !a.dcBiosWide.tex || a.dcBiosWide.fr.size() != 13) return false;
-        for (size_t i = 0; i < s.size(); ++i) {
-            const unsigned char c = (unsigned char)s[i];
-            if (c >= 0x81 && c <= 0x9f && i + 1 < s.size()) {
-                const uint16_t code = (uint16_t)(c << 8 | (unsigned char)s[++i]);
-                for (int k = 0; k < 13; ++k) if (wide[k] == code) { const SDL_Rect d{x, y, 24, 24}; SDL_RenderCopy(a.ren, a.dcBiosWide.tex, &a.dcBiosWide.fr[k], &d); }
-                x += 24;
-            } else { if (c > 0x20 && c <= 0x7e) { const SDL_Rect d{x, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); } x += 12; }
-        }
-        return true;
-    }
-    void drawText(App& a, const std::string& s, int x, int y) const {
-        if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) {
-            for (unsigned char c : s) { if (c > 0x20 && c <= 0x7e) { const SDL_Rect d{x, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); } x += 12; }
-            return;
-        }
-        SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255);
-        int pen = x;
-        for (unsigned char c : s) {
-            if (const uint8_t* glyph = font57(c)) for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col)
-                if ((glyph[row] >> (4 - col)) & 1) { const SDL_Rect d{pen + col * 2, y + 5 + row * 2, 2, 2}; SDL_RenderFillRect(a.ren, &d); }
-            pen += 12;
-        }
-    }
+    static void drawText(App& a, const std::string& s, int x, int y) { a.dcText(s, (float)x, (float)y); }
     int music() override {   // Dreamcast CD requests from Music Test are explicit; don't stop them on the next screen pump.
         if (!gApp) return -2; const bool was = testing; const int song = gApp->optionsSong(page == kPortPage); testing = gApp->tuneTest >= 0; return testing || was ? song : -2; }
     bool testing = false;   // the GBA tune test is on; the menu's music returns after it
     bool hasLanguagePage(App& a) const { return a.dcOptions.fr.size() >= 10; }
     int genCharacter = 0;
+    // ---- Keyboard F-key Settings (0x8c0557c0..0x8c055c40): twelve phrase keys, each with its phrase in a balloon; A opens the comment keyboard for a new one.
+    int fRow = 0, fKey = 0; bool fConfirm = false; DcEditMode kb;
+    static bool fkeyPage(const App& a) { return a.dcEditorKeyboard.tex && a.dcEditorKeyboard.fr.size() >= 24 && a.dcEditorFiles.tex && a.dcOptions.fr.size() >= 10; }
+    ~DcOptionsMode() override { if (kb.titleEntry) SDL_StopTextInput(); }
+    void tick(App&) override { ++kb.ticks; }
+    void openPhrase(App& a, const std::string& text = {}) {
+        kb.titleInput = text; kb.titleCursor = (int)text.size(); kb.titleKey = 16; kb.titlePage = DcEditMode::kbRememberedPage(a); kb.titleConfirmed = false; kb.titleMax = 24; kb.titleX = 176; kb.titleWide = 289; kb.titleDone = kb.titleNeedsText = true; kb.titleEntry = true; SDL_StartTextInput();
+        kb.titleHeader = [](App& a) { a.dcText(a.dcLine(0x8c0d1c2c, " Enter a word or a sentence \n        to assign to    \n     the selected F-key."), 150, 101, {0, 0, 0, 255}); };
+    }
+    void answerPhrase(App& a, bool yes) {   // 'Key assignment will be overwritten. OK?'
+        fConfirm = false; if (!yes) { a.playSfx(3); openPhrase(a, kb.titleInput); return; }
+        std::string text = kb.titleInput; while (!text.empty() && text.back() == ' ') text.pop_back();
+        a.setDcPhrase(fKey, text); a.saveSettings(); a.playSfx(2);
+    }
+    void phraseEvent(App& a, const SDL_Event& e) {
+        if (kb.titleEntry) { kb.event(a, e); if (!kb.titleEntry && kb.titleConfirmed) { fConfirm = true; a.playSfx(4); } return; }
+        const MenuPress press(e); if (press.ok || press.cancel) { answerPhrase(a, press.ok); return; }
+        if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) { float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); if (lx >= 444 && lx < 568 && ly >= 294 && ly < 368) answerPhrase(a, ly < 331); }
+    }
+    void resetPhrases(App& a) { for (std::string& p : a.settings.phrases) p.clear(); }
+    void resetAll(App& a) {   // 'Return to Initial Settings' on the menu (0x8c0527e8): every page's values except the sound output, and the first language
+        Settings& s = a.settings; s.characterStyle = 0; s.dlcSkin.clear(); s.battleTime = s.battleSpeed = 3; s.battleMice = s.battleArrow = s.jumpPack = 0; resetPhrases(a); a.saveSettings();
+        if (a.lang != 0) a.setLanguage(0);
+    }
     void openRow(App& a) {
-        if (sel == 0 && hasLanguagePage(a)) { page = 0; genRow = 0; genCharacter = a.dcCharacterStyle(); genSound = a.settings.soundOutput; genJump = a.settings.jumpPack; genMusic = std::clamp(a.settings.musicTest, 0, a.gbaSound ? 17 : 14); genSe = std::clamp(a.settings.seTest, 0, a.gbaSound ? 43 : 127); a.playSfx(1); }
-        else if (sel == 1 && hasLanguagePage(a)) { page = 1; bRow = 0; bTime = a.settings.battleTime; bSpeed = a.settings.battleSpeed; bMice = a.settings.battleMice; bArrow = a.settings.battleArrow; a.playSfx(1); }
-        else if (sel == 2 && hasLanguagePage(a)) { page = 2; a.playSfx(1); }
+        if (sel == 0 && hasLanguagePage(a)) { page = 0; genRow = 0; genCharacter = a.dcCharacterStyle(); genSound = a.settings.soundOutput; genJump = a.settings.jumpPack; genMusic = std::clamp(a.settings.musicTest, 0, a.gbaSound ? 17 : 14); genSe = std::clamp(a.settings.seTest, 0, a.gbaSound ? 43 : 127); a.playSfx(2); }   // every row's cue is 2 (menu 0x8c052758)
+        else if (sel == 1 && hasLanguagePage(a)) { page = 1; bRow = 0; bTime = a.settings.battleTime; bSpeed = a.settings.battleSpeed; bMice = a.settings.battleMice; bArrow = a.settings.battleArrow; a.playSfx(2); }
+        else if (sel == 2 && hasLanguagePage(a)) { page = 2; a.playSfx(2); }
         else if (sel == 3 && hasLanguagePage(a)) {
-            page = 3; for (int i = 0; i < 5; ++i) if (kLangOf[i] == a.lang) langRow = i; a.playSfx(1);
-        } else if (sel == kPortMenuRow) { page = kPortPage; portRow = 0; portCapture = -1; a.playSfx(1); }
-        else { a.playSfx(1); leave = true; }
+            page = 3; for (int i = 0; i < 5; ++i) if (kLangOf[i] == a.lang) langRow = i; a.playSfx(2);
+        } else if (sel == 4 && fkeyPage(a)) { page = 4; fRow = fKey = 0; a.playSfx(2); }
+        else if (sel == kPortMenuRow) { page = kPortPage; portRow = 0; portCapture = -1; a.playSfx(2); }
+        else if (sel == 6) { resetAll(a); a.playSfx(2); }
     }
     // The six original rows plus this port's own "Re-Nyastered Settings" row in the empty slot above Return (not on the Dreamcast disc: it carries the presentation, sound source and
     // other port settings so a Dreamcast-look player can reach every option; the mobile Options page shows the same rows).
@@ -6667,7 +6699,7 @@ struct DcOptionsMode : Screen {
     int portRow = 0, portCapture = -1; std::array<int, 4> portPending{};
     static constexpr int kPortTop = 150, kPortPitch = 24, kPortVisible = 7, kPortHelpY = 326;   // below the 64 px title plate at y 88; 7 rows of the 24 px BIOS font, the rest scroll with the cursor; three help lines (y 326-398) above the controls strip at y 407
     int portFirst() const { return std::max(0, std::min(portRow - kPortVisible + 1, App::PortRowCount - kPortVisible)); }
-    void move(App& a, int d) { if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
+    void move(App& a, int d) { if (page == 4) fRow = !fRow; else if (page == kPortPage) { if (portCapture >= 0) return; portRow = (portRow + App::PortRowCount + d) % App::PortRowCount; } else if (page == 3) langRow = (langRow + 5 + d) % 5; else if (page == 0) genRow = (genRow + 6 + d) % 6; else if (page == 1) bRow = (bRow + 5 + d) % 5; else sel = (sel + kMenuRows + d) % kMenuRows; a.playSfx(0); }
     void portChange(App& a, int d) {
         if (portCapture >= 0) return;
         if (portRow == App::PortCharEdit) { if (d > 0) charEdit = a.enterCharacterEdit(1); return; }
@@ -6681,17 +6713,15 @@ struct DcOptionsMode : Screen {
         if (portCapture == 4) { std::copy(portPending.begin(), portPending.end(), a.padMap.arrow); portCapture = -1; a.savePadMap(); a.log.write(1, "setting changed: arrow buttons remapped"); a.playSfx(1); }
         return true;
     }
-    void adjust(App& a, int d) {   // Left/Right on the General Settings values
+    // Left/Right on a value: it stops at both ends (cue 11, 0x8c052d10..0x8c054480); the two tests go round without a sound. `wrap`: a click or tap has one direction only, so there it goes round.
+    void adjust(App& a, int d, bool wrap = false) {
         if (page == kPortPage) { portChange(a, d); return; }
+        if (page == 4) { if (fRow == 0) { fKey = (fKey + 12 + d) % 12; a.playSfx(0); } return; }
+        auto step = [&](int& v, int low, int high) { const int next = v + d, to = next < low ? (wrap ? high : low) : next > high ? (wrap ? low : high) : next; if (to == v) return false; v = to; return true; };
         if (page == 1) {
-            switch (bRow) {
-            case 0: bTime = 1 + (bTime - 1 + 3 + d) % 3; break;
-            case 1: bSpeed = 1 + (bSpeed - 1 + 5 + d) % 5; break;
-            case 2: bMice = !bMice; break;
-            case 3: bArrow = !bArrow; break;
-            default: return; }
+            if (!(bRow == 0 ? step(bTime, 1, 3) : bRow == 1 ? step(bSpeed, 1, 5) : bRow == 2 ? step(bMice, 0, 1) : bRow == 3 ? step(bArrow, 0, 1) : false)) return;
             a.settings.battleTime = bTime; a.settings.battleSpeed = bSpeed; a.settings.battleMice = bMice; a.settings.battleArrow = bArrow; a.saveSettings();
-            a.playSfx(0); return;
+            a.playSfx(11); return;
         }
         if (page != 0) return;
         switch (genRow) {
@@ -6701,22 +6731,27 @@ struct DcOptionsMode : Screen {
             const int own = static_cast<int>(styles.size()), all = own + static_cast<int>(skins.size());
             const auto style = std::find(styles.begin(), styles.end(), genCharacter); int at = style == styles.end() ? 0 : static_cast<int>(style - styles.begin());
             const auto skin = std::find(skins.begin(), skins.end(), a.settings.dlcSkin); if (!a.settings.dlcSkin.empty() && skin != skins.end()) at = own + static_cast<int>(skin - skins.begin());
-            at = (at + (d > 0 ? 1 : all - 1)) % all;
-            genCharacter = at < own ? styles[at] : 0; a.settings.characterStyle = genCharacter; a.settings.dlcSkin = at < own ? std::string() : skins[at - own]; a.saveSettings(); a.playSfx(0); return;
+            if (!step(at, 0, all - 1)) return;
+            genCharacter = at < own ? styles[at] : 0; a.settings.characterStyle = genCharacter; a.settings.dlcSkin = at < own ? std::string() : skins[at - own]; a.saveSettings(); a.playSfx(11); return;
         }
-        case 1: genSound = !genSound; break;
-        case 2: genJump = !genJump; break;
+        case 1: if (!step(genSound, 0, 1)) return; break;
+        case 2: if (!step(genJump, 0, 1)) return; break;
         case 3: { const int n = a.gbaSound ? 18 : 15; genMusic = (genMusic + n + d) % n; break; }   // Options > Music test wraps 0 <-> 14 on the real screen (15 songs = CD tracks 4..18)
         case 4: { const int n = a.gbaSound ? 44 : 128; genSe = (genSe + n + d) % n; break; }
         default: return; }
         a.settings.soundOutput = genSound; a.settings.jumpPack = genJump; a.settings.musicTest = genMusic; a.settings.seTest = genSe; a.setSoundOutput(genSound); a.saveSettings();
-        a.playSfx(0);
+        if (genRow < 3) a.playSfx(11);
     }
-    void accept(App& a) {
+    void accept(App& a) {   // A on a value does nothing; it plays the two tests and answers the last row (cue 2)
         if (page == kPortPage) { portChange(a, 1); return; }
-        if (page == 3) { a.lang = kLangOf[langRow]; a.saveOptions(); a.playSfx(1); }
-        else if (page == 1) { if (bRow == 4) { bTime = 3; bSpeed = 3; bMice = 0; bArrow = 0; a.settings.battleTime = bTime; a.settings.battleSpeed = bSpeed; a.settings.battleMice = bMice; a.settings.battleArrow = bArrow; a.saveSettings(); a.playSfx(1); } else adjust(a, 1); }
-        else if (page == 0) { if (genRow == 5) { genCharacter = 0; genSound = 1; genJump = 0; genMusic = 0; genSe = 0; a.settings.characterStyle = genCharacter; a.settings.dlcSkin.clear(); a.settings.soundOutput = genSound; a.settings.jumpPack = genJump; a.settings.musicTest = genMusic; a.settings.seTest = genSe; a.setSoundOutput(genSound); a.saveSettings(); a.playSfx(1); } else if (genRow == 0 || genRow == 1 || genRow == 2) adjust(a, 1); else if (genRow == 4) { if (a.gbaSound) a.playGba(gbasound::kSoundTest[std::clamp(genSe, 0, 43)]); else a.playSfx(genSe); } else if (genRow == 3) a.playSong(a.gbaSound ? App::kGbaSong + gbasound::kTuneTest[std::clamp(genMusic, 0, 17)] : std::min(genMusic, 14)); /* FUN_8c05368a: A/Start plays the selected value + 4 as a CD track */ }
+        if (page == 4) { a.playSfx(2); if (fRow == 0) openPhrase(a); else { resetPhrases(a); a.saveSettings(); } }
+        else if (page == 3) { const int to = kLangOf[langRow]; a.playSfx(2); if (a.langAvailable(to)) { a.setLanguage(to); page = -1; } }   // the game loads the language's files and comes back to the menu, on the Language row
+        else if (page == 1) { if (bRow == 4) { bTime = 3; bSpeed = 3; bMice = 0; bArrow = 0; a.settings.battleTime = bTime; a.settings.battleSpeed = bSpeed; a.settings.battleMice = bMice; a.settings.battleArrow = bArrow; a.saveSettings(); a.playSfx(2); } }
+        else if (page == 0) {
+            if (genRow == 5) { genCharacter = 0; genJump = 0; a.settings.characterStyle = 0; a.settings.dlcSkin.clear(); a.settings.jumpPack = 0; a.saveSettings(); a.playSfx(2); }   // 0x8c0530e8: the sound output and the tests stay
+            else if (genRow == 4) { if (a.gbaSound) a.playGba(gbasound::kSoundTest[std::clamp(genSe, 0, 43)]); else a.playSfx(genSe); }
+            else if (genRow == 3) a.playSong(a.gbaSound ? App::kGbaSong + gbasound::kTuneTest[std::clamp(genMusic, 0, 17)] : std::min(genMusic, 14));   // FUN_8c05368a: A/Start plays the selected value + 4 as a CD track
+        }
         else if (page == 2) back(a); // The Dreamcast Records footer says A/B Previous.
         else openRow(a);
     }
@@ -6747,13 +6782,14 @@ struct DcOptionsMode : Screen {
     void back(App& a) {
         if (page == kPortPage && portCapture >= 0) { portCapture = -1; a.playSfx(0); return; }
         if (page >= 0) {
-            if (page == 2) a.playSfx(3); else a.playSfx(0);   // Records leaves with cue 3 (0x8c054672)
+            a.playSfx(3);
             page = -1; recordPad = -1; recordLeft = recordRight = false;
-        } else leave = true;
+        } else { a.playSfx(3); leave = true; }
     }
     bool portDragging = false, portDragged = false;
     float portDragY = 0.0f;
     void event(App& a, const SDL_Event& e) override {
+        if (kb.titleEntry || fConfirm) { phraseEvent(a, e); return; }
         if (e.type == SDL_KEYDOWN && !e.key.repeat) {
             switch (e.key.keysym.sym) {
             case SDLK_UP: case SDLK_w: move(a, -1); break; case SDLK_DOWN: case SDLK_s: move(a, 1); break;
@@ -6776,7 +6812,7 @@ struct DcOptionsMode : Screen {
             switch (e.cbutton.button) {
             case SDL_CONTROLLER_BUTTON_DPAD_UP: move(a, -1); break; case SDL_CONTROLLER_BUTTON_DPAD_DOWN: move(a, 1); break;
             case SDL_CONTROLLER_BUTTON_DPAD_LEFT: adjust(a, -1); break; case SDL_CONTROLLER_BUTTON_DPAD_RIGHT: adjust(a, 1); break;
-            case SDL_CONTROLLER_BUTTON_A: accept(a); break; case SDL_CONTROLLER_BUTTON_B: back(a); break; default: break; }
+            case SDL_CONTROLLER_BUTTON_A: case SDL_CONTROLLER_BUTTON_START: accept(a); break; case SDL_CONTROLLER_BUTTON_B: back(a); break; default: break; }
         } else if (page == kPortPage && portDragging && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONUP)) {
             float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480);
             ccrWindowToLogical(a.ren, e.type == SDL_MOUSEMOTION ? e.motion.x : e.button.x,
@@ -6831,7 +6867,7 @@ struct DcOptionsMode : Screen {
                             else if (lx >= 325 && lx < 420) adjust(a, 1);
                             else accept(a);
                         } else {
-                            adjust(a, (lx >= 230 && lx < 274) ? -1 : 1);
+                            adjust(a, (lx >= 230 && lx < 274) ? -1 : 1, true);
                         }
                         return;
                     }
@@ -6841,10 +6877,13 @@ struct DcOptionsMode : Screen {
                 for (int r = 0; r < 4; ++r) {
                     if (lx >= 24 && lx < 624 && ly >= 143 + 32 * r && ly < 175 + 32 * r) {
                         bRow = r;
-                        adjust(a, (lx >= 236 && lx < 284) ? -1 : 1);
+                        adjust(a, (lx >= 236 && lx < 284) ? -1 : 1, true);
                         return;
                     }
                 }
+            } else if (page == 4) {
+                if (lx >= 80 && lx < 424 && ly >= 170 && ly < 216) { const int k = std::min(11, ((int)lx - 84) / 28); if (fRow != 0 || k != fKey) { fRow = 0; fKey = std::max(0, k); a.playSfx(0); if (!ccrIsTouchMouse(e)) return; } accept(a); return; }
+                if (lx >= 24 && lx < 616 && ly >= 236 && ly < 278) { fRow = 1; accept(a); return; }
             } else if (page == 3) {
                 for (int i = 0; i < 5; ++i) {
                     if (lx >= 24 && lx < 360 && ly >= 145 + 32 * i && ly < 177 + 32 * i) {
@@ -6866,91 +6905,66 @@ struct DcOptionsMode : Screen {
         }
     }
     const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; return std::exchange(leave, false) ? "MENU" : nullptr; }
+    void drawPhraseQuestion(App& a) const {   // the phrase as written, and 'Key assignment will be overwritten. OK?'
+        SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
+        if (kb.titleHeader) kb.titleHeader(a);
+        kb.drawField(a, false); SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
+        a.dcText(a.dcLine(0x8c0d1c7b, " Key assignment will \n be overwritten. OK? "), 190, 281, {0, 0, 0, 255});
+        DcEditMode::drawYesNo(a, 450, 301);
+    }
     void draw(App& a, float) override {
-        if (const char* os = getenv("CCR_OPTIONS_SUB")) if (page == -1) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); if (pg == 3) { page = kPortPage; portRow = row; } }   // headless captures: 3 = this port's settings page, row selected (as on the mobile page)
+        if (const char* os = getenv("CCR_OPTIONS_SUB")) if (page == -1) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); if (pg == 3) { page = kPortPage; portRow = row; } else if (pg >= 10 && pg <= 14) { sel = pg - 10; openRow(a); if (page == 0) genRow = row; else if (page == 1) bRow = row; else if (page == 4) fKey = row % 12; } else if (pg == 15 || pg == 16) { page = 4; fKey = row; openPhrase(a, pg == 16 ? a.dcPhrase(1) : ""); if (pg == 16) { kb.titleEntry = false; fConfirm = true; } } }   // headless captures: 3 = this port's settings page, row selected (as on the mobile page); 10-14 = the original pages, 15 the F-key entry, 16 its question
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
-        const Sheet& sh = a.dcOptions;
+        const Sheet& sh = a.dcOptions; if (kb.titleEntry) { kb.drawTitleEntry(a); return; } if (fConfirm) { drawPhraseQuestion(a); return; }
         { const SDL_Rect& r = sh.fr[0]; const SDL_Rect src{r.x, r.y, 640, 480}, dst{0, 0, 640, 480}; SDL_RenderCopy(a.ren, sh.tex, &src, &dst); }
         auto put = [&](int f, int x, int y) { const SDL_Rect& r = sh.fr[f]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
-        put(page == 3 ? 3 : page == 2 ? 6 : page == 0 ? 4 : page == 1 ? 5 : 1, 16, 88); if (page == 2) put(8, 16, 379); else put(2, 16, 407);
-        if (page == 1) {   // Settings for 4P Battle and Team Battle (Flycast frame 2750): labels at x 81, '<' at x 260, boxes behind the chosen values, Return at y 309
-            auto text = [&](const char* t, int x, int y) { drawText(a, t, x, y); };
-            auto box = [&](int x, int y, int w) { SDL_SetRenderDrawColor(a.ren, 238, 156, 17, 255); const SDL_Rect r{x, y, w, 32}; SDL_RenderFillRect(a.ren, &r); };
-            static const char* const labels[4] = {"Play time", "Game speed", "% of ? mice", "Arrow reset"};
-            static const int top[4] = {149, 181, 213, 245};
-            box(284 + 36 * (bTime - 1), 144, 24); box(356 + 36 * (bSpeed - 1), 177, 24); box(bMice ? 429 : 284, 210, bMice ? 48 : 72); box(bArrow ? 392 : 284, 243, bArrow ? 24 : 48);
-            const bool sjis = drawSjisLine(a, "Play time      < \x82P.\x82Q.\x82R > minutes", 80, 149);   // the original lines (0x8c0832dc), drawn whole from x 80
-            if (sjis) {
-                drawSjisLine(a, "Game speed\x81@   < Slow  \x82P.\x82Q.\x82R.\x82S.\x82T  Fast >", 80, 181);
-                drawSjisLine(a, "% of ? mice    < Normal  .   High   >", 80, 213);
-                drawSjisLine(a, "Arrow reset    < Off  \x81^  On  >", 80, 245);
-                drawSjisLine(a, "\x81@ Return to Initial Settings", 80, 309);
-            } else {
-                for (int i = 0; i < 4; ++i) { text(labels[i], 81, top[i]); text("<", 260, top[i]); }
-                for (int i = 0; i < 5; ++i) { const char c[2] = {"1.2.3"[i], 0}; text(c, 290 + 18 * i, 149); } text(">", 393, 149); text("minutes", 417, 149);   // digits and dots on an 18 px pitch (Flycast frame 2750)
-                text("Slow", 285, 181); for (int i = 0; i < 9; ++i) { const char c[2] = {"1.2.3.4.5"[i], 0}; text(c, 365 + 18 * i, 181); } text("Fast", 549, 181); text(">", 609, 181);
-                text("Normal", 284, 213); text(".", 380, 213); text("High", 429, 213); text(">", 513, 213);
-                text("Off", 290, 245); text("/", 350, 245); text("On", 392, 245); text(">", 441, 245);
-                text("Return to Initial Settings", 117, 309);
-            }
-            const int cy = (bRow == 4 ? 309 : top[bRow]) + 12;
-            SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
-            for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
-            return;
+        put(page == 3 ? 3 : page == 2 ? 6 : page == 0 ? 4 : page == 1 ? 5 : page == 4 ? 7 : 1, 16, 88); if (page == 2) put(8, 16, 379); else put(2, 16, 407);
+        auto arrow = [&](int y) { SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255); for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, y + 12 + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); } };
+        auto box = [&](int x, int y, int w) { SDL_SetRenderDrawColor(a.ren, 238, 156, 17, 255); const SDL_Rect r{x, y, w, 32}; SDL_RenderFillRect(a.ren, &r); };
+        auto fullDigits = [](int value, int n) { std::string r; for (int k = 0; k < n; ++k) { int p = 1; for (int m = k + 1; m < n; ++m) p *= 10; r += (char)0x82; r += (char)(0x4F + (value / p) % 10); } return r; };
+        if (page == 1) {   // Settings for 4P Battle and Team Battle: lines from x 80, boxes behind the chosen values (0x8c053c34..0x8c053de8)
+            box(284 + 36 * (bTime - 1), 144, 24); box(356 + 36 * (bSpeed - 1), 177, 24); box(bMice ? 404 : 284, 210, bMice ? 96 : 72); box(284 + 96 * bArrow, 243, 48);
+            drawText(a, a.dcLine(0x8c08322c, "Play time      < \x82P.\x82Q.\x82R > minutes"), 80, 149);
+            drawText(a, a.dcLine(0x8c08324c, "Game speed\x81@   < Slow  \x82P.\x82Q.\x82R.\x82S.\x82T  Fast >"), 80, 181);
+            drawText(a, a.dcLine(0x8c08327c, "% of ? mice    < Normal  .   High   >"), 80, 213);
+            drawText(a, a.dcLine(0x8c0832a4, "Arrow reset    < Off  \x81^  On  >"), 80, 245);
+            drawText(a, a.dcLine(0x8c0832c4, "\x81@ Return to Initial Settings"), 80, 309);
+            arrow(bRow == 4 ? 309 : 149 + 32 * bRow); return;
         }
-        if (page == 0) {   // General Settings (Flycast frame 2450): labels at x 80, values from x 248, the chosen value on an orange box, cell tops 149 + 32 per row, Return at 341
-            auto text = [&](const char* t, int x, int y) { drawText(a, t, x, y); };
-            auto box = [&](int x, int row, int w) { SDL_SetRenderDrawColor(a.ren, 238, 156, 17, 255); const SDL_Rect r{x, 143 + 32 * row, w, 32}; SDL_RenderFillRect(a.ren, &r); };
-            auto digits = [&](int value, int n, int x, int y) {
-                if (!a.dcSelectClock.tex || a.dcSelectClock.fr.size() != 11) { char fallback[16]; snprintf(fallback, sizeof fallback, "%0*d", n, value); drawText(a, fallback, x, y); return; }
-                for (int i = 0; i < n; ++i) { int p = 1; for (int k = i + 1; k < n; ++k) p *= 10; const SDL_Rect d{x + 20 * i, y, 24, 24}; SDL_RenderCopy(a.ren, a.dcSelectClock.tex, &a.dcSelectClock.fr[(value / p) % 10], &d); }
-            };
-            static const char* const labels[5] = {"Character", "Sound output", "Jump Pack", "Music test", "SE test"};
-            for (int i = 0; i < 5; ++i) text(labels[i], 80, 149 + 32 * i);
+        if (page == 0) {   // General Settings: lines from x 80, 32 px a row, boxes behind the chosen values (0x8c0531f4..0x8c053600) and behind the selected test's number
             const std::vector<int> styles = a.dcAvailableCharacterStyles();
             const auto selectedStyle = std::find(styles.begin(), styles.end(), genCharacter);
             const int styleSlot = selectedStyle == styles.end() ? 0 : static_cast<int>(selectedStyle - styles.begin());
             const std::vector<std::string> skins = a.costumeSkins(); const bool download = std::find(skins.begin(), skins.end(), a.settings.dlcSkin) != skins.end();
-            if (download) { box(458, 0, 108); text(a.costumeSkinName(a.settings.dlcSkin).c_str(), 272, 309); }   // the original page has the word but no list: the chosen one is named on the free line
-            else if (styleSlot == 0) box(260, 0, 96); else box(362 + (styleSlot - 1) * 24, 0, 24);
-            box(genSound ? 416 : 0, 1, genSound ? 96 : 0); box(genJump ? 0 : 272, 2, genJump ? 0 : 48); if (genJump) box(374, 2, 36);
-            auto fullDigits = [](int value, int n) { std::string r; for (int k = 0; k < n; ++k) { int p = 1; for (int m = k + 1; m < n; ++m) p *= 10; r += (char)0x82; r += (char)(0x4F + (value / p) % 10); } return r; };
-            if (drawSjisLine(a, "Character\x81@   < Normal .\x81H.\x81H.  Download  >", 80, 149)) {   // the original lines, drawn whole from x 80
-                drawSjisLine(a, "Sound output  < Monaural \x81^  Stereo  >", 80, 181);
-                drawSjisLine(a, "Jump Pack     < Off  \x81^  On  >", 80, 213);
-                drawSjisLine(a, "< " + fullDigits(genMusic, 2) + " >", 248, 245);
-                drawSjisLine(a, "< " + fullDigits(genSe, 3) + " >", 248, 277);
-                drawSjisLine(a, "\x81@ Return to Initial Settings", 80, 341);
-            } else {
-            for (int i = 0; i < 5; ++i) text("<", 248, 149 + 32 * i);
-                text("Normal", 272, 149);
-                text(".?.?.", 362, 149);
-                text("Download", 465, 149); text(">", 584, 149);
-                text("Monaural", 272, 181); text("/", 384, 181); text("Stereo", 428, 181); text(">", 524, 181);
-                text("Off", 278, 213); text("/", 337, 213); text("On", 380, 213); text(">", 428, 213);
-                digits(genMusic, 2, 274, 245); text(">", 332, 245);
-                digits(genSe, 3, 274, 277); text(">", 356, 277);
-                text("Return to Initial Settings", 117, 341);
-            }
-            const int cy = (genRow == 5 ? 341 : 149 + 32 * genRow) + 12;
-            SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
-            for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, cy + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
-            return;
+            if (download) { box(440, 143, 144); drawText(a, a.costumeSkinName(a.settings.dlcSkin), 272, 309); }   // the original page has the word but no list: the chosen one is named on the free line
+            else if (styleSlot == 0) box(260, 143, 96); else box(368 + (styleSlot - 1) * 36, 143, 24);
+            box(272 + 144 * genSound, 176, 96); box(272 + 96 * genJump, 209, 48);
+            if (genRow == 3) box(270, 242, 48); else if (genRow == 4) box(272, 275, 80);
+            drawText(a, a.dcLine(0x8c082fd0, "Character\x81@   < Normal .\x81H.\x81H.  Download  >"), 80, 149);
+            drawText(a, a.dcLine(0x8c082ffc, "Sound output  < Monaural \x81^  Stereo  >"), 80, 181);
+            drawText(a, a.dcLine(0x8c083024, "Jump Pack     < Off  \x81^  On  >"), 80, 213);
+            drawText(a, a.dcLine(0x8c083044, "Music test"), 80, 245); drawText(a, "< " + fullDigits(genMusic, 2) + " >", 248, 245);
+            drawText(a, a.dcLine(0x8c083054, "SE test"), 80, 277); drawText(a, "< " + fullDigits(genSe, 3) + " >", 248, 277);
+            drawText(a, a.dcLine(0x8c083064, "\x81@ Return to Initial Settings"), 80, 341);
+            arrow(genRow == 5 ? 341 : 149 + 32 * genRow); return;
         }
-        if (page == 2) {   // Records (Flycast Options sub-page): Stage Challenge total of the best times and the number of cleared stages, from the port's challenge.bin (mask + 25 best times)
+        if (page == 4) {   // Keyboard F-key Settings: the key strip at (80, 177), the chosen key darkened, its phrase in the balloon
+            const Sheet& keys = a.dcEditorKeyboard; auto key = [&](int f, int x, int y) { const SDL_Rect d{x, y, keys.fr[f].w, keys.fr[f].h}; SDL_RenderCopy(a.ren, keys.tex, &keys.fr[f], &d); };
+            key(11, 80, 177); for (int k = 0; k < 12; ++k) if (!a.settings.phrases[k].empty()) key(12 + k, 84 + 28 * k, 180);
+            SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 16, 96, 16, 0xbf); const SDL_Rect mark{85 + 28 * fKey, 180, 26, 26}; SDL_RenderFillRect(a.ren, &mark); SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_NONE);
+            DcEditMode::drawBalloon(a, a.dcPhrase(fKey), 75.0f + 28 * fKey, 152);
+            drawText(a, a.dcLine(0x8c0833f4, "\x81@ Return to Initial Settings"), 72, 245);
+            arrow(fRow ? 244 : 180); return;
+        }
+        if (page == 2) {   // Records: Stage Challenge total of the best times and the number of cleared stages, from the port's challenge.bin (mask + 25 best times); a 24 px grid from x 100 (0x8c0545a0)
             uint32_t mask = 0, best[25] = {}; if (FILE* f = fopen((a.saveDir + "/challenge.bin").c_str(), "rb")) { if (fread(&mask, 4, 1, f) != 1 || fread(best, 4, 25, f) != 25) { mask = 0; memset(best, 0, sizeof best); } fclose(f); }
             uint32_t total = 0; int cleared = 0; for (int i = 0; i < 25; ++i) { total += best[i]; if (mask >> i & 1) ++cleared; }
-            auto text = [&](const std::string& t, int x, int y) { drawText(a, t, x, y); };
-            text("Stage Challenge", 113, 192);
-            SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); const SDL_Rect dot{139, 233, 3, 3}; SDL_RenderFillRect(a.ren, &dot);
-            text("Total time", 147, 224);
-            const int m = std::min<uint32_t>(99, total / 60), sec = total % 60;
-            if (a.dcSelectClock.tex && a.dcSelectClock.fr.size() == 11) {
-                const int g[5] = {m / 10, m % 10, 10, sec / 10, sec % 10};
-                for (int i = 0; i < 5; ++i) { const SDL_Rect d{287 + 24 * i, 224, 24, 24}; SDL_RenderCopy(a.ren, a.dcSelectClock.tex, &a.dcSelectClock.fr[g[i]], &d); }
-            } else { char fallback[16]; snprintf(fallback, sizeof fallback, "%02d:%02d", m, sec); drawText(a, fallback, 287, 224); }
-            text(std::to_string(cleared) + " stages cleared", 181, 256);
+            drawText(a, a.dcLine(0x8c0831b0, " Stage Challenge"), 100, 192);
+            drawText(a, a.dcLine(0x8c0831c8, "\x81@\x81" "ETotal time"), 100, 224);
+            drawText(a, fullDigits((int)std::min<uint32_t>(99, total / 60), 2) + "\x81" "F" + fullDigits((int)(total % 60), 2), 292, 224);
+            if (cleared >= 10) drawText(a, fullDigits(cleared / 10, 1), 148, 256);
+            drawText(a, fullDigits(cleared, 1), 172, 256); drawText(a, a.dcLine(0x8c083210, " stages cleared"), 196, 256);
             return;
         }
         if (page == 3) {   // Language page (Flycast frame 3050): the list of five, the current language on an orange box, the red cursor arrow
@@ -6989,8 +7003,8 @@ struct DcOptionsMode : Screen {
         }
         static const char* const labels[kMenuRows] = {"General Settings", "Settings for 4P Battle and Team Battle", "Records", "Language", "Keyboard F-key Settings", "Re-Nyastered Settings", "Return to Initial Settings"};
         for (int i = 0; i < kMenuRows; ++i) {
-            int x = 100; const int y = kRows[i] - 12;
-            drawText(a, labels[i], x, y);
+            static constexpr uint32_t japanese[kMenuRows] = {0x8c082d20, 0x8c082d30, 0x8c082d58, 0x8c082d64, 0x8c082d70, 0, 0x8c082d94};
+            drawText(a, japanese[i] ? a.dcLine(japanese[i], labels[i]) : labels[i], 100, kRows[i] - 12);
         }
         SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
         for (int i = 0; i < 18; ++i) { const SDL_Rect d{32, kRows[sel] + i - 8, 30 - std::abs(i - 9) * 30 / 9, 1}; SDL_RenderFillRect(a.ren, &d); }
@@ -7423,6 +7437,10 @@ struct PuzzleMode : Screen {
         if (a.stageSet != 0) {
             const bool fresh = !a.isCleared(stages, cur); clearSaved = a.setExtraCleared(stageKey(stages.list[cur]));
             if (a.stageSet == 1 && fresh && GbaEndingMode::available(a)) { gbaEnd = true; for (int k = 0; k < (int)stages.list.size() && gbaEnd; ++k) gbaEnd = a.isCleared(stages, k); if (gbaEnd) a.gbaEnding = GbaEndingMode::All2500; }   // 0x0800C1A6: the last of the 2500
+            if (dreamcastPuzzleControls(a) && a.dcStaffRoll.tex) if (const App::PackEnd end = a.dcPackEnd(a.stageSet, stages.list[cur]); end.found) {
+                staffRoll = passwordRoll = true; for (int k = 0; k < end.count; ++k) { const int at = cur - end.place + k; if (at < 0 || at >= (int)stages.list.size() || !a.isCleared(stages, at)) staffRoll = passwordRoll = false; }
+                a.dcPassword = end.password;
+            }
             return;
         }
         const int stage = cur % 25;
@@ -7536,7 +7554,7 @@ struct PuzzleMode : Screen {
     ccr::PuzzlePauseState pauseState;
     void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(false); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
     void reset(bool newStage = true) {
-        cursorTrail = {}; staffRoll = rollNext = rollPlain = gbaEnd = false; mobileUnlock = -1;
+        cursorTrail = {}; staffRoll = rollNext = rollPlain = gbaEnd = passwordRoll = false; mobileUnlock = -1;
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
         if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; cursorTaskPasses = 0; }   // the sky, intro and cursor tasks are recreated with the stage; a run restart keeps them
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
@@ -7555,7 +7573,7 @@ struct PuzzleMode : Screen {
     bool onBackButton(App& a) override {
         if (state == 2) {
             if (!resultReady()) return true;
-            if (staffRoll) { staffRoll = false; rollNext = true; }
+            if (staffRoll && !passwordRoll) { staffRoll = false; rollNext = true; }
             else back = true;
             return true;
         }
@@ -7585,6 +7603,7 @@ struct PuzzleMode : Screen {
         if (state == 2) {
             if (!resultReady()) return;
             if (phoneArt || cardArt) { phoneResultEvent(a, e); return; }
+            if (passwordRoll && ((e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_ESCAPE) || (e.type == SDL_CONTROLLERBUTTONDOWN && e.cbutton.button == SDL_CONTROLLER_BUTTON_B))) { back = true; return; }
             if (staffRoll) { const bool accept = (e.type == SDL_KEYDOWN && !e.key.repeat && (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN || e.key.keysym.sym == SDLK_ESCAPE)) || (e.type == SDL_CONTROLLERBUTTONDOWN && (e.cbutton.button == SDL_CONTROLLER_BUTTON_A || e.cbutton.button == SDL_CONTROLLER_BUTTON_B || e.cbutton.button == SDL_CONTROLLER_BUTTON_START)) || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT); if (accept) { staffRoll = false; rollNext = true; } return; }   // pressed mask 0x0e (A, B, Start) at 0x8c02c15e queues mode 17
             if (e.type == SDL_KEYDOWN && !e.key.repeat) {
                 if (e.key.keysym.sym == SDLK_SPACE || e.key.keysym.sym == SDLK_RETURN) nextPuzzle();
@@ -7923,8 +7942,9 @@ struct PuzzleMode : Screen {
             if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE")) printf("puzzle clear stage %d tick %d saved %d\n", cur, cticks, sim.saved);
         }
     }
+    bool passwordRoll = false;   // a solved puzzle pack: A and Start go to its staff roll, B back to the list (pressed mask 0x0c at 0x8c02bfee)
     bool staffRoll = false, rollNext = false, rollPlain = false;   // Dreamcast: a clear that completed its group queues the staff roll
-    const char* next() override { if (gbaEnd && back) { gbaEnd = back = false; if (gApp) gApp->nextStage = cur; return "GBA_ENDING"; } if (rollNext) { rollNext = false; if (gApp) gApp->nextStage = cur; return rollPlain ? "DC_STAFFROLL_PLAIN" : "DC_STAFFROLL"; } if (back) { back = false; if (basics) return "MENU"; if (gApp) gApp->nextStage = cur; static const char* const kUnlock[] = {"UNLOCK_0", "UNLOCK_1", "UNLOCK_2", "UNLOCK_3"}; return mobileUnlock >= 0 && mobileUnlock < 4 ? kUnlock[mobileUnlock] : "STAGES"; } return nullptr; }
+    const char* next() override { if (gbaEnd && back) { gbaEnd = back = false; if (gApp) gApp->nextStage = cur; return "GBA_ENDING"; } if (rollNext) { rollNext = false; if (gApp) { gApp->nextStage = cur; gApp->dcPasswordRoll = std::exchange(passwordRoll, false); } return rollPlain ? "DC_STAFFROLL_PLAIN" : "DC_STAFFROLL"; } if (back) { back = false; if (basics) return "MENU"; if (gApp) gApp->nextStage = cur; static const char* const kUnlock[] = {"UNLOCK_0", "UNLOCK_1", "UNLOCK_2", "UNLOCK_3"}; return mobileUnlock >= 0 && mobileUnlock < 4 ? kUnlock[mobileUnlock] : "STAGES"; } return nullptr; }
     void drawClearResult(App& a) const {
         // 0x8c02bf00 advances phase 4 to 5; 0x8c02bf60 first draws on
         // the following task pass (live phase-5 counter 2, not 1).

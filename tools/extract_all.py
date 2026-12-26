@@ -782,6 +782,8 @@ def extract():
     manifest['stage_sources'] = export_playable_stages(assets)
     # Optional: a Dreamcast BIOS image the user placed with the game files supplies the ROM font the original draws its clocks and hints with (never shipped).
     import export_dc_bios_font
+    if Path(assets, 'ret_all').is_dir():
+        export_dc_bios_font.fallback(str(Path(assets, 'ret_all')), str(assets))   # look-alikes; a BIOS replaces them below
     for candidate in bios_candidates(gf):
         try:
             if candidate.stat().st_size == 2097152 and export_dc_bios_font.is_bios(candidate.read_bytes()):

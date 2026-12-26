@@ -508,7 +508,9 @@ def export_dc_editor_files(prs_png, out):
 def export_dc_editor_keyboard(prs_png, out):
     """The Dreamcast comment keyboard (Puzzle Edit Save, Flycast local/kbcap): frame 0 the 16 x 6 key bed (EDITOR2_keyboard1), 1 the row-0 label strip
     (moji0: OK! .. See, arrows, Back Space at 28 px per key), 2 the Delete label (moji1), 3 the Space / Enter labels (moji2, transposed upright: Space above Enter),
-    4 the button legend (EDITOR1_pzinfo03, transposed), 5-7 the phrase balloon's left cap, body and tail (BALOON_b_kado, b_hara, b_fukida). The key characters are BIOS font glyphs."""
+    4 the button legend (EDITOR1_pzinfo03, transposed), 5-7 the phrase balloon's left cap, body and tail (BALOON_b_kado, b_hara, b_fukida). The key characters are BIOS font glyphs.
+    Frames 8-10: the page mark of the Japanese keyboard (A24, A24HIRA, A24KATA); 11: the twelve phrase labels alone, for Options > Keyboard F-key Settings (BALOON_key_mini); 12-23: F1 .. F12,
+    which cover the label of a phrase the player wrote (BALOON_key_f1 .. key_f12; sprite 0x8c0d01f4). 24-34: the accents the French, German and Spanish keyboards lay over plain letters (KEYADD_key_m01 .. key_m11; sprite 0x8c0caa3c)."""
     path = os.path.join(prs_png, 'EDITOR2_keyboard1.png')
     if not os.path.isfile(path): return
     keyboard = Image.open(path).convert('RGBA')
@@ -520,6 +522,10 @@ def export_dc_editor_keyboard(prs_png, out):
         for n, transpose in parts:
             t = Image.open(os.path.join(prs_png, n)).convert('RGBA')
             tiles.append(t.transpose(Image.Transpose.TRANSPOSE) if transpose else t)
+        more = [f'EDITOR2_{n}.png' for n in ('a24', 'a24hira', 'a24kata')] + ['BALOON_key_mini.png'] + [f'BALOON_key_f{i}.png' for i in range(1, 13)] + [f'KEYADD_key_m{i:02}.png' for i in range(1, 12)]
+        if all(os.path.isfile(os.path.join(prs_png, n)) for n in more):
+            for n in more:
+                t = Image.open(os.path.join(prs_png, n)).convert('RGBA'); tiles.append(t.transpose(Image.Transpose.TRANSPOSE) if t.width == t.height else t)
     export_atlas(out, 'dc_editor_keyboard', tiles)
 
 

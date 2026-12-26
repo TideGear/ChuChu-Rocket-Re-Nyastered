@@ -596,6 +596,12 @@ int main(int argc, char** argv) {
                       puzzleP.list[4].stock == std::array<uint8_t, 4>{0, 9, 0, 0},
                       "PuzzleP retail slots export all 25 boards with stock decoded from count/direction fields");
             }
+            if (std::filesystem::exists(app.root + "/dlc/PuzzleP.VMS") && std::filesystem::exists(app.root + "/dlc/DEPuzzle.VMS")) {   // solving a whole pack: the staff roll, with the message PuzzleP hides in its slots
+                Stages pack; loadStageSet(app.root, 4, pack); const App::PackEnd end = app.dcPackEnd(4, pack.list[7]); check(end.found && end.place == 7 && end.count == 25 && end.password.size() == 30 && (unsigned char)end.password[0] == 0x82, "PuzzleP hides a message for the player who solves it all");
+                Stages express; loadStageSet(app.root, 2, express); const App::PackEnd plain = app.dcPackEnd(2, express.list[3]); check(plain.found && plain.place == 3 && plain.password.empty(), "Dreamcast Express hides none");
+                app.dcPassword = end.password; app.dcPasswordRoll = true; { DcStaffRollMode roll(app); check(roll.lines.size() >= 3 && roll.lines[2] == end.password && !app.dcPasswordRoll, "the staff roll shows the hidden message once asked for"); }
+                app.dcPassword.clear(); app.dcPasswordRoll = true; { DcStaffRollMode roll(app); check(roll.lines.empty(), "a pack without one has a plain staff roll"); }
+            }
             if (std::filesystem::exists(app.root + "/dlc/DEPuzzle.VMS")) {
                 Stages dePuzzle;
                 check(loadStageSet(app.root, 2, dePuzzle) && dePuzzle.list.size() == 25,
@@ -662,7 +668,7 @@ int main(int argc, char** argv) {
     const std::string keyboardSheet = app.root + "/ret_all/dc_editor_keyboard";
     if (std::filesystem::exists(keyboardSheet + ".tex.bin")) {
         check(app.loadSheet(keyboardSheet, app.dcEditorKeyboard) &&
-              app.dcEditorKeyboard.fr.size() == 8 && app.dcEditorKeyboard.fr[0].w == 512 && app.dcEditorKeyboard.fr[0].h == 256 &&
+              (app.dcEditorKeyboard.fr.size() == 35 || app.dcEditorKeyboard.fr.size() == 8 /* an older setup */) && app.dcEditorKeyboard.fr[0].w == 512 && app.dcEditorKeyboard.fr[0].h == 256 &&
               app.dcEditorKeyboard.fr[1].w == 512 && app.dcEditorKeyboard.fr[4].w == 128,
               "Dreamcast Puzzle Edit keyboard sheet loads the key bed, moji labels, legend and phrase balloon parts");
     }
@@ -1293,6 +1299,30 @@ int main(int argc, char** argv) {
         options.genMusic = 1;
         options.genRow = 3;
         options.page = 0;
+        {   // Options values stop at their ends (cue 11); the menu's last row resets every page but the sound output
+            DcOptionsMode ends; ends.page = 1; ends.bRow = 0; ends.bTime = 3; dpad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_RIGHT; ends.event(app, dpad); check(ends.bTime == 3, "Dreamcast Battle play time stops at 3 minutes");
+            ends.bRow = 1; ends.bSpeed = 1; dpad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_LEFT; ends.event(app, dpad); check(ends.bSpeed == 1, "Dreamcast Battle speed stops at 1");
+            app.settings.battleTime = 1; app.settings.battleMice = 1; app.settings.jumpPack = 1; app.settings.soundOutput = 0; app.settings.phrases[3] = "Go!"; ends.page = -1; ends.sel = 6; ends.openRow(app);
+            check(ends.page == -1 && app.settings.battleTime == 3 && !app.settings.battleMice && !app.settings.jumpPack && !app.settings.soundOutput && app.settings.phrases[3].empty(), "Dreamcast Return to Initial Settings resets every page and keeps the sound output");
+            app.settings.soundOutput = 1;
+            // Keyboard F-key Settings: a phrase is written with the comment keyboard, asked about, kept, typed by its key and marked.
+            if (DcOptionsMode::fkeyPage(app)) {
+                auto pad = [&](SDL_GameControllerButton b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; ends.event(app, ev); };
+                ends.sel = 4; ends.openRow(app); check(ends.page == 4 && ends.fKey == 0, "Dreamcast Options opens Keyboard F-key Settings");
+                pad(SDL_CONTROLLER_BUTTON_DPAD_LEFT); check(ends.fKey == 11, "the F-key cursor goes round"); pad(SDL_CONTROLLER_BUTTON_DPAD_RIGHT); pad(SDL_CONTROLLER_BUTTON_A); check(ends.kb.titleEntry && ends.kb.titleMax == 24, "A opens the keyboard for a phrase of 24 characters");
+                pad(SDL_CONTROLLER_BUTTON_START); check(ends.kb.titleEntry, "an empty phrase is not taken");
+                ends.kb.titleKey = 1; pad(SDL_CONTROLLER_BUTTON_A); ends.kb.titleKey = 78; pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_START); check(ends.fConfirm && !ends.kb.titleEntry, "Done asks before the key is overwritten");
+                pad(SDL_CONTROLLER_BUTTON_B); check(!ends.fConfirm && ends.kb.titleEntry && ends.kb.titleInput == "Hello! ", "No goes back to the phrase"); pad(SDL_CONTROLLER_BUTTON_START); pad(SDL_CONTROLLER_BUTTON_A);
+                check(!ends.fConfirm && ends.page == 4 && app.settings.phrases[0] == "Hello!" && app.dcPhrase(0) == "Hello!", "Yes keeps the phrase without its last spaces");
+                DcEditMode typed; typed.titleEntry = true; typed.titleKey = 0; SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = SDL_CONTROLLER_BUTTON_A; typed.event(app, ev); check(typed.titleInput == "Hello!", "the phrase key types the player's phrase");
+                pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_A); check(app.settings.phrases[0].empty() && app.dcPhrase(0) == "OK!", "Return to Initial Settings brings the language's phrases back"); pad(SDL_CONTROLLER_BUTTON_B); check(ends.page == -1, "B leaves the F-key page");
+            }
+        }
+        if (!app.dcProgramText(0x8c0cc76c, 1).empty()) {   // the program's own texts
+            const int oldLang = app.lang; const bool oldJapanese = app.dcJapanese; app.lang = 1; check(app.dcPhrase(1) == "Bonjour!", "French phrases come from the disc's program");
+            app.lang = 5; app.dcJapanese = true; if (!app.dcSjisCodes.empty()) { check((unsigned char)app.dcPhrase(1)[0] == 0x82 && app.dcLine(0x8c082d58, "Records") != "Records", "Japanese texts come from the disc's program"); check(DcEditMode::kbShown(app, 1, 0, 0) == "\x82\xa0" && DcEditMode::kbPageCount(5) == 3, "the Japanese keyboard's second page is hiragana"); }
+            app.lang = oldLang; app.dcJapanese = oldJapanese;
+        }
         App::Song savedSongs[15];
         for (int i = 0; i < 15; ++i) {
             savedSongs[i] = app.songs[i];
@@ -3130,12 +3160,12 @@ int main(int argc, char** argv) {
               "Puzzle Edit en/fr/de/es keyboards match 1ST_READ.BIN Latin-1 tables");
 
         // Puzzle Edit Japanese kana entry (1ST_READ.BIN 0x8c0c8510 hiragana, 0x8c0c85b5 katakana, 0x8c0c865a ASCII).
-        check(DcEditMode::kbSjisKey(5, 0, 0, 0) == 0x82a0 &&
-              DcEditMode::kbSjisKey(5, 0, 2, 9) == 0x82f1 &&
-              DcEditMode::kbSjisKey(5, 1, 0, 0) == 0x8341 &&
-              DcEditMode::kbSjisKey(5, 1, 2, 9) == 0x8393 &&
-              DcEditMode::kbSjisKey(5, 2, 0, 0) == 0 &&
-              DcEditMode::kbTypedRow(5, 2, 0)[0] == '1',
+        check(DcEditMode::kbSjisKey(5, 1, 0, 0) == 0x82a0 &&
+              DcEditMode::kbSjisKey(5, 1, 2, 9) == 0x82f1 &&
+              DcEditMode::kbSjisKey(5, 2, 0, 0) == 0x8341 &&
+              DcEditMode::kbSjisKey(5, 2, 2, 9) == 0x8393 &&
+              DcEditMode::kbSjisKey(5, 0, 0, 0) == 0 &&
+              DcEditMode::kbTypedRow(5, 0, 0)[0] == '1',
               "Puzzle Edit Japanese kana pages match 1ST_READ.BIN Shift-JIS tables");
         {
             DcEditMode jaEdit;
@@ -3565,9 +3595,9 @@ int main(int argc, char** argv) {
             }
             if (app.dcOptions.fr.size() >= 10 && !app.costumeSkins().empty()) {
                 DcOptionsMode o; o.page = 0; o.genRow = 0; o.genCharacter = 0; app.settings.characterStyle = 0; app.settings.dlcSkin.clear();
-                key(o, SDLK_LEFT); check(app.settings.dlcSkin == app.costumeSkins().back(), "Dreamcast Character row reaches the Download costumes");
-                key(o, SDLK_RIGHT); check(app.settings.dlcSkin.empty() && app.settings.characterStyle == 0, "and goes back round to Normal");
-                key(o, SDLK_LEFT); o.genRow = 5; key(o, SDLK_RETURN); check(app.settings.dlcSkin.empty(), "Return to Initial Settings takes the costume off");
+                key(o, SDLK_LEFT); check(app.settings.dlcSkin.empty() && app.settings.characterStyle == 0, "Dreamcast Character row stops at Normal");
+                for (int i = 0; i < 12; ++i) key(o, SDLK_RIGHT); check(app.settings.dlcSkin == app.costumeSkins().back(), "and ends at the last Download costume");
+                o.genRow = 5; key(o, SDLK_RETURN); check(app.settings.dlcSkin.empty(), "Return to Initial Settings takes the costume off");
                 o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit; key(o, SDLK_RETURN); const char* n = o.next(); check(n && std::string(n) == "GBA_CHAR_EDIT", "Dreamcast settings open Character Edit");
             }
             if (app.gbaRomInstalled()) {   // Character Edit on the main menus: the last row in the Mobile look, after Puzzle Edit in the Dreamcast look, and gone without the GBA game's files

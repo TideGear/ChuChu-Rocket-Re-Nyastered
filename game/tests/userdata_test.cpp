@@ -22,6 +22,7 @@ int main() {
     { Settings s; s.puzzleBoards = "gba"; s.battleBoards = "gba"; const Settings t = parseSettings(settingsText(s)); CHECK(t.puzzleBoards == "gba" && t.battleBoards == "gba"); }
     { Settings s; s.mobileLayout = "phone"; CHECK(r.mobileLayout == "auto" && parseSettings(settingsText(s)).mobileLayout == "phone" && parseSettings("mobile_layout = tablet").mobileLayout == "tablet" && parseSettings("mobile_layout = x").mobileLayout == "auto"); }
     { Settings s; s.gbaWins[0] = 12; s.gbaWins[1] = 3; const Settings back = parseSettings(settingsText(s)); CHECK(back.gbaWins[0] == 12 && back.gbaWins[1] == 3 && parseSettings("gba_wins = 60000 -1").gbaWins[0] == 49999 && parseSettings("gba_wins = 60000 -1").gbaWins[1] == 0); }
+    { Settings s; s.phrases[0] = "Hi # there"; s.phrases[11] = "\x82\xb1\xe9"; const Settings back = parseSettings(settingsText(s)); CHECK(back.phrases[0] == s.phrases[0] && back.phrases[11] == s.phrases[11] && back.phrases[5].empty() && parseSettings("phrase_f13 = 41").phrases[0].empty()); }
     { Settings s; s.battleNextBoard = "random"; CHECK(r.battleNextBoard == "next" && parseSettings(settingsText(s)).battleNextBoard == "random" && parseSettings("battle_next_board = x").battleNextBoard == "next"); }
     { Settings s; s.battleField = "gba"; CHECK(r.battleField == "dreamcast" && parseSettings(settingsText(s)).battleField == "gba" && parseSettings("battle_field = x").battleField == "dreamcast"); }
     { Settings s; s.battleField = "mobile"; CHECK(parseSettings(settingsText(s)).battleField == "mobile"); }
