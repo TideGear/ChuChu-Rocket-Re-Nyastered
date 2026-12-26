@@ -904,7 +904,7 @@ struct App {
     bool madeOffered() const { return gbaRomInstalled(); }
     std::string madePageName() const { return own(gMadePage ? sOriginal : sNormal); }
     void drawPageBar(int x, int y) {   // the tablet screens' button to the made stages: a menu bar, as the set button of Stage Select
-        if (!madeOffered() || !mnBars.tex) return; const int w = mnBars.box[0].x, h = mnBars.box[0].y; rtex(mnBars, 0, (float)x, (float)y, w, h);
+        if (!madeOffered() || !mnBars.tex) return; const int w = mnBars.box[0].x - 2, h = mnBars.box[0].y - 2; rtex(mnBars, 0, (float)x, (float)y, w, h);
         drawTitle(madePageName(), (float)(x + w / 2), (float)y + (float)h * 0.5f, (float)w - 50, 0.6667f, 1, 0, {255, 255, 255, 255});
     }
     void drawDcPageBar() {   // the Dreamcast screens' one, in the same place and art as the set button of Stage Select
@@ -2088,7 +2088,7 @@ struct App {
     std::vector<std::string>* uiLog = nullptr;   // when set, rtex / rtexRaw / printString / fillRect record 'RT x y w h', 'PS text x y scale align' and 'FR x y w h' instead of drawing
     void logRT(float x, float y, int w, int h) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d", x, y, w, h); uiLog->push_back(t); }
     void fillRect(int x, int y, int w, int h, int r, int g, int bl, int al) { if (uiLog) { char t[100]; snprintf(t, sizeof t, "FR %d %d %d %d", x, y, w, h); uiLog->push_back(t); return; } SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, r, g, bl, al); SDL_Rect q{x, y, w, h}; SDL_RenderFillRect(ren, &q); }
-    void imgQuad(Sheet& sh, int frame, float x, float y, int w, int h, int alpha = 255) { if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); SDL_SetTextureAlphaMod(sh.tex, 255); }   // imgSheet frames: BHLib_RenderTexture maps the whole inset rect (SetTextureAnchor UVs) onto the quad
+    void imgQuad(Sheet& sh, int frame, float x, float y, int w, int h, int alpha = 255) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); SDL_SetTextureAlphaMod(sh.tex, 255); }   // imgSheet frames: BHLib_RenderTexture maps the whole inset rect (SetTextureAnchor UVs) onto the quad
     void rtex(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; s.x += 1; s.y += 1; s.w = w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; if (!copyInner(sh, frame, d)) SDL_RenderCopy(ren, sh.tex, &s, &d); }   // the 1 px ring around each frame is padding: the call's size (frame box - 2) is the inner area
     void rtexRaw(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &sh.fr[frame], &d); }   // frames without the 1 px ring (exact sheets)
     void rtexScaled(Sheet& sh, int frame, float x, float y, int w, int h) { if (uiLog) { logRT(x, y, w, h); return; } if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect s = sh.fr[frame]; if (s.w <= 0 || s.h <= 0) return; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(ren, sh.tex, &s, &d); }   // full source frame, independently sized destination for layouts with non-native aspect ratios
@@ -6232,11 +6232,39 @@ struct OptionsMode : Screen {
     int capture = -1;   // sub 3: -1 list, 0..3 waiting for the controller button of arrow dir 0..3
     std::array<int, 4> pendingArrowButtons{};
     int back(int dlcCount = 0) const { return sub == 4 ? 4 + dlcCount : sub == 2 ? 6 : sub == 1 ? 2 : 7; }
-    // Costumes: Default, Chao, Pian, the add-on costumes and GBA character that are installed, then Character Edit. Up to six keep the original stair; more go in the settings page's two columns.
+    // Costumes: Normal, Pian, Chao as in the original, then the add-on costumes and GBA characters that are installed and Character Edit. Without the iPad's panel art they are rows: up to six keep the original stair, more go in the settings page's two columns.
+    static int style(int row) { return row == 1 ? 2 : row == 2 ? 1 : row; }   // the original's order (0x35, 0x4d, 0x41); 1 is Chao and 2 Pian in the settings
+    static constexpr int kNames[3] = {0x1ab, 0x162, 0x163};
+    int pose = 0; double anim = 0;   // updateAmbientAnim 0x21ae4: eleven steps, 22 a second
+    // initCostumeMenuItems 0x23f4c, renderCostumeMenuItems 0x21c20: numbered cells, the name in the bubble and the running mouse, twice (here 1.5 times) its size
+    static bool cells(App& a) { const Sheet* m = a.imgSheet(0x35); return a.ssPanel.sz.size() > 2 && a.ssCells.box.size() > 1 && !a.ssBubble.box.empty() && m && m->fr.size() > 10; }
+    static SDL_Rect cell(int i) { return {228 + 54 * (i % 5), 259 + 34 * (i / 5), 46, 30}; }
+    void wear(App& a, int row) {
+        const auto skins = a.costumeSkins(); if (row < 3) { a.settings.characterStyle = style(row); a.settings.dlcSkin.clear(); } else if (row - 3 < (int)skins.size()) { a.settings.characterStyle = 0; a.settings.dlcSkin = skins[(size_t)row - 3]; } else return;
+        a.saveSettings();
+    }
+    void moveCell(App& a, int dx, int dy) {   // keyboard and controller: the next costume that is open, worn at once
+        const int count = 4 + (int)a.costumeSkins().size(), step = dx + 5 * dy; int to = sel + step;
+        while (dx && to >= 0 && to < 3 && !a.dcCostumeUnlocked(style(to))) to += step;
+        if (to < 0 || to >= count || (to < 3 && !a.dcCostumeUnlocked(style(to)))) return;
+        sel = to; a.playSfx(0); wear(a, sel);
+    }
+    void drawCells(App& a) {
+        const auto skins = a.costumeSkins(); static constexpr int px[3] = {208, 548, 508}, py[3] = {247, 361, 351}, art[3] = {0x35, 0x4d, 0x41}; const float size = a.hdJa ? 1.0f : 0.45f;
+        for (int k = 0; k < 3; ++k) a.rtexScaled(a.ssPanel, k, (float)px[k], (float)py[k], a.ssPanel.sz[(size_t)k].x - 2, a.ssPanel.sz[(size_t)k].y - 2);
+        for (int i = 0; i < 4 + (int)skins.size(); ++i) { const SDL_Rect r = cell(i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)r.x, (float)r.y); a.printString(a.hdOwn(std::to_string(i)), (float)(r.x + 23), (float)(r.y + 1), 255, 255, 255, i < 3 && !a.dcCostumeUnlocked(style(i)) ? 100 : 255, size, 0, false, 1); }
+        a.rtexBox(a.ssBubble, 0, 548, 292);
+        if (const std::string* name = sel < 3 ? a.hdString(kNames[std::clamp(sel, 0, 2)]) : nullptr) a.printString(*name, 682, 299, 0, 0, 0, 255, size, 0, false, 1);
+        else a.drawTitle(sel < 3 ? std::string(sel == 0 ? "Normal" : sel == 1 ? "Pian" : "Chao") : sel - 3 < (int)skins.size() ? a.costumeSkinName(skins[(size_t)sel - 3]) : a.characterEditLabel(), 682, 299 + (float)a.hdFont1.box[91].y * 0.225f, 238, 0.45f, 1, 0, {0, 0, 0, 255});
+        const int worn = equippedCostume(a);
+        if (worn >= 3) { if (!a.uiLog) a.drawSkinPortrait({612, 391, 140, 140}, pose); return; }
+        if (Sheet* m = a.imgSheet(art[worn])) { const size_t p = (size_t)pose; const SDL_Point at = m->off[p], z = m->sz[p]; const float x = 681 + 1.5f * (float)at.x, y = 481 + 1.5f * (float)at.y;
+            if (a.uiLog) a.logRT(x, y, z.x, z.y); else { const SDL_FRect d{x, y, 1.5f * (float)z.x, 1.5f * (float)z.y}; SDL_RenderCopyF(a.ren, m->tex, &m->fr[p], &d); } }
+    }
     int rows(int dlcCount) const { return sub == 4 ? 4 + dlcCount : N; }
     int barX(int i, int dlcCount) const { return sub == 4 && rows(dlcCount) > 6 ? (i < (rows(dlcCount) + 1) / 2 ? 120 : 567) : px[i]; }
     int barY(int i, int dlcCount) const { const int c = (rows(dlcCount) + 1) / 2; return sub == 4 && rows(dlcCount) > 6 ? 200 + 90 * (i < c ? i : i - c) : py[i]; }
-    static int equippedCostume(App& a) { const auto skins = a.costumeSkins(); const auto it = std::find(skins.begin(), skins.end(), a.settings.dlcSkin); return it != skins.end() ? 3 + (int)(it - skins.begin()) : a.dcCharacterStyle(); }
+    static int equippedCostume(App& a) { const auto skins = a.costumeSkins(); const auto it = std::find(skins.begin(), skins.end(), a.settings.dlcSkin); return it != skins.end() ? 3 + (int)(it - skins.begin()) : style(a.dcCharacterStyle()); }
     static constexpr int PR = App::PortRowCount, PSPLIT = App::PortLayout, PY0 = 173, PPITCH = 66;   // port settings rows (App::portSettingLabel order) on two pages, each in two columns: page 0 the game choices, page 1 the layout, controller, display and system
     int page = 0;
     static int pageOf(int i) { return i < PSPLIT ? 0 : 1; }
@@ -6251,7 +6279,7 @@ struct OptionsMode : Screen {
     std::string portLabel(App& a, int i) {
         if (i == App::PortRemap && capture >= 0) { char b[96]; snprintf(b, sizeof b, "Press pad button for arrow %s", dirName(capture)); return b; }
         return a.portSettingLabel(i); }
-    int portHit(float lx, float ly, App& a) { { const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2; if (page == 0 && GW - bw <= lx && lx <= GW && 768 - bh <= ly && ly <= 768) return 98; } for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
+    int portHit(float lx, float ly, App& a) { { const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2; if (page == 0 && GW - bw <= lx && lx <= GW && 768 - bh <= ly && ly <= 768) return 98; } for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; if (portX(i) <= lx && lx <= portX(i) + w && portY(i) <= ly && ly <= portY(i) + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 99; return -1; }
     // Two-column grid per page: Up/Down move within the column (wrapping), Left/Right jump to the same row of the other column, and past the edge to the other page; Enter/A changes the value.
     void portMove(App& a, int dCol, int dRow) {
         const int f = pageFirst(page), c = pageCol(page), n = pageEnd(page) - f; int col = sel - f < c ? 0 : 1, row = sel - f < c ? sel - f : sel - f - c;
@@ -6264,7 +6292,8 @@ struct OptionsMode : Screen {
     int music() override { const int song = gApp ? gApp->optionsSong(phase == 0x12 && sub == 3) : 5; return phase == 0x11 ? -1 : song; }
     int hitTest(App& a, float lx, float ly) { if (sub == 1) { int sx = sliderX(a); for (int i = 0; i < 2; i++) if (sx <= lx && lx <= sx + SW && SY0 + SPITCH * i <= ly && ly <= SY0 + SPITCH * i + 40) return i; int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return 2; return -1; }
         const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
-        for (int i = 0; i < rows(dlc); i++) if (shown(i, dlc)) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (barX(i, dlc) <= lx && lx <= barX(i, dlc) + w && barY(i, dlc) <= ly && ly <= barY(i, dlc) + h) return i; }
+        if (sub == 4 && cells(a)) { const SDL_Point p{(int)lx, (int)ly}; for (int i = 0; i < rows(dlc); ++i) { const SDL_Rect r = cell(i); if (SDL_PointInRect(&p, &r)) return i; } }
+        else for (int i = 0; i < rows(dlc); i++) if (shown(i, dlc)) { int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; if (barX(i, dlc) <= lx && lx <= barX(i, dlc) + w && barY(i, dlc) <= ly && ly <= barY(i, dlc) + h) return i; }
         int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return back(dlc); return -1; }
     void setVol(App& a, int which, float lx) { int v = (int)((lx - (float)sliderX(a)) * (255.0f / (float)SW)); v = std::max(0, std::min(255, v)); if (which == 0) a.musicVol = v; else a.sfxVol = v; }
     void event(App& a, const SDL_Event& e) override {
@@ -6291,13 +6320,14 @@ struct OptionsMode : Screen {
         if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEMOTION) slider = -1;
         if (const MenuPress press(e); phase == 0x12 && (press.cancel || press.ok || press.dx || press.dy)) {   // keyboard and controller: like taps on the rows
             if (press.cancel) {
-                if (sub != 0) { a.playSfx(3); sel = sub == 4 ? 4 : 0; sub = 0; drag = slider = -1; }
+                if (sub != 0) { a.playSfx(3); sel = 0; sub = 0; drag = slider = -1; }
                 else { a.playSfx(3); chosen = 7; fade = 0; phase = 0x13; }
             } else if (sub == 1) {   // the slider that Left and Right move shows its percentage
                 if (press.dy || slider < 0) slider = press.dy > 0 && slider >= 0 ? 1 : 0;
                 else if (press.dx) { int& v = slider == 0 ? a.musicVol : a.sfxVol; v = std::clamp(v + 13 * press.dx, 0, 255); a.saveOptions(); }
                 if (press.dy || slider == 1) a.playSfx(slider == 1 && press.dx ? 1 : 0);
-            } else if (press.dy) {
+            } else if (sub == 4 && cells(a) && (press.dx || press.dy)) moveCell(a, press.dx, press.dx ? 0 : press.dy);
+            else if (press.dy) {
                 const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0; int to = sel;
                 const int count = rows(dlc);
                 for (int i = 0; i < count; ++i) { to = (to + press.dy + count) % count; if (shown(to, dlc) && to != back(dlc)) break; }
@@ -6323,21 +6353,19 @@ struct OptionsMode : Screen {
     int slider = -1;   // Sounds: the slider that the keyboard or a controller moves
     void choose(App& a, int hit, bool direct) {
         const int dlc = sub == 4 ? (int)a.costumeSkins().size() : 0;
+        const bool locked = sub == 4 && hit < 3 && !a.dcCostumeUnlocked(style(hit));
+        if (sub == 4 && cells(a) && locked) { a.playSfx(0x13); return; }   // handleInput 0x246c8: the choice stays
         int before = sel; if (hit != back(dlc)) sel = hit;
+        if (sub == 4 && cells(a)) direct = hit != 3 + dlc;   // a costume is worn at once; Character Edit is named first
         if (before != hit && hit != back(dlc) && !direct) { a.playSfx(0); return; }
         if (sub == 2) {   // HelpOptionsScreen::handleLanguageMenuItemSelection 0x2437c: items 0..5 -> AppData::setLocale + reload the language textures, 6 = back to the main list
             a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 0; return; }
             if (a.langAvailable(hit)) a.setLanguage(hit); else a.playSfx(0x13);   // selected locale files missing (including Japanese with the HD 1.0 assets)
             return; }
         if (sub == 4) {
-            a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 4; return; }
+            a.playSfx(2); if (hit == back(dlc)) { sub = 0; sel = 0; return; }
             if (hit == 3 + dlc) { charEdit = a.enterCharacterEdit(-1); return; }
-            if (hit < 3) {
-                if (a.dcCostumeUnlocked(hit)) { a.settings.characterStyle = hit; a.settings.dlcSkin.clear(); a.saveSettings(); } else a.playSfx(0x13);
-            } else {
-                const auto skins = a.costumeSkins();
-                if (hit - 3 < (int)skins.size()) { a.settings.characterStyle = 0; a.settings.dlcSkin = skins[hit - 3]; a.saveSettings(); } else a.playSfx(0x13);
-            }
+            if (locked) a.playSfx(0x13); else wear(a, hit);
             return; }
         if (hit == back(dlc)) { a.playSfx(2); chosen = 7; fade = 0; phase = 0x13; return; }
         if (hit == 0 && HelpMode::ok(a)) { a.playSfx(2); chosen = 0; fade = 0; phase = 0x13; return; }   // How to Play
@@ -6364,7 +6392,8 @@ struct OptionsMode : Screen {
         if (const char* os = getenv("CCR_OPTIONS_SUB")) if (sub == 0 && chosen < 0 && phase == 0x12) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); sub = pg; sel = row; page = pg == 3 ? pageOf(row) : 0; }   // headless captures: open a sub page (3 = this port's settings) with a row selected
         if (phase == 0x11) { fade -= 16384.0; if (fade <= 0) { fade = 0; phase = 0x12; } }
         else if (phase == 0x12) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } }
-        else if (phase == 0x13) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } } }
+        else if (phase == 0x13) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } }
+        if (sub == 4) { anim += 16384.0; if (anim >= 1000000.0 / 22.0) { anim -= 1000000.0 / 22.0; pose = (pose + 1) % 11; } } }
     const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; if (!leave) return nullptr; leave = false; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
     static void background(App& a) {
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};   // tilemap resource 0x125 (HD ccrpad rec 879)
@@ -6373,15 +6402,15 @@ struct OptionsMode : Screen {
     void draw(App& a, float) override {
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         background(a);
-        a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w, a.opHdr.fr[0].h);
+        a.rtex(a.opHdr, 0, 208, 50, a.opHdr.fr[0].w - 2, a.opHdr.fr[0].h - 2);
         if (sub == 3) {
             float sc = 0.6667f;   // one size for every label: the largest at which all of them fit inside their bars
             auto fits = [&](int i) { const float room = (float)a.mnBars.box[0].x - 50.0f, wide = (float)a.hdTextWidth(portLabel(a, i), 0, 0.6667f, 1); return wide > room ? 0.6667f * room / wide : 0.6667f; };
             for (int i = 0; i < PR; i++) if (i != App::PortLayout) sc = std::min(sc, fits(i));   // the longest label, "Mobile Layout: Auto (Tablet)", takes a size of its own
-            for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
+            for (int i = pageFirst(page); i < pageEnd(page); i++) { int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)portX(i), (float)portY(i), w, h);
                 const std::string label = portLabel(a, i);
                 const float size = i == App::PortLayout ? std::min(sc, fits(i)) : sc, lh = (float)a.hdFont1.box[91].y * size; a.printString(label, (float)(portX(i) + w / 2), (float)portY(i) + ((float)h - lh) * 0.5f, 255, 255, 255, 255, size, 0, false, 1);
-                if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 36 - m.w), (float)(portY(i) + (h - m.h) / 2), m.w, m.h); } }
+                if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(portX(i) + 38 - m.w), (float)(portY(i) + (a.mnBars.box[0].y - m.h) / 2), m.w - 2, m.h - 2); } }
             const int bw = a.ssArrows.sz[0].x - 2, bh = a.ssArrows.sz[0].y - 2;
             a.rtex(a.ssArrows, 0, 0, (float)(768 - bh), bw, bh);
             if (page == 0) a.rtex(a.ssArrows, 1, (float)(GW - bw), (float)(768 - bh), bw, bh);   // to the second page (the sheet's right arrow)
@@ -6398,12 +6427,13 @@ struct OptionsMode : Screen {
         if (sub == 1) { drawSounds(a, a.musicVol, a.sfxVol, drag >= 0 ? drag : slider, nullptr); if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); } return; }
         const auto dlcSkins = sub == 4 ? a.costumeSkins() : std::vector<std::string>{};
         const int dlc = (int)dlcSkins.size();
-        for (int i = 0; i < rows(dlc); i++) { if (!shown(i, dlc)) continue; const int bx = barX(i, dlc), by = barY(i, dlc); int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h);
-            if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? a.characterEditLabel() : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+        const bool panel = sub == 4 && cells(a); if (panel) drawCells(a);
+        for (int i = 0; !panel && i < rows(dlc); i++) { if (!shown(i, dlc)) continue; const int bx = barX(i, dlc), by = barY(i, dlc); int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h);
+            if (sub == 4) { static const char* nm[3] = {"Default", "Pian", "Chao"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(style(i)) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? a.characterEditLabel() : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(bx + w / 2 + o.x), (float)(by + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
             else if (sub == 0 && i == 3) a.barLabel("Settings", (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2));
             else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) a.barLabel(*s, (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2));
-            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 36 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
+            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 38 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w - 2, m.h - 2); } }
         a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
@@ -6453,7 +6483,7 @@ struct HdMenuMode : Screen {
         if (phase != 0xf) return; int hit = -1;
         if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
-            for (int i = 0; i < count(a) && hit < 0; i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; if (barX(a, i) <= lx && lx <= barX(a, i) + w && barY(a, i) <= ly && ly <= barY(a, i) + h) hit = i; }   // inclusive rects, first match
+            for (int i = 0; i < count(a) && hit < 0; i++) { int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; if (barX(a, i) <= lx && lx <= barX(a, i) + w && barY(a, i) <= ly && ly <= barY(a, i) + h) hit = i; }   // inclusive rects, first match
             if (hit < 0) return; int before = sel; sel = hit;
             if (before == hit || ccrIsTouchMouse(e)) act(a, hit); else a.playSfx(0); }
         else if (SDL_Keycode k = menuKey(e)) { if (k == SDLK_DOWN) { sel = (sel + 1) % count(a); a.playSfx(0); } else if (k == SDLK_UP) { sel = (sel + count(a) - 1) % count(a); a.playSfx(0); } else if (k == SDLK_RETURN || k == SDLK_SPACE) act(a, sel); } }
@@ -6471,16 +6501,16 @@ struct HdMenuMode : Screen {
         static const int tm[48] = {0,1,2,3,0,0,0,4,5,6,7,8,9,10,11,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,28,28,29,30,31,32,33,34,35,34,34,36,37,38,39};   // tilemap resource 0x124 (HD ccrpad rec 878)
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.mnBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
         const int chosenItem = item(a, sel); descKey = chosenItem < N ? desc[chosenItem] : -1;
-        a.rtex(a.mnDeco, 0, 208, 50, a.mnDeco.fr[0].w, a.mnDeco.fr[0].h);
+        a.rtex(a.mnDeco, 0, 208, 50, a.mnDeco.fr[0].w - 2, a.mnDeco.fr[0].h - 2);
         if (chosenItem >= 5) a.drawBubble(792, 367, 350, chosenItem == 5 ? a.gbaRomInstalled() ? stageText(a.lang == 5 ? 0 : a.lang, sCreateHint) : std::string("Create your own puzzles!") : "Create your own characters!", 1, bubbleFrame, 255);
         else if (descKey >= 0) if (const std::string* d = a.hdString(descKey)) a.drawBubble(792, 367, 350, *d, 1, bubbleFrame, 255);
         if (const std::string* d = a.hdString(0x15b)) a.drawBubble(156, 714, 240, *d, 4, 0, 255);   // "Enjoy ChuChu Rocket!"
-        for (int i = 0; i < count(a); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; const int it = item(a, i), bx = barX(a, i), by = barY(a, i); int alpha = locked(a, it) ? 0x80 : 0xff;
+        for (int i = 0; i < count(a); i++) { int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; const int it = item(a, i), bx = barX(a, i), by = barY(a, i); int alpha = locked(a, it) ? 0x80 : 0xff;
             SDL_SetTextureAlphaMod(a.mnBars.tex, (Uint8)alpha); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h); SDL_SetTextureAlphaMod(a.mnBars.tex, 255);
             static const std::string charLabel = "Character Edit"; const std::string editLabel = a.gbaRomInstalled() ? stageText(a.lang == 5 ? 0 : a.lang, sCreate) : "Puzzle Edit";   
             if (a.hdJa && it >= 5) { if (const App::Wide w5 = ownLabel(a, it, true); !w5.empty()) a.barLabel(App::hdText16(w5), (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2), alpha); else a.drawTitle(a.own(sCreate), (float)(bx + a.mnBars.box[0].x / 2), (float)by + (float)a.mnBars.box[0].y * 0.5f, 300, 0.6667f, 1, 0, {255, 255, 255, (Uint8)alpha}); }   // the disc's words, as on the phone
             else if (const std::string* t = it == CharEdit ? &charLabel : it == 5 ? &editLabel : a.hdString(lab[it])) a.barLabel(*t, (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2), alpha);
-            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 36 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
+            if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 38 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w - 2, m.h - 2); } }
         if (phase == 0xe || phase == 0x10) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
 };
@@ -10007,7 +10037,7 @@ struct StageSelectMode : Screen {
         if (nm) a.printString(*nm, 682.0f, 299.0f, 0, 0, 0, 255, a.hdJa ? 1.0f : 0.45f, 0, false, 1);
         else if (!mainSet() && a.hdFont1.box.size() > 91) a.drawTitle(title, 682.0f, 299.0f + (float)a.hdFont1.box[91].y * 0.225f, 238.0f, 0.45f, 1, 0, {0, 0, 0, 255});
         if (sets.size() > 1 && a.mnBars.tex) {
-            const int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; const float lh = (float)a.hdFont1.box[91].y * 0.6667f; a.rtex(a.mnBars, 0, (float)kSetX, (float)kSetY, w, h);
+            const int w = a.mnBars.box[0].x - 2, h = a.mnBars.box[0].y - 2; const float lh = (float)a.hdFont1.box[91].y * 0.6667f; a.rtex(a.mnBars, 0, (float)kSetX, (float)kSetY, w, h);
             a.printString(setLabel(), (float)(kSetX + w / 2), (float)kSetY + ((float)h - lh) * 0.5f, 255, 255, 255, 255, 0.6667f, 0, false, 1);
         }
         if (a.uiLog) a.logRT(564, 367, 234, 188); else if (a.ssPrev) { SDL_Rect d{564, 367, 234, 188}; SDL_RenderCopy(a.ren, a.ssPrev, nullptr, &d); }

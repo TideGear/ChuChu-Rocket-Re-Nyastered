@@ -3385,14 +3385,14 @@ int main(int argc, char** argv) {
             app.settings.characterStyle = 0;
             opt.sel = 1;
             const int extra = (int)app.costumeSkins().size();
-            const auto bar = [&](int i) { click((float)opt.barX(i, extra) + 20.0f, (float)opt.barY(i, extra) + 10.0f); };
-            bar(1);
+            const auto bar = [&](int i) { if (OptionsMode::cells(app)) { const SDL_Rect r = OptionsMode::cell(i); click((float)r.x + 20.0f, (float)r.y + 10.0f); } else click((float)opt.barX(i, extra) + 20.0f, (float)opt.barY(i, extra) + 10.0f); };
+            bar(2);
             check(app.settings.characterStyle == 0, "Locked Chao costume does not equip");
             app.settings.unlockAll = true;
-            bar(1);
+            bar(2);
             check(app.settings.characterStyle == 1, "Unlocked Chao costume equips from Costumes sub");
             click(10.0f, 750.0f);
-            check(opt.sub == 0 && opt.sel == 4, "Costumes back arrow returns to Options main list");
+            check(opt.sub == 0 && opt.sel == 0, "Costumes back arrow returns to Options main list");
             const std::string savedDlc = app.settings.dlcSkin;
             opt.sub = 4; opt.sel = 3;
             bar(3);
@@ -3401,6 +3401,7 @@ int main(int argc, char** argv) {
             opt.sel = 0;
             bar(0);
             check(app.settings.dlcSkin.empty(), "Default costume clears dlcSkin");
+            if (OptionsMode::cells(app)) { opt.moveCell(app, 1, 0); check(opt.sel == 1 && app.settings.characterStyle == 2, "Costumes: the next cell is Pian, worn at once"); opt.sub = 4; bar(3 + extra); check(opt.sel == 3 + extra && !opt.charEdit, "Costumes: the first press names Character Edit"); }
             opt.sel = 3 + extra; bar(3 + extra);
             const char* to = opt.next();
             check(to && std::string(to) == "GBA_CHAR_EDIT", "Costumes ends with Character Edit");

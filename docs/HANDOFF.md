@@ -1,29 +1,42 @@
-# Handoff — Project Status · 2026-12-24
+# Handoff — Project Status · 2026-12-26
 
-Keep under 6,000 characters. Start with docs/goal.md, docs/audit.md A–F, docs/combine.md §6. See docs/recomp.md for addresses and docs/verification.md for test scope.
+Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (what to do next, findings, helpers), [full_audit.md](full_audit.md) (the milestone) and [goal.md](goal.md) (rules).
 
 ## Current state
 
-**Read `docs/next_steps.md` first**: the work in progress (content inventory, tablet, faster setup), what is left, the helpers. Online play (`docs/online.md`) is published: v2026.12.24; every release needs the owner's approval. Leave `.vscode/`, `local-empty-structure-before-junction/`, and `nul` alone.
+**Milestone: the full content audit, not finished.** Lists of everything in each original: `docs/checklists/content_<version>.tsv`, checked by `py -3.12 tools/content_audit.py --check`.
 
-Dreamcast uses static recompilation of `1ST_READ.BIN` since Dec 9. The former Puzzle reimplementation checklist (19/59) is frozen and cannot measure overall progress.
+| List | Rows | Judged |
+|---|---|---|
+| GBA | 1,625 | all |
+| Dreamcast | 1,818 | all |
+| iPad | 1,856 | none written yet; checked by hand in part (next_steps.md) |
+| iPhone | 2,836 | none |
+| Android | 2,259 | none |
 
-- **Content in both looks (2026-12-23)**: every puzzle set is on both Stage Select screens (Tab, controller X or the button under the board), 2,500 GBA titles included; Puzzle Edit in Mobile, Tutorial and add-on costumes in Dreamcast, Character Edit (`game/app/gba_char_edit_mode.hpp`, from the GBA ROM, 8 files: a mouse and a cat each) in both. Dreamcast art version 26, setup version 4: older installs run setup again.
-- **Phone layout (2026-12-23)**: every Mobile screen, from the iPhone Retina art; setting `mobile_layout` (ui_art.md, last section; gaps in audit.md). Phone (`.debug` app): 60 fps on the screens measured, CPU 0.3-5 ms a frame; the setup offer shows and Not Now works.
+So `--check` fails with 6,951 open rows. After the lists come the milestone's "Finish" points; none is complete.
+
+**Release:** v2026.12.24 (setup version 2) is published. Everything after it is on `main`, unpublished, with setup version 5: players will run setup once. **Publishing needs the owner's approval.** Every push builds all platforms, Android included (`991c9df` passed); the last trial build with a version number, the kind to put on the tablet, was of `b5e58e3` (2026-12-25).
+
+**Newest work (2026-12-25/26):** the board seen from the side when a round ends; four-player split screen on one tablet; every phone screen from Android files alone; all iPad texts in Japanese (`App::hdJa`); the iPad's Costumes page (`OptionsMode::drawCells`); menu bars at the iPad's exact size.
+
+**Standing facts**
+
+- Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
+- The owner does all Android file pickers. Ask before removing the originals and packs from the tablet's Download folder. Never delete saves.
+- Dreamcast behaviour comes from static recompilation of `1ST_READ.BIN` (recomp.md); mobile behaviour from the decompiled programs and `tools/oracle/ios_screens.py`, which runs whole iPad and iPhone screens.
 - **CI**: only a release tag builds macOS arm64 on GitHub's Apple Silicon machines, which are often unavailable; other runs cross-compile it on Intel.
 - **GPU 3D path (2026-12-22)**: `game/app/gl_raster.hpp` draws the `ModelPack` triangles with GL between SDL's own draws; on by default on Android (`setprop debug.ccr.raster 0` turns it off), `CCR_GPU_RASTER=1` elsewhere. The software rasteriser stays the parity reference. Inside a `ModelPack::Batch`, call `flushBatch` before any SDL draw. It also draws into render-target textures (board previews, Mobile roulette drum), prepared at start-up. Frame times: `CCR_PERF=1`, or `setprop debug.ccr.perf 1` and `adb logcat -s SDL/APP`. Phone (SM-S938U): 60 fps in every mode measured, CPU 1-5 ms a frame on average.
 - **Android releases**: a `v*` tag builds, signs and attaches the APK (secrets `ANDROID_KEYSTORE_BASE64` / `ANDROID_KEYSTORE_PASSWORD`; the owner keeps the key, never in the repo). Rehearse with `gh workflow run build.yml -f version=vYYYY.M.D`. Debug APKs use id `com.renyastered.ccr.debug`.
 - **Battle randomness (2026-12-22)**: matches and rounds continue one stream seeded from the clock (Dreamcast Title `0x8c0264d2`, mobile launch); headless runs and a seed on the command line stay fixed. The original's draw for stage "?" is not traced.
 - **Online play (2026-12-24)**: rollback for 2-4 players: `game/core/net_*.hpp` (also bans, reports, name filter), `game/app/online.hpp` (controller), `net_pages.hpp` (what the screens do), `dc_net_mode.hpp` / `mobile_net_mode.hpp` (drawing), `online_text.hpp` (words), `game/server` (`ccr-server`), docs/hosting.md. Headless: `CCR_ONLINE`, `CCR_NET_PAGE`, `CCR_NET_NOTICE`.
 - **Android APK & iOS WebAssembly PWA (`21e0a6d`)**: `game/CMakeLists.txt` adds `if(ANDROID)` `SHARED` `main` target (`libmain.so`); `android/` provides Gradle + `CcrActivity` (`arm64-v8a`, `minSdk 24`, `targetSdk 34`, data in `/sdcard/CCRR` if allowed (`Storage.java`, `FolderMove.java`)); `game/web/shell.html` and `sw.js` polished for iOS Safari Home Screen PWA; `.github/workflows/build.yml` adds `android-apk` and `web-pwa` jobs.
-- **Dreamcast Music Lifecycle (`66b94b9`)**: Traced `FUN_8c012350`, `FUN_8c012560` (tracks 11, 16, 17, 18 one-shot `puVar1[2]=0`; others `0xf` repeat), `FUN_8c012394`/`241e`/`2460`/`247c`/`24f0` in `1ST_READ.BIN.c`; regression-tested in `input_regression_test`.
-- **Dreamcast Visual & Mobile Polish (`9623b4d` + `f435648`)**: Title flying rocket age-352 (`fc2_01437.bmp`, full MAE `0.9555`, `0.000073 px` vertex match) and launch ages `90/90` full-frame `<= 3` accepted as GPU/PowerVR sampling; `DC_DEMO`, Team Battle 2D result overlay, and Japanese Android phone Puzzle/Challenge captures reconciled in `docs/audit.md`; user-approved `docs/combine.md` §6 decisions recorded (keep per-Look, C++ port for mixed rule sets, clean-room, modem/CHD deferred).
-- **RecompLauncher Release Check (2026-12-22)**: Unpacked `tools/package-release.ps1` zip (`ccr.exe`, `recomplauncher.json`, `README.md`, `tools/`, `licenses/`) to `local/night24/release_check/`, ran `--prepare` on USA Dreamcast CUE (`exit 0`, `manifest.json` ok, `Puzzle, Battle, Stage Challenge`), and verified headless `--launcher` Title capture (`local/night24/release_check/title.bmp`).
-- **External / hardware / user-gated only**: physical controller/Jump Pack hardware, native macOS/Linux desktop, `emcc`/WASM browser, GameFAQs HTTP 403, deferred Dreamcast modem/online (modes 9, 10, 16) and CHD v5, license choice (`v2026.12.22` published).
+- **Only with hardware or the owner**: real controllers and Jump Pack, macOS and Linux desktops, the web build in a browser, the original's modem play, CHD v5, the choice of licence.
+- `local/` holds the originals, extracted files and helper scripts and is not in the repository: a fresh clone has none of the audit's helpers.
 
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 
 - Build: `ninja -C build/game-zig ccr input_regression_test challenge_controller_test playthrough_test`
-- Test: `<py> tools/run_tests.py --assets local/cache/assets`
+- Test: `<py> tools/run_tests.py --assets local/cache/assets`; everything at once: `bash local/content/fullcheck.sh` (one at a time)
 - Recomp: `<py> tools/recomp/translate.py`; `<py> tools/recomp/rcbackend.py build`
 - Flycast: `build/game/flyhost.exe <abs-dll> local/dcsys <save> "local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue" <frames> <prefix> [shots] [keys]`

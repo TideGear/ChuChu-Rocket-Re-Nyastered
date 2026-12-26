@@ -289,7 +289,7 @@ The mobile counterpart of the Dreamcast table. Reference: the iPad HD 1.0 binary
 | Options list, How to Play (Help) | screen | partial | `options_diff`, `help_diff`; The Basics, Costumes open |
 | Puzzle pause and banner | screen | partial | traced from `PuzzleGameScreen::render`; no diff script |
 | The Basics pages | screen | open | - |
-| Costumes | screen | partial | `OptionsMode` `sub == 4` equips Default/Chao/Pian with `dcCostumeUnlocked`/`unlock_all` gating (`input_regression_test`, 2026-12-21); original Android/iOS Costumes screen artwork diff remains open |
+| Costumes | screen | iPad page **done** 2026-12-26 (`OptionsMode::drawCells`: numbered cells, name bubble, running mouse; compared call by call with the emulated program); phone page in `RetOptionsMode`; add-on costumes and Character Edit are further cells | captures and call comparison; `input_regression_test` covers only the rows shown without the panel art, not the cells (`OptionsMode::moveCell`, taps); still to be judged for iPhone and Android |
 | Celebration rockets | animation | open | - |
 | Phone / larger-device HUD layouts | screen | **verified** (phone HUD layout, Puzzle & Challenge Japanese/English captures inspected `local/night23/mobile_caps/ja_phone_puzzle.bmp`, `ja_phone_challenge.bmp`; `android_phone_field.py`, `android_puzzle_hud_calls.py`, `android_challenge_hud_calls.py`) | Android phone layout trace & `ccr.exe` captures |
 | Tutorial highlights (The Basics) | screen | ported | `game/core/tutorial.hpp`, `App::glow`; the original's boards since 2026-12-24; no mobile-original frame diff |
