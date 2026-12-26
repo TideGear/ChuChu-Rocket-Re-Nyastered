@@ -1864,6 +1864,7 @@ struct App {
         return h.value;
     }
     void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}) {
+        wallArt = wallColor;
         // Not cached: render targets and clipped draws, and a depth scene that something else has already drawn into (its depth is not the board's alone).
         const bool cacheable = useModels3d() && !models3d.camera3d.on && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
         auto& cache = models3d.boardCache;
@@ -2224,7 +2225,7 @@ struct App {
         if (phoneLayout()) if (Sheet* sheet = ret(phone)) return sheet;
         if (Sheet* sheet = imgSheet(id)) return sheet;
         if (Sheet* sheet = ret(phone)) return sheet;
-        if (id == kGlowImage || id == kSwipeImage) return phoneImg(id + 13);
+        if (id == kGlowImage || id == kSwipeImage || id == kDomeWallImage) return phoneImg(id + 13);
         static constexpr int record[][2] = {{0x2f, 472}, {0x30, 476}, {0x31, 480}, {0x32, 484}, {0x33, 491}, {0x34, 495}, {0x35, 499}, {0x36, 503}, {0x37, 510}, {0x38, 514}, {0x39, 518}, {0x3a, 522}, {0x56, 651}, {0x57, 663}, {0x58, 675}, {0x59, 687}, {0x5a, 699}, {0x5b, 711}, {102, 743}, {110, 756}, {113, 759}, {0x7a, 786}, {0x7b, 789}, {0x7c, 792}, {0x7d, 795}, {0x7e, 798}, {0x7f, 801}, {138, 827}, {139, 832}, {140, 837}, {141, 842}, {142, 847}, {143, 852}, {0x92, 857}, {150, 888}, {151, 891}, {152, 894}};
         for (const auto& r : record) if (r[0] == id) {
             auto it = recordCache.find(id); if (it == recordCache.end()) { it = recordCache.emplace(id, Sheet{}).first; char name[16]; snprintf(name, sizeof name, "r%04d", r[1]); loadSheet(retDir + name, it->second, true); }
@@ -2243,6 +2244,8 @@ struct App {
     // The Tutorial's yellow highlights (Render::getGlowFlag / getGlowScale, iPad 0x1a124, iPhone 0x18fec, Android 0x386b8): 1 the arrows left, 2 Start/Dash, 4 the hole, 8 cats, 0x10 rockets, 0x20 Cancel.
     // Render::process runs the angle only in every other 20 passes: 20 at rest, then 10 to 200 degrees.
     static constexpr int kSwipeImage = 0x9b;   // Input::drawArrowInfo: frames 0 to 3 the chosen arrow in a player's colour, 4 another arrow, 5 to 8 the middle of the cross
+    static constexpr int kDomeWallImage = 0x99;   // RO_DrawRocketFuta2D: a short piece of wall in each of the three colours
+    int wallArt = 0;   // the wall colour of the board drawn last (0 battles, 1 Challenge, 2 puzzles)
     static constexpr int kGlowImage = 0x9d;   // frames 0 Cancel, 1 rocket, 2 cat, 3 square, 4 Start/Dash glows; 5 and 6 those two plates, 7 the hole
     int glowFlags = 0; float glowSize = 1.0f;
     void setGlow(int flags, int pass) { const int n = pass % 40; glowFlags = flags; glowSize = 1.0f + 0.5f * std::sin((n < 20 ? 0.0f : 10.0f * (float)(n - 19)) * 3.14f / 180.0f); }
@@ -3775,6 +3778,10 @@ struct App {
                 const float unit = fieldImageScale(field), size = 0.8f * (lid ? 1.0f : puku ? puku[i] : soloPulse);
                 if (fieldSheet(im.image)) fieldImage(im.image, im.frame, x + im.x * unit, z + im.y * unit, im.flags, size * unit);
                 else blit(rk[i], 0, x, z, size * field.scale());
+                if (object.lift < 3 && cy < 6 && (sim.coll[cy][cx] & kWallS)) {   // the wall at the foot of the cell lies over the dome, in the six upper rows only
+                    const bool phone = phoneLayout();   // offsets: iPad layout +0x454, iPhone and Android +0x468
+                    fieldImage(kDomeWallImage, wallArt, x + (phone ? -1.0f : 4.0f) * unit, z + 34.0f * unit, 0, unit * (androidGlow(kDomeWallImage) ? 2.0f : 1.0f));
+                }
                 continue;
             }
             Entity drawn = sim.ents[i];
