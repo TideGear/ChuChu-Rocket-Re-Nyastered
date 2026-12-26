@@ -3742,6 +3742,12 @@ int main(int argc, char** argv) {
             splitDraw.dcProjection = false;
             splitDraw.draw(app, 1.0f); check(SDL_GetRenderTarget(app.ren) == nullptr && !splitDraw.pane && app.splitTex[0], "Split screen: the board is painted once and put before every player");
             splitDraw.paused = true; splitDraw.draw(app, 1.0f); check(app.splitTex[1] != nullptr, "Split screen: every player gets a pause panel"); splitDraw.paused = false;
+            {   // the board seen from the side when the clock stops: corners through each game's own camera
+                auto closeTo = [](SDL_FPoint p, float x, float y) { return std::fabs(p.x - x) < 0.1f && std::fabs(p.y - y) < 0.1f; };
+                check(closeTo(SideView::tablet().at(184, 32), 220.9f, 264.6f) && closeTo(SideView::tablet().at(952, 608), 970.9f, 466.1f) && closeTo(SideView::tablet().at(568, 320, 64), 512.0f, 286.1f), "View from the side: the iPad's camera");
+                check(closeTo(SideView::phone().at(122, 8), 212.6f, 189.0f) && closeTo(SideView::phone().at(962, 638), 942.0f, 364.6f) && closeTo(SideView::android().at(122, 8), 212.3f, 155.6f) && closeTo(SideView::android().at(962, 638), 929.7f, 365.6f), "View from the side: the iPhone's and Android's cameras");
+                splitDraw.mode = 3; splitDraw.tickAfter(app); splitDraw.draw(app, 1.0f); check(splitDraw.after.on && !app.side && app.splitTex[2] && SDL_GetRenderTarget(app.ren) == nullptr, "View from the side: the board is laid down once the clock has stopped");
+            }
             splitDraw.mode = 4; splitDraw.roundWinner = 3; splitDraw.draw(app, 1.0f); check(SDL_GetRenderTarget(app.ren) == nullptr, "Split screen: the results of a far player turn round");
 
             const auto skins = app.availableDlcSkins();
