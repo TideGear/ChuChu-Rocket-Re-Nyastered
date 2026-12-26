@@ -1,5 +1,5 @@
 """Run the recomp boot and render chosen host frames with ta_render.py while they are live (VRAM changes between screens).
-usage: shots.py <total frames> <out dir> [--every N] [--at f1,f2,..] [--press START@120-130,A@200-205]
+usage: shots.py <total frames> <out dir> [--every N] [--at f1,f2,..] [--press START@120-130,A@200-205,2.A@210-215]   (2. to 4.: the pad in that port, which is then plugged in from the start)
 Writes <out>/s<frame>.png (the newest completed TA frame at that vblank), and prints one line per shot."""
 import ctypes, os, sys
 import numpy as np
@@ -16,14 +16,15 @@ def main(a):
     every = int(get('--every', '0')); at = {int(x) for x in get('--at', '').split(',') if x}
     presses = []
     for s in get('--press', '').split(','):
-        if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; presses.append((BTN[k.upper()], int(lo), int(hi)))
+        if s: k, r = s.split('@'); lo, hi = (r.split('-') + [r])[:2]; pad, k = (int(k[0]) - 1, k[2:]) if k[1:2] == '.' else (0, k); presses.append((pad, BTN[k.upper()], int(lo), int(hi)))
     st = {'last': -1}
 
     def on_frame(L, mv, f):
-        held = 0
-        for b, lo, hi in presses:
-            if lo <= f <= hi: held |= b
-        L.rc_set_pad(0, 0xffff & ~held, 255 if held & 0x10000 else 0, 255 if held & 0x20000 else 0, 128, 128)
+        for pad in {0} | {q[0] for q in presses}:
+            held = 0
+            for p, b, lo, hi in presses:
+                if p == pad and lo <= f <= hi: held |= b
+            L.rc_set_pad(pad, 0xffff & ~held, 255 if held & 0x10000 else 0, 255 if held & 0x20000 else 0, 128, 128)
         c = L.rc_frame_count()
         if c == st['last'] or not ((every and f % every == 0) or f in at): return
         if c == 0: return

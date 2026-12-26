@@ -3309,22 +3309,19 @@ int main(int argc, char** argv) {
                 SDL_Event ev{}; ev.type = SDL_KEYDOWN; ev.key.keysym.sym = sym;
                 setup.event(app, ev);
             };
-            setup.col = 1; setup.row = 2;
+            setup.at[0] = 5; setup.type[1] = 1;
             pressKey(SDLK_RETURN);
-            check(setup.cpuPopup && setup.cpuPopupCursor == 0,
-                  "DcBattleSetupMode opens CPU-type pop-up at current type");
+            check(setup.list[0] && setup.type[1] == 1, "A on Computer opens its list at the type it has (0x8c0255ac)");
             pressKey(SDLK_DOWN);
-            pressKey(SDLK_DOWN);
-            check(setup.cpuPopupCursor == 2,
-                  "DcBattleSetupMode CPU-type pop-up Down moves to Loves mice");
-            pressKey(SDLK_RETURN);
-            check(!setup.cpuPopup && setup.type[1] == 2 && !setup.human[1],
-                  "DcBattleSetupMode Enter confirms CPU type and closes pop-up");
-            pressKey(SDLK_RETURN);
-            pressKey(SDLK_UP);
-            pressKey(SDLK_ESCAPE);
-            check(!setup.cpuPopup && setup.type[1] == 2,
-                  "DcBattleSetupMode Escape cancels CPU-type pop-up without changing type");
+            check(setup.type[1] == 2 && !setup.human[1], "the list changes the type as it moves");
+            for (int i = 0; i < 5; ++i) pressKey(SDLK_DOWN);
+            check(setup.type[1] == 5, "the list stops at None"); for (int i = 0; i < 9; ++i) pressKey(SDLK_UP); check(setup.type[1] == 0, "and at Weak");
+            pressKey(SDLK_DOWN); pressKey(SDLK_ESCAPE);
+            check(!setup.list[0] && setup.type[1] == 1 && !setup.leave, "B closes the list and keeps the type, as in the original");
+            pressKey(SDLK_UP); pressKey(SDLK_UP); check(setup.at[0] == 1, "up from Human stays"); pressKey(SDLK_LEFT); pressKey(SDLK_LEFT); check(setup.at[0] == 3, "left from the first plate goes to the row's last");
+            pressKey(SDLK_RIGHT); check(setup.at[0] == 4, "right from the last Human goes to the first Computer"); pressKey(SDLK_RETURN);
+            check(setup.human[0] && !setup.list[0], "the last person cannot become a computer");
+            { DcBattleSetupMode again; again.recall(app); check(again.at[0] == 4 && again.type[1] == 1, "Select Players is found as it was left"); app.battleSetup = {}; }
             setup.phase = 1; setup.stage = 24;
             {   // back from a match: Battle's own Stage Select with the setup as it was (original mode 7), and a cursor that runs on through the numbers (0x8c023af6)
                 DcBattleSetupMode again; App::BattleReturn r; r.set = r.team = true; r.stage = 0; r.points = 4; r.human[1] = true; r.type[2] = 3; again.resume(r);
