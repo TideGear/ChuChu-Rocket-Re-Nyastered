@@ -66,6 +66,21 @@ static void unlockTest(App& app) {   // EndScreen: a group's last open puzzle, o
     m.event(app, press); for (int k = 0; k < 40 && !m.leave; ++k) m.tick(app); const char* to = m.next(); check(to && std::string(to) == "STAGES", "a press leaves the unlock screen for Stage Select");
     std::copy(clears, clears + 4, app.clr); app.testRun = run; app.stageSet = set; app.challengeMask = mask; app.challengeMaskLoaded = loaded;
 }
+static void japaneseTabletText(App& app) {   // HD 1.0's Japanese: numbered glyphs of font image 1, two bytes each in a string
+    const int kept = app.lang; app.lang = 5; app.applyLocale();
+    check(app.hdJa && app.hdFontJa.fr.size() == 375, "Japanese tablet text: the glyph font and its texts load together");
+    if (app.hdJa) {
+        const std::string* row = app.hdString(0x1cd); int texts = 0, bad = 0;
+        for (int k = 0x14d; k <= 0x24b; ++k) if (const std::string* t = app.hdString(k)) { ++texts; for (size_t i = 0; i < t->size(); ++i) { const unsigned char lead = (unsigned char)(*t)[i]; if (lead < 32 && !(lead >= 1 && lead <= 4 && i + 1 < t->size() && ((unsigned char)(*t)[i + 1] & 0x80))) bad += lead != '\n'; else if (lead < 5) ++i; } }
+        check(row && texts > 200 && bad == 0, "Japanese tablet text: every text is whole glyphs");
+        const std::string page = app.hdFormat(0x17f, {"2", "7"});
+        check(page.find('%') == std::string::npos && page.find(app.hdOwn("2")) != std::string::npos && page.find(app.hdOwn("7")) != std::string::npos, "Japanese tablet text: numbers are filled in with the same glyphs");
+        const std::string* help = app.hdString(0x150); std::vector<uint16_t> out;
+        if (help) { const int lines = App::wrapText(app.hdFontW1, *help, out, 0x100, 240, 1.0f); bool whole = lines > 0; for (int k = 0; k < lines; ++k) whole &= out[(size_t)k] % 2 == 0 || help->find('\n') != std::string::npos; check(whole, "Japanese tablet text: lines end between glyphs"); }
+    }
+    app.lang = kept; app.applyLocale(); check(!app.hdJa || kept == 5, "Japanese tablet text: the other languages keep their letters");
+}
+
 static void netPagesTest(App& app) {
     const bool look = app.dcLook; const std::string kept = app.settings.presentation, art = app.root + "/ret_all/"; app.readyOnline(); app.loadDcSheets(art);
     const auto there = [](const std::string& f) { return std::filesystem::exists(f); };   // these screens are tested wherever their files are
@@ -76,6 +91,7 @@ static void netPagesTest(App& app) {
         check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin") && !there(art + "phone_and/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
         if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens"); }
         if (!phone) { if (!app.hdFont1.tex) app.loadSheet(art + "hd_font1", app.hdFont1); app.loadHdText(art); app.applyLocale(); }
+        if (!phone && there(art + "loc_ja/hd_text.tsv")) japaneseTabletText(app);
         if (MobileUnlockMode::layout(app)) unlockTest(app);
         else check(!there(art + "phone_img/and_160.tex.bin"), "the unlock screen is there to test");
     }

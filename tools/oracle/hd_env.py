@@ -29,16 +29,28 @@ def make(lang='en'):
     def font(img, w):
         tb = o.u32(o.u32(ad + 0x3cc + 4 * img) + 0x28); lh = struct.unpack_from('<h', o.read(tb, 4 + 36 * 92), 4 + 36 * 91 + 22)[0]
         f = o.alloc(0x20); o.write(f, struct.pack('<IIIII', o.u32(ad + 0x3cc + 4 * img), lh, 255, len(w), put(w))); return f
-    f0 = font(0, w874); f1 = font(2, w876); o.write(ad + 0x64c, struct.pack('<I', f0)); o.write(ad + 0x384, struct.pack('<I', f1)); e.fontname = {f0: 0, f1: 1}
+    w875 = open(os.path.join(PACK, 'ccrpad', '0875.bin'), 'rb').read()
+    f0 = font(1, w875) if lang == 'ja' else font(0, w874); f1 = font(2, w876); o.write(ad + 0x64c, struct.pack('<I', f0)); o.write(ad + 0x384, struct.pack('<I', f1)); e.fontname = {f0: 0, f1: 1}
     for sp in range(11):
         t = o.alloc(0x60); o.write(ad + 0x3a0 + 4 * sp, struct.pack('<I', t))
     o.write(ad + 0x44, struct.pack('<I', 36)); o.write(ad + 0x390, struct.pack('<I', 11)); o.write(ad + 0x664, struct.pack('<I', 0))
     A = o.alloc(8); o.write(0xeb444, struct.pack('<I', A)); o.write(A, struct.pack('<I', ad))
     layout = put(open(os.path.join(ROOT, 'local', 'cache', 'assets', 'hd10_layout.bin'), 'rb').read()); A2 = o.alloc(8); o.write(0xeb4fc, struct.pack('<I', A2)); o.write(A2, struct.pack('<I', layout))
     A3 = o.alloc(8); o.write(0xeb51c, struct.pack('<I', A3)); o.write(A3, struct.pack('<I', 1))
+    if lang == 'ja': o.write(ad + 0x664, struct.pack('<I', 5)); o.write(f0 + 4, struct.pack('<I', int(o.u32(f0 + 4) * 0.55)))   # BHLib_CreateFont 0x9d28: the Japanese line height is 0.55 of the frame's
     o.write(0x10eb10, struct.pack('<I', 768)); o.write(0x10eb0c, struct.pack('<I', 1024))
     texts = {}
-    for l in open(os.path.join(ROOT, 'local', 'cache', 'assets', 'ret_all', 'loc_' + lang, 'hd_text.tsv'), encoding='latin-1').read().split('\n'):
+    if lang == 'ja':   # 16-bit glyph numbers of font image 1; "\\n" is a new line
+        for rid in range(965, 1220):
+            try: raw = rec(rid)
+            except OSError: continue
+            w = list(struct.unpack('<%dH' % (len(raw) // 2), raw[:len(raw) // 2 * 2])); w = w[:w.index(0)] if 0 in w else w; t = []; i = 0
+            while i < len(w):
+                if w[i] == 0x5c and w[i + 1:i + 2] == [0x6e]: t.append(10); i += 2
+                else: t.append(w[i]); i += 1
+            o.write(ad + 0x68c + 4 * (rid - 965), struct.pack('<I', put(struct.pack('<%dH' % (len(t) + 1), *t, 0))))
+    else:
+      for l in open(os.path.join(ROOT, 'local', 'cache', 'assets', 'ret_all', 'loc_' + lang, 'hd_text.tsv'), encoding='latin-1').read().split('\n'):
         if '\t' in l: k, v = l.split('\t', 1); texts[int(k)] = v.replace(chr(11), chr(10))
     for rid, s in texts.items(): o.write(ad + 0x68c + 4 * (rid - 965), struct.pack('<I', put(s.encode('latin-1') + bytes(1))))
     def hook(uc, addr, size, user):
@@ -53,12 +65,12 @@ def make(lang='en'):
         if name == 'RenderTexture': e.log.append((name, u2f(r[0]), u2f(r[1]), u2f(r[2]), u2f(r[3]), u2f(st(0)), u2f(st(1)), st(4), st(5), st(6), st(7)))
         elif name == 'RenderFilledRect': e.log.append((name, u2f(r[0]), u2f(r[1]), u2f(r[2]), u2f(r[3]), st(0), st(1), st(2), st(3)))
         else:
-            s = bytearray(); p = r[1]
+            s = []; p = r[1]; step = 2 if lang == 'ja' else 1
             while True:
-                c = bytes(uc.mem_read(p, 1))[0]
+                c = int.from_bytes(uc.mem_read(p, step), 'little')
                 if not c: break
-                s.append(c); p += 1
-            e.log.append((name, s.decode('latin-1'), u2f(r[2]), u2f(r[3]), st(0), st(1), st(2), st(3), u2f(st(4)), st(5) & 0xffff, st(6) & 255, e.fontname.get(r[0], r[0])))
+                s.append(c); p += step
+            e.log.append((name, ''.join(map(chr, s)) if step == 1 else ' '.join('%x' % v for v in s), u2f(r[2]), u2f(r[3]), st(0), st(1), st(2), st(3), u2f(st(4)), st(5) & 0xffff, st(6) & 255, e.fontname.get(r[0], r[0])))
         uc.reg_write(UC_ARM_REG_R0, 0); uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
     for a in HOOKS: o.uc.hook_add(UC_HOOK_CODE, hook, begin=a, end=a + 2)
     e.raw = {}; e.put = put; e.alloc = o.alloc

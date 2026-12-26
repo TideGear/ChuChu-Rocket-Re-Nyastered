@@ -5,7 +5,7 @@ import hd_env
 from ios_oracle import u2f
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import *
-env = hd_env.make(); o = env.o; calls = []; state = {'spare': 1}
+env = hd_env.make(os.environ.get('HD_LANG', 'en')); o = env.o; calls = []; state = {'spare': 1}
 def seen(uc, addr, size, user):
     r = [uc.reg_read(UC_ARM_REG_R0 + i) for i in range(4)]; sp = uc.reg_read(UC_ARM_REG_SP); st = struct.unpack('<8I', bytes(uc.mem_read(sp, 32)))
     if addr == 0x1a250: calls.append(('image', hex(r[0]), r[1], u2f(r[2]), u2f(r[3]), st[0], u2f(st[1]), st[2]))

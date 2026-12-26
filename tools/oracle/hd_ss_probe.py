@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import hd_env
 from unicorn import UC_HOOK_CODE
 from unicorn.arm_const import *
-env = hd_env.make(); o = env.o; scr = env.alloc(0xd00); o.write(scr + 0xa18, bytes([1]))
+env = hd_env.make(os.environ.get('HD_LANG', 'en')); o = env.o; scr = env.alloc(0xd00); o.write(scr + 0xa18, bytes([1]))
 vmu = env.alloc(0x100); clr = {'bits': [0, 0, 0, 0]}
 def stub(uc, addr, size, user):
     a = addr & ~1

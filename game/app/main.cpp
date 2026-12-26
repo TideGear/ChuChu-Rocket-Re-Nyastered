@@ -1114,7 +1114,7 @@ struct App {
         }
         if (battlePreviewTexture) SDL_RenderCopy(ren, battlePreviewTexture.get(), nullptr, &dst);
     }
-    Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
+    Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdFontJa, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1, hdFontWJa; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
     Sheet dcBiosLatin, dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeScore, dcWinRockets, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
@@ -1973,21 +1973,60 @@ struct App {
         if (!retDir.empty() && dcPause.tex) loadDcSheets(lang != 0 && dcLangAvailable(lang) ? retDir + "dc_loc_" + langDir(lang) + "/" : retDir);   // Italian has no disc folder: English
         std::string d = retDir + "loc_" + langDir(lang) + "/"; Sheet* sh[5] = {&hdPhud, &hdPause, &ssHdr, &mnDeco, &opHdr}; const char* nm[5] = {"hd_phud5c", "hd_pause79", "hd_ss_hdr", "hd_mn_deco", "hd_op_hdr"};
         for (int i = 0; i < 5; i++) { freeSheet(*sh[i]); loadSheet(d + nm[i], *sh[i]); }
-        hdText.clear(); FILE* g = fopen((d + "hd_text.tsv").c_str(), "rb"); if (!g) g = fopen((retDir + "loc_en/hd_text.tsv").c_str(), "rb"); if (!g) return;   // no readable table for this language (Japanese): English, not empty bars
+        hdJa = false; hdText.clear(); FILE* g = fopen((d + "hd_text.tsv").c_str(), "rb"); if (g) hdJa = lang == 5; if (g && hdJa && (!hdFontJa.tex || hdFontWJa.empty())) { fclose(g); g = nullptr; hdJa = false; } if (!g) g = fopen((retDir + "loc_en/hd_text.tsv").c_str(), "rb"); if (!g) return;   // no table for this language (Japanese of a setup before version 5): English, not empty bars
         std::string all; char bb[4096]; size_t n; while ((n = fread(bb, 1, sizeof bb, g)) > 0) all.append(bb, n); fclose(g);
         size_t pos = 0; while (pos < all.size()) { size_t e = all.find((char)10, pos); if (e == std::string::npos) e = all.size(); std::string line = all.substr(pos, e - pos); pos = e + 1; size_t t = line.find((char)9); if (t != std::string::npos) { std::string v = line.substr(t + 1); for (auto& ch : v) if (ch == 11) ch = 10; hdText[atoi(line.c_str())] = v; } } }
     void loadHdText(const std::string& ret) {
         FILE* f = fopen((ret + "hd_font0.widths.bin").c_str(), "rb"); if (f) { hdFontW.resize(256); if (fread(hdFontW.data(), 1, 256, f) != 256) hdFontW.clear(); fclose(f); }
         f = fopen((ret + "hd_font1.widths.bin").c_str(), "rb"); if (f) { hdFontW1.resize(256); if (fread(hdFontW1.data(), 1, 256, f) != 256) hdFontW1.clear(); fclose(f); }
+        fontHolder = this;
+        if (!hdFontJa.tex && loadSheet(ret + "hd_font_ja", hdFontJa)) { f = fopen((ret + "hd_font_ja.widths.bin").c_str(), "rb"); if (f) { hdFontWJa.resize(1024); hdFontWJa.resize(fread(hdFontWJa.data(), 1, 1024, f)); fclose(f); } if (hdFontJa.box.size() > 91) hdLineJa = (float)(int)((float)hdFontJa.box[91].y * 0.55f); }
         auto tsv = [&](const char* name, auto&& put) { FILE* g = fopen((ret + name).c_str(), "rb"); if (!g) return; std::string all; char b[4096]; size_t n; while ((n = fread(b, 1, sizeof b, g)) > 0) all.append(b, n); fclose(g);
             size_t pos = 0; while (pos < all.size()) { size_t e = all.find((char)10, pos); if (e == std::string::npos) e = all.size(); std::string line = all.substr(pos, e - pos); pos = e + 1; size_t t = line.find((char)9); if (t != std::string::npos) put(atoi(line.c_str()), line.substr(t + 1)); } };
          tsv("hd_textmap.tsv", [&](int k, const std::string& v) { hdTextMap[k] = atoi(v.c_str()); });
     }
+    // Japanese in the iPad layout (AppData +0x664 == 5): the texts are 16-bit glyph numbers of font image 1 (picture record 4, widths record 875), number 32 being its first frame.
+    // Here a number travels inside an ordinary string as two bytes, 1 to 4 and then 0x80 to 0xff (tools/export_hd_locale.py writes them); plain letters have the same numbers in both.
+    using Wide = std::vector<uint16_t>;
+    bool hdJa = false; inline static const App* fontHolder = nullptr;   // the one whose Japanese widths wrapText uses
+    static bool hdGlyphs(const std::string& s) { for (const unsigned char c : s) if (c >= 1 && c <= 4) return true; return false; }
+    static int hdGlyph(const std::string& s, size_t& i) { const unsigned char c = (unsigned char)s[i++]; return c >= 1 && c <= 4 && i < s.size() ? (c - 1) << 7 | ((unsigned char)s[i++] & 0x7f) : c; }
+    std::string hdOwn(const std::string& s) const { if (!hdJa) return s; std::string o; for (const unsigned char c : s) { if (c < 32) { o += (char)c; continue; } o += (char)(1 + (c >> 7)); o += (char)(0x80 | (c & 0x7f)); } return o; }   // the original's wide_strcpy_from_narrow: numbers and letters among Japanese words
+    std::string hdFormat(int key, const std::vector<std::string>& values) {   // a text with its %d and %s filled in, in either kind of string
+        const std::string* s = hdString(key); if (!s) return {}; std::string o; size_t n = 0;
+        for (size_t i = 0; i < s->size();) {
+            size_t j = i; const int g = hdGlyph(*s, j); size_t k = j; const int next = g == '%' && j < s->size() ? hdGlyph(*s, k) : 0;
+            if (next == 'd' || next == 's') { if (n < values.size()) o += hdGlyphs(values[n]) ? values[n] : hdOwn(values[n]); ++n; i = k; } else { o += s->substr(i, j - i); i = next == '%' ? k : j; }
+        }
+        return o; }
+    float hdLine(const std::string& s, int font = 0) const { return hdGlyphs(s) ? hdLineJa : (float)(font == 1 ? hdFont1 : hdFont).box[91].y; }   // line height at scale 1; BHLib_CreateFont 0x9d28 keeps 0.55 of the Japanese one's
+    float hdLineJa = 23;
+    static std::string hdText16(const Wide& w) { std::string o; for (const uint16_t g : w) { o += (char)(1 + (g >> 7)); o += (char)(0x80 | (g & 0x7f)); } return o; }
+    void printJa(const std::string& s, float x, float y, int r, int g, int b, int al, float scale, int align, bool vcenter) {   // BHLib_PrintString 0x9dc0, the 16-bit branch
+        if (!hdFontJa.tex) return; SDL_SetTextureColorMod(hdFontJa.tex, (Uint8)r, (Uint8)g, (Uint8)b); SDL_SetTextureAlphaMod(hdFontJa.tex, (Uint8)al); const float k = scale * 0.55f;
+        auto start = [&](size_t from) { const int w = hdTextWidthJa(s, from, scale); return align == 1 ? (int)x : (int)(x - (float)(align == 0 ? w / 2 : w)); };
+        int cx = start(0), cy = (int)y; if (vcenter) cy = (int)((float)cy - hdLineJa * scale);
+        for (size_t i = 0; i < s.size();) {
+            const int n = hdGlyph(s, i); if (n == 10) { cy = (int)((float)cy + hdLineJa * scale); cx = start(i); continue; }
+            const int q = n - 32; if (q < 0 || q >= (int)hdFontJa.fr.size() || q >= (int)hdFontWJa.size()) continue;
+            if (n != 32) { const SDL_Point of = hdFontJa.off[(size_t)q], sz = hdFontJa.sz[(size_t)q]; const int x0 = (int)((float)cx + (float)of.x * k), y0 = (int)((float)cy + (float)of.y * k), x1 = (int)((float)cx + (float)(of.x + sz.x) * k), y1 = (int)((float)cy + (float)(of.y + sz.y) * k);
+                const SDL_Rect d{x0, y0, x1 - x0, y1 - y0}; if (d.w > 0 && d.h > 0) SDL_RenderCopy(ren, hdFontJa.tex, &hdFontJa.fr[(size_t)q], &d); }
+            cx = (int)((float)cx + (float)hdFontWJa[(size_t)q] * k);
+        }
+        SDL_SetTextureColorMod(hdFontJa.tex, 255, 255, 255); SDL_SetTextureAlphaMod(hdFontJa.tex, 255);
+    }
+    int hdTextWidthJa(const std::string& s, size_t from, float scale) const { int w = 0; for (size_t i = from; i < s.size() && s[i] != 10;) { const int q = hdGlyph(s, i) - 32; if (q >= 0 && q < (int)hdFontWJa.size()) w += hdFontWJa[(size_t)q]; } return (int)((float)w * scale * 0.55f); }
+    static std::string hdCut(const std::string& s, const std::vector<uint16_t>& out, int k) {   // line k of wrapText, without the space or new line that ended it
+        const size_t a0 = std::min(s.size(), (size_t)out[(size_t)k]), n = (size_t)std::max(0, (int)out[(size_t)k + 1] - (int)out[(size_t)k]); std::string t = s.substr(a0, n);
+        if (hdGlyphs(s)) { while (!t.empty() && t.back() == 10) t.pop_back(); return t; }
+        if (a0 + n <= s.size() && !t.empty()) t.pop_back(); return t; }
+    void barLabel(const std::string& s, float x, float top, float high, int alpha = 255) { const float sc = hdGlyphs(s) ? 1.2f : 0.6667f; printString(s, x, top + (high - hdLine(s, 1) * sc) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }   // a menu bar's words
     const std::string* hdString(int key) { auto m = hdTextMap.find(key); if (m == hdTextMap.end()) return nullptr; auto t = hdText.find(m->second); return t == hdText.end() ? nullptr : &t->second; }
-    int hdTextWidth(const std::string& s, size_t from, float scale, int fontNo = 0) { const std::vector<uint8_t>& fw = fontNo == 1 ? hdFontW1 : hdFontW; int w = 0; for (size_t i = from; i < s.size() && s[i] != 10; i++) w += fw[(uint8_t)s[i]]; return (int)((float)w * scale); }
+    int hdTextWidth(const std::string& s, size_t from, float scale, int fontNo = 0) { if (hdGlyphs(s)) return hdTextWidthJa(s, from, scale); const std::vector<uint8_t>& fw = fontNo == 1 ? hdFontW1 : hdFontW; int w = 0; for (size_t i = from; i < s.size() && s[i] != 10; i++) w += fw[(uint8_t)s[i]]; return (int)((float)w * scale); }
     // align 0 centred, 1 left, 2 right (BHLib_PrintString param_10); vcenter = param_11 (y -= 0.5 * line height * scale); line height = short at frame 91 + 22 of the frame table (CreateFont: texture + 0x28 -> +0xce6) = 32 for font 0
     void printString(const std::string& s, float x, float y, int r, int g, int b, int al, float scale, int align, bool vcenter, int fontNo = 0) {
         if (uiLog) { char t[300]; std::string q = s; for (auto& ch : q) if (ch == 10) ch = 124; snprintf(t, sizeof t, "PS %s %.1f %.1f %.3f %d", q.c_str(), x, y, scale, align); uiLog->push_back(t); return; }
+        if (hdGlyphs(s)) { printJa(s, x, y, r, g, b, al, scale, align, vcenter); return; }
         printWith(fontNo == 1 ? hdFont1 : hdFont, fontNo == 1 ? hdFontW1 : hdFontW, s, x, y, r, g, b, al, scale, align, vcenter);
     }
     void printWith(Sheet& hdFont, const std::vector<uint8_t>& fw, const std::string& s, float x, float y, int r, int g, int b, int al, float scale, int align, bool vcenter) {   // BHLib_PrintString on a given font (texture + advance widths)
@@ -2059,7 +2098,8 @@ struct App {
         SDL_Rect dst{(int)std::lround(ax + of.x * scale), (int)std::lround(ay + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)}; SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); }
     // ---- Render::drawBubble (HD 1.0 0x1ae80): word-wrapped text in a bubble built from 34 px tiles of image 0x9c (3 x 3 style body, frames 4..7 = the tail notch), plus a tail image (image 0xb for flag 1, image 0x9c frame 8 scaled 0.6 otherwise).
     // Checked against the original under Unicorn (tools/oracle/hd_bubble_probe.py) by tools/bubble_diff.py.
-    static int wrapText(const std::vector<uint8_t>& fw, const std::string& s, std::vector<uint16_t>& out, int maxLines, int maxW, float scale) {   // _BHLib_WrapText 0x9aac, Latin branch
+    static int wrapText(const std::vector<uint8_t>& fw, const std::string& s, std::vector<uint16_t>& out, int maxLines, int maxW, float scale) {   // _BHLib_WrapText 0x9aac
+        if (hdGlyphs(s)) return fontHolder ? fontHolder->wrapJa(s, out, maxLines, maxW, scale) : 0;
         out.assign(maxLines, 0); int len = (int)s.size(), i = 0, start = 0, line = 0; float acc = 0.0f;
         while (i < len) { unsigned char c = (unsigned char)s[i];
             if (c == 10) { out[line] = (uint16_t)start; line++; if (line == maxLines) return 0; start = i + 1; i++; acc = 0.0f; }
@@ -2067,6 +2107,16 @@ struct App {
                 else { out[line] = (uint16_t)start; line++; if (line == maxLines) return 0; int j = i - 1; int k = j; while (k >= 0 && s[k] != ' ' && s[k] != 10) k--;
                     if (k < (int)out[line - 1]) k = j; start = k + 1; i = k + 1; acc = 0.0f; } } }
         out[line] = (uint16_t)start; line++; if (line == maxLines) return 0; out[line] = (uint16_t)((start == 0 ? len : i) + 1); return line; }
+    int wrapJa(const std::string& s, std::vector<uint16_t>& out, int maxLines, int maxW, float scale) const {   // the same for the Japanese glyphs: a line may end between any two; `out` counts bytes
+        out.assign((size_t)maxLines, 0); std::vector<uint16_t> at, g; for (size_t i = 0; i < s.size();) { at.push_back((uint16_t)i); g.push_back((uint16_t)hdGlyph(s, i)); } at.push_back((uint16_t)s.size()); at.push_back((uint16_t)(s.size() + 1));
+        const int len = (int)g.size(); int i = 0, start = 0, line = 0; float acc = 0;
+        while (i < len) {
+            if (g[(size_t)i] == 10) { out[(size_t)line] = at[(size_t)start]; if (++line == maxLines) return 0; start = ++i; acc = 0; continue; }
+            const int q = g[(size_t)i] - 32; const float na = acc + (q >= 0 && q < (int)hdFontWJa.size() ? (float)hdFontWJa[(size_t)q] : 0.0f) * scale * 0.55f; if (na <= (float)maxW || i == start) { acc = (float)(int)na; ++i; continue; }
+            out[(size_t)line] = at[(size_t)start]; const int begin = start; if (++line == maxLines) return 0; int k = i - 1; while (k >= 0 && g[(size_t)k] != ' ' && g[(size_t)k] != 10) --k; if (k < begin) k = i - 1; start = i = k + 1; acc = 0;
+        }
+        out[(size_t)line] = at[(size_t)start]; if (++line == maxLines) return 0; out[(size_t)line] = (uint16_t)s.size(); return line;
+    }
     void imgDraw(int id, int frame, float x, float y, int flags, float scale, int alpha) {
         if (bubbleLog) { char b[160]; snprintf(b, sizeof b, "drawImage %d %d %.1f %.1f %d %.4f %d", id, frame, x, y, flags, scale, alpha); bubbleLog->push_back(b); return; }
         Sheet& sh = id == 11 ? hdBubTail : hdBub9; if (!sh.tex || frame < 0 || frame >= (int)sh.fr.size()) return; const SDL_Rect& fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame];
@@ -2095,7 +2145,7 @@ struct App {
         float tailW, tailH, tailScale; if (f & 1) { tailH = (float)(tb.box[0].y - 2); tailW = (float)(tb.box[0].x - 2); tailScale = 1.0f; } else { tailH = (float)(t9.box[8].y - 2) * 0.6f; tailW = (float)(t9.box[8].x - 2) * 0.6f; tailScale = 0.6f; }
         const int tile = t9.box[0].x - 2; int ip0 = (int)((float)y + tailH * -0.5f); int s26 = ip0 - tile;
         std::vector<uint16_t> out; int lines = wrapText(hdFontW, text, out, 0x100, (width - 2 * tile) & 0xffff, L534);
-        const float fh = (float)hdFont.box[91].y; const float s22 = fh * L534; const float s24 = pad ? fh * 0.9f : s22;
+        const float fh = hdLine(text); const float s22 = fh * L534; const float s24 = pad ? fh * 0.9f : s22;
         float total = (float)lines * s22 + (float)tile; int tot = (int)total; int rows = tot / tile; if (tile * rows != tot) rows++; int rt = tile * rows;
         int fb = width / tile, rw = tile * fb; if (rw != width) { fb++; rw = tile * fb; } int lastCol = fb - 1, halfW = rw / 2, sb = tile / 2;
         int tc = (f & 4) == 0 ? fb - 7 : 5; int mode58 = 0; if (pad && (f & 1)) { tc = 4; mode58 = 1; }
@@ -2119,7 +2169,7 @@ struct App {
             }
         }
         float ty = ((float)s26 - (float)lines * s24) + s24 * -0.5f + (float)sb;
-        for (int k = 0; k < lines; k++) { int a0 = out[k], len = (int)out[k + 1] - a0; std::string ln = (text + std::string(1, (char)0)).substr(a0, std::max(0, len)); if (!ln.empty()) ln.pop_back();   // strncpy copies the source's terminator for the last line, so only the separator of the other lines is dropped
+        for (int k = 0; k < lines; k++) { int a0 = out[k], len = (int)out[k + 1] - a0; std::string ln = (text + std::string(1, (char)0)).substr(a0, std::max(0, len)); if (hdGlyphs(text)) ln = hdCut(text, out, k); else if (!ln.empty()) ln.pop_back();   // strncpy copies the source's terminator for the last line, so only the separator of the other lines is dropped
             if (!ln.empty()) { if (bubbleLog) { char bb[200]; snprintf(bb, sizeof bb, "printString %s %.1f %.4f %d %d %d %d %.4f %d %d %d", ln.c_str(), (float)x, ty, 16, 16, 112, alpha & 255, L534, 0, 1, tex); bubbleLog->push_back(bb); } else printString(ln, (float)x, ty, 16, 16, 112, alpha & 255, L534, 0, true); }
             ty += s22; }
         if (f & 1) { int lr = (f & 4) ? 2 : 0; int s10 = (f & 4) ? (int)(-tailW) : 0; if (mode58) s10 = (int)((float)s10 - tailW); imgDraw(11, p6, (float)s10 + s30, s28 + 0.0f, lr, tailScale, alpha); }
@@ -2690,7 +2740,7 @@ struct App {
             for (int k = 0; k <= wp; k++) drawImage(0x5d, 4 + t, tx + layF(0x30c + wp * 0x14 + t * 0x64 + 4 * k), iy + layF(0x308), 0, 1.0f, k >= lit ? 0x22 : 0xff);
             if ((reach >> t) & 1) drawImage(0x91, 0, tx + (t == 0 ? layF(0x2fc) : layF(0x300)), iy + layF(0x304), 0, 1.0f, 255); } }
     // ---- iPad Stage Challenge screens (HD 1.0 ChallengeGameScreen::render and the ChallengeLoop render nodes), drawn with the original's layout offsets;
-    // checked call by call against the emulated original with tools/challenge_hud_diff.py. Japanese text offsets (AppData +0x664 == 5) are not used: the port has no Japanese HD text table.
+    // checked call by call against the emulated original with tools/challenge_hud_diff.py. The Japanese offsets (AppData +0x664 == 5) come from the same program run with that language (tools/oracle/ios_screens.py -hd -ja).
     void hdPrint(const std::string* s, float x, float y, int r, int g, int b, int al, float scale, int font) {   // Render::printString (0x1a19c) with align 0 and vcenter; font 2 = AppData +0x384 (font 1), any other = font 0
         if (!s) return;
         if (imgLog) { char t[320]; snprintf(t, sizeof t, "printString %s %.2f %.2f %d %d %d %d %.3f %d", s->c_str(), x, y, r, g, b, al, scale, font == 2 ? 1 : 0); imgLog->push_back(t); return; }
@@ -2721,11 +2771,11 @@ struct App {
         const float s = layF(0x10);
         drawImage(0x9e, hi ? 1 : 0, x, y, 0, s, 255);
         if (hi) drawImage(0x9f, sparkle, x + s * layF(0x18), y + s * layF(0x1c), 0, s, 255);
-        hdPrint(text, x, 0.0f + y, 255, 255, 255, 255, layF(0x14), -1);
+        hdPrint(text, x, (hdJa ? 9.0f : 0.0f) + y, 255, 255, 255, 255, layF(0x14), -1);
     }
     void hdTimeText(int sec, int x, int y, int step, float scale) {   // CalcDrawTimer (0x35804): "MM:SS" one character at a time, step apart
         const int m = sec / 60, s = sec % 60; const char c[5] = {(char)(m / 10 <= 9 ? '0' + m / 10 : '0'), (char)('0' + m % 10), ':', (char)(s / 10 <= 9 ? '0' + s / 10 : '0'), (char)('0' + s % 10)};
-        for (int i = 0; i < 5; i++) { const std::string ch(1, c[i]); hdPrint(&ch, (float)(x + i * step), (float)y, 255, 255, 255, 255, scale, -1); }
+        for (int i = 0; i < 5; i++) { const std::string ch = hdOwn(std::string(1, c[i])); hdPrint(&ch, (float)(x + i * step), (float)y, 255, 255, 255, 255, scale, -1); }
     }
     void hdChallengeBanner(int stage, float y, bool success) {   // drawChallengeBanner (0x35db8): strip, left badge, right badge (0x82 clear / 0x83 failed), stage label (letter frame 10 + stage % 5, number frame 1 + stage / 5; 15 for the last stage)
         const float W = layF(0), cx = W * 0.5f, s = layF(0x6c4);
@@ -2739,25 +2789,25 @@ struct App {
         drawImage(0x84, b, (float)sh->box[b].x * s * 0.5f + cx, y, 0, s, 255);
     }
     // Puzzle's stage card (PuzzleStageDrawPriority 0x3c150) and clear screen (drawPuzzleResult 0x18724), recorded with tools/oracle/hd_puzzle_result.py. group / title: names the original does not have.
-    void hdName(int key, const std::string* other, float y, float width) {
+    void hdName(int key, const std::string* other, float y, float width, float drop) {   // drop: how much lower the Japanese name is
         hdFrame(5, 512, (int)y, (int)width, 0, 255);
-        if (other) drawTitle(*other, 512, y, width - 40, 1.0f, 0, 0, {0, 0, 0, 255}); else hdPrint(hdString(key), 512, y, 0, 0, 0, 255, 1.0f, -1);
+        if (other) drawTitle(*other, 512, y, width - 40, 1.0f, 0, 0, {0, 0, 0, 255}); else hdPrint(hdString(key), 512, y + (hdJa ? drop : 0.0f), 0, 0, 0, 255, 1.0f, -1);
     }
     void hdStageNumber(int number, float x, float y, float scale) {
         const Sheet* sh = imgSheet(0x84); if (!sh || sh->box.size() < 10) return; const float half = (float)sh->box[(size_t)(number / 10)].x * scale * 0.5f;
         drawImage(0x84, number / 10, x - half, y, 0, scale, 255); drawImage(0x84, number % 10, x + half, y, 0, scale, 255);
     }
     void hdPuzzleCard(int level, const std::string* group, int number, int name, const std::string* title) {
-        hdShade(); hdName(level, group, 220, 300); drawImage(0x85, 0, 341, 380, 0, 2.5f, 255); hdStageNumber(number, 682, 380, 2.5f); hdName(name, title, 560, 600);
+        hdShade(); hdName(level, group, 220, 300, 10); drawImage(0x85, 0, 341, 380, 0, 2.5f, 255); hdStageNumber(number, 682, 380, 2.5f); hdName(name, title, 560, 600, 10);
     }
     void hdPuzzleResult(int level, const std::string* group, int number, bool spare, bool lesson, bool last, int choice, int sparkle) {
-        hdShade(); hdName(level, group, 80, 420);
+        hdShade(); hdName(level, group, 80, 420, 12);
         drawImage(0x80, 0, 512, 220, 0, 2.5f, 255); drawImage(0x85, 0, 256, 220, 0, 1.5f, 255); drawImage(0x82, 0, 768, 220, 0, 1.5f, 255); hdStageNumber(number, 512, 220, 1.5f);
         if (spare && !lesson) drawImage(0x86, 0, 512, 340, 0, 1.5f, 255);
         if (!last) { hdDrawButton(512, 440, hdString(0x1a8), choice == 0, sparkle); hdDrawButton(512, 540, hdString(lesson ? 0x1b1 : 0x1a7), choice == 1, sparkle); return; }
         hdFrame(0, 512, 420, 580, 160, 255);
         if (const std::string* str = hdString(0x1c6); str && hdFont.box.size() > 91) {
-            std::vector<uint16_t> out; const int lines = wrapText(hdFontW, *str, out, 0x100, (int)layF(0x4c4), 1.0f); const float lh = (float)hdFont.box[91].y; float y = 420.0f - 0.5f * (float)lines * lh + 0.5f * lh;
+            std::vector<uint16_t> out; const int lines = wrapText(hdFontW, *str, out, 0x100, (int)layF(0x4c4), 1.0f); const float lh = hdLine(*str); float y = 420.0f - 0.5f * (float)lines * lh + 0.5f * lh;
             for (int k = 0; k < lines; ++k, y += lh) { const std::string line = str->substr(out[(size_t)k], (size_t)std::max(0, (int)out[(size_t)k + 1] - (int)out[(size_t)k])); if (!line.empty()) hdPrint(&line, 512, y, 0, 0, 0, 255, 1.0f, -1); }
         }
         hdDrawButton(512, 565, hdString(0x1b1), true, sparkle);
@@ -2768,13 +2818,14 @@ struct App {
         hdFrame(0, xi, (int)layF(0x67c), (int)layF(0x680), (int)layF(0x684), 255);
         hdFrame(4, xi, (int)layF(0x674), (int)layF(0x678), 0, 255);
         const float ts = layF(0x688), ls = layF(0x6a0);
-        hdPrint(hdString(0x18f), x, 0.0f + layF(0x674), 0x37, 0x37, 0xff, 0xff, ts, -1);   // "Stage Challenge"
+        const float ja = hdJa ? 12.0f : 0.0f;
+        hdPrint(hdString(0x18f), x, ja + layF(0x674), 0x37, 0x37, 0xff, 0xff, ts, -1);   // "Stage Challenge"
         hdPrint(hdString(0x190), x + layF(0x690), 0.0f + layF(0x68c), 0xff, 0x37, 0x37, 0xff, ts, -1);   // "Challenge"
         if (!challengeFinal(stage)) {
-            const std::string c1(1, (char)('A' + stage % 5)), c2(1, (char)('1' + stage / 5));
-            hdPrint(&c1, x + layF(0x694), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
-            hdPrint(&c2, x + layF(0x698), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
-        } else hdPrint(hdString(0x17e), x + layF(0x69c), layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+            const std::string c1 = hdOwn(std::string(1, (char)('A' + stage % 5))), c2 = hdOwn(std::string(1, (char)('1' + stage / 5)));
+            hdPrint(&c1, x + layF(0x694), ja + layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+            hdPrint(&c2, x + layF(0x698), ja + layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
+        } else hdPrint(hdString(0x17e), x + layF(0x69c), ja + layF(0x68c), 0x37, 0x37, 0xff, 0xff, ls, -1);
         const int t = challengeFinal(stage) ? 5 : stage % 5;
         hdPrint(hdString(tt[t][0]), x, layF(0x6a4), 0, 0, 0, 0xff, layF(0x6a8), 2);
         float gap = layF(0x6b0); if (tt[t][2] < 0) gap = layF(0x6b4); else if (tt[t][3] < 0) gap = layF(0x6b8);
@@ -2831,20 +2882,19 @@ struct App {
     }
     void hdChallengeClear(int stage, int clearSec, int prevTotal, int sel, int sparkle) {   // drawChallengeClear (0x363dc): previous total, this stage's time, new total; Next / Stage Select
         hdShade(); hdChallengeBanner(stage, layF(0x6e0), true);
-        const float ts = layF(0x6e4), x0 = layF(0x6dc);
+        const float ts = layF(0x6e4), x0 = layF(0x6dc), ja = hdJa ? 12.0f : 0.0f;
         const float ys[3] = {layF(0x6e8), layF(0x6ec), layF(0x6f0)}; const int keys[3] = {0x1a3, 0x1a4, 0x1a5}, vals[3] = {prevTotal, clearSec, prevTotal + clearSec};
         for (int r = 0; r < 3; r++) {
             if (r < 2) hdFrame(2, (int)x0, (int)ys[r], (int)layF(0x6fc), 0, 255); else hdFrame(3, (int)(x0 + layF(0x714)), (int)ys[r], (int)layF(0x710), 0, 255);
             hdFrame(1, (int)(x0 + layF(0x700)), (int)ys[r], (int)layF(0x704), 0, 255);
-            hdPrint(hdString(keys[r]), r < 2 ? x0 + layF(0x6f4) : (x0 + layF(0x6f8)) + 0.0f, 0.0f + ys[r], 255, 255, 255, 255, ts, -1);
-            hdTimeText(vals[r], (int)(x0 + layF(0x708)), (int)(0.0f + ys[r]), (int)layF(0x70c), ts);
+            hdPrint(hdString(keys[r]), r < 2 ? x0 + layF(0x6f4) : (x0 + layF(0x6f8)) + 0.0f, ja + ys[r], 255, 255, 255, 255, ts, -1);
+            hdTimeText(vals[r], (int)(x0 + layF(0x708)), (int)(ja + ys[r]), (int)layF(0x70c), ts);
         }
         hdDrawButton(layF(0x718), layF(0x71c), hdString(0x1a8), sel == 0, sparkle);   // Next
         hdDrawButton(layF(0x720), layF(0x724), hdString(0x1a7), sel == 1, sparkle);   // Stage Select
     }
     // ---- iPhone Retina phone layout (iOS 1.1 / 1.1.2 device class 7): 960 x 640 with the game's own pictures, tile maps and text (tools/export_retina_images.py).
     // Every position below is the original's, recorded by running its screens (tools/oracle/ios_screens.py).
-    using Wide = std::vector<uint16_t>;
     struct TileMap { int w = 0, h = 0, tw = 0, th = 0; std::vector<uint32_t> cells; };
     std::map<int, Sheet> retCache; TileMap retMaps[10]; std::vector<uint8_t> retWidths[3]; std::vector<Wide> retTexts; bool retLoaded = false;
     void loadRetTables() {
@@ -3450,8 +3500,8 @@ struct App {
         if (conf) { blitFlip(hdPause, 3, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 2, bx + 206.0f, by - 32.0f, sc, true); }
         else { blitFlip(hdPause, 2, bx - 226.0f, by - 32.0f, sc, false); blitFlip(hdPause, 3, bx + 206.0f, by - 32.0f, sc, true); }
         const std::string* t1 = hdString(0x1a9); const std::string* t2 = hdString(0x1aa);   // 'Resume', 'Quit'; y offset +10 because the device class is > 10 (CoreSettingsInit sets the global 0x172c10 = 1)
-        if (t1) printString(*t1, bx - 252.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
-        if (t2) printString(*t2, bx + 238.0f, by - 40.0f + 10.0f, 255, 255, 255, 255, 1.6f, 0, true);
+        if (t1) printString(*t1, bx - 252.0f, by - 40.0f + (hdJa ? 24.0f : 10.0f), 255, 255, 255, 255, 1.6f, 0, true);
+        if (t2) printString(*t2, bx + 238.0f, by - 40.0f + (hdJa ? 24.0f : 10.0f), 255, 255, 255, 255, 1.6f, 0, true);
     }
     void hdChallengeFailed(int stage, int sel, int sparkle) {   // drawChallengeFailed (0x36f10): Try again / Stage Select
         hdShade(); hdChallengeBanner(stage, layF(0x6c8), false);
@@ -5117,8 +5167,8 @@ struct MobileUnlockMode : Screen {
         const bool pad = form == 2; if (pad) SDL_RenderSetLogicalSize(a.ren, GW, GH); else a.retBegin();
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); if (!pad && phase == 2) return;
         if (pad) {
-            const std::string& words = *a.hdString(key); std::vector<uint16_t> out; const int lines = App::wrapText(a.hdFontW1, words, out, 0x100, GW / 2, 0.7f); const float high = (float)a.hdFont1.box[91].y * 0.7f;
-            for (int k = 0; k < lines; ++k) a.printString(words.substr(std::min(words.size(), (size_t)out[k]), (size_t)std::max(0, out[k + 1] - out[k] - 1)), 512, (float)(int)(192.0f + high * ((float)k - 0.5f * (float)(lines - 1))), 255, 255, 255, 255, 0.7f, 0, true, 1);
+            const std::string& words = *a.hdString(key); std::vector<uint16_t> out; const float size = a.hdJa ? 1.0f : 0.7f; const int lines = App::wrapText(a.hdFontW1, words, out, 0x100, GW / 2, size); const float high = a.hdLine(words, 1) * size;
+            for (int k = 0; k < lines; ++k) a.printString(App::hdCut(words, out, k), 512, (float)(int)(192.0f + high * ((float)k - 0.5f * (float)(lines - 1))), 255, 255, 255, 255, size, 0, true, 1);
         } else a.phLines(576 + 264 - kind, 240, 80, 240, 0.8f, 255);
         const Sheet& sh = pad ? *a.imgSheet(kImage) : *a.phoneImg(kImage + 13); const float size = pad ? 1.0f : 2.0f;
         const SDL_FRect at{pad ? 512.0f : 480.0f, pad ? 384.0f : 320.0f, (float)sh.sz[0].x * size, (float)sh.sz[0].y * size};
@@ -5240,7 +5290,8 @@ struct CreditsMode : Screen {
     bool phone = false; int rows = GH;   // the phone (iOS 1.1.2 CreditsScreen, class 7): the same list and scales, 640 rows, its own font
     CreditsMode(App& a) {   // parse(): text key 0x17c; "$s" = orange heading, "$i" + 2 chars = image (not drawn), "$x" skipped, blank line = one font line
         phone = a.retReady(); std::string own; if (phone) { rows = App::kPhH; for (const uint16_t c : a.retText(0x1bd)) own += (char)c; }
-        const std::string& s = phone ? own : *a.hdString(0x17c); const float lh = phone ? 64.0f : (float)a.hdFont1.box[91].y; float tot = phone ? (float)rows : 0.0f; int i = 0, len = (int)s.size();
+        if (!phone) for (size_t k = 0; k < a.hdString(0x17c)->size();) own += (char)App::hdGlyph(*a.hdString(0x17c), k);   // the names are plain letters in every language; in Japanese they are drawn with that font and its lower lines
+        const std::string& s = own; const float lh = phone ? 64.0f : a.hdJa ? a.hdLineJa : (float)a.hdFont1.box[91].y; float tot = phone ? (float)rows : 0.0f; int i = 0, len = (int)s.size();
         while (i < len) { int style = 0;
             for (;;) { if (i >= len) break; char c = s[i];
                 if (c == 10) { ents.push_back({lh, tot, 1, ""}); i++; tot += lh + 4.0f; break; }
@@ -5268,7 +5319,7 @@ struct CreditsMode : Screen {
         }
         SDL_RenderSetLogicalSize(a.ren, GW, GH); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren);
         for (auto& e : ents) { if (e.type != 0 && e.type != 2) continue; if (!(e.y < (float)a18 + 768.0f && (float)a18 < e.y + e.h)) continue;
-            if (e.type == 0) a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 255, 255, 255, 255, S0, 0, false, 1); else a.printString(e.text, 512.0f, (float)(int)(e.y - (float)a18), 0xe0, 0x90, 0x10, 255, S2, 0, false, 1); }
+            if (e.type == 0) a.printString(a.hdOwn(e.text), 512.0f, (float)(int)(e.y - (float)a18), 255, 255, 255, 255, S0, 0, false, 1); else a.printString(a.hdOwn(e.text), 512.0f, (float)(int)(e.y - (float)a18), 0xe0, 0x90, 0x10, 255, S2, 0, false, 1); }
         if (phase == 0x17 || phase == 0x19) { float f = phase == 0x17 ? (float)(a14 / 500000.0 * -255.0 + 255.0) : (float)(a14 / 1000000.0 * 255.0); SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)std::max(0.0f, std::min(255.0f, f))); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
 };
@@ -5383,16 +5434,17 @@ struct HelpMode : Screen {
             { const SDL_Point h = asz(a.hlHdr, 0); a.rtex(a.hlHdr, 0, 208, 50, h.x, h.y); }
             const SDL_Point bar = asz(a.mnBars, 0);   // the menu items' size (init: the bar frame's size shorts)
             for (int i = 0; i < rows(a); i++) { const SDL_Point b = asz(a.mnBars, i == sel ? 1 : 0); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)px[i], (float)py[i], b.x, b.y);
-                static const std::string home = kGbaHomePage; if (const std::string* s = i < N ? a.hdString(key[i]) : &home) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(px[i] + bar.x / 2), (float)py[i] + ((float)bar.y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+                static const std::string home = kGbaHomePage; if (const std::string* s = i < N ? a.hdString(key[i]) : &home) a.barLabel(*s, (float)(px[i] + bar.x / 2), (float)py[i], (float)bar.y);
                 if (i == sel) { const SDL_Point m = asz(a.mnMasc, mascot); a.rtex(a.mnMasc, mascot, (float)(px[i] + 36 - m.x), (float)(py[i] + (bar.y - m.y) / 2), m.x, m.y); } } }
         else {
             panel(a); { const SDL_Point t = asz(a.hlTab, 0); a.rtex(a.hlTab, 0, 208, 50, t.x, t.y); }
-            if (const std::string* s = a.hdString(key[topic])) a.printString(*s, 228, 55, 16, 16, 112, 255, 0.4f, 1, false, 1);
-            if (const std::string* s = a.hdString(firstKey[topic] + page)) a.printString(*s, (float)(208 + asz(a.hlFrm, 0).x), (float)(87 + asz(a.hlFrm, 1).x), 16, 16, 112, 255, 0.4f, 1, false, 1);   // the panel's corner + the edge frame's width, + the tile frame's width
+            const float small = a.hdJa ? 1.2f : 0.4f;
+            if (const std::string* s = a.hdString(key[topic])) a.printString(*s, 228, 55, 16, 16, 112, 255, small, 1, false, 1);
+            if (const std::string* s = a.hdString(firstKey[topic] + page)) a.printString(*s, (float)(208 + asz(a.hlFrm, 0).x), (float)(87 + asz(a.hlFrm, 1).x), 16, 16, 112, 255, small, 1, false, 1);   // the panel's corner + the edge frame's width, + the tile frame's width
             { const int f = topic == 0 && page == 1 ? 0 : topic == 0 && page == 2 ? 1 : topic == 1 && page == 1 ? 2 : -1;   // diagram: centred, its bottom on the panel's bottom tile row
               if (f >= 0 && f < (int)a.hlDia.sz.size() && a.hlFrm.sz.size() >= 4) { const SDL_Point d = asz(a.hlDia, f); const int bottom = 87 + asz(a.hlFrm, 0).y - asz(a.hlFrm, 3).y; a.rtex(a.hlDia, f, (float)((GW - d.x) / 2), (float)(bottom - d.y), d.x, d.y); } }
             { const SDL_Point t = asz(a.ssTab, 0); a.rtex(a.ssTab, 0, (float)((GW - t.x) / 2), (float)(GH - t.y), t.x, t.y); }
-            if (const std::string* f = a.hdString(0x17f)) { char tx[128]; snprintf(tx, sizeof tx, f->c_str(), page + 1, pagesN[topic]); a.printString(tx, 512, (float)(GH - asz(a.ssTab, 0).y + 8), 16, 16, 112, 255, 0.4f, 0, false, 1); } }   // the bar's top + 4, + 4 more on the iPad
+            a.printString(a.hdFormat(0x17f, {std::to_string(page + 1), std::to_string(pagesN[topic])}), 512, (float)(GH - asz(a.ssTab, 0).y + 8), 16, 16, 112, 255, small, 0, false, 1); }   // the bar's top + 4, + 4 more on the iPad
         a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (!(phase == 0x15 && a34 == 1)) a.fillRect(0, 0, GW, GH, 0, 0, 0, (int)(a20 / 500000.0 * 255.0));
     }
@@ -5497,17 +5549,13 @@ struct PlayersFrame {
         };
         const auto message = [&](const std::string& text) {
             if (app.hdFont.box.size() <= 91) return;
-            const float y = GH * 0.5f - app.hdFont.box[91].y;
+            const float y = GH * 0.5f - app.hdLine(text);
             app.printString(text, GW * 0.5f, y, 255, 255, 255, 255, 1.0f, 0, false);
         };
 
         if (state == 0x23) {
             overlay(255);
-            if (const auto* format = app.hdString(0x17d)) {
-                char text[128];
-                snprintf(text, sizeof text, format->c_str(), loaded, textureCount);
-                message(text);
-            }
+            if (app.hdString(0x17d)) { const std::string now = std::to_string(loaded), all = std::to_string(textureCount); message(app.hdFormat(0x17d, {app.hdJa ? all : now, app.hdJa ? now : all})); }   // "%d of %d", the other way round in Japanese
             texture(40, catFrame, catX, GH * 0.75f, false);
             texture(costume == 1 ? 75 : costume == 2 ? 63 : 51, mouseFrame, mouseX, GH * 0.75f, false);
             return;
@@ -5555,7 +5603,7 @@ struct PlayersPane {
             const auto* text = a.hdString(key);
             if (!text) return;
             const int center = x + width / 2;
-            const float top = y + (height - lineHeight * scale) * 0.5f;
+            const float top = y + (height - (App::hdGlyphs(*text) ? a.hdLine(*text) : lineHeight) * scale) * 0.5f;
             if (shrink) {
                 int textWidth;
                 do {
@@ -5741,7 +5789,7 @@ struct SettingsPaneItems {
                 char line[96];
                 snprintf(line, sizeof line, "PS %s %d %d", text.c_str(), x, y);
                 trace->push_back(line);
-            } else app.printString(text, x, y, 255, 255, 255, 255, 0.75f, 0, false);
+            } else app.printString(app.hdOwn(text), x, y, 255, 255, 255, 255, 0.75f, 0, false);
         }
     }
 
@@ -5796,30 +5844,22 @@ struct SettingsPaneItems {
     // separately and drawn at this point, before the two corner buttons.
     static void drawPadRules(App& app, const PadRules& rules, const std::function<void(const SDL_Rect&)>& preview,
                              std::vector<std::string>* trace) {
-        const auto label = [&](int x, int y, int key, auto... values) {
-            const auto* format = app.hdString(key);
-            if (!format) return;
-            char text[128];
-            snprintf(text, sizeof text, format->c_str(), values...);
-            if (trace) {
-                char line[180];
-                snprintf(line, sizeof line, "PS %s %d %d", text, x, y);
-                trace->push_back(line);
-            } else app.printString(text, x, y, 0, 0, 0, 255, 0.55f, 0, false);
+        const auto label = [&](int x, int y, int key, const std::vector<std::string>& values) {
+            const std::string text = app.hdFormat(key, values);
+            if (text.empty()) return;
+            if (trace) trace->push_back("PS " + text + " " + std::to_string(x) + " " + std::to_string(y));
+            else app.printString(text, x, y, 0, 0, 0, 255, 0.55f, 0, false);
         };
         static constexpr int speeds[] = {0x185, 0x186, 0x1ab, 0x187, 0x188};
-        const auto text = [&](int key) {
-            const auto* value = app.hdString(key);
-            return value ? value->c_str() : "";
-        };
+        const auto text = [&](int key) { const auto* value = app.hdString(key); return value ? *value : std::string(); };
         drawPadTexture(app, trace, 33, 0, 208, 443);
-        label(356, 455, 0x183, rules.pointIndex + 1);
+        label(356, 455, 0x183, {std::to_string(rules.pointIndex + 1)});
         drawPadTexture(app, trace, 33, 0, 208, 500);
-        label(356, 512, 0x184, text(speeds[rules.speedIndex]));
+        label(356, 512, 0x184, {text(speeds[rules.speedIndex])});
         drawPadTexture(app, trace, 33, 0, 532, 251);
-        label(680, 263, 0x189, rules.timeIndex + 1, text(rules.timeIndex == 0 ? 0x18a : 0x18b));
+        label(680, 263, 0x189, {std::to_string(rules.timeIndex + 1), text(rules.timeIndex == 0 ? 0x18a : 0x18b)});
         drawPadTexture(app, trace, 33, 0, 532, 313);
-        label(680, 325, 0x18c, text(rules.highMice ? 0x18d : 0x1ab));
+        label(680, 325, 0x18c, {text(rules.highMice ? 0x18d : 0x1ab)});
 
         PaneRect items[37];
         layoutPad(items, false);
@@ -6313,12 +6353,12 @@ struct OptionsMode : Screen {
             SDL_Rect s = sh.fr[fr]; s.x += 1; s.y += 1; s.w = srcw >= 0 ? srcw : w; s.h = h; SDL_Rect d{(int)x, (int)y, w, h}; SDL_RenderCopy(a.ren, sh.tex, &s, &d); };   // source: the pixel rect inset one texel (BHLib_SetTextureAnchor)
         const int sx = sliderX(a); int vol[2] = {music, sfx};
         for (int i = 0; i < 2; i++) rt(a.opSnd, 0, 283, (float)(SY0 + SPITCH * i), 458, 36, -1);   // anchored size (460 x 38 - 2)
-        for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) { float y = (float)(SY0 + SPITCH * i) + ((float)40 - (float)a.hdFont.box[91].y) * 0.5f;
+        for (int i = 0; i < 2; i++) if (const std::string* s = a.hdString(0x164 + i)) { float y = (float)(SY0 + SPITCH * i) + ((float)40 - a.hdLine(*s)) * 0.5f;
             if (log) { char t[200]; snprintf(t, sizeof t, "PS %s %.1f %.1f %.1f %d", s->c_str(), (float)sx, y, 1.0f, 2); log->push_back(t); } else a.printString(*s, (float)sx, y, 255, 255, 255, 255, 1.0f, 2, false); }
         for (int i = 0; i < 2; i++) { float y = (float)(SY0 + SPITCH * i + 7); int fw = (int)((float)vol[i] / 255.0f * (float)DW); rt(a.opSld, 0, (float)sx, y, DW, 21, -1); rt(a.opSld, 1, (float)sx, y, fw, 21, fw);
-            if (dragState == i) { char tx[16]; snprintf(tx, sizeof tx, "%d%%", (int)((float)vol[i] / 255.0f * 100.0f)); int tw = a.hdTextWidth(tx, 0, 0.5f); float kx = (float)(sx + fw); float rx = kx - (float)tw * 0.5f;
+            if (dragState == i) { char tx[16]; snprintf(tx, sizeof tx, "%d%%", (int)((float)vol[i] / 255.0f * 100.0f)); const std::string percent = a.hdOwn(tx); int tw = a.hdTextWidth(percent, 0, 0.5f); float kx = (float)(sx + fw); float rx = kx - (float)tw * 0.5f;
                 if (log) { char t[200]; snprintf(t, sizeof t, "FR %.1f %.1f %.1f %d", rx, y - 16, (float)tw + 2, 16); log->push_back(t); snprintf(t, sizeof t, "PS %s %.1f %.1f %.1f %d", tx, kx + 1, y - 16, 0.5f, 0); log->push_back(t); }
-                else { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 192); SDL_Rect r{(int)rx, (int)(y - 16), tw + 2, 16}; SDL_RenderFillRect(a.ren, &r); a.printString(tx, kx + 1, y - 16, 255, 255, 255, 255, 0.5f, 0, false); } } }
+                else { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 192); SDL_Rect r{(int)rx, (int)(y - 16), tw + 2, 16}; SDL_RenderFillRect(a.ren, &r); a.printString(percent, kx + 1, y - 16, 255, 255, 255, 255, 0.5f, 0, false); } } }
         rt(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2), -1); }
     void tick(App& a) override {
         if (const char* os = getenv("CCR_OPTIONS_SUB")) if (sub == 0 && chosen < 0 && phase == 0x12) { int pg = 0, row = 0; sscanf(os, "%d,%d", &pg, &row); sub = pg; sel = row; page = pg == 3 ? pageOf(row) : 0; }   // headless captures: open a sub page (3 = this port's settings) with a row selected
@@ -6361,8 +6401,8 @@ struct OptionsMode : Screen {
         for (int i = 0; i < rows(dlc); i++) { if (!shown(i, dlc)) continue; const int bx = barX(i, dlc), by = barY(i, dlc); int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h);
             if (sub == 4) { static const char* nm[3] = {"Default", "Chao", "Pian"}; const std::string lbl = i < 3 ? (i == 0 || a.dcCostumeUnlocked(i) ? nm[i] : std::string(nm[i]) + " (Locked)") : i == 3 + dlc ? a.characterEditLabel() : a.costumeSkinName(dlcSkins[i - 3]); float full = 0; for (const char c : lbl) full += (float)a.hdFontW1[(uint8_t)c]; const float sc = std::min(0.6667f, (float)(w - 36) / std::max(1.0f, full)), lh = (float)a.hdFont1.box[91].y * sc; a.printString(lbl, (float)(bx + w / 2), (float)by + ((float)h - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
             else if (sub == 2 && i == 5 && a.langJa.tex) { const SDL_Rect& f = a.langJa.fr[0]; const SDL_Point& o = a.langJa.off[0]; a.rtex(a.langJa, 0, (float)(bx + w / 2 + o.x), (float)(by + h / 2 + o.y), f.w, f.h); }   // the Japanese label is an image
-            else if (sub == 0 && i == 3) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString("Settings", (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
-            else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*s, (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, 255, sc, 0, false, 1); }
+            else if (sub == 0 && i == 3) a.barLabel("Settings", (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2));
+            else if (const std::string* s = a.hdString(sub == 2 ? 0x1cd + i : key[i])) a.barLabel(*s, (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2));
             if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 36 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
         a.rtex(a.ssArrows, 0, 0, (float)(768 - (a.ssArrows.sz[0].y - 2)), (a.ssArrows.sz[0].x - 2), (a.ssArrows.sz[0].y - 2));
         if (phase != 0x12) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
@@ -6372,6 +6412,11 @@ struct OptionsMode : Screen {
 // ---------------------------------------------------------------- main menu, iPad layout (HD 1.0 MenuScreen: init 0xfcb0, handleInput 0xf584, process 0xf410, render 0xf640)
 static bool hdChallengeSelectOk(App& a);   // HdChallengeSelectMode::ok, defined after it
 struct HdMenuMode : Screen {
+    static App::Wide ownLabel(App& a, int it, bool pad = false) {   // the two rows of ours; in Japanese with the letters of the phone's Japanese font (glyph + 32), as the disc writes "Puzzle Edit"
+        if (it == 5 && a.gbaRomInstalled()) return a.lang == 5 ? App::Wide{} : App::wide(a.own(sCreate));   // with the Japanese fonts it is drawn over the empty bar
+        if (a.lang != 5) return App::wide(it == 5 ? "Puzzle Edit" : "Character Edit");
+        return it == 5 ? App::Wide{130, 131, 129, 193, 169, 170, 192, 126} : App::Wide{(uint16_t)(pad ? 294 : 289), 135, (uint16_t)(pad ? 295 : 290), 165, 163, 125, 193, 169, 170, 192, 126};
+    }
     int phase = 0xe, sel = 0, chosen = -1; double fade = 500000.0, t1 = 0, t2 = 0; int bubbleFrame = 0, mascot = 0, descKey = -1; bool leave = false;
     static constexpr int N = 6;   // the iPad menu's five, then Puzzle Edit (the Dreamcast's, in the next step of the same stair) when its art is installed
     static constexpr int CharEdit = N;   // ours too: the GBA game's Character Edit, last, while the GBA game's files are installed. With all seven rows the stair keeps its length and its steps are shorter
@@ -6432,7 +6477,9 @@ struct HdMenuMode : Screen {
         if (const std::string* d = a.hdString(0x15b)) a.drawBubble(156, 714, 240, *d, 4, 0, 255);   // "Enjoy ChuChu Rocket!"
         for (int i = 0; i < count(a); i++) { int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; const int it = item(a, i), bx = barX(a, i), by = barY(a, i); int alpha = locked(a, it) ? 0x80 : 0xff;
             SDL_SetTextureAlphaMod(a.mnBars.tex, (Uint8)alpha); a.rtex(a.mnBars, i == sel ? 1 : 0, (float)bx, (float)by, w, h); SDL_SetTextureAlphaMod(a.mnBars.tex, 255);
-            static const std::string charLabel = "Character Edit"; const std::string editLabel = a.gbaRomInstalled() ? stageText(a.lang == 5 ? 0 : a.lang, sCreate) : "Puzzle Edit";   /* this menu's font has no kana */ if (const std::string* t = it == CharEdit ? &charLabel : it == 5 ? &editLabel : a.hdString(lab[it])) { const float sc = 0.6667f; const float lh = (float)a.hdFont1.box[91].y * sc; a.printString(*t, (float)(bx + a.mnBars.box[0].x / 2), (float)by + ((float)a.mnBars.box[0].y - lh) * 0.5f, 255, 255, 255, alpha, sc, 0, false, 1); }
+            static const std::string charLabel = "Character Edit"; const std::string editLabel = a.gbaRomInstalled() ? stageText(a.lang == 5 ? 0 : a.lang, sCreate) : "Puzzle Edit";   
+            if (a.hdJa && it >= 5) { if (const App::Wide w5 = ownLabel(a, it, true); !w5.empty()) a.barLabel(App::hdText16(w5), (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2), alpha); else a.drawTitle(a.own(sCreate), (float)(bx + a.mnBars.box[0].x / 2), (float)by + (float)a.mnBars.box[0].y * 0.5f, 300, 0.6667f, 1, 0, {255, 255, 255, (Uint8)alpha}); }   // the disc's words, as on the phone
+            else if (const std::string* t = it == CharEdit ? &charLabel : it == 5 ? &editLabel : a.hdString(lab[it])) a.barLabel(*t, (float)(bx + (a.mnBars.box[0].x - 2) / 2), (float)by, (float)(a.mnBars.box[0].y - 2), alpha);
             if (i == sel) { const SDL_Rect& m = a.mnMasc.fr[mascot]; a.rtex(a.mnMasc, mascot, (float)(bx + 36 - m.w), (float)(by + (a.mnBars.box[0].y - m.h) / 2), m.w, m.h); } }
         if (phase == 0xe || phase == 0x10) { SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, (Uint8)(int)(fade / 500000.0 * 255.0)); SDL_Rect all{0, 0, GW, GH}; SDL_RenderFillRect(a.ren, &all); }
     }
@@ -6441,11 +6488,6 @@ struct HdMenuMode : Screen {
 struct RetMenuMode : Screen {
     static constexpr int N = 6; int phase = 0xe, sel = 0, wait = 0, chosen = -1, tailFrame = 0, mascot = 0; bool lit = false, leave = false, back = false; double fade = 500000.0, t1 = 0, t2 = 0;
     static int count(App& a) { return HdMenuMode::count(a); }
-    static App::Wide ownLabel(App& a, int it) {   // the two rows of ours; in Japanese with the letters of the phone's Japanese font (glyph + 32), as the disc writes "Puzzle Edit"
-        if (it == 5 && a.gbaRomInstalled()) return a.lang == 5 ? App::Wide{} : App::wide(a.own(sCreate));   // with the Japanese fonts it is drawn over the empty bar
-        if (a.lang != 5) return App::wide(it == 5 ? "Puzzle Edit" : "Character Edit");
-        return it == 5 ? App::Wide{130, 131, 129, 193, 169, 170, 192, 126} : App::Wide{289, 135, 290, 165, 163, 125, 193, 169, 170, 192, 126};
-    }
     static int item(App& a, int row) { return HdMenuMode::item(a, row); }
     static int barX(App& a, int i) { return count(a) > N ? RetStair::x(0) + 400 * i / N : RetStair::x(i); }
     static int barY(App& a, int i) { return count(a) > N ? 76 + 79 * i : count(a) == N ? RetStair::y(i) : 100 + 100 * i; }
@@ -6486,7 +6528,7 @@ struct RetMenuMode : Screen {
     void draw(App& a, float) override {
         a.retBegin(); a.retTiles(0x10, 7, 0, -80); a.retQuad(0x16, 0, 22, 6);
         a.retBubble(720, 292, 416, a.retText(a.isTutorialCleared() ? 0x19c : 0x199), 1, tailFrame); a.retBubble(148, 608, 280, a.retText(a.lang == 5 ? 0x194 : 0x19c), 6, 0);
-        for (int i = 0; i < count(a); ++i) { const int it = item(a, i); a.retBar(barX(a, i), barY(a, i), it >= 5 ? ownLabel(a, it) : a.retText(0x18e + it), lit && i == sel, mascot, HdMenuMode::locked(a, it) ? 0x80 : 0xff, it >= 5 && a.lang != 5); if (it == 5 && a.lang == 5 && a.gbaRomInstalled()) a.drawTitle(a.own(sCreate), (float)barX(a, i) + 167, (float)barY(a, i) + 30, 300, 0.6667f, 4, 0, {255, 255, 255, 255}); }
+        for (int i = 0; i < count(a); ++i) { const int it = item(a, i); a.retBar(barX(a, i), barY(a, i), it >= 5 ? HdMenuMode::ownLabel(a, it) : a.retText(0x18e + it), lit && i == sel, mascot, HdMenuMode::locked(a, it) ? 0x80 : 0xff, it >= 5 && a.lang != 5); if (it == 5 && a.lang == 5 && a.gbaRomInstalled()) a.drawTitle(a.own(sCreate), (float)barX(a, i) + 167, (float)barY(a, i) + 30, 300, 0.6667f, 4, 0, {255, 255, 255, 255}); }
         if (phase != 0xf) a.retFade(fade);
     }
 };
@@ -8140,8 +8182,8 @@ struct PuzzleMode : Screen {
         const std::string* str = a.hdString(tut.text); if (!str || a.hdFontW.empty() || a.hdFont.box.size() < 92) return;
         a.drawFrame6(542, 180, 650, 280); a.imgDraw(0x9c, 8, 840.0f, 390.0f, 0, 1.0f, 255);
         std::vector<uint16_t> out; const int lines = App::wrapText(a.hdFontW, *str, out, 0x100, 620, 1.0f);
-        const float lh = (float)a.hdFont.box[91].y; float ty = 180.0f - 0.5f * (float)lines * lh + 0.5f * lh;
-        for (int k = 0; k < lines; k++, ty += lh) { const int a0 = out[k], len = (int)out[k + 1] - a0; std::string ln = (*str + std::string(1, (char)0)).substr(a0, std::max(0, len)); if (!ln.empty()) ln.pop_back();
+        const float lh = a.hdLine(*str); float ty = 180.0f - 0.5f * (float)lines * lh + 0.5f * lh;
+        for (int k = 0; k < lines; k++, ty += lh) { const int a0 = out[k], len = (int)out[k + 1] - a0; std::string ln = (*str + std::string(1, (char)0)).substr(a0, std::max(0, len)); if (a.hdJa) ln = App::hdCut(*str, out, k); else if (!ln.empty()) ln.pop_back();
             if (!ln.empty()) a.printString(ln, 542.0f, ty, 0, 0, 0, 255, 1.0f, 0, true, -1); }
         a.hdDrawButton(542.0f, 460.0f, a.hdString(0x1b0), tut.a70 > 0, sparkle()); }
     void draw(App& a, float alpha) override {
@@ -8289,8 +8331,8 @@ struct PuzzleMode : Screen {
             const std::string title = lessonPlates ? groupName : stageTitle(stages.list[cur]);
             if (dcBubble) a.drawTitle(title, bubbleX * 1.6f, (bubbleY + 12.0f) * 1.6f, (intro ? 380.0f : 296.0f) * 1.6f, 24.0f * 1.6f, 2, 1, {32, 32, 64, 255}); else a.drawTitle(title, 720.0f, 650.0f, 410.0f, 1.0f, 0, 0, {0, 0, 0, 255});
         }
-        if (plates && !otherSet && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); the y offset +10 applies only when AppData+0x664 == 5 (UTF-16 language branch). Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
-            const std::string* lv = a.hdString(basics ? 0x1af : 0x1ab + (cur / 25 <= 3 ? cur / 25 : 0)); if (lv && labelRow < 0) a.printString(*lv, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
+        if (plates && !otherSet && cur < 100) {   // printString(level name, 90, 410, black, scale 0.8, centred, v-centred) and printString(stage comment, 720, 650, scale 1.0); 10 lower in Japanese. Texts T[0x1ab + (stage/25 <= 3 ? stage/25 : 0)] (getPuzzleType) and T[0x1e8 + stage] (FI_GetCommentStrP)
+            const std::string* lv = a.hdString(basics ? 0x1af : 0x1ab + (cur / 25 <= 3 ? cur / 25 : 0)); if (lv && labelRow < 0) a.printString(*lv, 90.0f, a.hdJa ? 420.0f : 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
             std::string hint; if (discNames) { hint = a.dcTitles.size() == 100 && dcBubble ? a.dcTitles[cur] : stages.list[cur].title; while (!hint.empty() && (hint.back() == ' ' || hint.back() == '\0')) hint.pop_back(); if (dcBubble) { std::string ascii = stages.list[cur].title; while (!ascii.empty() && (ascii.back() == ' ' || ascii.back() == '\0')) ascii.pop_back(); hint = a.dcTitleForUi(hint, ascii); } } else if (const std::string* hs = a.hdString(0x1e8 + cur)) hint = *hs;
             const bool biosHint = dcBubble && a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95 && !hint.empty();
             if (biosHint) {   // the game draws the hint with the BIOS ANSI font, left-aligned in a 1:1 texture glyphs at (336, 370) of 640 x 480 (texture at y 368, text row 2), 12 px per character, colour (32, 32, 64); the port's layout is 1.6 times that
@@ -8314,7 +8356,7 @@ struct PuzzleMode : Screen {
                 for (size_t k = 0; k < hint.size() && k < 59; ++k) if (const uint8_t* g = font57mixed((unsigned char)hint[k]))
                     for (int row = 0; row < 7; ++row) for (int col = 0; col < 5; ++col) if (g[row] >> (4 - col) & 1) { const SDL_Rect d{(int)std::lround(bubbleX * 1.6) + (int)k * 18 + col * 3, (int)std::lround(bubbleY * 1.6) + 4 + row * 5, 4, 5}; SDL_RenderFillRect(a.ren, &d); }
             }
-            const std::string* nm = (biosHint || discNames) ? nullptr : a.hdString(basics ? 0x1af : 0x1e8 + cur); if (nm) a.printString(*nm, dcBubble ? 727.0f : 720.0f, dcBubble ? 613.0f : 650.0f, 0, 0, 0, 255, 1.0f, 0, true); }   // Dreamcast: centred in the bubble with the port's font (the original renders the string left-aligned in its own bitmap font)
+            const std::string* nm = (biosHint || discNames) ? nullptr : a.hdString(basics ? 0x1af : 0x1e8 + cur); if (nm) a.printString(*nm, dcBubble ? 727.0f : 720.0f, (dcBubble ? 613.0f : 650.0f) + (a.hdJa ? 10.0f : 0.0f), 0, 0, 0, 255, 1.0f, 0, true); }   // Dreamcast: centred in the bubble with the port's font (the original renders the string left-aligned in its own bitmap font)
         if (intro) {   // Flycast Normal 02 after Next, shots 2423-2541 (raw TA capture): plate (255.3, 69) 358.4 x 64, group label (282, 75) 256 x 32, "Stage" = left 254 texels of the 512 x 64 banner sheet at 1.5 x (161, 155.5) 384 x 96, digits 96 x 96 at x 443.5 and 503.5, y 161.5
             const SDL_Rect* fr = a.dcPuzzleResult.fr.data(); const Sheet& rs = a.dcPuzzleResult; const int number = cur % 25 + 1;
             auto quad = [&](int frame, float u0, float v0, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(rs.tex, rs.w, rs.h, fr[frame].x + u0, fr[frame].y + v0, fr[frame].x + u1, fr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
@@ -8343,14 +8385,14 @@ struct PuzzleMode : Screen {
                 drawPhonePause(a);
                 a.phFrame(5, 240, 50, 320, 0, 255);   // PuzzleGameScreen::render 0x4d3ec: the stage's name, black at 0.82 (0x4d978)
                 const std::string* nm = !otherSet && cur < 100 ? a.hdString(0x1e8 + cur) : nullptr; const std::string name = nm ? *nm : stageTitle(stages.list[cur]);
-                if (nm) a.printString(name, 480.0f, 100.0f, 0, 0, 0, 255, 1.0f, 0, true);
+                if (nm) a.printString(name, 480.0f, a.hdJa ? 110.0f : 100.0f, 0, 0, 0, 255, 1.0f, 0, true);
                 else a.drawTitle(name, 480.0f, 100.0f, 580.0f, 1.0f, 0, 0, {0, 0, 0, 255});
                 return;
             }
             a.drawIpadPauseBanner(pconf);
             a.drawFrame5(512, 50, 320);
             if (otherSet) a.drawTitle(stageTitle(stages.list[cur]), 512.0f, 50.0f, 290.0f, 0.8f, 0, 0, {0, 0, 0, 255});
-            if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
+            if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, a.hdJa ? 62.0f : 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
         }
         ccrResetLogicalViewport(a.ren);
     }
@@ -8940,7 +8982,7 @@ struct ChallengeMode : Screen {
             a.hdShade(); a.drawIpadPauseBanner(pconf);
             a.hdFrame(5, (int)a.layF(0x65c), (int)a.layF(0x664), (int)a.layF(0x668), 0, 255);
             static const int title[6] = {0x191, 0x194, 0x197, 0x199, 0x19c, 0x19f};
-            a.hdPrint(a.hdString(title[std::clamp(challengeFinal(cur) ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), 0.0f + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
+            a.hdPrint(a.hdString(title[std::clamp(challengeFinal(cur) ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), (a.hdJa ? 17.0f : 0.0f) + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
         }
     }
     void finishFailure(App& a) {
@@ -9339,9 +9381,9 @@ struct HdChallengeSelectMode : Screen {
     void box(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->box.size()) rt(a, id, frame, x, y, sh->box[frame].x - 2, sh->box[frame].y - 2); }
     void size(App& a, int id, int frame, float x, float y) { const Sheet* sh = a.imgSheet(id); if (sh && frame < (int)sh->sz.size()) rt(a, id, frame, x, y, sh->sz[frame].x, sh->sz[frame].y); }   // the size shorts as loaded (SetTextureAnchor -2)
     void text(App& a, const std::string& s, float x, float y, int r, int g, int b, int al, int align) {
-        const bool ja = a.lang == 5; const float sc = ja ? 1.0f : 0.45f;   // render: scale 1.0 in Japanese, else 0.45 (0x3949c); the screen's font is AppData +0x64c in Japanese, +0x384 otherwise
+        const bool ja = a.hdJa; const float sc = ja ? 1.0f : 0.45f;   // render: scale 1.0 in Japanese, else 0.45 (0x3949c); the screen's font is AppData +0x64c in Japanese, +0x384 otherwise
         if (a.uiLog) { char t[300]; snprintf(t, sizeof t, "PS %s %.1f %.1f %d %d %d %d %.3f %d", s.c_str(), x, y, r, g, b, al, sc, align); a.uiLog->push_back(t); return; }
-        a.printString(s, x, y, r, g, b, al, sc, align, false, ja ? 0 : 1);
+        a.printString(App::hdGlyphs(s) ? s : a.hdOwn(s), x, y, r, g, b, al, sc, align, false, ja ? 0 : 1);
     }
     static constexpr int kPageX = 343, kPageY = 590, kPhonePageX = 496, kPhonePageY = 104;   // ours: the button to the made stages, where Stage Select has its set button; on the phone above the bubble
     void switchPage(App& a) { if (!a.madeOffered()) return; gMadePage = !gMadePage; load(a); sel = lastItem = 0; prevKey = -1; list.dragging = false; a.playSfx(1); if (a.retReady()) list.show(0, pitch(a)); else preview(a); }
@@ -9360,7 +9402,7 @@ struct HdChallengeSelectMode : Screen {
         box(a, 34, 1, 208, 50);   // header frame +0xa1c = 1 ("Stage Challenge")
         size(a, 38, 0, 208, 247); size(a, 38, 1, 548, 361); size(a, 38, 2, 508, 351);
         const Sheet* cells = a.imgSheet(31); const int cw = cells->box[0].x, chh = cells->box[0].y - 2, mw = cells->box[4].x - 2, mh = cells->box[4].y - 2;
-        const bool ja = a.lang == 5;
+        const bool ja = a.hdJa;
         for (int i = 0; i < kStages; i++) {
             const Item t = item(a, i); box(a, 31, i == sel ? 1 : 0, (float)t.x, (float)t.y);
             std::string label; int al = 255;
@@ -9373,7 +9415,7 @@ struct HdChallengeSelectMode : Screen {
         auto clock = [&](int s, float y) {   // ':' centred, minutes right-aligned ("%02d "), seconds left-aligned (" %02d"), all at x 446
             char m[16], sc[16]; snprintf(m, sizeof m, "%02d ", s / 60); snprintf(sc, sizeof sc, " %02d", s % 60);
             text(a, ":", 446, y, 255, 255, 255, 255, 0); text(a, m, 446, y, 255, 255, 255, 255, 2); text(a, sc, 446, y, 255, 255, 255, 255, 1); };
-        clock((int)progress.best[sel], 458); clock(total(progress), 505);
+        clock((int)progress.best[sel], ja ? 461.0f : 458.0f); clock(total(progress), ja ? 508.0f : 505.0f);
         box(a, 30, 0, 548, 292);
         if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 682.0f, 299.0f + (float)a.hdFont1.box[91].y * 0.225f, 238.0f, 0.45f, 1, 0, {0, 0, 0, 255});
         else if (const std::string* s = a.hdString(titleKey(sel))) text(a, *s, 682, (float)(299 + (ja ? 3 : 0)), 0, 0, 0, 255, 0);
@@ -9955,14 +9997,14 @@ struct StageSelectMode : Screen {
         a.rtexBox(a.ssHdr, 0, 208, 50);   // slot 0x454 frame a20 (0 = Puzzle)
         for (int k = 0; k < 3; k++) { static const int px[3] = {208, 548, 508}, py[3] = {247, 361, 351}; a.rtexScaled(a.ssPanel, k, (float)px[k], (float)py[k], a.ssPanel.sz[k].x - 2, a.ssPanel.sz[k].y - 2); }   // render 0x10b54 reads each frame's size shorts (+0x14, +0x38, +0x5c), which SetTextureAnchor reduced by 2; frame 2's box is 15 px taller than its size
         for (int i = 0; i < here(); i++) { Item t = item(a, i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)t.x, (float)t.y);
-            char nb[16]; snprintf(nb, sizeof nb, "%d", i + 1); a.printString(nb, (float)(t.x + (a.ssCells.box[0].x) / 2), (float)t.y + 1.0f, 255, 255, 255, 255, 0.45f, 0, false, 1);
+            char nb[16]; snprintf(nb, sizeof nb, "%d", i + 1); a.printString(a.hdOwn(nb), (float)(t.x + (a.ssCells.box[0].x) / 2), (float)t.y + 1.0f, 255, 255, 255, 255, a.hdJa ? 1.0f : 0.45f, 0, false, 1);
             if (a.isCleared(stages, selPage * 25 + i)) a.rtexBox(a.ssCells, 4, (float)(t.x + (a.ssCells.box[0].x - 2) / 2 - (a.ssCells.box[4].x - 2) / 2), (float)(t.y + (a.ssCells.box[0].y - 2) / 2 - (a.ssCells.box[4].y - 2) / 2)); }
         a.rtexBox(a.ssTab, 0, 208, 443);
         if (!mainSet()) a.printString(stageGroupName(a.stageSet, selPage), (float)(208 + (a.ssTab.box[0].x - 2) / 2), (float)(443 + (a.ssTab.box[0].y - 2) / 2) - (float)a.hdFont1.box[91].y * 0.275f, 0, 0, 0, 255, 0.55f, 0, false, 1);
         else { int l = selPage + 1; a.rtexBox(a.ssTab, l, (float)(208 + (a.ssTab.box[0].x - 2) / 2 - (a.ssTab.box[l].x - 2) / 2), (float)(443 + (a.ssTab.box[0].y - 2) / 2 - (a.ssTab.box[l].y - 2) / 2)); }
         a.rtexBox(a.ssBubble, 0, 548, 292);
         const std::string* nm = mainSet() ? a.hdString(0x1e8 + sel + selPage * 25) : nullptr; const std::string title = mainSet() ? std::string() : stageTitle(stages.list[selPage * 25 + sel]);
-        if (nm) a.printString(*nm, 682.0f, 299.0f, 0, 0, 0, 255, 0.45f, 0, false, 1);
+        if (nm) a.printString(*nm, 682.0f, 299.0f, 0, 0, 0, 255, a.hdJa ? 1.0f : 0.45f, 0, false, 1);
         else if (!mainSet() && a.hdFont1.box.size() > 91) a.drawTitle(title, 682.0f, 299.0f + (float)a.hdFont1.box[91].y * 0.225f, 238.0f, 0.45f, 1, 0, {0, 0, 0, 255});
         if (sets.size() > 1 && a.mnBars.tex) {
             const int w = a.mnBars.box[0].x, h = a.mnBars.box[0].y; const float lh = (float)a.hdFont1.box[91].y * 0.6667f; a.rtex(a.mnBars, 0, (float)kSetX, (float)kSetY, w, h);
