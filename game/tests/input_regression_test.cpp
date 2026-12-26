@@ -2852,8 +2852,21 @@ int main(int argc, char** argv) {
         rumblePads.add(index);
         auto* previousPads = app.pads;
         app.pads = &rumblePads;
+        const bool look = std::exchange(app.dcLook, false);
+        app.pads = nullptr; app.flushVibration(); app.pads = &rumblePads;   // the requests of the stages above
+        app.requestVibration(1, 4); app.flushVibration();
+        check(motors.calls == 0, "Mobile looks: a cat in a rocket does not rumble");
+        app.dcLook = true; app.seatTeams = false; SDL_GameController* seats[4] = {nullptr, nullptr, rumblePads.devices.front(), nullptr};
+        app.seatPads = seats; app.requestVibration(0, 4); app.flushVibration();
+        check(motors.calls == 0, "Dreamcast look: another player's controller stays still");
+        app.seatPads = seats; app.requestVibration(2, 2); app.requestVibration(2, 4); app.flushVibration();
+        check(motors.calls == 1 && motors.low == 37448, "Dreamcast look: the player's controller, a cat at level 4");
+        app.seatPads = seats; app.seatTeams = true; app.requestVibration(0, 2); app.flushVibration();
+        check(motors.calls == 2 && motors.low == 18724, "Team Battle: both controllers of the side, a mouse at level 2");
+        app.seatTeams = false; app.dcLook = false; motors = {};
         app.requestVibration();
         app.flushVibration();
+        app.dcLook = look;
         check(!app.vibrationPending && motors.calls == 1 && motors.low == 0x8000 && motors.high == 0x8000,
               "coalesced departure reaches both virtual SDL motors");
         app.pads = previousPads;

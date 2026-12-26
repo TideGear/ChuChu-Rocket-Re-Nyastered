@@ -11,7 +11,7 @@ game frame; counters below are frames. Frame rate is not yet measured (60 fps as
 | Cat Mania / "Neko Fever" (`RL_Eve_NekoFever`) | `TI timer 3`, `GE_SetProhibitGenerator(0xF)`, `GE_SetCatFever()` | 0x258 = 600 frames, scaled in some game types by a table value (multiplier 2.0 seen) | a cat sound plays every 16 frames with ~30% chance (random < 0.3) |
 | Mouse Monopoly (`RL_Eve_Hitorijime`) | not yet read | not yet read | `MO_StartHitorijime` / `MO_StopHitorijime` |
 | Cat Attack (`RL_Eve_NekoPresent`) | not yet read | not yet read | cat intro animation `RL_Eve_NekoPreEnsyutsu*` |
-| Everybody Move (`RL_Eve_Hikkoshi`) | not yet read | not yet read | rockets move; `RO_ShuffleRockets` |
+| Everybody Move (`RL_Eve_Hikkoshi`) | the clock stops, 60 ticks | 0x3b | `RO_ShuffleRockets`; the rockets fly to their new cells for 60 ticks (`RO_RocketMoveExec`, Dreamcast `0x8c01c140`: in arcs, over dark floors) |
 | Place Arrows Again (`RL_Eve_Replace`) | not yet read | not yet read | |
 
 Outcome index -> event mapping and the roulette weights are in `docs/roulette.md` (index 5 calls `RO_GetNetShuffleRocketsAssign`,

@@ -44,5 +44,15 @@ int main() {
             check(team ? g.score.team[1] == 40 && g.score.team[0] == 60 : g.score.player[1] == 20 && g.score.player[0] == 30, "the loss itself is unchanged");
         }
     }
+    {   // Everybody Move: the rockets are at their new cells at once, the picture flies there in 60 passes
+        BattleGame g; g.start(board(), 1); int old[4][2]; for (int p = 0; p < 4; p++) { old[p][0] = g.sim.rocketPos[p][0] = p * 3; old[p][1] = g.sim.rocketPos[p][1] = 4; }
+        g.startEventForTest(5, 0); int seen = 0; bool from = false, near = false, left = false;
+        for (int i = 0; i < 70; i++) {
+            g.tick(); if (!g.sim.flight.on()) continue;
+            if (!seen++) { from = true; for (int p = 0; p < 4; p++) { from = from && std::fabs(g.sim.flight.x[p] - (old[p][0] + 0.5f) * 15.0f) < 0.01f; left = left || g.sim.rocketPos[p][0] != old[p][0]; } }
+            if (g.sim.flight.age == 60) { near = true; for (int p = 0; p < 4; p++) near = near && std::fabs(g.sim.flight.x[p] - (g.sim.rocketPos[p][0] + 0.5f) * 15.0f) < 1.5f && g.sim.flight.height(p) < 1.0f; }
+        }
+        check(from && left && near && seen == 61 && !g.sim.flight.on(), "Everybody Move: the rockets fly from their old cells to the new ones");
+    }
     printf(failed ? "field_sign_test: %d failed\n" : "field_sign_test OK\n", failed); return failed ? 1 : 0;
 }

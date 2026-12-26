@@ -373,12 +373,28 @@ public:
 
     // The Battle draw task builds a dome from two copies of the lid,
     // at yaw 90 and 270 degrees (0x8c01b4e0, Flycast frame 3100).
+    // The launch base alone (0x8c01b97a): the dark place a rocket left in Everybody Move. Unlit, flat on the floor at height 0.1.
+    void drawDcRocketBase(SDL_Renderer* ren, const Model3D& base, SDL_FPoint floorPosition, SDL_FPoint cameraCenter, float pixelsPerUnit, float cameraDistance = 218.0f) const {
+        std::vector<SoftTri> out;
+        for (const auto& tri : base.tris) {
+            if (tri.mat >= base.matTex.size()) continue;
+            SoftTri o{}; o.tex = base.matTex[tri.mat];
+            for (int i = 0; i < 3; ++i) {
+                const auto& v = tri.v[i]; const float depth = cameraDistance - 0.1f - v.y, perspective = cameraDistance / depth;
+                o.p[i] = {cameraCenter.x + (floorPosition.x - cameraCenter.x + v.x * pixelsPerUnit) * perspective, cameraCenter.y + (floorPosition.y - cameraCenter.y + v.z * pixelsPerUnit) * perspective};
+                o.iw[i] = 1.0f / depth; o.light[i] = 0.0f; o.u[i] = 1.0f - v.v; o.v[i] = v.u;
+            }
+            out.push_back(o);
+        }
+        softRender(ren, out);
+    }
+
     void drawDcRocketDome(SDL_Renderer* ren, const Model3D& lid, SDL_FPoint floorPosition,
                           SDL_FPoint cameraCenter, float pixelsPerUnit, float pulse,
                           float cameraDistance = 218.0f, const Model3D* oppositeLid = nullptr,
                           float opening = 0.0f, const Model3D* launchedBody = nullptr, int launchAge = -1,
                           const Model3D* launchBase = nullptr, const Model3D* flame = nullptr,
-                          const std::vector<int>* smokeBirths = nullptr, float launchScale = 1.0f, bool puzzlePreview = false) const {
+                          const std::vector<int>* smokeBirths = nullptr, float launchScale = 1.0f, bool puzzlePreview = false, float lift = 0.0f) const {   // lift: the height of a closed dome in flight (Everybody Move)
         const float scale = pixelsPerUnit * pulse * launchScale;
         const float diffuseScale = pulse * launchScale;   // the source's uniform dome scale also scales its diffuse normal term
         // Original 0x8c01b628: TranslateZ(+/-opening), RotateY(+/-90),
@@ -398,7 +414,7 @@ public:
                     const auto& v = tri.v[i];
                     const float vx = v.x * ca - v.y * sa, vy = v.x * sa + v.y * ca;
                     const float nx = v.nx * ca - v.ny * sa, ny = v.nx * sa + v.ny * ca;
-                    const float depth = cameraDistance - vy * pulse * launchScale;
+                    const float depth = cameraDistance - lift - vy * pulse * launchScale;
                     const float perspective = cameraDistance / depth;
                     const float dx = floorPosition.x - cameraCenter.x + side * (puzzlePreview ? vx : v.z) * scale;
                     const float dy = floorPosition.y - cameraCenter.y + (puzzlePreview ? side * v.z * scale : -side * vx * scale) + side * opening * pixelsPerUnit;

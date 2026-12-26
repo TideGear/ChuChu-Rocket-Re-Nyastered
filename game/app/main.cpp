@@ -469,7 +469,13 @@ struct App {
     bool titlePad() const { return padOk && !(phoneLayout() && tbg.tex && tprompt.tex && trocket.tex && tlogo.tex); }
     bool menuPad() const { return padOk && !(phoneLayout() && menuOk); }
     bool vibrationPending = false; OpenControllers* pads = nullptr;   // mobile vibration: an event sets the flag when settings.vibration is on; flushVibration() rumbles the pads once per tick
-    void requestVibration() { if (settings.vibration) vibrationPending = true; }
+    // The Dreamcast's Jump Pack (0x8c01faba, 0x8c01fa60): level 2 for 250 ms or 4 for 750 ms, only at the controller of the rocket's player (Team Battle: both of the side). The mobile games know the level 2 events alone.
+    int vibrationLevel[4]{}; SDL_GameController* const* seatPads = nullptr; bool seatTeams = false;   // seatPads: a battle's controllers by player, for one tick; without them every controller belongs to the one player
+    void requestVibration(int player = -1, int level = 2) {
+        if (!settings.vibration || (!dcLook && level > 2)) return;
+        vibrationPending = true;
+        for (int p = 0; p < 4; ++p) if (player < 0 || p == player || (seatTeams && (p & 1) == (player & 1))) vibrationLevel[p] = std::max(vibrationLevel[p], level);
+    }
     void flushVibration();
     bool padHasRumble() const;
     bool mobileSound = false;   // sound_source = mobile and the iOS/Android audio is installed: mobile music and cues 0..28 first, Dreamcast fills the rest
@@ -3552,7 +3558,7 @@ struct App {
         size_t index;
         bool rocket;
         bool ghost = false, flying = false;
-        int lift = 0;   // Mobile looks: 1 the rocket climbing out of an open dome, 2 one of its smoke puffs (index: its height when it was born)
+        int lift = 0;   // 3 a rocket in flight, 4 the place it left (Everybody Move). Mobile looks: 1 the rocket climbing out of an open dome, 2 one of its smoke puffs (index: its height when it was born)
     };
     std::vector<FieldObject> fieldObjects;
     struct PendingMarker { const Model3D* model; SDL_FPoint centre; float size; };
@@ -3619,7 +3625,13 @@ struct App {
         const int mouseFrame = mouseFrameOverride >= 0 ? mouseFrameOverride & 7 : dcMouseFrameForDraw(dcProjection, mousePoseOverride, globalTime, sim.now);
         fieldObjects.clear();
         pendingMarkers.clear(); fieldMarkers.clear();
+        const bool flying = puku && !launchLids && sim.flight.on();   // Everybody Move: the parked rockets are hidden while they fly (0x8c1af1e8; RO_RocketMoveCons)
+        if (flying) for (int p = 0; p < 4; ++p) {
+            if (dcProjection) fieldObjects.push_back({(int)sim.flightFrom[p][1], sim.flightFrom[p][0], sim.flightFrom[p][1], static_cast<size_t>(p), true, false, false, 4});
+            fieldObjects.push_back({dcProjection ? 1000 + p : (int)sim.flight.z[p], sim.flight.x[p], sim.flight.z[p], static_cast<size_t>(p), true, false, false, 3});   // Dreamcast: above the board
+        }
         auto rocket = [&](int x, int y, int player) {
+            if (flying && sim.rocketPos[player & 3][0] == x && sim.rocketPos[player & 3][1] == y) return;
             float z = (y + 0.5f) * kCell;
             fieldObjects.push_back({static_cast<int>(z), (x + 0.5f) * kCell, z,
                                     static_cast<size_t>(player), true});
@@ -3672,7 +3684,7 @@ struct App {
             const float x = field.x(object.x / kCell), z = field.y(object.z / kCell);
             size_t i = object.index;
             if (hideCharacters && object.ghost) continue;
-            if (object.lift) {   // the pictures of RO_GoGoRocket and RocketSmoke (core of rocket_launch.hpp, compared with the iPad's by tools/rocket_launch_diff.py)
+            if (object.lift == 1 || object.lift == 2) {   // the pictures of RO_GoGoRocket and RocketSmoke (core of rocket_launch.hpp, compared with the iPad's by tools/rocket_launch_diff.py)
                 const DcRocketLid& lid = (*launchLids)[(size_t)((int)(object.z / kCell) * kCols + (int)(object.x / kCell))]; const float unit = fieldImageScale(field);
                 RocketSmoke puff; puff.height = (float)i - 1.0f; puff.tickCount = lid.age - (int)i - 1;
                 const RocketLaunchImage im = object.lift == 1 ? rocketLaunchImage((int)i, partnerLid && partnerLid[i] >= 0, 0, 0, (float)lid.age, 1, 0, 0) : rocketSmokeImage(0, 0, puff, 1, 0, 0);
@@ -3715,6 +3727,10 @@ struct App {
                 continue;
             }
             if (object.rocket) {
+                if (dcProjection && object.lift == 4) {
+                    if (const auto* base = models3d.find("launch_base")) models3d.drawDcRocketBase(ren, *base, {x, z}, {GW / 2.0f, GH / 2.0f}, field.cell / kCell);
+                    continue;
+                }
                 if (dcProjection && (glowFlags & 0x10)) { models3d.flushBatch(ren); glow(0x10, 1, x, z, field.scale()); }   // the lessons in the Dreamcast look
                 if (dcProjection) {
                     static constexpr const char* lids[] = {"lid1", "lid2", "lid3", "lid4"};
@@ -3732,7 +3748,7 @@ struct App {
                                                  field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, twoColors ? models3d.find(lids[(i & 1) + 2]) : nullptr,
                                                  opening, !launched ? nullptr : teamBody ? teamBody : models3d.find(puku ? bodies[i & 3] : "launch_blue"), lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
                                                  launched ? models3d.find("launch_base") : nullptr, models3d.find("fire"), own ? &own->smokeBirths : nullptr,
-                                                 own ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
+                                                 own ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f, false, object.lift == 3 ? sim.flight.height((int)i) : 0.0f);
                         continue;
                     }
                 }
@@ -3918,7 +3934,14 @@ struct OpenControllers {
     }
 };
 // One 300 ms full rumble per tick that had a vibration event (Android java_vibrate(300), libccrjni.so.c line 67941).
-inline void App::flushVibration() { if (!vibrationPending) return; vibrationPending = false; if (pads) for (auto* d : pads->devices) SDL_GameControllerRumble(d, 0x8000, 0x8000, 300); }
+inline void App::flushVibration() {
+    int level[4]; std::copy(vibrationLevel, vibrationLevel + 4, level); std::fill(vibrationLevel, vibrationLevel + 4, 0); auto* const seats = std::exchange(seatPads, nullptr);
+    if (!std::exchange(vibrationPending, false)) return;
+    if (!dcLook) { if (pads) for (auto* d : pads->devices) SDL_GameControllerRumble(d, 0x8000, 0x8000, 300); return; }
+    auto shake = [](SDL_GameController* d, int l) { if (d && l) { const Uint16 s = (Uint16)(l * 65535 / 7); SDL_GameControllerRumble(d, s, s, l > 2 ? 750 : 250); } };   // the pack's strengths and its auto-stop (tools/recomp/jump_pack_check.py)
+    if (seats) for (int p = 0; p < 4; ++p) shake(seats[p], level[p]);
+    else if (pads) for (auto* d : pads->devices) shake(d, *std::max_element(level, level + 4));
+}
 inline bool App::padHasRumble() const { if (pads) for (auto* d : pads->devices) if (SDL_GameControllerHasRumble(d)) return true; return false; }
 
 // Developer/preview screen: the Dreamcast 3D character models drawn live (cat, and the basic mouse's eight walk keyframes played as an animation). Start with: ccr <assets> models
@@ -4510,7 +4533,7 @@ struct DcEditMode : Screen {
             puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { if (sfx) sfx(cue); else a.playSfx(cue); });   // original mouse/cat task calls at 0x8c019678 / 0x8c011532
             int alive = 0, mice = 0; for (auto& e : sim.ents) if (e.mouse) { ++mice; if (e.alive && !e.done) ++alive; }
             if (mice && alive == 0 && sim.saved == mice && sim.killed == 0) { endAge = 0; saved = true; a.playSfx(21); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit clear at play tick %d\n", playTicks); }   // all mice home: the Puzzle launch runs (0x8c01b8a0 / 0x8c01b9a0), then the editor restarts
-            else if (sim.killed > 0 || sim.catsInRocket > 0) { failureAge = 0; a.playSfx(27); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit failure at play tick %d\n", playTicks); }   // mode-8 failure branch 0x8c02df40: a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998) creates the focus ring (0x8c02c600), cue 27. A cat in a hole is not a failure (see PuzzleMode::tick)
+            else if (sim.killed > 0 || sim.catsInRocket > 0) { failureAge = 0; a.playSfx(27); if (sim.catsInRocket > 0) a.requestVibration(-1, 4); if (a.headless && getenv("CCR_EDIT_TRACE")) printf("edit failure at play tick %d\n", playTicks); }   // mode-8 failure branch 0x8c02df40: a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998) creates the focus ring (0x8c02c600), cue 27. A cat in a hole is not a failure (see PuzzleMode::tick)
         } else if (failureAge >= 0) {
             sim.events.clear();
             ++sim.now;
@@ -7928,7 +7951,7 @@ struct PuzzleMode : Screen {
             sim.tick();
             for (auto& entity : sim.ents) if (entity.mouse && !entity.walkFrameHeld) entity.walkFrame = mousePose;
             a.stepAngles(sim);
-            for (const auto& ev : sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5, on the rocket owner's slot; Puzzle's domes are all player 0's, so they swell together (Flycast local/dome2 232, 262)
+            for (const auto& ev : sim.events) { if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f); if (ev.kind == Event::CatRocket) a.requestVibration(-1, 4); }   // 0x8c01cbc8: +0.2, cap 1.5, on the rocket owner's slot; Puzzle's domes are all player 0's, so they swell together (Flycast local/dome2 232, 262)
             domePulse = std::max(1.0f, domePulse - 0.05f);   // rocket task 0x8c01c380: every pulse slot at 0x8c1af1e4+20 loses 0.05 per pass, floor 1; it runs after the mouse tasks in the pass (launch ages -9..-7 in local/star-trace/lau match only in this order)
             puzzleAudioRequests.afterSimulationPass(sim.events, [&](int cue) { a.playSfx(cue); });
         };
@@ -7939,7 +7962,7 @@ struct PuzzleMode : Screen {
         // Run phase 0x8c02bd28: all mice home is tested first (0x8c019d88), then a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998). The cat task 0x8c0113f0 keeps its rocket
         // and hole flags apart (0x8c1864e0 +0 and +4) and only Challenge reads the hole one (0x8c0119e0, table 0x8c02aa10): the disc's own solutions to stages 79, 89, 93 and 96 drop cats in holes.
         const bool allHome = alive == 0 && sim.saved == totalMice;
-        if (!allHome && (sim.killed > 0 || sim.catsInRocket > 0)) { a.playSfx(27); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (allHome) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
+        if (!allHome && (sim.killed > 0 || sim.catsInRocket > 0)) { a.playSfx(27); a.requestVibration(-1, 4); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (allHome) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
             if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE")) printf("puzzle clear stage %d tick %d saved %d\n", cur, cticks, sim.saved);
         }
     }
@@ -8451,7 +8474,8 @@ struct ChallengeMode : Screen {
     static Save loadSave(const std::string& path) { Save s; if (FILE* f = fopen(path.c_str(), "rb")) { if (fread(&s, sizeof s, 1, f) != 1) s = Save(); fclose(f); } return s; }
     static Save madeSave(const App& a) { const App::MadeRecord r = a.madeRecord(); Save s; s.mask = r.mask; memcpy(s.best, r.best, sizeof s.best); return s; }
     void logResult(App& a) { char b[160]; snprintf(b, sizeof b, "challenge stage %d: cleared in %d s", cur + 1, battle ? bgame.clearSeconds() : game.clearSeconds()); a.log.write(1, b); }
-    void saveResult(App& a) { logResult(a);   // Data::clearChallenge: mark the stage cleared, keep the smaller non-zero time
+    bool resultSaved = false;
+    void saveResult(App& a) { logResult(a); resultSaved = true;   // Data::clearChallenge: mark the stage cleared, keep the smaller non-zero time
         Save s = gMadePage ? madeSave(a) : (a.testRun && a.challengeMaskLoaded) ? Save{a.challengeMask} : loadSave(a.challengeSavePath()); previousTotal = 0; for (uint32_t seconds : s.best) previousTotal += seconds; const int t = battle ? bgame.clearSeconds() : game.clearSeconds(); newBest = s.best[cur] == 0 || (uint32_t)t < s.best[cur];
         const bool wasComplete = (s.mask & 0x1ffffff) == 0x1ffffff;
         const bool firstTime = !(s.mask >> cur & 1);
@@ -8461,12 +8485,12 @@ struct ChallengeMode : Screen {
         mobileUnlock = challengeFinal(cur) && firstTime && MobileUnlockMode::layout(a);   // Data::clearChallenge returns "first clear"; ChallengeLoop raises the flag on stage index 0x18 (iPad 0x3614a)
         gbaEnd = !gMadePage && gChallengeGba && cur == 24 && GbaEndingMode::available(a);   // 0x080082E4: every time stage 25 is cleared
         if (gbaEnd) { a.gbaEnding = GbaEndingMode::Challenge; finalChallengeComplete = chaoRollQueued = mobileUnlock = false; }
-        if (gMadePage) { App::MadeRecord r; r.mask = s.mask; memcpy(r.best, s.best, sizeof r.best); if (!a.saveMadeRecord(r)) a.log.write(1, "could not save the records of made stages"); }
+        if (gMadePage) { App::MadeRecord r; r.mask = s.mask; memcpy(r.best, s.best, sizeof r.best); if (!a.saveMadeRecord(r)) resultSaved = false, a.log.write(1, "could not save the records of made stages"); }
         else if (a.testRun) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
         else {
             std::vector<uint8_t> data(sizeof s); memcpy(data.data(), &s, sizeof s);
             if (writeFileAtomic(a.challengeSavePath(), data)) { a.challengeMask = s.mask; a.challengeMaskLoaded = true; }
-            else a.log.write(1, "could not save Stage Challenge records");
+            else { resultSaved = false; a.log.write(1, "could not save Stage Challenge records"); }
         }
     }
     static bool available(const std::string& root) { return challengeBoardsAvailable(root); }
@@ -8738,7 +8762,7 @@ struct ChallengeMode : Screen {
             else if (countdownFrame == 108 && (sfx || !a.playGba(0x38))) playCue(a, 19);
         }
         if (battle) {
-            bgame.game.vibrate = [&a] { a.requestVibration(); };
+            bgame.game.vibrate = [&a](int p, int level) { a.requestVibration(p, level); };
             bgame.game.gbaSfx = [this, &a](int sound) { return !sfx && a.playGba(sound); };
             bgame.game.sfx = [this, &a](int cue) {
                 if (sfx) sfx(cue);
@@ -8750,7 +8774,7 @@ struct ChallengeMode : Screen {
             challengeAudio.beginFrame(); domePulsePrev = domePulse; game.sim.events.clear();
             game.tick();
             if (game.sim.now != beforeSimNow && (before == ChallengeGame::Countdown || before == ChallengeGame::Play)) {
-                for (const auto& ev : game.sim.events) if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f);   // 0x8c01cbc8: +0.2, cap 1.5 per mouse arrival
+                for (const auto& ev : game.sim.events) { if (ev.kind == Event::PuzzleRocket) domePulse = std::min(1.5f, domePulse + 0.2f); if (ev.kind == Event::CatRocket) a.requestVibration(-1, 4); }   // 0x8c01cbc8: +0.2, cap 1.5 per mouse arrival
                 domePulse = std::max(1.0f, domePulse - 0.05f);   // 0x8c01c380: -0.05 per pass, floor 1
                 challengeAudio.afterSimulationPass(game.sim.events, [&](int cue) { playCue(a, cue); });
             }
@@ -8904,6 +8928,8 @@ struct ChallengeMode : Screen {
             const SDL_Rect dots[] = {{448, ys[row] + 4, 2, 4}, {448, ys[row] + 14, 2, 4}};
             SDL_RenderFillRects(a.ren, dots, 2);
         }
+        // 0x8c02b532 makes task 0x8c02b660 after a save that went well: "Save Completed" for 300 passes, 40 of each 60, as in Puzzle
+        if (const int age = phaseCounter(); resultSaved && age < 300 && age % 60 < 40 && a.dcPuzzleSaved.tex && !a.dcPuzzleSaved.fr.empty()) draw(a.dcPuzzleSaved, 0, 200, 30);
     }
     void drawDcIntro(App& a) const {
         const Sheet& intro = a.dcChallengeIntro;
@@ -10342,7 +10368,7 @@ game.sfx = [this](int id) {
         else if (e.type == SDL_MOUSEMOTION && drag.on) drag.move(a, e);
         else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && drag.on) { int cx = drag.cx, cy = drag.cy; int d = drag.end(a, e); if (d >= 0) place(dragPlayer, cx, cy, d); }   // no drag = no arrow (Input::getArrowType returns 0)
     }
-    void tick(App& a) override {
+    void tick(App& a) override { a.seatPads = pads; a.seatTeams = game.teamMode;
         const PhoneScope scope(a, phoneArt);
         if (back || quitToStages) return;
         tickBattle(a);
@@ -10398,7 +10424,7 @@ game.sfx = [this](int id) {
     }
     void startAfter() {
         after = {}; after.startFrom(game.sim, prev, game.puku, (uint32_t)game.frame * 2654435761u + (uint32_t)game.score.player[0] + 1u); after.camera.start(after.lcg);
-        if (after.launch(game.sim, leader(), game.teamMode)) { if (game.sfx) game.sfx(21); if (gApp) gApp->requestVibration(); }   // VS_EasyVibRo(player, 0xd, 2) as the clock stops (Android FUN_0003bb18), not with the result panels a second later
+        if (after.launch(game.sim, leader(), game.teamMode)) { if (game.sfx) game.sfx(21); if (gApp) gApp->requestVibration(leader()); }   // VS_EasyVibRo(player, 0xd, 2) as the clock stops (Android FUN_0003bb18), not with the result panels a second later
     }
     void tickAfter(App& a) {
         if (mode < 3) { after.on = false; return; }
@@ -10453,7 +10479,7 @@ game.sfx = [this](int id) {
         else if (sub5 == 0) { if (game.teamMode && !(gApp && gApp->hasDcResult())) { sub5 = 1; cnt5 = 0x1e; } for (auto& rk : rockets_) if (rk.state >= 2) { sub5 = 1; cnt5 = 0x1e; } }
         else if (sub5 == 1) { if (--cnt5 < 0) { sub5 = 2; cnt5 = 0xb4; } }
         else if (sub5 == 2) { if (--cnt5 < 0) { sub5 = 3; cnt5 = 0; } }
-        else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } }
+        else { cnt5++; if (cnt5 == 0xf0) { congra = true; if (gApp) gApp->requestVibration(roundWinner); if (game.dreamcastRng && game.sfx) game.sfx(20); else if (gApp) gApp->playSfx(0x14); } if (cnt5 <= 0x5f && (cnt5 & 0x1f) == 0) { if (game.dreamcastRng && game.sfx) game.sfx(21); else if (gApp) gApp->playSfx(0x15); } if (cnt5 > 0x538) { playBattleExitSound(a); back = true; } }
     }
     // ---- online
     void prepareDrum(App& a) const {                    // the roulette's drum is painted and handed to the GPU before the battle, not when it first appears (90 ms on a phone)
@@ -10471,7 +10497,7 @@ game.sfx = [this](int id) {
         net::Client& c = *online->client(); RollbackSession& s = c.session; netSerial = online->matchSeen = c.matchSerial; netShown = s.predicted.tick; netRollbacks = s.rollbacks; clockSeen = 0; viewRound = 0; netNew.clear(); netPlayed.clear(); slip.clear(); netOk = ended = false; noticeTicks = 0; std::fill(seatWas, seatWas + 4, 99); for (auto& q : netQueue) q.clear();
         me = 0; for (int p = 3; p >= 0; --p) if (s.local[p]) me = p;
         for (BattleMatch* m : {&s.confirmed, &s.predicted}) { m->game.localPlayer = me; }   // only this screen hears its own arrows
-        s.onStep = [this](int t) { netStep = t; }; s.predicted.game.sfx = [this](int id) { netNew.push_back({netStep, id}); }; s.predicted.game.vibrate = [this] { netNew.push_back({netStep, -1}); };
+        s.onStep = [this](int t) { netStep = t; }; s.predicted.game.sfx = [this](int id) { netNew.push_back({netStep, id}); }; s.predicted.game.vibrate = [this](int p, int level) { netNew.push_back({netStep, -1 - (p & 3) - (level > 2 ? 4 : 0)}); };
         online->pad = [this](int local, int) { return netPad(local); };
         game.sfx = [](int id) { if (gApp) gApp->playBattleSfx(id); };
     }
@@ -10489,7 +10515,7 @@ game.sfx = [this](int id) {
     void netCues(int tick, bool quiet) {                // a tick that is played again must not sound again, only what the late input changed
         for (const NetCue& c : netNew) {
             const bool again = c.tick < netShown; if (quiet || (again && (c.tick < tick - 12 || std::any_of(netPlayed.begin(), netPlayed.end(), [&](const NetCue& o) { return o.id == c.id && std::abs(o.tick - c.tick) <= 8; })))) continue;
-            if (c.id < 0) { if (gApp) gApp->requestVibration(); } else game.sfx(c.id); netPlayed.push_back(c);
+            if (c.id < 0) { const int v = -1 - c.id; if (gApp) gApp->requestVibration(v & 3, v & 4 ? 4 : 2); } else game.sfx(c.id); netPlayed.push_back(c);
         }
         netNew.clear(); netShown = std::max(netShown, tick); netPlayed.erase(std::remove_if(netPlayed.begin(), netPlayed.end(), [&](const NetCue& c) { return c.tick < tick - 80; }), netPlayed.end());
     }
@@ -10592,7 +10618,7 @@ game.sfx = [this](int id) {
         const int previousClock = game.clock;
         const int simNow = game.sim.now;
         if (mode == 2 || mode == 3) {
-            game.vibrate = [] { if (gApp) gApp->requestVibration(); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
+            game.vibrate = [](int p, int level) { if (gApp) gApp->requestVibration(p, level); }; game.tick();   // FUN_00035488: a 50 or ? mouse enters a rocket
             if (const char* ce = getenv("CCR_CAT_EATEN")) for (Entity& c : game.sim.ents) if (!c.mouse && !c.rocketIn && c.gbaEaten < atoi(ce)) c.gbaEaten = atoi(ce); }   // headless checks: cats that already ate this many (50 = big)
         if (a.headless && getenv("CCR_SIGN_TRACE")) for (const FieldSign& s : game.sim.signs) if (s.age == 0) printf("sign %d frame %d at %.1f %.1f value %d event %d\n", (int)s.kind, game.frame, s.x, s.z, s.value, game.activeEventKind());
         if (!after.on) mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
@@ -11265,7 +11291,7 @@ int main(int argc, char** argv) {
     const bool randomBattles = !app.headless && argc <= 3 + shift;
     if (randomBattles) app.battleRandom.title();
     const auto battleSeed = [&] { return app.battleRandom.live ? app.battleRandom.mobile.u32() : seed; };
-    auto enter = [&](const std::string& wanted) -> bool {
+    auto enter = [&](const std::string& wanted) -> bool { app.seatPads = nullptr;
         const std::string name = wanted == "DC_BATTLE_STAGES" && !DcBattleSetupMode::available(app) ? "MENU" : wanted;
         trace.screen = name;
         // the page of made stages stays open from its select screen into the game and back

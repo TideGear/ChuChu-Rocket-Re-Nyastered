@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
         boards++;
         for (int seed = 0; seed < 2; seed++) {
             BattleGame g; g.roundFrames = 60 * 60; for (int p = 0; p < 4; p++) g.setCpu(p, 3);
-            int hook = 0; g.vibrate = [&] { hook++; };
+            int hook = 0; g.vibrate = [&](int, int level) { if (level == 2) hook++; };
             g.start(st, 2000 + seed * 17 + i);
             for (int t = 0; t < g.roundFrames && !g.over; t++) {
                 const int before = hook;

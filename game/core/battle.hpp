@@ -125,7 +125,7 @@ public:
     void setCpu(int p, int level) { cpuLevel[p] = level; }
     bool rouletteManager = true;                 // false: emulated-original harness never starts the roulette manager (table of zeros)
     int gtOff = 0; int fixedGameTime = -1, fixedBcd = -1;   // test harness: the emulated original never advances TI_GetGameTime / the BCD timer (both 0)
-    std::function<void()> vibrate;               // mobile vibration hook: a 50 or ? mouse (type 1 or 2) enters a rocket (Android Core::vibrate, FUN_00035488)
+    std::function<void(int, int)> vibrate;       // vibration hook, the rocket's player and the level: 2 for a 50 or ? mouse (Android FUN_00035488, Dreamcast 0x8c019646), 4 for a cat (Dreamcast only, 0x8c01153c and 0x8c01d448)
     std::function<bool(int)> gbaSfx;             // GBA sound hook: a sound of the ROM's own list at a moment where it differs from the shared cues; false = another sound source is on, use the shared cue
     std::function<void(int)> sfx;                // sound hook: ChuSECall ids (0x13 refused, 1 arrow placed, 6 mouse home, 7 cat in rocket, 10 roulette)
     int localPlayer = 0;
@@ -365,7 +365,7 @@ private:
         switch (e.kind) {
         case Event::MouseRocket: {
             if (e.type == MouseKitten) { score.add(e.player, -1); updateRanks(); if (!(gbaSfx && gbaSfx(0x26)) && sfx) sfx(7); break; }   // 0x080036ba: one point, never below 0
-            if (vibrate && e.type != 0) vibrate();   // a normal mouse (type 0) does not buzz
+            if (vibrate && e.type != 0) vibrate(e.player, 2);   // a normal mouse (type 0) does not buzz
             { float& q = puku[e.player & 3]; q += 0.2f; if (q > 1.5f) q = 1.5f; }
             static const int value[4] = {1, 50, 1, 50};
             score.add(e.player, value[e.type]); updateRanks(); static const int gbaSaved[4] = {0x25, 0x28, 0x29, 0x28}; if (!(gbaSfx && gbaSfx(gbaSaved[e.type])) && sfx) sfx(6);   // the ROM's list by mouse type: 0x08087bf8
@@ -379,7 +379,7 @@ private:
         case Event::MouseEaten: case Event::MouseHole:
             if (e.kind == Event::MouseHole && holeLag > 0) holeQueue_.push_back({frame + holeLag, e.type}); else if (!decFromFree) decMice(e.type, e.kind == Event::MouseEaten ? 2 : 3); if (e.kind == Event::MouseEaten) { eatenTick_++; if (e.type == 0) eatenNormal_++; } break;
         case Event::CatRocket:
-            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0, before = shownScore(e.player); if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); catLoss(e.player, e.x, e.z, before); updateRanks(); if (!(gbaSfx && gbaSfx(e.eaten >= 50 ? 0x2b : 0x24)) && sfx) sfx(7); }            // a cat in a rocket respawns at a generator: it stays 'out'
+            if (e.player >= 0) { const int h = cpuLevel[e.player & 3] < 0 ? handicap[e.player & 3] : 0, before = shownScore(e.player); if (gbaCatHit) score.gbaCatHit(e.player, e.eaten >= 50, h); else score.catHasCome(e.player, h); catLoss(e.player, e.x, e.z, before); updateRanks(); if (!(gbaSfx && gbaSfx(e.eaten >= 50 ? 0x2b : 0x24)) && sfx) sfx(7); if (vibrate) vibrate(e.player, 4); }            // a cat in a rocket respawns at a generator: it stays 'out'
             // (hole: no score change; the cat respawns at a generator too, so it stays 'out')
             break;                                   // GE_CatIsLost
         }
@@ -443,6 +443,11 @@ private:
         int gt = fixedGameTime >= 0 ? fixedGameTime : frame + gtOff;
         const uint8_t* perm = teamMode && !ffaShuffle ? team[(gt & 0xf) % 5] : ffa[(gt & 0x3f) % 9];
         int old[4][2]; for (int i = 0; i < 4; i++) { old[i][0] = sim.rocketPos[i][0]; old[i][1] = sim.rocketPos[i][1]; }
+        sim.flight.age = 0;
+        for (int i = 0; i < 4; i++) {
+            sim.flight.x[i] = sim.flightFrom[i][0] = (old[i][0] + 0.5f) * kCell; sim.flight.z[i] = sim.flightFrom[i][1] = (old[i][1] + 0.5f) * kCell;
+            sim.flight.toX[i] = (old[perm[i]][0] + 0.5f) * kCell; sim.flight.toZ[i] = (old[perm[i]][1] + 0.5f) * kCell;
+        }
         for (int i = 0; i < 4; i++) { int x = old[perm[i]][0], y = old[perm[i]][1]; sim.rocketOwner[y][x] = (uint8_t)i; sim.rocketPos[i][0] = x; sim.rocketPos[i][1] = y; cpuEnv.rocketX[i] = x; cpuEnv.rocketY[i] = y; }
     }
     // Event tasks that call GA_SetCharaSpeed run inside the task pass at their pool slot: announce this frame's change to the simulation so entities with a later slot already use the new speed.
@@ -521,6 +526,7 @@ private:
                         if (lossSigns) sim.signs.push_back(FieldSign::words(FieldSign::Crush, x, z, score.catDemerit(p, teamMode)));
                         sim.signs.push_back({FieldSign::Bomb, x, z});
                         if (!teamMode || p < 2) score.catHasCome(p);
+                        if (vibrate) vibrate(p, 4);
                     } updateRanks(); }   // RL_Eve_NekoPresent at counter 0x3c: sound 7, SC_CatHasCome for every opponent's rocket (one per team in Team Battle), then its Dest
                 eventDest(e.kind);
                 applySpeed(); sim.releaseSlot(e.slot); evs_.erase(evs_.begin() + i); if (evs_.empty()) event = -1; continue;

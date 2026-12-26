@@ -116,7 +116,23 @@ public:
     std::vector<PendingFree> pendingFree;
     std::vector<MouseGhost> effects;
     std::vector<FieldSign> signs;
+    // The rockets on their way to their new cells (Everybody Move, Stealing Mania): 0x8c01c140, RO_RocketMoveExec (iPad 0x172d0). Only a picture: the rockets are at their new cells at once.
+    struct RocketFlight {
+        static constexpr int kTicks = 60;   // the angle grows by 546 a pass and ends the task at 0x8000
+        int age = -1;
+        float x[4]{}, z[4]{}, toX[4]{}, toZ[4]{};
+        bool on() const { return age >= 0; }
+        void tick() {
+            if (age < 0) return;
+            if (++age > kTicks) { age = -1; return; }
+            for (int i = 0; i < 4; ++i) { x[i] += (toX[i] - x[i]) * 0.075f; z[i] += (toZ[i] - z[i]) * 0.075f; }
+        }
+        float height(int i) const { return (i + 1) * 20.0f * std::sin((age * 546) * (6.283185307f / 65536.0f)); }   // Dreamcast only: the mobile games draw it on the floor
+    };
+    RocketFlight flight;
+    float flightFrom[4][2]{};   // the cells they left: the Dreamcast shows the launch base there
     void tickSigns() {
+        flight.tick();
         for (size_t i = 0; i < signs.size();) {
             signs[i].tick();
             if (!signs[i].finished()) { ++i; continue; }
