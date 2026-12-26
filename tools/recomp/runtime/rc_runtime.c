@@ -194,8 +194,19 @@ static RcFn reloc_lookup(uint32_t a) {
 
 static uint32_t calllog[16]; static int calllog_n = -1;                      /* RC_CALL_LOG=8c0ed744,8c13f4cc: print the first calls of these functions (sound-path survey) */
 RC_EXPORT uint64_t rc_call_count[16];
+/* content log (content_log.py): which functions ran, and the different (function, r4, r5, caller) of the watched ones */
+static uint8_t cover[1u << 23]; static uint32_t watch[16], calls[1 << 16][4]; static int watch_n, calls_n;
+RC_EXPORT uint8_t* rc_cover(void) { return cover; }          /* one byte per halfword of RAM */
+RC_EXPORT int rc_watch(uint32_t a) { return watch_n < 16 ? (watch[watch_n++] = canon(a), 0) : -1; }
+RC_EXPORT int rc_watched(uint32_t** out) { *out = calls[0]; return calls_n; }
+static void watch_call(RcCtx* c, uint32_t a) {
+    uint32_t v[4] = {a, c->r[4], c->r[5], c->pr};
+    for (int i = calls_n - 1; i >= 0; --i) if (!memcmp(calls[i], v, sizeof v)) return;
+    if (calls_n < 1 << 16) memcpy(calls[calls_n++], v, sizeof v);
+}
 void rc_enter(RcCtx* c, uint32_t addr, uint32_t expect) {
     uint32_t a = canon(addr);
+    cover[(a & 0xffffff) >> 1] = 1; for (int i = 0; i < watch_n; ++i) if (watch[i] == a) watch_call(c, a);
     if (calllog_n < 0) { calllog_n = 0; const char* e = getenv("RC_CALL_LOG"); while (e && *e && calllog_n < 16) { calllog[calllog_n++] = (uint32_t)strtoul(e, (char**)&e, 16); if (*e == ',') ++e; } }
     for (int i = 0; i < calllog_n; ++i) if (calllog[i] == a) { if (++rc_call_count[i] <= 3 || rc_call_count[i] % 500 == 0) fprintf(stderr, "call %08x #%llu t=%llu\n", a, (unsigned long long)rc_call_count[i], (unsigned long long)rc_ticks); }
     for (int i = 0; i < hook_count; ++i)

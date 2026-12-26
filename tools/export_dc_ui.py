@@ -187,6 +187,21 @@ def export_challenge_intro(prs_png, out):
     export_atlas(out, 'dc_challenge_intro',
                  tiles[:6] + [tile.transpose(Image.Transpose.TRANSPOSE) for tile in tiles[6:]])
 
+def export_win_rockets(prs_png, out):
+    """The little rockets over the score boxes, one for each round won (0x8c029806): blue, orange, red and green, then the two teams."""
+    paths = [os.path.join(prs_png, f'{name}.png') for name in ('PLAYERCLEAR_rocket_blue', 'PLAYERCLEAR_rocket_yellow', 'PLAYERCLEAR_rocket_red', 'PLAYERCLEAR_rocket_green', 'TEAMCLEAR_rocket_r_b', 'TEAMCLEAR_rocket_y_g')]
+    if all(os.path.isfile(path) for path in paths):
+        export_atlas(out, 'dc_win_rockets', [Image.open(path).convert('RGBA').transpose(Image.Transpose.TRANSPOSE) for path in paths])
+
+def export_challenge_score(prs_png, out):
+    """The score panels of the versus stages (task 0x8c02a17e): the two halves of "Player | Computer" (draw list 0x8c0bd0b0), of "Mice" (0x8c0bd0c0), then the digits 0-9."""
+    paths = [os.path.join(prs_png, name + '.png') for name in ['CHALLENGEMENU_scef', 'CHALLENGEMENU_scd'] + [f'PLAYERCLEAR_winno{i}' for i in range(10)]]
+    if not all(os.path.isfile(path) for path in paths):
+        return
+    both, mice, *digits = [Image.open(path).convert('RGBA').transpose(Image.Transpose.TRANSPOSE) for path in paths]
+    # The sprite table 0x8c0bcfc0 gives the halves; the last one is 64 texels shown 80 wide.
+    export_atlas(out, 'dc_challenge_score', [both.crop((0, 0, 256, 96)), both.crop((0, 96, 256, 192)), mice.crop((0, 0, 256, 96)), mice.crop((0, 96, 64, 192))] + digits)
+
 def export_challenge_failure(prs_png, out):
     names = ['yellowrocket', 'bluerocket', 'challengemiss', 'rocketmoji24',
              'rocketmoji26', 'netsousa00', 'titleline0', 'titleline1']
@@ -250,13 +265,14 @@ def export_puzzle_select(prs_png, out):
     read = lambda name: Image.open(os.path.join(prs_png, 'PUZZLE_' + name + '.png')).convert('RGBA')
     names = ['stageselecttitle6', 'stageselecttitle7', 'selectsetumei2', 'puzzleselect',
              'puzzlefukidasi', 'puzzlenumber', 'bluedaen', 'orangedaen', 'check',
-             'normal', 'hard', 'special', 'mania', 'star']   # star: cleared with panels to spare (0x8c0240f4)
+             'normal', 'hard', 'special', 'mania', 'star',   # star: cleared with panels to spare (0x8c0240f4)
+             'nashi', 'original']   # the page of the player's own puzzles, and "None" for its empty places (0x8c025040)
     if not all(os.path.isfile(os.path.join(prs_png, 'PUZZLE_' + n + '.png')) for n in names + [f'selectback{i}' for i in range(8)]): return
     background = Image.new('RGBA', (640, 512))
     for i, at in enumerate(((0, 0), (512, 0), (512, 128), (512, 256), (512, 384), (256, 0), (0, 256), (256, 256))):
         background.paste(read(f'selectback{i}').transpose(Image.Transpose.TRANSPOSE), at)
     tiles = [read(n) for n in names]
-    for i in (5, 8, 13): tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
+    for i in (5, 8, 13, 14): tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
     for i in (6, 7, 8, 13):
         tile = tiles[i]
         tiles[i] = tile.transform(tile.size, Image.Transform.AFFINE,
@@ -741,6 +757,8 @@ def main(prs_png, out, png=None):
     export_dc_fallback_fonts(out)
     export_challenge_intro(prs_png, out)
     export_challenge_failure(prs_png, out)
+    export_challenge_score(prs_png, out)
+    export_win_rockets(prs_png, out)
     export_challenge_result(prs_png, out)
     export_player_sheet(prs_png, out, [f'YAJIRUSI_yp{i:02}.png' for i in range(1, 5)], 'dc_arrows')
     export_player_sheet(prs_png, out, [f'BATTLEMODELS_newk{i}.png' for i in range(1, 5)], 'dc_cursors', gutter=1)

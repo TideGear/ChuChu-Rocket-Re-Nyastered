@@ -2733,6 +2733,15 @@ int main(int argc, char** argv) {
                   dcCountdownCues[1].second == 7,
               "Dreamcast Battle match-end timeout exits with cues 3 then 7");
     }
+    if (ChallengeMode versus; versus.load(app.root, 4)) {
+        const bool was = app.dcLook; app.dcLook = true; versus.begin(4);
+        check(versus.cpuPointer(0).first < 0 && versus.cpuPointer(1).first >= 0 && versus.cpuPointer(2).first < 0 && versus.cpuPointer(3).first >= 0, "Cat soccer shows the pointers of its two computer players");
+        versus.begin(3); check(versus.cpuPointer(1).first < 0, "100 mice has no computer pointer");
+        versus.mouseCursor = false; versus.bgame.phase = ChallengeGame::Play; versus.cursorTrail.previous = {0.0f, 0.0f, true, false}; versus.tick(app);
+        check(versus.cursorTrail.history[0].visible, "the pointer leaves a trail in Challenge, as in the original's mode 14");
+        if (app.dcChallengeSelect.tex) check(app.hasDcChallengeScore(), "the versus stages have the disc's score panels");
+        app.dcLook = was;
+    }
     {
         const bool oldVibration = app.settings.vibration;
         app.vibrationPending = false;
@@ -3466,7 +3475,15 @@ int main(int argc, char** argv) {
             {   // puzzles: a stage set of their own, gone with the last one
                 gMadePuzzles = [](Stages& out) { return gApp->madePuzzles(out); }; Stages none; check(!loadStageSet(app.root, 6, none), "no set without a made puzzle"); keep(G::Puzzle, 2, "Round trip", {{G::Mice, G::BtnR, 0, 4}, {G::Solution, G::BtnA, 5, 4}, {G::Rockets, G::BtnA, 5, 1}}); app.forgetMade();
                 Stages own; check(loadStageSet(app.root, 6, own) && own.list.size() == 1 && stageTitle(own.list[0]) == "Round trip" && own.list[0].stock[North] == 1, "a made puzzle is in the set My Puzzles with its arrows");
-                app.stageSet = 6; StageSelectMode sel; check(sel.load(app.root, 0) && sel.stages.list.size() == 1 && app.stageSet == 6, "Puzzle Select shows it"); app.deleteMade(G::Puzzle, 2); StageSelectMode after; check(after.load(app.root, 0) && app.stageSet == 0, "and shows the hundred again when it is deleted");
+                app.stageSet = 6; StageSelectMode sel; check(sel.load(app.root, 0) && sel.stages.list.size() == 1 && app.stageSet == 6, "Puzzle Select shows it"); 
+                if (!app.dcPuzzleSelect.tex) app.loadSheet(app.root + "/ret_all/dc_puzzle_select", app.dcPuzzleSelect);
+                if (app.dcPuzzleSelect.fr.size() > 16) {
+                    const bool look = app.dcLook; app.dcLook = true; app.stageSet = 0; StageSelectMode disc; check(disc.load(app.root, 0) && disc.dc(), "Dreamcast Puzzle Select loads");
+                    while (app.stageSet == 0 && disc.cur / 25 < app.maxStage()) press(disc, {SDLK_PAGEDOWN}); press(disc, {SDLK_PAGEDOWN}); check(disc.onOriginal() && disc.cur == 0 && disc.stages.list.size() == 25 && disc.emptyPlace(0) && !disc.emptyPlace(2), "R after the last open page shows the Original page and its empty places");
+                    press(disc, {SDLK_RETURN}); check(!disc.next() && app.stageSet == 6, "an empty place does not start"); disc.draw(app, 1); press(disc, {SDLK_RIGHT, SDLK_RIGHT}); disc.draw(app, 1); press(disc, {SDLK_RETURN}); const char* to = disc.next(); check(to && std::string(to) == "PUZZLE" && app.nextStage == 0, "the player's own puzzle starts from its place");
+                    StageSelectMode again; check(again.load(app.root, 0) && again.cur == 2, "and Puzzle Select comes back to that place"); press(again, {SDLK_PAGEUP}); check(app.stageSet == 0 && again.cur / 25 == app.maxStage(), "L goes back to the last open page"); app.nextStage = -1; app.dcLook = look; app.stageSet = 6;
+                }
+                app.deleteMade(G::Puzzle, 2); StageSelectMode after; check(after.load(app.root, 0) && app.stageSet == 0, "and shows the hundred again when it is deleted");
             }
             app.stageSet = set; app.saveDir = savedDir; app.testRun = run; app.forgetMade(); gMadePage = false; gApp = was; fs::remove_all(dir);
         }

@@ -892,7 +892,7 @@ struct App {
         return out;
     }
     bool madePuzzles(Stages& out) const {
-        out.list.clear(); if (!gbaRomInstalled()) return false;
+        out.list.clear();   // the puzzles of Puzzle Edit, whichever game's files are there: the Dreamcast plays them from its Puzzle Select too
         for (int i = 0; i < 25; ++i) if (const Made* g = made(Made::Puzzle, i)) {
             Stages::E e{}; e.st = g->stage(Made::Puzzle); for (const auto& p : g->solution()) ++e.stock[(size_t)(p.dir & 3)]; e.src = kMadeSource; e.idx = i;
             if (g->name.empty() || !titleReady(g->name)) snprintf(e.title, sizeof e.title, "PUZZLE %d", i + 1); else snprintf(e.title, sizeof e.title, "%s", g->name.c_str()); out.list.push_back(e);
@@ -911,7 +911,7 @@ struct App {
         const Sheet& sh = dcModeSelect; if (!madeOffered() || !sh.tex || sh.fr.size() <= 2) return; const SDL_Rect& bar = sh.fr[1]; const SDL_Rect dst{376, 440, bar.w, bar.h}; SDL_RenderCopy(ren, sh.tex, &bar, &dst);
         drawTitle("X:" + madePageName(), 480, 457, 190, 24, 2, 0, {255, 255, 255, 255});
     }
-    bool everyRocket = false;   // draw every rocket cell: the versus boards of the Dreamcast and mobile games show one a player, the GBA's all of them
+    bool everyRocket = false;   // draw every rocket cell: the versus boards of the mobile games show one a player, the GBA's and the Dreamcast's all of them
     void drawNone(int font, const std::string& word, const SDL_FRect& r) {   // an empty place, as on the GBA: black with a light blue word
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderFillRectF(ren, &r); const float px = r.h * 0.3f; float size = px; if (font == 4 && ret(2)) size = px / (float)ret(2)->box[91].y; else if (font == 1 && hdFont1.box.size() > 91) size = px / (float)hdFont1.box[91].y; else if (font == 1) font = 3;
         const float x = r.x + r.w * 0.5f, y = r.y + r.h * 0.5f, d = px * 0.05f; for (const auto& [u, v] : {std::pair{-d, -d}, {d, -d}, {-d, d}, {d, d}}) drawTitle(word, x + u, y + v, r.w * 0.9f, size, font, 0, {255, 255, 255, 255}); drawTitle(word, x, y, r.w * 0.9f, size, font, 0, {74, 164, 238, 255});
@@ -1116,7 +1116,7 @@ struct App {
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
     Sheet tbg, tprompt, trocket, tlogo, mbg, mbtn, mdeco, dlogo, dpress; bool dlogoOk = false, dpressOk = false;
-    Sheet dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
+    Sheet dcBattleFx, dcNet, dcEditor, dcCharEdit, dcEditorFiles, dcBiosAnsiThin, dcEditorKeyboard, dcStaffRoll, dcHelpPages, dcOptions, dcHelp, dcBattleSetup, dcStartup, dcVmuSelect, dcSelectClock, dcBiosAnsi, dcModeSelect, dcChallengeSelect, dcChallengeIntro, dcChallengeFailure, dcChallengeScore, dcWinRockets, dcChallengeResult, dcArrows, dcPuzzleStart, dcPuzzleCancel, dcPuzzlePanel, dcPuzzleStage, dcPuzzleDigits, dcPuzzlePlate, dcPuzzleLabels, dcPause, dcPauseBoxes, dcBattleResult, dcPauseTeam, dcPauseMarks, dcCursorBracket, dcCursors, dcCursorTrail, dcBattleHud, dcBattleCount, dcBattleRound, dcBiosWide, dcBiosSjis, dcGamevoice;
     Sheet pbg, pprompt, procket, pdeco, pbtn, pmbg; bool padOk = false; bool titleOk = false, menuOk = false;   // iPad HD layout: the highest-resolution mobile art (tools/export_tilemaps.py, tools/export_pad_ui.py)
     Sheet phonePuzzleHud, phonePauseButton, phonePauseTitle, phonePausePanel;
     std::map<int, std::string> strs;   // localized UI strings (Android resources, tools/export_strings.py), text as single-byte codes of the glyph sheet
@@ -1226,6 +1226,8 @@ struct App {
         if (FILE* f = fopen((dcRoot + "dc_bios_sjis.codes.bin").c_str(), "rb")) { uint16_t n = 0; if (fread(&n, 2, 1, f) == 1) { dcSjisCodes.resize(n); if (fread(dcSjisCodes.data(), 2, n, f) != n) dcSjisCodes.clear(); } fclose(f); }
         freeSheet(dcChallengeIntro); loadSheet(dir + "dc_challenge_intro", dcChallengeIntro);
         freeSheet(dcChallengeFailure); loadSheet(dir + "dc_challenge_failure", dcChallengeFailure);
+        freeSheet(dcChallengeScore); loadSheet(dir + "dc_challenge_score", dcChallengeScore);
+        freeSheet(dcWinRockets); loadSheet(dir + "dc_win_rockets", dcWinRockets);
         freeSheet(dcChallengeResult); loadSheet(dir + "dc_challenge_result", dcChallengeResult);
         freeSheet(dcArrows); loadSheet(dir + "dc_arrows", dcArrows);
         freeSheet(dcPuzzleStart); loadSheet(dir + "dc_puzzle_start", dcPuzzleStart);
@@ -1841,6 +1843,7 @@ struct App {
         // HD 1.0 createPlayfield draws horizontal and vertical edge rows in
         // alternation. Keep its wall footprint and use the higher-resolution art.
         auto wall = [&](int frame, int x, int y, int w, int h) {
+            if ((size_t)frame >= atlas.fr.size()) return;
             SDL_Rect src = atlas.fr[frame];
             ++src.x;
             --src.w;
@@ -2274,6 +2277,19 @@ struct App {
         SDL_RenderCopyF(ren, dcBattleHud.tex, &dcBattleHud.fr[frame], &dst);
     }
 
+    // The versus stages' score panel (task 0x8c02a17e, with the timer column): one number out of 100 mice, or the player's and the computers' side by side.
+    // Halves at the placements 0x8c0bd010 / 0x8c0bd060; digits 0x8c021ae0, three of 32 pixels from 0x8c080370 / 7c / 88 (the second number at x 391).
+    bool hasDcChallengeScore() const { return dcChallengeScore.tex && dcChallengeScore.fr.size() == 14; }
+    void drawDcChallengeScore(bool mice, int left, int right) {
+        auto at = [&](int frame, float x, float y, float w, float h) {
+            constexpr float scale = GW / 640.0f; const SDL_FRect dst{x * scale, y * scale, w * scale, h * scale};
+            SDL_RenderCopyF(ren, dcChallengeScore.tex, &dcChallengeScore.fr[(size_t)frame], &dst);
+        };
+        auto number = [&](int value, float x, float y) { value = std::max(0, value); const int digits[3] = {value / 100 % 10, value / 10 % 10, value % 10}; for (int i = 0; i < 3; ++i) at(4 + digits[i], x + 32.0f * i, y, 32, 32); };
+        if (mice) { at(2, 368, 368, 256, 96); at(3, 610, 368, 80, 96); number(left, 384, 405.5f); }
+        else { at(0, 144, 368, 256, 96); at(1, 376, 368, 256, 96); number(left, 275, 404.75f); number(right, 391, 404.75f); }
+    }
+
     // The Battle task (0x8c0272a0) submits these sprites at fixed screen
     // coordinates. SDL draws them from far to near instead of sorting by 1/w.
     // The left column shared by the Dreamcast Battle and Challenge screens (Flycast frames 3100 and Challenge A1): purple strip, planet clock, and the nine-rocket time gauge.
@@ -2492,7 +2508,11 @@ struct App {
             if (!team || !paused) {
                 const float start = team ? 298 + 496 * p : 234 + 192 * p;
                 const float step = team ? 14 : 12;
-                if (phoneBattle) for (int w = 0; w < wins[p]; ++w) drawImage(0x67, team ? p + 4 : p, 12 + 14 * w, team ? 148 + 200 * p : 140 + 112 * p, 0, 1.0f, 255);
+                if (dcScoreCrowns && dcWinRockets.fr.size() == 6) for (int w = 0; w < wins[p]; ++w) {   // 0x8c029806: 32 x 32 from (125 + 120 p, 350) to the right; the teams' from 125 to the right and from 587 to the left, y 363
+                    constexpr float k = GW / 640.0f; const float at = team ? (p ? 587.0f - 17.0f * w : 125.0f + 17.0f * w) : 125.0f + 120.0f * p + 17.0f * w;
+                    const SDL_FRect dst{at * k, (team ? 363.0f : 350.0f) * k, 32 * k, 32 * k}; SDL_RenderCopyF(ren, dcWinRockets.tex, &dcWinRockets.fr[(size_t)(team ? 4 + p : p)], &dst);
+                }
+                else if (phoneBattle) for (int w = 0; w < wins[p]; ++w) drawImage(0x67, team ? p + 4 : p, 12 + 14 * w, team ? 148 + 200 * p : 140 + 112 * p, 0, 1.0f, 255);
                 else for (int w = 0; w < wins[p]; ++w)
                     drawImage(0x67, team ? p + 4 : p, start + step * w, team ? 644 : 640, 0, 1.0f, 255);
             }
@@ -3625,7 +3645,8 @@ struct App {
                 if (dcProjection && (glowFlags & 0x10)) { models3d.flushBatch(ren); glow(0x10, 1, x, z, field.scale()); }   // the lessons in the Dreamcast look
                 if (dcProjection) {
                     static constexpr const char* lids[] = {"lid1", "lid2", "lid3", "lid4"};
-                    if (const auto* lid = models3d.find(lids[i])) {
+                    const bool twoColors = partnerLid && partnerLid[i] >= 0;   // 0x8c01b4e0: Team Battle and Challenge show the side (player & 1), blue over red or orange over green
+                    if (const auto* lid = models3d.find(lids[twoColors ? i & 1 : i])) {
                         const int cell = (int)(object.z / kCell) * kCols + (int)(object.x / kCell);
                         const DcRocketLid* own = launchLids && !(*launchLids)[cell].parked ? &(*launchLids)[cell] : nullptr;
                         const bool launched = launchAge >= 0 && (own || !launchLids);
@@ -3635,7 +3656,7 @@ struct App {
                         const Model3D* teamBody = partnerLid && partnerLid[i] >= 0 ? models3d.find(puku && (i & 1) ? "launch_team_b" : "launch_team_a") : nullptr;
                         if (launchLids && !DcRocketLid::visibleAtLaunchAge(launchAge)) continue;
                         models3d.drawDcRocketDome(ren, *lid, {x, z}, {GW / 2.0f, GH / 2.0f},
-                                                 field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, partnerLid && partnerLid[i] >= 0 ? models3d.find(lids[partnerLid[i]]) : nullptr,
+                                                 field.cell / kCell, puku ? puku[i] : soloPulse, 218.0f, twoColors ? models3d.find(lids[(i & 1) + 2]) : nullptr,
                                                  opening, !launched ? nullptr : teamBody ? teamBody : models3d.find(puku ? bodies[i & 3] : "launch_blue"), lidLaunchAge,   // 0x8c01b77c: in modes 1 and 2 (Team Battle, Challenge; 0x8c1ae8b8) the body is table entry 4 + (param & 1), the two-tone launch_team_a; Puzzle and Battle use the player-colour entry
                                                  launched ? models3d.find("launch_base") : nullptr, models3d.find("fire"), own ? &own->smokeBirths : nullptr,
                                                  own ? DcRocketLid::launchScaleAtAge(launchAge) : 1.0f);
@@ -8246,7 +8267,7 @@ struct ChallengeMode : Screen {
     std::vector<std::pair<float, float>> prev; BoardAfter after;
     SDL_GameController* controller = nullptr;
     std::function<void(int)> sfx;
-    PadAim padAim{5.5f * kCell, 3.5f * kCell}; KeyCursor kb;
+    PadAim padAim{5.5f * kCell, 3.5f * kCell}; KeyCursor kb; CursorTrail cursorTrail;
 
     ~ChallengeMode() override {
         if (controller) SDL_GameControllerClose(controller);
@@ -8434,7 +8455,7 @@ struct ChallengeMode : Screen {
         begin(stage); return true; }
     int filled(int stage) const { for (int k = 0; k < 25; ++k) if (stages.list[(size_t)((stage + k) % 25)].src >= 0) return (stage + k) % 25; return -1; }   // made stages: this place or the next with a stage
     int coreStage() const { return cur == 24 && gMadePage ? 4 : cur; }   // to the rules a made E5 is any Cat soccer stage
-    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; after = {}; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = gbaEnd = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(coreStage());
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); cursorTrail = {}; domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; after = {}; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = gbaEnd = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(coreStage());
         bgame.gba = game.gba = gChallengeGba || gMadePage;
         if (battle) bgame.start(stages.list[cur].st, coreStage(), (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); } else if (gApp && !sfx) gApp->playGba(0x3b);   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
@@ -8679,6 +8700,7 @@ struct ChallengeMode : Screen {
         if (!challengeMusicStarted_ && ++musicTicks_ >= 120) challengeMusicStarted_ = true;
         ++cticks;
         if (phase() == ChallengeGame::Play) { padAim.tick(controller, kb.held); if (padAim.x != padAim.previousX || padAim.y != padAim.previousY) { mouseCursor = false; touchInput = false; } }
+        { const bool shown = phase() <= ChallengeGame::Play && !touchInput && (!mouseCursor || aim.inside); cursorTrail.tick(mouseCursor ? aim.x : padAim.logicalX(1.0f, pf(a)), mouseCursor ? aim.y : padAim.logicalY(1.0f, pf(a)), shown, mouseCursor); }
         Sim& sm = simRef();
         prev.resize(sm.ents.size());
         for (size_t i = 0; i < sm.ents.size(); i++) prev[i] = {sm.ents[i].x, sm.ents[i].z};
@@ -8879,22 +8901,27 @@ struct ChallengeMode : Screen {
             draw(6 + cur / 5, 442, 188);
         }
     }
+    std::pair<int, int> cpuPointer(int p) const {   // the cell of a computer's pointer, which the Dreamcast shows as in Battle
+        if (!battle || bgame.game.cpuLevel[p] < 0) return {-1, -1};
+        return bgame.game.gbaCpu ? std::pair<int, int>{bgame.game.gbaEnv.cellX(p), bgame.game.gbaEnv.cellY(p)} : std::pair<int, int>{bgame.game.cpu[p].cx, bgame.game.cpu[p].cy};
+    }
     void draw(App& a, float alpha) override {
         App::playCanvas(a.ren, pf(a));
         if (ipadHold > 0) { SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); return; }
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
+        if (dc && supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.queueBracket(at.first, at.second, p, cticks, (simRef().coll[at.second][at.first] & 0xF00) != 0, 18);
         { const bool fc = supportedNow() && !touchInput && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
         const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
         if (fieldDepth) a.models3d.beginDepthScene(a.ren);
         std::optional<ModelPack::Batch> batch(std::in_place, a.models3d, a.ren);
         a.board(stages.list[cur].st, 1, 1, field);                                                   // Challenge: floor 1, wall 1 (Render::createPlayfieldPreview)
-        for (auto& ar : (after.on ? after.sim : simRef()).arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);
+        for (auto& ar : (after.on ? after.sim : simRef()).arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, battle ? ar.owner : 0, ar.hits, battle ? ar.ttl : -1, field);
         a.mousePoseOverride = dc ? mousePose : -1;
         {   // Challenge is game type 2: its domes and rockets are two-coloured in every stage. Solo Challenge A1 pairs its blue goal dome with red; the versus stages pair both players of a side (docs/layers.md)
             const int* partners = rocketPartnerLids(battle); const bool launching = !battle && launchAge_ >= 0; const float moving = !paused && (after.on || phase() == ChallengeGame::Play) ? alpha : 1.0f;
-            a.everyRocket = bgame.gba;   // the GBA draws all rockets of its versus boards, the Dreamcast and mobile games one a player
+            a.everyRocket = bgame.gba || dc;   // the GBA and the Dreamcast draw all rockets of their versus boards (100 mice has four of the player's), the mobile games one a player (RO_StartRocket4Manager)
             a.drawFieldObjects(after.on ? after.sim : simRef(), after.on ? after.prev : prev, moving, !battle ? nullptr : after.on ? after.puku : bgame.game.puku, field, dc, 0,
                                launching ? &launchLids : battle && after.on ? &after.lids : nullptr, launching ? launchAge_ : battle && after.on ? 1 : -1, partners, launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * moving);
             a.everyRocket = false;
@@ -8906,6 +8933,8 @@ struct ChallengeMode : Screen {
         a.flushMarkers(field); a.drawFieldSigns(after.on ? after.sim : simRef(), field, dc);
         if (!a.dcLook && drag.on && !paused && phase() == ChallengeGame::Play && !(simRef().coll[drag.cy][drag.cx] & 0xF00)) drag.draw(a, field, 15, 0);
         const bool fieldCursor = supportedNow() && !touchInput && phase() <= ChallengeGame::Play;
+        if (fieldCursor) cursorTrail.draw(a, 0, field.cell, dc);
+        if (dc && supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.drawDcBattlePadCursor(field.x(at.first + 0.5f), field.y(at.second + 0.5f), p, cticks + 2);
         if (fieldCursor && mouseCursor && aim.inside)
             a.mouseCursorAt(aim.x, aim.y, 0, cticks, field.scale());
         else if (fieldCursor && dc) {
@@ -8923,6 +8952,7 @@ struct ChallengeMode : Screen {
             const int total = longRound ? bgame.limitTicks() : 1800;
             const int remaining = !battle ? ChallengeGame::kLimitTicks - game.playTick : longRound ? bgame.limitTicks() - bgame.game.clock : ChallengeBattleGame::kLimitTicks - bgame.playTick;
             a.drawDcTimerColumn(std::max(0, remaining), total);
+            if (battle && a.hasDcChallengeScore()) a.drawDcChallengeScore(bgame.type == 3, bgame.type == 3 ? bgame.playerScore() : bgame.type == 5 ? bgame.finalScore(0) : bgame.ownTeam(), bgame.type == 5 ? bgame.finalScore(1) : bgame.enemyTeam());
             if (ph == ChallengeGame::Intro) drawDcIntro(a);
         }
         if (dc && ph == ChallengeGame::Result && a.dcChallengeResult.fr.size() == 6 &&
@@ -8958,7 +8988,7 @@ struct ChallengeMode : Screen {
             }
             return;
         }
-        const bool originalPlay = dc && ph == ChallengeGame::Play && !battle;
+        const bool originalPlay = dc && ph == ChallengeGame::Play && (!battle || a.hasDcChallengeScore());
         if (!originalPlay && (!dc || (ph != ChallengeGame::Intro && ph != ChallengeGame::Countdown && ph != ChallengeGame::Success))) a.text(line, dc ? 210 : 24, dc ? 660 : 14, 30);   // the real Dreamcast Challenge screen shows no text line; the port keeps one for score and results
     }
 };
@@ -9138,11 +9168,10 @@ struct ChallengeSelectMode : Screen {
                                  a.models3d.find("lid3"), a.models3d.find("lid4")};
         for (int row = 0; row < kRows; ++row) for (int col = 0; col < kCols; ++col) {
             const int tile = stage.tiles[row * kCols + col];
-            if (tile < 1 || tile > 4 || !lids[tile - 1]) continue;
-            const bool team = selected == kFinal || selected % 5 == 4;
-            const Model3D* other = !ChallengeBattleGame::supports(selected) ? lids[2] :
-                                   team ? lids[(tile - 1) ^ 2] : nullptr;
-            a.models3d.drawDcRocketDome(a.ren, *lids[tile - 1], {preview.x(col + 0.5f), preview.y(row + 0.5f)},
+            if (tile < 1 || tile > 4 || !lids[(tile - 1) & 1]) continue;
+            const int side = (tile - 1) & 1;   // 0x8c01b4e0: every Challenge dome shows its side, blue over red or orange over green
+            const Model3D* other = lids[side + 2];
+            a.models3d.drawDcRocketDome(a.ren, *lids[side], {preview.x(col + 0.5f), preview.y(row + 0.5f)},
                                        preview.camera, preview.cell / 15.0f, 1.0f, preview.cameraDistance, other);
         }
         SDL_RenderSetClipRect(a.ren, nullptr);
@@ -9542,11 +9571,20 @@ struct StageSelectMode : Screen {
     int groups() const { return ((int)stages.list.size() + 24) / 25; }
     // Neither original has other sets on this screen. They use its own groups of 25, all open, and a button in the menu's own bar art goes to the next installed set.
     std::vector<int> sets;
-    void findSets() { sets.clear(); for (const int set : kStageSetOrder) { Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
-    std::string setLabel() const { return stageSetName(gApp ? gApp->stageSet : 0); }
+    // The Dreamcast's page after the last open one: "Original", the 25 places of Puzzle Edit, there even while all are empty (0x8c023cba; page = stage / 25, 5). The other looks have the made puzzles as the set My Puzzles.
+    static bool originalPage() { return gApp && gApp->dcLook && gApp->dcPuzzleSelect.fr.size() > 16; }
+    static bool onOriginal() { return originalPage() && gApp->stageSet == 6; }
+    void openOriginal(int place) {
+        Stages own; loadStageSet(rootDir, 6, own); gApp->stageSet = 6; stages.list.assign(25, Stages::E{}); for (int i = 0; i < 25; ++i) { stages.list[(size_t)i].src = -1; stages.list[(size_t)i].idx = i; }
+        for (const auto& e : own.list) stages.list[(size_t)e.idx] = e; cur = place;
+    }
+    bool emptyPlace(int i) const { return onOriginal() && stages.list[(size_t)i].src < 0; }
+    int chosenEntry() const { if (!onOriginal()) return cur; int n = 0; for (int i = 0; i < cur; ++i) n += stages.list[(size_t)i].src >= 0; return n; }   // Puzzle counts only the filled places
+    void findSets() { sets.clear(); for (const int set : kStageSetOrder) { if (set == 6 && originalPage()) continue; Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
+    std::string setLabel() const { return stageSetName(gApp && !onOriginal() ? gApp->stageSet : 0); }
     void cycleSet(App& a) {
         if (!gApp || sets.size() < 2 || (!dc() && (phone() || orig()) && phase != 0x21)) return;
-        const size_t at = (size_t)(std::find(sets.begin(), sets.end(), gApp->stageSet) - sets.begin());
+        const size_t at = (size_t)(std::find(sets.begin(), sets.end(), onOriginal() ? 0 : gApp->stageSet) - sets.begin());
         for (size_t k = 1; k < sets.size(); ++k) {
             const int set = sets[(at + k) % sets.size()]; Stages candidate;
             if (!loadStageSet(rootDir, set, candidate, gApp->gbaPuzzleMain())) continue;
@@ -9556,9 +9594,14 @@ struct StageSelectMode : Screen {
         }
     }
     void dcGroup(App& a, int delta) {
+        if (onOriginal()) {
+            if (delta > 0) { a.playSfx(1); return; }   // reads the memory card again
+            const int place = cur; gApp->stageSet = 0; loadStageSet(rootDir, 0, stages, gApp->gbaPuzzleMain()); cur = std::min(a.maxStage() * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return;
+        }
         int group = cur / 25 + delta;
+        if (mainSet() && originalPage() && group > a.maxStage()) { openOriginal(cur % 25); a.playSfx(1); return; }
         if (!mainSet() && groups() > 1) group = (group + groups()) % groups();
-        if (group < 0 || group > (mainSet() ? a.maxStage() : groups() - 1)) { a.playSfx(0x13); return; }
+        if (group < 0 || group > (mainSet() ? a.maxStage() : groups() - 1)) { a.playSfx(mainSet() && group < 0 ? 1 : 0x13); return; }   // L on Normal asks for the page sound and stays (0x8c023bcc)
         cur = std::min(group * 25 + cur % 25, (int)stages.list.size() - 1); a.playSfx(1);
     }
     void dcEvent(App& a, const SDL_Event& e) {
@@ -9612,8 +9655,12 @@ struct StageSelectMode : Screen {
         part(0, 0, 0); part(1, 16, 32); part(2, 528, 32);
         part(3, 16, 372); part(4, 16, 300); part(5, 356, 168);
         const int first = cur / 25 * 25, here = std::min(25, (int)stages.list.size() - first);
-        for (int i = 0; i < here; ++i) part(i == cur % 25 ? 8 : 7, 36 + 54 * (i % 5), 115 + 34 * (i / 5));
-        for (int i = 0; i < here; ++i) if (a.isCleared(stages, first + i)) part(a.stageSet == 0 && sh.fr.size() > 14 && a.isExcellent(first + i) ? 14 : 9, 43 + 54 * (i % 5), 112 + 34 * (i / 5));   // 0x8c0240f4: a star where panels were left over, else a check
+        for (int i = 0; i < here; ++i) {
+            const bool none = emptyPlace(first + i); if (none) { SDL_SetTextureColorMod(sh.tex, 255, 0, 0); SDL_SetTextureAlphaMod(sh.tex, 128); }   // 0x8c024bc0: material (0.5, 1, 0, 0)
+            part(i == cur % 25 ? 8 : 7, 36 + 54 * (i % 5), 115 + 34 * (i / 5));
+            if (none) { SDL_SetTextureColorMod(sh.tex, 255, 255, 255); SDL_SetTextureAlphaMod(sh.tex, 255); }
+        }
+        for (int i = 0; i < here; ++i) if (!emptyPlace(first + i) && a.isCleared(stages, first + i)) part(a.stageSet == 0 && sh.fr.size() > 14 && a.isExcellent(first + i) ? 14 : 9, 43 + 54 * (i % 5), 112 + 34 * (i / 5));   // 0x8c0240f4: a star where panels were left over, else a check
         if (here == 25) part(6, 32, 112);
         else {   // the sheet of printed numbers only has 25: show the rows and cells that exist
             const SDL_Rect& src = sh.fr[6];
@@ -9626,7 +9673,7 @@ struct StageSelectMode : Screen {
                 SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
             } else { SDL_SetRenderDrawColor(a.ren, c.r, c.g, c.b, 255); drawBitmapFallbackText(a.ren, t.c_str(), x, y); }
         };
-        if (mainSet()) part(10 + cur / 25, 95, 304);
+        if (mainSet()) part(10 + cur / 25, 95, 304); else if (onOriginal()) part(16, 95, 304);
         else {   // the plate has the Japanese "Normal" drawn in; the game's own labels cover it
             const SDL_Rect label{84, 305, 168, 26}; SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderFillRect(a.ren, &label);
             const std::string g = stageGroupName(a.stageSet, cur / 25); bios(g, 188 - 6 * (int)g.size(), 307, {0, 0, 0, 255}); }
@@ -9678,6 +9725,7 @@ struct StageSelectMode : Screen {
         }
         const SDL_Rect aperture{364, 243, 252, 189};   // rows 243..431 are black in the Flycast frame and the walls stop there
         SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderFillRect(a.ren, &aperture); SDL_RenderSetClipRect(a.ren, &aperture);
+        if (emptyPlace(cur)) { part(15, 372, 264); SDL_RenderSetClipRect(a.ren, nullptr); return; }
         const auto& field = ChallengeSelectMode::preview; const Stage& stage = stages.list[cur].st;
         a.board(stage, 2, 2, field);   // the Dreamcast select preview keeps the tan and pink floor for every group (flyhost Hard select, 2026-11-24)
         if (const Model3D* lid = a.models3d.find("lid1"))
@@ -9739,7 +9787,8 @@ struct StageSelectMode : Screen {
         a.retFade(timer);
     }
     int music() override { return dc() ? 5 : phone() || orig() ? (phase == 0x20 ? -1 : 5) : 0; }
-    std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) { if (!gApp || !gApp->stageSet) return false; gApp->stageSet = 0; start = 0; if (!loadStageSet(root, 0, stages, gApp->gbaPuzzleMain())) return false; }   /* the set is empty now: its last puzzle was deleted */ findSets(); cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
+    std::string rootDir; bool load(const std::string& root, int start) { rootDir = root; if (onOriginal()) { Stages own; loadStageSet(root, 6, own); start = start >= 0 && start < (int)own.list.size() ? own.list[(size_t)start].idx : 0; openOriginal(start); }
+        else if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) { if (!gApp || !gApp->stageSet) return false; gApp->stageSet = 0; start = 0; if (!loadStageSet(root, 0, stages, gApp->gbaPuzzleMain())) return false; }   /* the set is empty now: its last puzzle was deleted */ findSets(); cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
     // ---- the original iPad layout (HD 1.0 StageSelectScreen 0x10b54 grid branch, device class > 10), used for the 100 original puzzles; other stage sets keep the plain list below
     int phase = 0x20, selPage = 0, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
     bool orig() { return gApp && gApp->ssBg.tex && gApp->ssCells.tex && gApp->hdFont1.tex && gApp->ssArrows.tex && gApp->ssPanel.tex && gApp->ssTab.tex && gApp->ssHdr.tex && gApp->ssBubble.tex && !stages.list.empty(); }
@@ -9850,7 +9899,8 @@ struct StageSelectMode : Screen {
         page = cur / PER;
     }
     void tick(App& a) override { if (!dc() && (phone() || orig())) origTick(a); }
-    const char* next() override { if (!dc() && (phone() || orig())) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (gApp) gApp->nextStage = cur; return "PUZZLE"; } return nullptr; }
+    const char* next() override { if (!dc() && (phone() || orig())) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (emptyPlace(cur)) return nullptr;   // without a sound
+        if (gApp) gApp->nextStage = chosenEntry(); return "PUZZLE"; } return nullptr; }
     void draw(App& a, float) override {
         if (dc()) { dcDraw(a); return; }
         if (phone()) { phoneDraw(a); return; }
@@ -10070,6 +10120,7 @@ struct BattleMode : Screen {
             int minutes = getenv("CCR_MINUTES") ? atoi(getenv("CCR_MINUTES")) : (gApp ? gApp->settings.battleTime : 3);
             game.roundFrames = minutes * 60 * 60;
             winPoint = getenv("CCR_WINPOINT") ? atoi(getenv("CCR_WINPOINT")) : 2;
+            if (const char* won = getenv("CCR_WINS")) sscanf(won, "%d,%d,%d,%d", &wins[0], &wins[1], &wins[2], &wins[3]);   // captures of a later round
             if (gApp) {
                 game.generatorParams.pSpecial2 *= gApp->settings.battleMice ? 5.0f : 1.0f;
                 game.rotateOwn = gApp->settings.battleArrow != 0;
@@ -10652,7 +10703,8 @@ game.sfx = [this](int id) {
         if (!a.dcLook) a.drawFieldSigns(shown, field, dcProjection);   // over the crowns, under the pointers
         if (!a.dcLook && drag.on && !paused && intro >= 120 && !game.over && mine(dragPlayer) && dcBattleAcceptsArrow(dcProjection, game.activeTaskMask(), game.rollPending()) && !(game.sim.coll[drag.cy][drag.cx] & 0xF00)) drag.draw(a, field, 15, dragPlayer);
         if (!scene) for (int p = 0; p < 4; ++p)
-            if (lv[p] < 0 || dcProjection) cursorTrails[p].draw(a, p, field.cell, dcProjection);
+            if (lv[p] < 0) cursorTrails[p].draw(a, p, field.cell, dcProjection);
+        // no trail behind a computer's pointer: 0x8c0145ee leaves ghosts only for a slot a controller moves (0x8c186cf4 + 20 p)
         gDrawLaps.lap("crowns and trails", a.ren); a.flushMarkers(field); gDrawLaps.lap("markers", a.ren);
         const float cursorAlpha = still() ? 1.0f : alpha;
         if (!scene) for (int p = 0; p < 4; ++p) {
@@ -11613,6 +11665,7 @@ int main(int argc, char** argv) {
                 case 'L': e.key.keysym.sym = SDLK_LEFT; break;
                 case 'R': e.key.keysym.sym = SDLK_RIGHT; break;
                 case 'E': e.key.keysym.sym = SDLK_RETURN; break;
+                case 'N': e.key.keysym.sym = SDLK_PAGEDOWN; break;
                 default: e.key.keysym.sym = *p; break;
                 }
                 mode->event(app, e);

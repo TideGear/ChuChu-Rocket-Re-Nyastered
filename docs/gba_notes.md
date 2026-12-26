@@ -146,7 +146,7 @@ Whole-battle smoke test (25 Dreamcast battle stages, 4 CPUs, 3 minutes): GBA CPU
 - 25 places each for 4P, Team and Puzzle, 5 for each Challenge kind. Only Challenge stages and puzzles get a comment. Saving over a place clears its record (`0x0801F794`).
 - The stage selects have a second page, "Original" (R), with those 25 places instead of 24 and "?" or "Fin"; an empty one shows "None" and refuses. After a round the next made stage follows. With random boards the draw covers the 24 and the made ones of that kind (`0x080213B4`).
 - Port: rules in `core/gba_stage.hpp`, checked by `gba_stage_test` against the ROM (8,320 presses, `tools/oracle/make_gba_stage_golden.py`); screens in `game/app/gba_stage_edit_mode.hpp`. Files are `gba_stages/*.bin` in the save folder; puzzles use Puzzle Edit's own files and appear in Puzzle Select as "My Puzzles". Cat soccer keeps the port's two-color teams, so its words say blue/red and yellow/green. The ROM has no Italian; those words are ours, and the Japanese ones are in kana, shown when the BIOS letters are installed, otherwise in English.
-- The GBA shows every rocket of a Cat soccer or 100 mice board; the Dreamcast and mobile games show one for each player (`RO_StartRocket4Manager`), so the port does that on their boards only.
+- The GBA shows every rocket of a Cat soccer or 100 mice board; so does the Dreamcast (its own frames, all 25 stages); the mobile games show one for each player (`RO_StartRocket4Manager`), so the port does that in the Mobile look only.
 
 ## Records (2026-12-25)
 
