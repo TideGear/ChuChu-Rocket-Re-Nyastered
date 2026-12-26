@@ -165,6 +165,12 @@ class RetinaLayoutTest(unittest.TestCase):
         self.assertIsNone(retina.layout(b'\3' * 4096))
         self.assertIsNone(retina.layout(table + table))   # two candidates: do not guess
 
+    def test_android_pictures_get_the_iphone_sizes(self):
+        import struct
+        import export_android_phone as phone
+        tile = struct.pack('<4f10h', 0, 0, 1, 1, 18, 18, 18, 18, -9, -9, 77, 95, 0, 18)
+        self.assertEqual(struct.unpack('<4f10h', phone.doubled(tile))[4:], (34, 34, 36, 36, -18, -18, 77, 95, 0, 18))
+
 
 if __name__ == '__main__':
     unittest.main()

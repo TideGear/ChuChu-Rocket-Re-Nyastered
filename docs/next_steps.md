@@ -13,9 +13,8 @@ What was being worked on, for whoever continues. Published release: v2026.12.24.
 
 - 29 of the 80 Dreamcast tasks in the audit's list were never seen live.
 - Dreamcast pictures with no known use: `PUZZLE_nashi`, `ENDING_zura128/256` (check the staff roll), `s128_sad*`, `CHALLENGEMENU_scd/scef` (sprite `0x8c02a2b8`, Challenge panel), small rockets in PLAYERCLEAR / TEAMCLEAR.
-- iPad pictures 0x53 (coloured floor tiles, `PuzzleGameScreen`) and 0x99 (iPhone 0xa6): the wall piece `RO_DrawRocketFuta2D` redraws over a dome when the cell has wall bit 3 and lies above row 6; frame = wall colour, offset at layout 0x454/0x458 (iPhone 0x468/0x46c). 0x99 is not in `tools/hd_image_ids.txt` yet. The other unexported ones are Game Center, Bluetooth or duplicates.
-- Mobile: "$i" pictures in the credits, `AR_ArrowDrawGhosts`, cursor trail (Zanzo), Team tag, map crown, loading screens, costume preview with Mobile files only, Japanese on the iPad layout (no `hd_text.tsv` in `loc_ja`, English is shown).
-- Battle with Android files only has a bare HUD (plain digits); the Android art 0x68 onward exists.
+- iPad picture 0x53 (coloured floor tiles, `PuzzleGameScreen`). The other unexported ones are Game Center, Bluetooth or duplicates.
+- Mobile: "$i" pictures in the credits, loading screens, costume preview with Mobile files only, Japanese on the iPad layout (no `hd_text.tsv` in `loc_ja`, English is shown).
 - GBA exclusives: check `gba_notes.md`, `unlockables.md`, `inventory.md` and `version_matrix.md` against each other and the port; does the GBA have an "Excellent" mark?
 - Not captured or tested: the last lesson's congratulations screen on tablet and Android layouts, assets without a `dreamcast` folder, `tools/look_leak.py`, an Android build of the commits after d11bd44.
 - Sound and music: every cue in the iPad code is in the port; Dreamcast modes were audited earlier.

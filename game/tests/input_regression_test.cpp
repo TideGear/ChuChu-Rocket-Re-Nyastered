@@ -73,7 +73,7 @@ static void netPagesTest(App& app) {
     app.dcLook = false; const std::string dir = app.retDir; const bool wanted = app.phoneWanted; app.retDir = art; if (!app.hdFont.tex) app.loadSheet(art + "hd_font0", app.hdFont);
     for (const bool phone : {true, false}) {
         app.phoneWanted = phone; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();
-        check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
+        check(MobileNetMode::available(app) || !there(art + "loc_en/img_99.tex.bin") || (phone && !there(art + "phone_ret/layout.bin") && !there(art + "phone_and/layout.bin")), phone ? "the Phone online screens are there to test" : "the Tablet online screens are there to test");
         if (MobileNetMode::available(app)) { MobileNetMode m(app, false); netPagesLook(app, m, phone ? "Phone online screens" : "Tablet online screens"); }
         if (!phone) { if (!app.hdFont1.tex) app.loadSheet(art + "hd_font1", app.hdFont1); app.loadHdText(art); app.applyLocale(); }
         if (MobileUnlockMode::layout(app)) unlockTest(app);
@@ -4040,7 +4040,9 @@ int main(int argc, char** argv) {
                     auto saved = [&] { std::ifstream in(tmp / "settings.ini", std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); };
                     const std::string root = app.root; fs::create_directories(tmp / "bare"); app.root = (tmp / "bare").string(); app.settings.mobileLayout = "phone"; ccrSetEnv("CCR_LAYOUT", "", 1); app.resolveLayout();
                     check(!app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Phone (No Art)", "Mobile Layout: without the iPhone art the tablet layout stays, and the setting says so");
-                    fs::create_directories(tmp / "art/ret_all/phone_ret"); std::ofstream(tmp / "art/ret_all/phone_ret/layout.bin") << 1; app.root = (tmp / "art").string();   // the setting itself needs only this file
+                    fs::create_directories(tmp / "art/ret_all/phone_ret"); std::ofstream(tmp / "art/ret_all/phone_ret/layout.bin") << 1; app.root = (tmp / "art").string();
+                    app.settings.mobileLayout = "tablet"; app.resolveLayout(); check(app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Tablet (No Art)", "Mobile Layout: without the iPad art the phone's screens stay, and the setting says so");
+                    std::ofstream(tmp / "art/hd10_layout.bin") << 1;   // the setting itself needs only these files
                     app.settings.mobileLayout = "auto"; app.resolveLayout(); const bool automatic = app.phoneWanted;
                     app.portSettingChange(App::PortLayout, 1);
                     check(app.settings.mobileLayout == "phone" && app.phoneLayout() && app.portSettingLabel(App::PortLayout) == "Mobile Layout: Phone" && saved().find("mobile_layout = phone") != std::string::npos, "Mobile Layout: Phone is chosen, used and saved");
@@ -4052,7 +4054,7 @@ int main(int argc, char** argv) {
                     app.root = root; app.settings.mobileLayout = "phone"; app.resolveLayout(); app.retDir = app.root + "/ret_all/"; app.retLoaded = app.retLayLoaded = false; app.retTexts.clear(); app.retCache.clear();   // read afresh from the assets
                     SDL_Event ev{}; ev.button.button = SDL_BUTTON_LEFT;
                     auto touch = [&](Screen& screen, float x, float y) { auto [wx, wy] = logicalToWin(App::kPhW, App::kPhH, x, y); ev.type = SDL_MOUSEBUTTONDOWN; ev.button.which = SDL_TOUCH_MOUSEID; ev.button.x = wx; ev.button.y = wy; screen.event(app, ev); };
-                    const bool haveRetina = std::filesystem::exists(app.retDir + "phone_ret/layout.bin"); check(!haveRetina || (app.retReady() && app.retBattleReady()), "The extracted iPhone Retina screens load");
+                    const bool haveRetina = std::filesystem::exists(app.retDir + "phone_ret/layout.bin") || std::filesystem::exists(app.retDir + "phone_and/layout.bin"); check(!haveRetina || (app.retReady() && app.retBattleReady()), "The extracted iPhone or Android phone screens load");
                     if (app.retReady()) {
                         BattleSetupMode setup; setup.frame.state = 0x25;
                         const int before = app.settings.handicap[1]; touch(setup, 361, (float)BattleSetupMode::kPhoneHcapY + 23);

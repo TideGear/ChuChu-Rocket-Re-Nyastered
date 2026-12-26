@@ -13,6 +13,7 @@ dc_sound_sequence.py
 dc_sound_timing.py
 dc_sound_voices.py
 export_android_images.py
+export_android_phone.py
 export_retina_images.py
 export_android_ui.py
 export_battle.py

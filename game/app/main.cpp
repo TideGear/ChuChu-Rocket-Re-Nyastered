@@ -463,8 +463,8 @@ struct App {
 #else
         static const bool small = smallScreen(screenInches());
 #endif
-        std::error_code ec; phoneArtInstalled = std::filesystem::exists(root + "/ret_all/phone_ret/layout.bin", ec);   // iOS 1.1 or 1.1.2, or an older setup; without it every screen stays as in the tablet layout
-        phoneWanted = phoneArtInstalled && (want == "phone" || (want != "tablet" && small));
+        std::error_code ec; phoneArtInstalled = std::filesystem::exists(root + "/ret_all/phone_ret/layout.bin", ec) || std::filesystem::exists(root + "/ret_all/phone_and/layout.bin", ec);   // iOS 1.1 or 1.1.2, or Android; without them every screen stays as in the tablet layout
+        phoneWanted = phoneArtInstalled && (want == "phone" || (want != "tablet" && small) || !std::filesystem::exists(root + "/hd10_layout.bin", ec));   // no iPad files: the phone's screens at any size
     }
     bool titlePad() const { return padOk && !(phoneLayout() && tbg.tex && tprompt.tex && trocket.tex && tlogo.tex); }
     bool menuPad() const { return padOk && !(phoneLayout() && menuOk); }
@@ -529,7 +529,7 @@ struct App {
         const Settings& st = settings; char b[96]; rouletteLabels.load(root);
         switch (i) {
         case PortLook: snprintf(b, sizeof b, "Look: %s%s", choiceName(st.presentation), st.presentation == "auto" ? (dcLook ? " (Dreamcast)" : " (Mobile)") : (st.presentation == "dreamcast") == dcLook ? "" : " (Missing)"); return b;
-        case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? phoneArtInstalled ? "Phone" : "Phone (No Art)" : st.mobileLayout == "tablet" ? "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
+        case PortLayout: return std::string("Mobile Layout: ") + (st.mobileLayout == "phone" ? phoneArtInstalled ? "Phone" : "Phone (No Art)" : st.mobileLayout == "tablet" ? phoneWanted ? "Tablet (No Art)" : "Tablet" : phoneWanted ? "Auto (Phone)" : "Auto (Tablet)");
         case PortSound: snprintf(b, sizeof b, "Sound: %s%s", choiceName(st.soundSource), st.soundSource == "mobile" && !mobileSound ? " (Missing)" : st.soundSource == "gba" && !gbaSound ? " (No ROM)" : ""); return b;
         case Port3d: return dcLook ? std::string("3D Characters: On (Dreamcast Look)") : std::string("3D Characters: ") + (st.models3d ? "On" : "Off");
         case PortRuleSet: { const std::string rs = ruleSetName(rules()); return std::string("Rule Set: ") + (rs == "mobile" ? "Mobile" : rs == "gba" ? "GBA" : rs == "custom" ? "Custom" : "Dreamcast"); }
@@ -566,7 +566,7 @@ struct App {
     std::string portSettingHelp(int i) {
         switch (i) {
         case PortLook: return "Screens, menus and HUDs: Dreamcast or mobile style. Auto uses Dreamcast when its art is installed.";
-        case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1 or 1.1.2. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
+        case PortLayout: return !phoneArtInstalled ? "The phone layout needs the files of iOS 1.1, iOS 1.1.2 or Android. Add them and run setup again; until then the tablet layout is used." : "Mobile look: Phone has larger buttons for small screens. Auto goes by screen size. Applies on leaving Options.";
         case PortSound: return "Music and sound effects: Dreamcast CD tracks, the mobile files or the GBA's own. Auto prefers Dreamcast.";
         case Port3d: return "In the mobile look, draw cats, mice and boards with the Dreamcast's 3D models.";
         case PortRuleSet: return "Preset for all version rule choices: Dreamcast, Mobile or GBA (needs the GBA ROM). Editing any rule switches to Custom.";
@@ -1980,7 +1980,7 @@ struct App {
     bool dcLangAvailable(int l) { FILE* f = fopen((retDir + "dc_loc_" + langDir(l) + "/dc_pause.tex.bin").c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
     bool langAvailable(int l) { if (l == 0 || dcLangAvailable(l)) return true; FILE* f = fopen((retDir + "loc_" + langDir(l) + "/hd_text.tsv").c_str(), "rb"); if (f) fclose(f); return f != nullptr; }
     void loadLocale(const std::string& ret) {
-        retDir = ret; if (const char* e = getenv("CCR_LANG")) for (int i = 0; i < 6; i++) if (!strcmp(e, langDir(i))) lang = i;
+        retDir = ret; phoneFiles = std::filesystem::exists(ret + "phone_ret/layout.bin") || !std::filesystem::exists(ret + "phone_and/layout.bin") ? "phone_ret" : "phone_and"; if (const char* e = getenv("CCR_LANG")) for (int i = 0; i < 6; i++) if (!strcmp(e, langDir(i))) lang = i;
         if (FILE* f = fopen((saveDir + "/options.bin").c_str(), "rb")) { unsigned char c = 0; if (fread(&c, 1, 1, f) == 1 && c < 6 && !getenv("CCR_LANG")) lang = c; unsigned char v[2]; if (fread(v, 1, 2, f) == 2) { musicVol = v[0]; sfxVol = v[1]; } fclose(f); }
         if (!langAvailable(lang)) lang = 0; applyLocale(); }
     void saveOptions() { if (testRun) return; const uint8_t c[3] = {(uint8_t)lang, (uint8_t)std::max(0, std::min(255, musicVol)), (uint8_t)std::max(0, std::min(255, sfxVol))}; writeFileAtomic(saveDir + "/options.bin", std::vector<uint8_t>(c, c + sizeof c)); }
@@ -2165,6 +2165,7 @@ struct App {
         warmer.thread = nullptr; warmer.images.clear(); warmer.next = 0; warmer.started = false; SDL_AtomicSet(&warmer.done, 0); SDL_AtomicSet(&warmer.stop, 0);
     }
     static constexpr int kWarmRet = 0x10000;   // warmer ids from here on: the phone layout's Retina images
+    static inline std::string phoneFiles = "phone_ret";   // or "phone_and": the Android game's, written in the same form (tools/export_android_phone.py)
     static bool readRetSheet(const std::string& base, SheetData& data, bool solidEnds) {
         if (!readSheet(base, data, true)) return false;
         if (solidEnds && !data.sheet.fr.empty()) {   // a picture whose left and right ends touch other pieces: its last columns go on past the edge
@@ -2174,7 +2175,7 @@ struct App {
         spreadEdgeColor(data.px, data.sheet.w, data.sheet.h); return true;
     }
     static bool readRetImage(const std::string& dir, const std::string& locale, int id, SheetData& data) {   // locale as in "loc_en"
-        for (const std::string& base : {dir + "phone_ret_" + locale.substr(4) + "/img_" + std::to_string(id), dir + "phone_ret/img_" + std::to_string(id), dir + "phone_ret_en/img_" + std::to_string(id)}) { data = SheetData{}; if (readRetSheet(base, data, id == 0x2e)) return true; }   // 0x2e: the neck between the list and the box
+        for (const std::string& base : {dir + phoneFiles + "_" + locale.substr(4) + "/img_" + std::to_string(id), dir + phoneFiles + "/img_" + std::to_string(id), dir + phoneFiles + "_en/img_" + std::to_string(id)}) { data = SheetData{}; if (readRetSheet(base, data, id == 0x2e)) return true; }   // 0x2e: the neck between the list and the box
         data = SheetData{}; return false;
     }
     void warmImages() {
@@ -2574,7 +2575,7 @@ struct App {
         int total = 0;
         for (int p = 0; p < count; ++p) total += scores[p];
         auto crown = [&](int rank, float x, float y, float scale) {
-            if (imgLog || imgSheet(0x5e)) drawImage(0x5e, rank, x, y, 0, scale, 255);
+            if (imgLog || phoneBattle || imgSheet(0x5e)) drawImage(0x5e, rank, x, y, 0, scale, 255);
             else blit(crowns, rank, x, y, scale);
         };
         auto rocketCrown = [&](int slot) {
@@ -2594,7 +2595,7 @@ struct App {
                     constexpr float k = GW / 640.0f; const float at = team ? (p ? 587.0f - 17.0f * w : 125.0f + 17.0f * w) : 125.0f + 120.0f * p + 17.0f * w;
                     const SDL_FRect dst{at * k, (team ? 363.0f : 350.0f) * k, 32 * k, 32 * k}; SDL_RenderCopyF(ren, dcWinRockets.tex, &dcWinRockets.fr[(size_t)(team ? 4 + p : p)], &dst);
                 }
-                else if (phoneBattle) for (int w = 0; w < wins[p]; ++w) drawImage(0x67, team ? p + 4 : p, 12 + 14 * w, team ? 148 + 200 * p : 140 + 112 * p, 0, 1.0f, 255);
+                else if (phoneBattle) for (int w = 0; w < wins[p]; ++w) drawImage(0x67, team ? p + 4 : p, 12 + 14 * w, team ? 148 + 200 * p : 140 + (int)retLayF(0xa0) * p, 0, 1.0f, 255);
                 else for (int w = 0; w < wins[p]; ++w)
                     drawImage(0x67, team ? p + 4 : p, start + step * w, team ? 644 : 640, 0, 1.0f, 255);
             }
@@ -2842,14 +2843,14 @@ struct App {
     void loadRetTables() {
         if (!retLoaded) {
             retLoaded = true;
-            for (int k = 0; k < 10; ++k) if (FILE* f = fopen((retDir + "phone_ret/tilemap" + std::to_string(k) + ".bin").c_str(), "rb")) {
+            for (int k = 0; k < 10; ++k) if (FILE* f = fopen((retDir + phoneFiles + "/tilemap" + std::to_string(k) + ".bin").c_str(), "rb")) {
                 uint32_t h[5]; TileMap m;
                 if (fread(h, 4, 5, f) == 5 && h[0] <= 64 && h[1] <= 64) { m.w = (int)h[0]; m.h = (int)h[1]; m.tw = (int)h[2]; m.th = (int)h[3]; m.cells.resize((size_t)h[0] * h[1]); if (fread(m.cells.data(), 4, m.cells.size(), f) == m.cells.size()) retMaps[k] = std::move(m); }
                 fclose(f);
             }
-            for (int k = 0; k < 3; ++k) if (FILE* f = fopen((retDir + "phone_ret/font" + std::to_string(k) + "_widths.bin").c_str(), "rb")) { retWidths[k].resize(512); retWidths[k].resize(fread(retWidths[k].data(), 1, 512, f)); fclose(f); }
+            for (int k = 0; k < 3; ++k) if (FILE* f = fopen((retDir + phoneFiles + "/font" + std::to_string(k) + "_widths.bin").c_str(), "rb")) { retWidths[k].resize(512); retWidths[k].resize(fread(retWidths[k].data(), 1, 512, f)); fclose(f); }
         }
-        if (retTexts.empty()) if (FILE* f = fopen((retDir + "phone_ret/text_" + langDir(lang) + ".bin").c_str(), "rb")) {
+        if (retTexts.empty()) if (FILE* f = fopen((retDir + phoneFiles + "/text_" + langDir(lang) + ".bin").c_str(), "rb")) {
             uint32_t n = 0; if (fread(&n, 4, 1, f) != 1 || n > 4096) n = 0;
             for (uint32_t i = 0; i < n; ++i) { uint16_t len = 0; if (fread(&len, 2, 1, f) != 1) break; Wide t(len); if (len && fread(t.data(), 2, len, f) != len) break; retTexts.push_back(std::move(t)); }
             fclose(f);
@@ -2904,12 +2905,27 @@ struct App {
         sheet->fr[(size_t)frame].w = std::min(all.w, w); const int full = std::exchange(sheet->sz[(size_t)frame].x, w); retQuad(id, frame, x, y); sheet->sz[(size_t)frame].x = full; sheet->fr[(size_t)frame] = all;
     }
     void retAnchored(int id, int frame, float x, float y, const RetStyle& st) { if (Sheet* sheet = ret(id)) if (frame >= 0 && frame < (int)sheet->off.size()) retQuad(id, frame, x + (float)sheet->off[frame].x * st.scale, y + (float)sheet->off[frame].y * st.scale, st); }   // Render::drawImage
+    // The Android game's pictures are half as large as they are drawn here (tools/export_android_phone.py): twice the pixels, each new one mixed from its neighbours in the same frame.
+    static void fullSize(SheetData& data) {
+        Sheet& s = data.sheet; if (s.fr.empty() || s.fr[0].w <= 0 || s.sz[0].x < 2 * s.fr[0].w - 4 || s.sz[0].x < s.fr[0].w + 4) return;
+        std::vector<uint8_t> out((size_t)s.w * s.h * 16, 0);
+        for (SDL_Rect& r : s.fr) {
+            const SDL_Rect in = r; r = {2 * r.x, 2 * r.y, 2 * r.w, 2 * r.h};
+            for (int y = 0; y < r.h; ++y) for (int x = 0; x < r.w; ++x) {
+                const int sx[2] = {x / 2, std::clamp(x / 2 + (x & 1 ? 1 : -1), 0, in.w - 1)}, sy[2] = {y / 2, std::clamp(y / 2 + (y & 1 ? 1 : -1), 0, in.h - 1)}; int sum[4] = {};
+                for (int k = 0; k < 4; ++k) { const uint8_t* p = &data.px[((size_t)(in.y + sy[k >> 1]) * s.w + in.x + sx[k & 1]) * 4]; const int part = (k & 1 ? 1 : 3) * (k >> 1 ? 1 : 3); for (int c = 0; c < 3; ++c) sum[c] += part * p[3] * p[c]; sum[3] += part * p[3]; }
+                uint8_t* to = &out[((size_t)(r.y + y) * s.w * 2 + r.x + x) * 4]; for (int c = 0; c < 3; ++c) to[c] = (uint8_t)(sum[3] ? sum[c] / sum[3] : 0); to[3] = (uint8_t)((sum[3] + 8) / 16);
+            }
+        }
+        s.w *= 2; s.h *= 2; data.px = std::move(out);
+    }
     // Tiles put together from their pixels into one picture at its own size: nothing to join on the screen, whatever its size.
     struct RetPart { int frame, x, y, flip; };
     std::map<std::pair<int, int>, SDL_Texture*> retPictures;
     SDL_Texture* retPicture(int id, int key, int w, int h, const std::vector<RetPart>& parts) {
         const auto it = retPictures.find({id, key}); if (it != retPictures.end()) return it->second;
-        SDL_Texture*& tex = retPictures[{id, key}]; tex = nullptr; SheetData data; if (!readSheet(retDir + "phone_ret/img_" + std::to_string(id), data, true) && !readSheet(retDir + "phone_ret_" + langDir(lang) + "/img_" + std::to_string(id), data, true) && !readSheet(retDir + "phone_ret_en/img_" + std::to_string(id), data, true)) return tex;
+        SDL_Texture*& tex = retPictures[{id, key}]; tex = nullptr; SheetData data; if (!readSheet(retDir + phoneFiles + "/img_" + std::to_string(id), data, true) && !readSheet(retDir + phoneFiles + "_" + langDir(lang) + "/img_" + std::to_string(id), data, true) && !readSheet(retDir + phoneFiles + "_en/img_" + std::to_string(id), data, true)) return tex;
+        fullSize(data);
         std::vector<uint8_t> px((size_t)w * h * 4, 0);
         for (const RetPart& p : parts) {
             if (p.frame < 0 || p.frame >= (int)data.sheet.fr.size()) continue;
@@ -2927,8 +2943,11 @@ struct App {
         if (!retPictures.count({id, -1 - map})) for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) { const uint32_t v = m.cells[(size_t)(r * m.w + c)]; parts.push_back({(int)(v & 0x1fffffff), c * m.tw, r * m.th, (int)((v >> 30 & 1) | (v >> 28 & 2))}); }
         return retPicture(id, -1 - map, m.w * m.tw, m.h * m.th, parts);
     }
+    void retBoxes() {   // AppData::drawLevelBoxes: the list's box, the picture's and the neck between them
+        retLayF(0); retTiles(0x2f, 0, retLayF(0x7b8), retLayF(0x7bc)); retTiles(0x30, 1, retLayF(0x7c0), retLayF(0x7c4)); retQuad(0x2e, 0, retLayF(0x7c8), retLayF(0x7cc));
+    }
     void retTiles(int id, int map, float x, float y) {   // AppData::drawTilemap
-        const TileMap& m = retMaps[map];
+        const TileMap& m = retMaps[map]; if (m.w == 1 && m.h == 1) x = y = 0;   // Android: the whole screen as one picture
         if (!uiLog) { if (SDL_Texture* tex = retMapPicture(id, map)) { const SDL_FRect d{x, y, (float)(m.w * m.tw), (float)(m.h * m.th)}; SDL_RenderCopyF(ren, tex, nullptr, &d); } return; }
         for (int r = 0; r < m.h; ++r) for (int c = 0; c < m.w; ++c) {
             const float px = x + (float)(c * m.tw), py = y + (float)(r * m.th); if (px >= kPhW || py >= kPhH || px + (float)m.tw <= 0 || py + (float)m.th <= 0) continue;
@@ -2970,7 +2989,7 @@ struct App {
     // ---- battles: images, layout, HUD and pause of iOS 1.1.2 (FourBattleGameScreen 0x20e74, TeamBattleGameScreen 0x401e4), called with the slots and layout offsets of HD 1.0
     std::vector<uint8_t> retLay; bool retLayLoaded = false;
     float retLayF(int off) {   // the Retina layout struct, by its own offsets
-        if (!retLayLoaded) { retLayLoaded = true; if (FILE* f = fopen((retDir + "phone_ret/layout.bin").c_str(), "rb")) { retLay.resize(0x800); retLay.resize(fread(retLay.data(), 1, retLay.size(), f)); fclose(f); } }
+        if (!retLayLoaded) { retLayLoaded = true; if (FILE* f = fopen((retDir + phoneFiles + "/layout.bin").c_str(), "rb")) { retLay.resize(0x800); retLay.resize(fread(retLay.data(), 1, retLay.size(), f)); fclose(f); } }
         float v = 0; if (off >= 0 && off + 4 <= (int)retLay.size()) memcpy(&v, &retLay[(size_t)off], 4); return v;
     }
     static constexpr int retLayOffset(int hd) {   // HD 1.0 -> 1.1.2, found by lining up the two iPad tables
@@ -2994,20 +3013,20 @@ struct App {
         if (uiLog) { retImage(0x73, 1, 56, 22, 0, 1); for (int k = 0; k < 9; ++k) retImage(0x73, 2, 56, 54.0f + 64.0f * (float)k, 0, 1); retImage(0x73, 3, 56, 614, 0, 1); }
         else {   // the bar's pieces overlap: one picture, so nothing joins on the screen
             std::vector<RetPart> parts{{1, 0, 0, 0}}; for (int k = 0; k < 9; ++k) parts.push_back({2, 0, 16 + 64 * k, 0}); parts.push_back({3, 0, 592, 0});
-            if (SDL_Texture* bar = retPicture(0x73, 0, 76, 623, parts)) { const SDL_FRect d{17, 5, 76, 623}; SDL_RenderCopyF(ren, bar, nullptr, &d); }
+            if (SDL_Texture* bar = retPicture(0x73, 0, 76, 623, parts)) { const SDL_FRect d{retLayF(0xb8) - 39, retLayF(0xbc) - 17, 76, 623}; SDL_RenderCopyF(ren, bar, nullptr, &d); }
         }
-        retImage(0x73, 0, 30, 68, 0, 1);
+        retImage(0x73, 0, retLayF(0xcc), retLayF(0xd0), 0, 1);
         if (team) {
             for (int t = 0; t < 2; ++t) { retImage(0x70, 4 + t, 58, 228.0f + 200.0f * (float)t, 0, 1); if (level[2 + t] >= 0) retImage(0x73, 4, 58, 278.0f + 200.0f * (float)t, 0, 1, 222); }
             if (level[1] >= 0) retImage(0x73, 4, 58, 374, 0, 1, 222);
-        } else for (int p = 0; p < 4; ++p) { retImage(0x70, p, 56, 180.0f + 112.0f * (float)p, 0, 1); if (level[p] >= 0) retImage(0x73, 4, 54, 158.0f + 112.0f * (float)p, 0, 1); }
-        retImage(0x73, 5, 54, 600, 0, 1);
-        const int mm = seconds / 60, ss = seconds % 60, digit[4] = {mm % 10, 10, ss / 10, ss % 10}; const float clockX[4] = {38, 54, 62, 78};   // clock2D 0x2095c
+        } else for (int p = 0; p < 4; ++p) { const float x = retLayF(0x94), y = retLayF(0x98) + retLayF(0xa0) * (float)p; retImage(0x70, p, x, y, 0, 1); if (level[p] >= 0) retImage(0x73, 4, x + retLayF(0xa4), y + retLayF(0xa8), 0, 1); }
+        retImage(0x73, 5, retLayF(0xd4), retLayF(team ? 0x270 : 0xd8), 0, 1);
+        const int mm = seconds / 60, ss = seconds % 60, digit[4] = {mm % 10, 10, ss / 10, ss % 10}; const float clock = retLayF(0xf4), step = retLayF(0xfc), clockX[4] = {clock, clock + step, clock + step * 1.5f, clock + step * 2.5f};   // clock2D 0x2095c
         for (int k = 0; k < 4; ++k) retImage(0x74, digit[k], clockX[k], 64, 0, 0.8f);
         if (!showScores) return;
         for (int p = 0; p < (team ? 2 : 4); ++p) {
             const int v = team ? score.team[p] : score.player[p], d[3] = {v / 100 % 10, v / 10 % 10, v % 10};
-            for (int k = 0; k < 3; ++k) retImage(0x6a, d[k], (team ? 24.0f : 22.0f) + 34.0f * (float)k, team ? 228.0f + 200.0f * (float)p : 190.0f + 112.0f * (float)p, 0, 1);
+            for (int k = 0; k < 3; ++k) retImage(0x6a, d[k], (team ? 24.0f : retLayF(0xdc)) + 34.0f * (float)k, team ? 228.0f + 200.0f * (float)p : retLayF(0xe0) + retLayF(0xe8) * (float)p, 0, 1);
         }
     }
     void retPauseBanner(float y, bool resume) {   // Render::drawPauseBanner 0x1a2cc about (480, y + 18); the chosen half is frame 2
@@ -3029,7 +3048,7 @@ struct App {
     }
     void retBegin() { if (uiLog) return; SDL_RenderSetLogicalSize(ren, kPhW, kPhH); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderClear(ren); }
     // ---- Puzzle (PuzzleGameScreen::render 0x11450, renderPuzzleHudRetina 0x49490, drawPuzzleResult 0x172f8, PuzzleStageDrawPriority 0x41144, drawTutorialDialog)
-    bool retPuzzleReady() { if (!retBattleReady() || !retMaps[2].w) return false; for (int id : {0x5f, 0x67, 0x7f, 0x84, 0x8d, 0x8f, 0x92, 0x93, 0xa9, 0xab, 0xac}) if (!ret(id)) return false; return true; }
+    bool retPuzzleReady() { if (phoneFiles != "phone_ret" || !retBattleReady() || !retMaps[2].w) return false; for (int id : {0x5f, 0x67, 0x7f, 0x84, 0x8d, 0x8f, 0x92, 0x93, 0xa9, 0xab, 0xac}) if (!ret(id)) return false; return true; }
     void retFrame(int id, int x, int y, int w, int h, int alpha) {   // Render::drawFrame: phFrame's routine with the Retina tiles (0x7f..0x84, 0x7f)
         const int img = id == 6 ? 0x7f : 0x7f + id; const Sheet* sheet = ret(img); if (!sheet || sheet->box.empty()) return; const int t = sheet->box[0].x - 2; if (t <= 0) return;
         const int cols = w / t, px0 = x - ((t * cols) / 2 - t / 2);
@@ -3154,7 +3173,7 @@ struct App {
         const int x0 = tile / 2 + x - tile * cols / 2, y0 = top + tile / 2 - rows * tile, tc = flags & 1 ? 7 : flags & 4 ? 5 : cols - 7; const bool other = flags & 5; float tx = 0, ty = 0;
         std::vector<RetPart> parts; const int left = x0 - tile / 2 - 2, above = y0 - tile / 2 - 2;
         auto put = [&](int c, int r, int frame, int flip) {
-            const SDL_Point of = tiles->off[(size_t)frame], sz = tiles->sz[(size_t)frame]; const int px = x0 + c * tile - (flip & 1 ? 2 : 0) + (flip & 1 ? -of.x - sz.x : of.x), py = y0 + r * tile + of.y;
+            const SDL_Point of = tiles->off[(size_t)frame], sz = tiles->sz[(size_t)frame]; const int px = x0 + c * tile - (flip & 1 ? tiles->box[0].x - tile : 0) + (flip & 1 ? -of.x - sz.x : of.x), py = y0 + r * tile + of.y;
             RetStyle st; st.flip = flip; if (uiLog) retQuad(0xa9, frame, (float)px, (float)py, st); else parts.push_back({frame, px - left, py - above, flip});
         };
         for (int r = 0; r <= rows; ++r) for (int c = 0; c < cols; ++c) {
@@ -3449,6 +3468,7 @@ struct App {
         dcCursorAt(dcCursors, x + half, y + half, player, 2 * half);
     }
     bool bracketStill = false;
+    static constexpr float kPhoneCell = 64.0f / 70.0f;   // the phones draw their pictures one to one on cells of 70: a pointer fills a cell there, and half of one on the iPad (DispCursorPriority: iPad 0x1e4b8, iPhone 0x1dda4, Android 0x2b770)
     void cursorAt(float x, float y, int player, int ticks, bool bracket = false, float fieldScale = 1.0f) {
         int ang = dcBattleCursorAngle(player, ticks);
         float phase = (bracket ? 2.0f : 1.0f) * ang * 6.283185307f / 65536.0f;
@@ -3461,6 +3481,7 @@ struct App {
         }
         else if (bracket && useDcCursors() && dcCursorBracket.tex)
             dcCursorAt(dcCursorBracket, x, y, 0, CELL * scale);
+        else if (phoneLayout() && fieldSheet(0x60)) { Uint8 dim = 255; if (cur.tex) SDL_GetTextureAlphaMod(cur.tex, &dim); fieldImage(0x60, bracket ? 4 : player & 3, x, y, 0, scale * kPhoneCell, dim); }
         else blit(cur, bracket ? 4 : player & 3, x, y, scale);
     }
     // Corner brackets are drawn by board() between the floor and the walls: in Flycast (Challenge frame 2500) the walls hide parts of the bracket.
@@ -3504,6 +3525,7 @@ struct App {
         if (frame >= (int)cur.fr.size()) return;
         const float phase = ((player << 14) + 0x1000 * ticks) * 6.283185307f / 65536.0f;
         float scale = fieldScale * (1.0f + 0.1f * std::sin(phase));
+        if (const Sheet* own = phoneLayout() ? fieldSheet(0x60) : nullptr; own && frame < (int)own->off.size()) { scale *= kPhoneCell; fieldImage(0x60, frame, x - (float)own->off[(size_t)frame].x * scale, y - (float)own->off[(size_t)frame].y * scale, 0, scale); return; }
         if (frame < (int)cur.fit.size()) scale *= cur.fit[frame];
         // The mobile frame table centers the graphic (-33,-33). For mouse
         // input its top-left arrow tip must follow MouseAim, as the DC art does.
@@ -5904,8 +5926,8 @@ struct BattleSetupMode : Screen {
         const float dy = (float)(kPhoneHcapY - 162);
         if (Sheet* panes = a.uiLog ? nullptr : a.ret(0x2c); panes && (int)panes->sz.size() > p) {
             static constexpr float edge[12][2] = {{17, 55}, {191, 55}, {197, 58}, {200, 66}, {206, 107}, {205, 111}, {201, 115}, {26, 115}, {20, 112}, {18, 104}, {11, 63}, {13, 57}};
-            const SDL_Rect& fr = panes->fr[(size_t)p]; SDL_Vertex v[12]; int fan[30];
-            for (int i = 0; i < 12; ++i) { v[i].position = {30.0f + 222.0f * (float)p + edge[i][0], 100 + dy + edge[i][1]}; v[i].color = {255, 255, 255, 255}; v[i].tex_coord = {((float)fr.x + edge[i][0]) / (float)panes->w, ((float)fr.y + edge[i][1]) / (float)panes->h}; }
+            const SDL_Rect& fr = panes->fr[(size_t)p]; const float k = (float)fr.w / (float)std::max(1, panes->sz[(size_t)p].x); SDL_Vertex v[12]; int fan[30];   // k: Android's pictures are half as large
+            for (int i = 0; i < 12; ++i) { v[i].position = {30.0f + 222.0f * (float)p + edge[i][0], 100 + dy + edge[i][1]}; v[i].color = {255, 255, 255, 255}; v[i].tex_coord = {((float)fr.x + edge[i][0] * k) / (float)panes->w, ((float)fr.y + edge[i][1] * k) / (float)panes->h}; }
             for (int i = 0; i < 10; ++i) { fan[3 * i] = 0; fan[3 * i + 1] = i + 1; fan[3 * i + 2] = i + 2; }
             SDL_RenderGeometry(a.ren, panes->tex, v, 12, fan, 30);
         }
@@ -5929,7 +5951,7 @@ struct BattleSetupMode : Screen {
     }
     void phoneSettingsPane(App& a) {
         const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255}; const float pitch = phonePitch(a); const auto& r = settings.rules; if (!list.dragging) list.show(settings.stage, pitch);
-        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        a.retBoxes();
         a.drawRetList(list, 25, pitch, 0, 0, [&](int i, float y) { a.retPrint(0, i == 24 && !gMadePage ? a.retText(0x228) : a.retFormat(0x1d0, i + 1), 96, y, ink, 1.5f, 1); }, [](int) { return false; });
         static constexpr int kSpeed[5] = {0x1c6, 0x1c7, 0x1ed, 0x1c8, 0x1c9}; const float dy = ja ? 14.0f : 10.0f;
         auto row = [&](float x, float y, const App::Wide& text) { a.retQuad(0x29, 0, x, y); a.retPrint(0, text, x + 224, y + dy, ink, 1, 0, 270); };
@@ -6553,7 +6575,7 @@ struct RetOptionsMode : Screen {
     }
     void drawListed(App& a) {
         const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255}; if (!list.dragging) list.show(sel, pitch(a));
-        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        a.retBoxes();
         static constexpr int kText[3] = {0x1ed, 0x1a3, 0x1a4}; const float size = ja ? 1.5f : 0.75f; const int font = ja ? 0 : 2;
         auto split = [&](int row) { const std::string s = a.portSettingLabel(row); const size_t at = s.find(": "); return at == std::string::npos ? std::pair<std::string, std::string>{s, ""} : std::pair<std::string, std::string>{s.substr(0, at), s.substr(at + 2)}; };
         auto costume = [&](int row) { return row < 3 + (int)skins.size() ? a.costumeSkinName(skins[(size_t)row - 3]) : a.characterEditLabel(); };
@@ -9361,7 +9383,7 @@ struct HdChallengeSelectMode : Screen {
     void phoneDraw(App& a) {
         const bool ja = a.lang == 5; const int font = ja ? 0 : 2; const float size = ja ? 1.5f : 0.7f; const SDL_Color black{0, 0, 0, 255}, white{255, 255, 255, 255}; if (!list.dragging) list.show(sel, pitch(a));
         a.retBegin(); a.retTiles(0x24, 9, 0, 0); a.retQuad(0x2a, 1, 24, 8);
-        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);
+        a.retBoxes();
         a.drawRetList(list, kStages, pitch(a), ja ? 38.0f : 43.0f, ja ? -10.0f : 0.0f, [&](int i, float y) { a.retPrint(font, phoneName(a, i, true), ja ? 86.0f : 96.0f, y, {0, 0, 0, (Uint8)(i == kFinal && !finalAvailable() ? 100 : 255)}, ja ? 1.5f : 0.75f, 1); },
                       [&](int i) { return (progress.mask >> i) & 1; });
         a.retQuad(0x25, 1, 24, 420);
@@ -9831,7 +9853,7 @@ struct StageSelectMode : Screen {
     void phoneDraw(App& a) {
         const bool ja = a.lang == 5; const SDL_Color black{0, 0, 0, 255}; sel = std::clamp(sel, 0, here() - 1); if (!list.dragging) list.show(sel, pitch(a));
         a.retBegin(); a.retTiles(0x24, 9, 0, 0); a.retQuad(0x2a, 0, 24, 8);
-        a.retTiles(0x2f, 0, 24, 104); a.retTiles(0x30, 1, 534, 274); a.retQuad(0x2e, 0, 474, 270);   // AppData::drawLevelBoxes
+        a.retBoxes();   // AppData::drawLevelBoxes
         auto name = [&](int row) { return mainSet() ? a.retText(0x231 + selPage * 25 + row) : App::wide(stageTitle(stages.list[selPage * 25 + row])); };
         a.drawRetList(list, here(), pitch(a), ja ? 48.0f : 43.0f, ja ? -10.0f : 0.0f, [&](int i, float y) {
             if (mainSet()) a.retPrint(ja ? 0 : 2, name(i), ja ? 106.0f : 96.0f, y, black, ja ? 1.5f : 0.75f, 1);
