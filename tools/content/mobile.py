@@ -6,6 +6,7 @@ LIBRARY = re.compile(r'fmod|codec|output|dsp|^(MG|MoreGames|DataCache|Flurry)|vo
 OWN_AFTER = 'protocol.cpp', 'netutils.cpp'
 CALL = re.compile(r'\b(drawImage\w*|drawButton|drawFrame|addRendernode\w*|addButtonRect|ChuSECall|SECallForMouse|BGM_Play|BGM_Change)\s*\(')
 SOUND = ('ChuSECall', 'SECallForMouse', 'BGM_Play', 'BGM_Change')
+DIRECT = re.compile(r'\b(AppData::play(?:SFX|Song)|_?BHLib_(?:Render\w+|PrintString))\s*\(')
 
 
 def own(path):
@@ -30,28 +31,57 @@ def functions(path, only=None):
 
 def bodies(decompiled):
     """[(address, name, text)] of a Ghidra C file."""
-    text = open(decompiled, encoding='latin-1').read(); out = []
+    with open(decompiled, encoding='latin-1') as source:
+        text = source.read()
+    out = []
     for p in re.split(r'^// ==== ', text, flags=re.M)[1:]:
         head, body = p.split('\n', 1); name, at = head.rsplit(' @ ', 1); full = re.search(r'/\* ([^(\n]*)\(', body)
         out.append((int(at, 16), full.group(1) if full else name, body))
     return out
 
 
-def calls(decompiled, keep):
-    """Each place that draws a picture or asks for a sound: one row per function, call and constant argument."""
+def calls(decompiled, keep, build=''):
+    """Group gameplay calls by function and constants. Keep direct UI calls per site."""
     seen = collections.OrderedDict()
+    direct = []
     for a, n, b in bodies(decompiled):
         if not keep(a, n): continue
         body = b.split('\n{', 1)[-1]
+        # Menu code bypasses Render and ChuSECall. Keep each occurrence, including
+        # repeated calls with the same arguments and calls in older phone builds.
+        owner = n
+        if n.startswith('WARNING:'):
+            qualified = re.search(r'/\* ([\w:~]+)\(', b)
+            owner = qualified[1] if qualified else 'FUN_%08x' % a
+        owner = owner.replace(' ', '_').replace('*', '')
+        for index, m in enumerate(DIRECT.finditer(body), 1):
+            call = m[1].lstrip('_')
+            kind = 'draw'
+            if call.startswith('AppData::'):
+                kind = 'cue'
+                args = arguments(body, m.end())
+                # Ghidra emits the receiver as the first argument.
+                value = args[1] if len(args) == 2 and re.fullmatch(r'-?(0x[0-9a-f]+|\d+)', args[1]) else '?'
+                call += '(' + value + ')'
+            key = '%s/direct/%s%s@%x/%03d/%s' % (kind, build, owner, a, index, call)
+            direct.append((key, kind, 'body line %d' % (body.count('\n', 0, m.start()) + 1), '%x' % a))
         for m in CALL.finditer(body):
-            i = j = m.end(); depth = 1
-            while depth and j < len(body): depth += (body[j] == '(') - (body[j] == ')'); j += 1
-            args = split(body[i:j - 1]); kind = 'cue' if m.group(1) in SOUND else 'draw'
+            args = arguments(body, m.end()); kind = 'cue' if m.group(1) in SOUND else 'draw'
             num = [x for x in args if re.fullmatch(r'-?(0x[0-9a-f]+|\d+)', x)]
             first = ','.join(x if x in num else '?' for x in (args[:2] if kind == 'draw' and len(args) > 1 else args[:1]))
             if args and args[0] in ('this', 'param_1') and len(args) > 2 and kind == 'draw' and args[0] == 'this': first = ','.join(x if x in num else '?' for x in args[1:3])
             seen.setdefault((n, m.group(1), first), []).append(a)
     for (n, c, f), l in seen.items(): yield '%s/%s/%s(%s)' % ('cue' if c in SOUND else 'draw', n.replace(' ', '_').replace('*', ''), c, f), 'cue' if c in SOUND else 'draw', '%d places' % len(l) if len(l) > 1 else '', '%x' % l[0]
+    yield from direct
+
+
+def arguments(body, start):
+    end = start
+    depth = 1
+    while depth and end < len(body):
+        depth += (body[end] == '(') - (body[end] == ')')
+        end += 1
+    return split(body[start:end - 1])
 
 
 def split(s):

@@ -10,7 +10,7 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 
 ## Next, in this order
 
-1. Continue the iPad verdicts. The first 55 cover startup, Apple services and part of Costumes. Include direct AppData sound calls and BHLib rendering in the inventory. The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
+1. Continue the iPad verdicts. The first 55 cover startup, Apple services and part of Costumes. Direct AppData sound calls and BHLib rendering now have separate rows. Check assembly for missed calls and iPhone 1.1 (only a functions list in analysis/decomp/ios_v11os30). The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
 2. The same for iPhone and Android; a row may use `same:ipad/<row>` only when the function or picture was compared.
 3. Compare the phone screens call by call, as was done for the iPad (below). Comparing texts alone missed the iPad's Costumes page; compare the pictures too.
 4. The "Finish" section of full_audit.md, then `docs/content_report.md`.
