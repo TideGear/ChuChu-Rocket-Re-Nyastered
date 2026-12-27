@@ -6373,7 +6373,11 @@ struct OptionsMode : Screen {
         if (hit == 1) { a.playSfx(2); sub = 1; drag = slider = -1; return; }   // Sounds
         if (hit == 2) { a.playSfx(2); sub = 2; sel = a.lang; return; }   // Language
         if (hit == 3) { a.playSfx(2); sub = 3; sel = 0; capture = -1; return; }   // this port's settings
-        if (hit == 4) { a.playSfx(2); sub = 4; sel = equippedCostume(a); return; }   // Costumes
+        if (hit == 4) {
+            a.playSfx(2); sub = 4; sel = equippedCostume(a);
+            pose = 0; anim = 0;   // HD initCostumeMenuItems (0x23f4c) resets +0xd9c and +0xdac on each entry.
+            return;
+        }
         a.playSfx(0x13); }   // How to Play and Credits land here if their required assets are unavailable.
     // renderSoundMenuItems 0x22dcc (checked against the original with tools/oracle/hd_options_probe.py, tools/options_diff.py); log != nullptr records the calls instead of drawing
     void drawSounds(App& a, int music, int sfx, int dragState, std::vector<std::string>* log) {

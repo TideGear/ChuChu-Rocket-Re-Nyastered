@@ -3361,7 +3361,19 @@ int main(int argc, char** argv) {
             check(setup.chosenStage(29) == 5, "DcBattleSetupMode stage '?' chooses seed % 24");
             if (DcBattleSetupMode::available(app) && setup.load(app)) setup.draw(app, 1.0f);
         }
-        {
+        for (bool grid : {false, true}) {
+            // Exercise both the fallback bars and the iPad grid (handleInput 0x246c8).
+            Sheet panel = std::move(app.ssPanel), cells = std::move(app.ssCells), bubble = std::move(app.ssBubble);
+            auto mouse = app.imgCache.extract(0x35);
+            app.ssPanel = {}; app.ssCells = {}; app.ssBubble = {};
+            if (grid) {
+                const std::string base = app.root + "/ret_all/";
+                check(app.loadSheet(base + "hd_ss_panel", app.ssPanel) &&
+                      app.loadSheet(base + "hd_ss_cells", app.ssCells) &&
+                      app.loadSheet(base + "hd_ss_bubble", app.ssBubble) &&
+                      app.loadSheet(base + "img/hd_53", app.imgCache[0x35]), "Load iPad Costumes art");
+            }
+            check(OptionsMode::cells(app) == grid, "Costumes uses the requested input layout");
             const int savedStyle = app.settings.characterStyle;
             const bool savedUnlock = app.settings.unlockAll;
             const uint32_t savedChal = app.challengeMask;
@@ -3380,6 +3392,16 @@ int main(int argc, char** argv) {
             };
             click(OptionsMode::px[4] + 20.0f, OptionsMode::py[4] + 10.0f);
             check(opt.sub == 4, "OptionsMode Costumes opens sub 4");
+            if (grid) {
+                // HD HelpOptionsScreen, five updates of 16384 us, back, then open again.
+                for (int frame = 1; frame <= 5; ++frame) {
+                    opt.tick(app);
+                    check(opt.pose == (frame < 3 ? 0 : 1), "Costumes preview takes its first step on update three");
+                }
+                click(10.0f, 750.0f);
+                for (int tap = 0; tap < 2; ++tap) click(600, 555);
+                check(opt.sub == 4 && opt.pose == 0 && opt.anim == 0, "Reopening Costumes restarts the running mouse");
+            }
             app.settings.unlockAll = false;
             app.challengeMask = 0; app.challengeMaskLoaded = true;
             app.settings.characterStyle = 0;
@@ -3401,7 +3423,13 @@ int main(int argc, char** argv) {
             opt.sel = 0;
             bar(0);
             check(app.settings.dlcSkin.empty(), "Default costume clears dlcSkin");
-            if (OptionsMode::cells(app)) { opt.moveCell(app, 1, 0); check(opt.sel == 1 && app.settings.characterStyle == 2, "Costumes: the next cell is Pian, worn at once"); opt.sub = 4; bar(3 + extra); check(opt.sel == 3 + extra && !opt.charEdit, "Costumes: the first press names Character Edit"); }
+            if (grid) {
+                SDL_Event right{}; right.type = SDL_KEYDOWN; right.key.keysym.sym = SDLK_RIGHT;
+                opt.event(app, right);
+                check(opt.sel == 1 && app.settings.characterStyle == 2, "Costumes: the next cell is Pian, worn at once");
+                bar(3 + extra);
+                check(opt.sel == 3 + extra && !opt.charEdit, "Costumes: the first press names Character Edit");
+            }
             opt.sel = 3 + extra; bar(3 + extra);
             const char* to = opt.next();
             check(to && std::string(to) == "GBA_CHAR_EDIT", "Costumes ends with Character Edit");
@@ -3414,6 +3442,10 @@ int main(int argc, char** argv) {
             app.settings.unlockAll = savedUnlock;
             app.challengeMask = savedChal;
             app.challengeMaskLoaded = savedChalLoaded;
+            app.freeSheet(app.ssPanel); app.freeSheet(app.ssCells); app.freeSheet(app.ssBubble);
+            app.ssPanel = std::move(panel); app.ssCells = std::move(cells); app.ssBubble = std::move(bubble);
+            app.freeSheet(app.imgCache[0x35]); app.imgCache.erase(0x35);
+            if (!mouse.empty()) app.imgCache.insert(std::move(mouse));
         }
         {   // every unlock of the original games, earned by clears that are written to disk and read back by a new start
             namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_unlock_test"; fs::remove_all(dir); fs::create_directories(dir); App* const was = gApp; const bool gbaSet = gChallengeGba; gChallengeGba = false;
