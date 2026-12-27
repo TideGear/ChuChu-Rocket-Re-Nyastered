@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Compared five HD language labels across six locales and both entry cues through touch input. HD hides its sixth item, while iPhone 1.1.2 and the port display it. See tools/oracle/hd_language_diff.py and verification.md.
+
 - Fixed an extra HD setup text key and the iOS recorder's locale boundaries and language IDs. tools/oracle/ios_text_diff.py compared 3,638 ARM lookups and 24 locale selections. HD's unknown-machine branch still needs screen comparisons.
 
 - The iOS inventories now use the executables' pack tables, covering HD's second layout, all localized picture sheets, the earlier phone builds and punctuation-only strings. Added 332 HD and 1,409 phone rows. tools/ios_pack_ranges.py validated 21,166 records in 49 files. This establishes physical coverage of these packs only. Use, reachability and runtime coverage are separate.

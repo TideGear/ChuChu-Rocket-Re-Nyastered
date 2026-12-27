@@ -2125,11 +2125,11 @@ text/ccrpad_en/0204	text	28 characters	record 0204	todo
 text/ccrpad_en/0205	text	18 characters	record 0205	todo	
 text/ccrpad_en/0206	text	48 characters	record 0206	todo	
 text/ccrpad_en/0207	text	44 characters	record 0207	todo	
-text/ccrpad_en/0208	text	7 characters	record 0208	todo	
-text/ccrpad_en/0209	text	8 characters	record 0209	todo	
-text/ccrpad_en/0210	text	8 characters	record 0210	todo	
-text/ccrpad_en/0211	text	7 characters	record 0211	todo	
-text/ccrpad_en/0212	text	7 characters	record 0212	todo	
+text/ccrpad_en/0208	text	7 characters	record 0208	port	English label, key 0x1cd, center x=312. All six locales matched the HD Options touch route in tools/oracle/hd_language_diff.py including glyphs and scale. Both packs checked by tools/oracle/ios_text_diff.py against game/app/main.cpp#OptionsMode::draw and game/app/main.cpp#barLabel
+text/ccrpad_en/0209	text	8 characters	record 0209	port	French label, key 0x1ce, center x=392. All six locales matched the HD Options touch route in tools/oracle/hd_language_diff.py including glyphs and scale. Both packs checked by tools/oracle/ios_text_diff.py against game/app/main.cpp#OptionsMode::draw and game/app/main.cpp#barLabel
+text/ccrpad_en/0210	text	8 characters	record 0210	port	Italian label, key 0x1cf, center x=472. All six locales matched the HD Options touch route in tools/oracle/hd_language_diff.py including glyphs and scale. Both packs checked by tools/oracle/ios_text_diff.py against game/app/main.cpp#OptionsMode::draw and game/app/main.cpp#barLabel
+text/ccrpad_en/0211	text	7 characters	record 0211	port	German label, key 0x1d0, center x=552. All six locales matched the HD Options touch route in tools/oracle/hd_language_diff.py including glyphs and scale. Both packs checked by tools/oracle/ios_text_diff.py against game/app/main.cpp#OptionsMode::draw and game/app/main.cpp#barLabel
+text/ccrpad_en/0212	text	7 characters	record 0212	port	Spanish label, key 0x1d1, center x=632. All six locales matched the HD Options touch route in tools/oracle/hd_language_diff.py including glyphs and scale. Both packs checked by tools/oracle/ios_text_diff.py against game/app/main.cpp#OptionsMode::draw and game/app/main.cpp#barLabel
 text/ccrpad_en/0213	text	8 characters	record 0213	todo	
 text/ccrpad_en/0214	text	44 characters	record 0214	todo	
 text/ccrpad_en/0215	text	45 characters	record 0215	todo	

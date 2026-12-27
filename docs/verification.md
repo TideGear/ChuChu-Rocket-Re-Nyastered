@@ -1,5 +1,11 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · HD language menu
+
+`tools/oracle/hd_language_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` enters Options in each locale and taps (400,375) at ticks 40 and 72. The HD screen processed and rendered every frame. Both programs requested cues 0 and 2. At tick 104 all five visible labels agreed in content, center, vertical position, scale and alignment, including the Japanese font indices. Inspected all six port captures. This closes records 208–212 only.
+
+The original initializes key 0x1d2 too, then sets byte +0xf4 to 1 at initLanguageMenuItems. The loop at 0x225cc skips items with this flag. Two more taps at (700,640) changed neither selection nor language and produced no sound, even in Japanese. The port shows a sixth bar. Calling iPhone 1.1.2 initLanguageMenuItems and renderLanguageMenuItems directly (0x238ac and 0x22500) produced six bars, with image 0x1e in English and font 1 in Japanese. The extra choice, actual switching, sound reloads and persistence remain separate questions.
+
 ### 2026-12-27 · iOS language selection and text keys
 
 Run `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` from the repository root with Python 3.12 and Unicorn. The four cases are HD 1.0 tablet and unknown machine, then iPhone 1.1.2 Retina and standard. They call the original AppData resource functions for every key and intercept the directory selected by setLocale for each language. All four selected en, fr, it, de, es, ja for IDs 0 through 5. The earlier recorder assigned IDs 2–4 incorrectly. A comparison made by language name could still pass because it fed the same pack name to both programs.
