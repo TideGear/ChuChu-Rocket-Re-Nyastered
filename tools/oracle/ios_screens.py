@@ -2,7 +2,8 @@
 
 Same recorder as android_screens.py on the other phone build: device class 7 selects the Retina layout and the ccrret pack.
 usage: d = Retina(); s = d.screen('StageSelectScreen'); d.init(s); d.process(s); d.render(s) -> list of tuples
-command line: ios_screens.py <ScreenClass> [frames] [-t] [-ja] [-clear] [-ipad|-iphone|-hd (the iPad's own program)] ["do=w40 r t150,200 w20 r"]
+command line: ios_screens.py <ScreenClass> [frames] [-t] [-ja] [-clear] [-ipad|-iphone|-hd|-hd-unknown] ["do=w40 r t150,200 w20 r"]
+  -hd: iPad HD 1.0. -hd-unknown: same program and tablet framebuffer with an unrecognised machine ID.
   do=: w<n> frames, r draw, t/m/u<x>,<y> touch down / move / up, p<offset>=<value> set a field of the screen"""
 import glob, os, re, struct, sys
 from pathlib import Path
@@ -14,7 +15,7 @@ from ios_oracle import IOSOracle, STUB, f2u, s32, u2f
 from unicorn import UC_HOOK_CODE, UcError
 from unicorn.arm_const import *
 
-LANGS = ('en', 'fr', 'de', 'es', 'it', 'ja')
+LANGS = ('en', 'fr', 'it', 'de', 'es', 'ja')
 
 
 class Hooked(IOSOracle):
@@ -26,13 +27,17 @@ class Hooked(IOSOracle):
 
 
 class Retina(Droid):
-    LIB, BUILD, DEVICE, PACKED, LANGUAGE, STATE, SLOTS, SHARED, SETTINGS = 'CCR_ios_v112', '*v1_1_2*', 0x6a4c, 0x6d50, 0x6d54, 0x6d58, 0x6a80, 978, '_ZN4Core12settingsInitEv'   # AppData fields and the build's numbers
+    LIB, BUILD, DEVICE, PACKED, LANGUAGE, STATE, SLOTS, SETTINGS = 'CCR_ios_v112', '*v1_1_2*', 0x6a4c, 0x6d50, 0x6d54, 0x6d58, 0x6a80, '_ZN4Core12settingsInitEv'   # AppData fields and the build's numbers
+    FRAMEBUFFER = None
     def __init__(self, language=0, device=7, trace=False, cleared=False):
         self.o = o = Hooked(os.environ.get('CCR_IOS_LIB', str(ROOT / 'analysis/thin' / self.LIB))); self.uc = o.uc; self.trace = trace
         self.build = sorted(glob.glob(str(ROOT / 'local/cache/assets/ios' / self.BUILD)))[0]
         self.packs = ('ccrphn' if device < 6 else 'ccrret' if device < 10 else 'ccrpad'); self.device = device
         o.uc.mem_map(BIG, BIG_SIZE); o.heap_ptr = BIG
         self.syms = {n[1:]: (a & ~1, 0) for n, a, *_ in o.m.syms if a and n.startswith('_')}
+        # The size in bytes at +4 belongs to this pack's main directory. In
+        # 1.1.2 the locale starts at 646 on the phone and 978 on Retina.
+        self.shared = o.u32(self.sym(self.packs + '0') + 4) // 16
         self.names = sorted((v[0], k) for k, v in self.syms.items())
         self.lang = LANGS[language]
         self.log, self.sounds, self.bound, self.raw, self.anchored = [], [], -1, {}, set()
@@ -69,7 +74,7 @@ class Retina(Droid):
                 elif n.startswith('_ZN3VMU') and 'getPuzzleMaxStage' in n: self.hook(n, lambda a: 3)
         if trace: o.uc.hook_add(UC_HOOK_CODE, self.h_trace, begin=0x1000, end=0x130000)
         self.app = self.alloc(0xa000); o.write(self.sym('global_appdata'), struct.pack('<I', self.app)); o.write(self.app + self.DEVICE, struct.pack('<i', device))
-        w, h = (480, 320) if device < 6 else (960, 640) if device < 10 else (1024, 768)
+        w, h = self.FRAMEBUFFER or ((480, 320) if device < 6 else (960, 640) if device < 10 else (1024, 768))
         for n, v in (('bhlib_screen_width', w), ('bhlib_screen_height', h)): o.write(self.sym(n), struct.pack('<i', v))
         self.call(self.SETTINGS, n=20000000)
         self.call('_ZN7AppDataC1Ei', self.app, device)
@@ -95,7 +100,7 @@ class Retina(Droid):
         if n: print('  >', n)
     def record(self, rid):
         if rid not in self.raw:
-            n = self.SHARED; folder, k = (self.packs, rid) if rid < n else (self.packs + '_' + self.lang, rid - n)
+            n = self.shared; folder, k = (self.packs, rid) if rid < n else (self.packs + '_' + self.lang, rid - n)
             p = Path(self.build, folder, '%04d.bin' % k); self.raw[rid] = p.read_bytes() if p.exists() else b''
         return self.raw[rid]
     def touch(self, s, x, y, kind): self.call(self.method('handleInput'), s, x, y, kind, n=20000000)
@@ -110,12 +115,23 @@ class Retina(Droid):
 
 
 class Pad(Retina):   # ChuChu Rocket! HD 1.0 on the iPad
-    LIB, BUILD, DEVICE, PACKED, LANGUAGE, STATE, SLOTS, SHARED, SETTINGS = 'CCR_ios_hd10', '*HD_v1_0*', 0x390, 0x660, 0x664, 0x668, 0x3cc, 885, '_Z16CoreSettingsInitv'
-    def __init__(self, language=0, trace=False, cleared=False): super().__init__(language, 11, trace, cleared)
+    LIB, BUILD, DEVICE, PACKED, LANGUAGE, STATE, SLOTS, SETTINGS = 'CCR_ios_hd10', '*HD_v1_0*', 0x390, 0x660, 0x664, 0x668, 0x3cc, '_Z16CoreSettingsInitv'
+    FRAMEBUFFER = (1024, 768)
+
+    def __init__(self, language=0, trace=False, cleared=False, unknown=False):
+        # EAGLView 0x8800 supplies -3 on a machine mismatch. 0x8926 selects
+        # ccrphn for that signed value, independently of the renderbuffer size.
+        super().__init__(language, -3 if unknown else 11, trace, cleared)
 
 
 if __name__ == '__main__':
-    d = Pad(5 if '-ja' in sys.argv else 0, '-t' in sys.argv, '-clear' in sys.argv) if '-hd' in sys.argv else Retina(language=5 if '-ja' in sys.argv else 0, trace='-t' in sys.argv, cleared='-clear' in sys.argv, device=0 if '-iphone' in sys.argv else 10 if '-ipad' in sys.argv else 7); s = d.screen(sys.argv[1]); d.init(s)
+    sys.stdout.reconfigure(errors='backslashreplace')
+    options = dict(language=5 if '-ja' in sys.argv else 0, trace='-t' in sys.argv, cleared='-clear' in sys.argv)
+    if '-hd' in sys.argv or '-hd-unknown' in sys.argv:
+        d = Pad(unknown='-hd-unknown' in sys.argv, **options)
+    else:
+        d = Retina(device=0 if '-iphone' in sys.argv else 10 if '-ipad' in sys.argv else 7, **options)
+    s = d.screen(sys.argv[1]); d.init(s)
     print('state', hex(d.o.u32(d.app + d.STATE)), 'sounds', d.sounds, 'unhandled', d.o.unhandled)
     for it in d.items(s): print('item', [hex(v) if abs(v) > 5000 else v for v in it])
     script = next((x[3:] for x in sys.argv if x.startswith('do=')), None)

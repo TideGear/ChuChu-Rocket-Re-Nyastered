@@ -12,7 +12,8 @@ def main(thin, pack, out, ids, count=885):
         for s in m.segs:
             if s[1] <= a < s[1] + s[2]: o = s[3] + a - s[1]; return m.d[o:o + n]
     u = lambda a: struct.unpack('<I', rd(a, 4))[0]
-    tex = struct.unpack('<175i', rd(0xe6704, 700)); frm = struct.unpack('<175i', rd(0xe6984, 700)); Tb = struct.unpack('<1200i', rd(u(0xeb548), 4800))
+    tex = struct.unpack('<175i', rd(0xe6704, 700)); frm = struct.unpack('<175i', rd(0xe6984, 700))
+    Tb = struct.unpack('<843i', rd(u(0xeb548), 843 * 4))  # _ccrpad_res up to _ccrpad_first_string
     main_ts = {t['rec']: t for t in T.textures(pack)}; os.makedirs(os.path.join(out, 'img'), exist_ok=True); loc_ts = {}
     def write(dst, name, t, frames_path):
         im = T.to_image(t).convert('RGBA')

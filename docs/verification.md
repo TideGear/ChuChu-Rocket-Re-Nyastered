@@ -1,5 +1,13 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · iOS language selection and text keys
+
+Run `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` from the repository root with Python 3.12 and Unicorn. The four cases are HD 1.0 tablet and unknown machine, then iPhone 1.1.2 Retina and standard. They call the original AppData resource functions for every key and intercept the directory selected by setLocale for each language. All four selected en, fr, it, de, es, ja for IDs 0 through 5. The earlier recorder assigned IDs 2–4 incorrectly. A comparison made by language name could still pass because it fed the same pack name to both programs.
+
+The two HD branches each resolved 843 keys. Keys 333–587 and 588–842 alias the same 255 strings in order. The pad table at 0xf2db4 ends at 0xf3ae0, where the first string ID (965) used to leak into setup as key 843. A fresh map now matches all 510 original text lookups. All six installed HD tables matched both packs by ordinal, including decoded Japanese glyphs and line breaks. The two 1.1.2 branches each resolved 976 keys with 578 text keys for 289 strings. The recorder matched every localized record against the raw packs. These checks cover data and lookup only, not display, keyboard input or live language switching.
+
+HD EAGLView at 0x8800 produces device -3 after a machine mismatch. The signed comparison at 0x8926 chooses ccrphn. `ios_screens.py ChallengeSelectScreen 32 -hd-unknown` simulates this case with a 1024 × 768 framebuffer. It draws the scrolling interface with 42 × 42 bottom targets at (0,726) and (982,726). Actual device dimensions and complete behavior on unrecognized hardware remain unverified.
+
 ### 2026-12-27 · iOS resource directories
 
 `tools/ios_pack_ranges.py --tsv` lists the logical records, half-open byte ranges, flags, decoded lengths and aliases in the supplied apps. The directories in the four executables account for all 297,191,937 bytes of the 49 main and localized packs. The 21,166 record IDs point to 19,872 distinct ranges within those files. Every record decoded to its declared length. There were no gaps or partial overlaps. Picture IDs and dimensions agreed with the existing decoded-sheet reader in all 14 folders available under analysis/assets for these builds.

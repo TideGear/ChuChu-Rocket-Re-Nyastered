@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Fixed an extra HD setup text key and the iOS recorder's locale boundaries and language IDs. tools/oracle/ios_text_diff.py compared 3,638 ARM lookups and 24 locale selections. HD's unknown-machine branch still needs screen comparisons.
+
 - The iOS inventories now use the executables' pack tables, covering HD's second layout, all localized picture sheets, the earlier phone builds and punctuation-only strings. Added 332 HD and 1,409 phone rows. tools/ios_pack_ranges.py validated 21,166 records in 49 files. This establishes physical coverage of these packs only. Use, reachability and runtime coverage are separate.
 
 - Challenge Select on iPad, 0x38cc0 through 0x3aadc. All 25 marks appeared with equivalent saves. The earlier capture used an unlock override without setting any clear bits. The new comparison in tools/oracle/hd_challenge_save_diff.py passed 22 cases and 2,758 final-frame calls, including frame IDs and clock labels. See verification.md for limits.

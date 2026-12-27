@@ -39,8 +39,13 @@ def textmap(thin, out):
     def rd(a, n):
         for sg in m.segs:
             if sg[1] <= a < sg[1] + sg[2]: o = sg[3] + a - sg[1]; return m.d[o:o + n]
-    T = struct.unpack('<1200i', rd(struct.unpack('<I', rd(0xeb548, 4))[0], 4800))
-    keys = [k for k in range(1200) if 965 <= T[k] < 1220]   # every key that resolves to a language-pack text
+    # _ccrpad_res ends immediately before _ccrpad_first_string. The latter
+    # holds 965 as metadata and must never become an extra key at index 843.
+    base = struct.unpack('<I', rd(0xeb548, 4))[0]
+    table = rd(base, m.sym_addr('_ccrpad_first_string') - base)
+    first, count = struct.unpack('<2I', rd(base + len(table), 8))
+    T = struct.unpack('<%di' % (len(table) // 4), table)
+    keys = [k for k, rid in enumerate(T) if first <= rid < first + count]
     open(os.path.join(out, 'hd_textmap.tsv'), 'wb').write((chr(10).join('%d%s%d' % (k, chr(9), T[k]) for k in keys) + chr(10)).encode('latin-1')); print('textmap', len(keys))
 if __name__ == '__main__':
     main(sys.argv[1], sys.argv[2]); texts(sys.argv[1], sys.argv[2])

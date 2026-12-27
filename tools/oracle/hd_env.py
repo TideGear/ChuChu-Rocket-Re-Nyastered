@@ -18,10 +18,10 @@ def make(lang='en'):
         if r < 885: return open(os.path.join(PACK, 'ccrpad', '%04d.bin' % r), 'rb').read()
         return open(os.path.join(PACK, 'ccrpad_' + lang, '%04d.bin' % (r - 885)), 'rb').read()
     ad = o.alloc(0x2800); e.appdata = ad
-    tex = struct.unpack('<175i', o.read(0xe6704, 700)); frm = struct.unpack('<175i', o.read(0xe6984, 700)); T = struct.unpack('<1200i', o.read(o.u32(0xeb548), 4800))
+    tex = struct.unpack('<175i', o.read(0xe6704, 700)); frm = struct.unpack('<175i', o.read(0xe6984, 700)); T = struct.unpack('<843i', o.read(o.u32(0xeb548), 843 * 4))
     e.T = T
     for k in range(175):
-        if not (0 <= frm[k] < 1200): continue
+        if not (0 <= frm[k] < len(T)): continue
         try: data = rec(T[frm[k]])
         except OSError: continue
         t = o.alloc(0x40); o.write(t + 8, struct.pack('<I', k)); o.write(t + 0x28, struct.pack('<I', put(data))); o.write(ad + 0x3cc + 4 * k, struct.pack('<I', t))

@@ -32,7 +32,7 @@ def make(music=128, sfx=128, vib=1, drag=2, lang_ja=False):
     A = o.alloc(8); o.write(0xeb444, struct.pack('<I', A)); o.write(A, struct.pack('<I', appdata))
     o.write(0x10eb10, struct.pack('<I', 768)); o.write(0x10eb0c, struct.pack('<I', 1024))
     # text table: language pack records -> AppData +0x68c + 4 * (id - first text id); first text id = 965 on the pad; ids come from getActualResourceID (the pad table)
-    T = struct.unpack('<1200i', o.read(o.u32(0xeb548), 4800)); texts = {}
+    texts = {}
     for l in open(os.path.join(ROOT, 'local', 'cache', 'assets', 'ret_all', 'loc_en', 'hd_text.tsv'), encoding='latin-1').read().split('\n'):
         if '\t' in l: k, v = l.split('\t', 1); texts[int(k)] = v
     for rid, s in texts.items(): o.write(appdata + 0x68c + 4 * (rid - 965), struct.pack('<I', put(s.encode('latin-1') + bytes(1))))
