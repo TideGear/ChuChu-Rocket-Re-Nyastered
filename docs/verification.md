@@ -1,5 +1,18 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · iOS resource directories
+
+`tools/ios_pack_ranges.py --tsv` lists the logical records, half-open byte ranges, flags, decoded lengths and aliases in the supplied apps. The directories in the four executables account for all 297,191,937 bytes of the 49 main and localized packs. The 21,166 record IDs point to 19,872 distinct ranges within those files. Every record decoded to its declared length. There were no gaps or partial overlaps. Picture IDs and dimensions agreed with the existing decoded-sheet reader in all 14 folders available under analysis/assets for these builds.
+
+| Build | Files | Bytes | Records | Distinct ranges | Text keys |
+|---|---:|---:|---:|---:|---:|
+| HD 1.0 | 14 | 68,720,917 | 5,409 | 5,107 | 255 |
+| 1.0.2 | 7 | 26,922,908 | 2,684 | 2,505 | 257 |
+| 1.1 | 14 | 89,453,962 | 6,031 | 5,660 | 263 |
+| 1.1.2 | 14 | 112,094,150 | 7,042 | 6,600 | 289 |
+
+The first string and count come from the matching executable. Each key represents all six translations. The scanner shares the key between layouts only when every translation compares byte for byte within that build. HD records 234 and 333 had been missed by the old alphanumeric filter. It remains to trace the use of the resources and check other files and executable paths.
+
 ### 2026-12-27 · iPad Challenge Select with saved progress
 
 Ran `tools/oracle/hd_challenge_save_diff.py build/game/ccr.exe local/setup_speed/as2` using Python 3.12 and Unicorn. HD 1.0's own VMU::initChallenge and clearChallenge (0x37054 and 0x37090) set a mask and 25 times in memory. The test copied just those 104 bytes to a temporary challenge.bin and checked that the port left it unchanged. The HD screen processed and rendered every update. Its render function sets the preview tap bounds at +0x1438, so skipping intermediate renders would incorrectly suppress a preview tap.

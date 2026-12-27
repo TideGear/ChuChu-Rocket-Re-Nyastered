@@ -3,9 +3,48 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / 'content'))
 import mobile
+import ios_packs
+
+
+class PackDirectory(unittest.TestCase):
+    def test_aliases_and_compression(self):
+        # The last record reuses the first range, and the second stores 3 of 64 bytes.
+        entries = [(0, 5, 0, 0), (0x80000005, 64, 3, 0), (0, 5, 0, 0)]
+        self.assertEqual(ios_packs.ranges(entries, 8), [(0, 5), (5, 8), (0, 5)])
+
+    def test_bad_ranges(self):
+        for start, size in [(6, 2), (4, 4), (5, 2), (5, 4), (5, 0)]:
+            with self.subTest(start=start, size=size), self.assertRaises(ValueError):
+                ios_packs.ranges([(0, 5, 0, 0), (start, size, 0, 0)], 8)
+
+    def test_identical_english_is_insufficient(self):
+        class Sample:
+            def __init__(self, name, records):
+                self.path = Path(name)
+                self.entries = records
+
+            def record(self, i):
+                return self.entries[i]
+
+            def pictures(self, name, stop):
+                return ()
+
+        def tables(exe, payload, family):
+            yield Sample(family + '_en', [b'!?', b'---']), 0
+            yield Sample(family + '_ja', [b'same', family.encode()]), 0
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(ios_packs, 'packs', tables):
+            app = Path(folder) / 'test.app'
+            app.mkdir()
+            families = ('ccrpad', 'ccrphn')
+            for family in families:
+                (app / family).touch()
+            ids = [r[0] for r in ios_packs.items(None, folder, families)]
+            self.assertEqual(ids, ['text/ccrpad_en/0000', 'text/ccrpad_en/0001', 'text/ccrphn_en/0001'])
 
 
 class ScreenCalls(unittest.TestCase):

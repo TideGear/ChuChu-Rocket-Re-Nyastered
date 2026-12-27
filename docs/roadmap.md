@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- The iOS inventories now use the executables' pack tables, covering HD's second layout, all localized picture sheets, the earlier phone builds and punctuation-only strings. Added 332 HD and 1,409 phone rows. tools/ios_pack_ranges.py validated 21,166 records in 49 files. This establishes physical coverage of these packs only. Use, reachability and runtime coverage are separate.
+
 - Challenge Select on iPad, 0x38cc0 through 0x3aadc. All 25 marks appeared with equivalent saves. The earlier capture used an unlock override without setting any clear bits. The new comparison in tools/oracle/hd_challenge_save_diff.py passed 22 cases and 2,758 final-frame calls, including frame IDs and clock labels. See verification.md for limits.
 
 - The original mobile inventory missed AppData::playSFX/playSong and BHLib drawing and printing outside the gameplay wrappers. Added 383 iPad, 872 iPhone and 530 Android call sites from decompiled bodies, keeping 1.0.2 and 1.1.2 separate. Repeated actions have separate IDs. Test in tools/test_content_mobile.py. Assembly coverage and the independent runtime pass remain open.

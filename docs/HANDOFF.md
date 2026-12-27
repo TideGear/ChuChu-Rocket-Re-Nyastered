@@ -10,11 +10,11 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 |---|---|---|
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
-| iPad | 2,239 | 110 (Apple services, startup, Costumes, Challenge Select) |
-| iPhone | 3,708 | none |
+| iPad | 2,571 | 110 (Apple services, startup, Costumes, Challenge Select) |
+| iPhone | 5,117 | none |
 | Android | 2,789 | none |
 
-So `--check` fails with 8,626 open rows including direct mobile drawing and audio calls. After the lists come the milestone's "Finish" points.
+So `--check` fails with 10,367 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
 **Release:** v2026.12.24 (setup version 2) is published. Everything after it is on `main`, unpublished, with setup version 5: players will run setup once. **Publishing needs the owner's approval.** Every push builds all platforms, Android included (`991c9df` passed); the last trial build with a version number, the kind to put on the tablet, was of `b5e58e3` (2026-12-25).
 

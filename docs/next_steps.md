@@ -17,6 +17,8 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 
 ## iPad: what is known
 
+HD includes its own `ccrphn` assets. In EAGLView the comparisons at literals 0x8f90 and 0x8f94 recognise iPad1,1 and iPad2,1. An unmatched machine gets -3, below the threshold of 11 for the tablet layout. The resource names at 0x8fe4 and 0x8fe8 are ccrpad and ccrphn. Trace the unmatched case before judging the alternate screen branches. The existing Pad oracle uses device 11 and 885 shared records. The HD phone pack has 564. Text is identical by ordinal across both packs in all six languages, although the records start at 80 and 70 respectively.
+
 Compared with the emulated iPad program, picture by picture: Options, Language, Costumes, Help and Puzzle Select agree. Challenge Select now matches with saved clear marks (verification.md). Its other device branch, cleanup and preview contents still need tracing. The main menu's rows stand closer because it has more of them. Select Players and the battle settings agree except for the header and the board preview, which the port's log does not record. Sounds was compared earlier (`tools/options_diff.py`); its pictures are not in that log either.
 
 - Text row `ccrpad_en/NNNN` is key NNNN + 253. No user in the program: keys 0x158 to 0x15a. 0x157 only with Game Center.
