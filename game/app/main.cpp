@@ -9408,7 +9408,12 @@ struct HdChallengeSelectMode : Screen {
         const Sheet* b = a.imgSheet(17); const int w = b ? b->sz[0].x : 0, h = b ? b->sz[0].y : 0; return {0, GH - h, w, h};
     }
     void rt(App& a, int id, int frame, float x, float y, int w, int h, int al = 255) {
-        if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", x, y, w, h, al); a.uiLog->push_back(t); return; }
+        if (a.uiLog) {
+            char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", x, y, w, h, al);
+            a.uiLog->push_back(t);
+            if (getenv("CCR_UI_IMAGE_IDS")) a.uiLog->back() += " " + std::to_string(id) + " " + std::to_string(frame);
+            return;
+        }
         Sheet* sh = a.imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return;
         SDL_Rect d{(int)x, (int)y, w, h}; SDL_SetTextureAlphaMod(sh->tex, (Uint8)al); SDL_RenderCopy(a.ren, sh->tex, &sh->fr[frame], &d); SDL_SetTextureAlphaMod(sh->tex, 255);
     }
@@ -9453,7 +9458,7 @@ struct HdChallengeSelectMode : Screen {
         box(a, 30, 0, 548, 292);
         if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 682.0f, 299.0f + (float)a.hdFont1.box[91].y * 0.225f, 238.0f, 0.45f, 1, 0, {0, 0, 0, 255});
         else if (const std::string* s = a.hdString(titleKey(sel))) text(a, *s, 682, (float)(299 + (ja ? 3 : 0)), 0, 0, 0, 255, 0);
-        if (a.uiLog) { char t[100]; snprintf(t, sizeof t, "RT %.1f %.1f %d %d %d", 564.0, 367.0, 234, 188, 255); a.uiLog->push_back(t); }
+        if (a.uiLog) rt(a, 0x94, 0, 564, 367, 234, 188);
         else if (empty()) a.drawNone(1, a.own(sNone), {573, 376, 216, 169});
         else if (a.ssPrev) { SDL_Rect d{564, 367, 234, 188}; SDL_RenderCopy(a.ren, a.ssPrev, nullptr, &d); }
         if (!a.uiLog) a.drawPageBar(kPageX, kPageY);

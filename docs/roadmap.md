@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Challenge Select on iPad, 0x38cc0 through 0x3aadc. All 25 marks appeared with equivalent saves. The earlier capture used an unlock override without setting any clear bits. The new comparison in tools/oracle/hd_challenge_save_diff.py passed 22 cases and 2,758 final-frame calls, including frame IDs and clock labels. See verification.md for limits.
+
 - The original mobile inventory missed AppData::playSFX/playSong and BHLib drawing and printing outside the gameplay wrappers. Added 383 iPad, 872 iPhone and 530 Android call sites from decompiled bodies, keeping 1.0.2 and 1.1.2 separate. Repeated actions have separate IDs. Test in tools/test_content_mobile.py. Assembly coverage and the independent runtime pass remain open.
 
 - HD Costumes, 3ed39e4. `initCostumeMenuItems` (0x23f4c) sets three 46×30 targets at (228 + 54i, 259), names 0x1ab/0x162/0x163, count 11, rate 22 and both animation fields to zero. After 90 updates, two taps at (600,555), five updates, Back and the same two taps, the port now restarts as HD does. Compared the emulated HelpOptionsScreen with headless tablet OPTIONS at 16,384 µs per update. Image 0x35 poses 0/1/2/10/0 agreed in position and unscaled size at updates 1/3/6/30/31 after reopening. Viewed the reopened screen, a tap on Pian and Right skipping locked Chao to Cartoony. This compares calls and input, not pixel parity.

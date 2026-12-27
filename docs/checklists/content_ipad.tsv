@@ -829,12 +829,12 @@ function/vmwrap.cpp/VMU::isTutorialCleared	function	20 bytes	37008	todo
 function/vmwrap.cpp/VMU::setTutorialCleared	function	16 bytes	3701c	todo	
 function/vmwrap.cpp/VMU::initPuzzle	function	40 bytes	3702c	todo	
 function/vmwrap.cpp/VMU::initChallenge	function	32 bytes	37054	todo	
-function/vmwrap.cpp/VMU::isChallengeCleared	function	28 bytes	37074	todo	
+function/vmwrap.cpp/VMU::isChallengeCleared	function	28 bytes	37074	port	HD mask +8 controls image 31 frame 4 independently for each stage. Compared zero, partial, 24 and 25 marks. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
 function/vmwrap.cpp/VMU::clearChallenge	function	96 bytes	37090	todo	
-function/vmwrap.cpp/VMU::isChallengeFinalAvailable	function	28 bytes	370f0	todo	
+function/vmwrap.cpp/VMU::isChallengeFinalAvailable	function	28 bytes	370f0	port	Low 24 bits all set. Compared locked and available final label opacity and tap response. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::finalAvailable
 function/vmwrap.cpp/VMU::isChallengeFinalAvailableNotCleared	function	28 bytes	3710c	todo	
 function/vmwrap.cpp/VMU::isChallengeClearedAll	function	28 bytes	37128	todo	
-function/vmwrap.cpp/VMU::getChallengeTime	function	16 bytes	37144	todo	
+function/vmwrap.cpp/VMU::getChallengeTime	function	16 bytes	37144	port	HD +12 + 4 times stage index supplies the stored seconds. Transferred the 25 words to game/app/main.cpp#ChallengeMode::loadSave and compared selected and total clocks. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::load
 function/vmwrap.cpp/VMU::isPuzzleCleared	function	56 bytes	37154	todo	
 function/vmwrap.cpp/VMU::setPuzzleExcellent	function	60 bytes	3718c	todo	
 function/vmwrap.cpp/VMU::clearPuzzle	function	60 bytes	371c8	todo	
@@ -852,11 +852,11 @@ function/ChallengeGameScreen.cpp/ChallengeGameScreen::process	function	1032 byte
 function/ChallengeGameScreen.cpp/ChallengeGameScreen::handleInput	function	704 bytes	384d4	todo	
 function/ChallengeGameScreen.cpp/ChallengeGameScreen::render	function	1216 bytes	38794	todo	
 function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::~ChallengeSelectScreen	function	108 bytes	38c54	todo	
-function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::handleInput	function	816 bytes	38cc0	todo	
-function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::process	function	160 bytes	38ff0	todo	
-function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::init	function	792 bytes	39090	todo	
-function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::render	function	5940 bytes	393a8	todo	
-function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::ChallengeSelectScreen	function	1218 bytes	3aadc	todo	
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::handleInput	function	816 bytes	38cc0	port	HD tablet branch accepts input in 0x29. Compared ignored tap during fade, locked End, new selection, repeat tap, preview and Back, including requested cues. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::process	function	160 bytes	38ff0	port	0x28 to 0x29 at update 31 starts song 5. Stage or Back enters 0x2a for 500000 microseconds. Compared fades at updates 30 and 31 and on exit. Destinations in game/app/main.cpp#HdChallengeSelectMode::next and docs/verification.md Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::tick
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::init	function	792 bytes	39090	port	Starts at A1 with header frame 1, preview 0x94 and state 0x28. Grid starts at (228,259) with 54 by 34 spacing and a separate Back target. Tested the first row, final and Back. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::item
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::render	function	5940 bytes	393a8	port	Tablet branch, 22 captures including completed saves in six languages. Compared ordered image and frame IDs, geometry, labels, clock strings and fades. Board texture contents are separate from its placement. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+function/ChallengeSelectScreen.cpp/ChallengeSelectScreen::ChallengeSelectScreen	function	1218 bytes	3aadc	port	HD +0xa18 selects the tablet branch for device 11. The constructor caches 25 best times, sums them at +0x1434 and chooses six title keys. Tested all six titles and totals from 0 to 325 seconds. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::load
 function/TeamBattleGameScreen.cpp/renderTeamBattleHud	function	804 bytes	3afa0	todo	
 function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::render	function	716 bytes	3b2c4	todo	
 function/TeamBattleGameScreen.cpp/TeamBattleGameScreen::~TeamBattleGameScreen	function	100 bytes	3b590	todo	
@@ -1671,38 +1671,38 @@ draw/direct/ChallengeGameScreen::render@38794/002/BHLib_PrintString	draw	body li
 draw/direct/ChallengeGameScreen::render@38794/003/BHLib_RenderTexture	draw	body line 85	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/004/BHLib_RenderTexture	draw	body line 108	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/005/BHLib_RenderFilledRect	draw	body line 141	38794	todo	
-cue/direct/ChallengeSelectScreen::handleInput@38cc0/001/AppData::playSFX(2)	cue	body line 59	38cc0	todo	
-cue/direct/ChallengeSelectScreen::handleInput@38cc0/002/AppData::playSFX(3)	cue	body line 68	38cc0	todo	
-cue/direct/ChallengeSelectScreen::handleInput@38cc0/003/AppData::playSFX(0)	cue	body line 77	38cc0	todo	
-cue/direct/ChallengeSelectScreen::handleInput@38cc0/004/AppData::playSFX(2)	cue	body line 82	38cc0	todo	
+cue/direct/ChallengeSelectScreen::handleInput@38cc0/001/AppData::playSFX(2)	cue	body line 59	38cc0	port	Preview tap (600,450) requests cue 2 after selecting B1. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
+cue/direct/ChallengeSelectScreen::handleInput@38cc0/002/AppData::playSFX(3)	cue	body line 68	38cc0	port	Back at (20,745) requests cue 3. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
+cue/direct/ChallengeSelectScreen::handleInput@38cc0/003/AppData::playSFX(0)	cue	body line 77	38cc0	port	Changing stages requests cue 0, locked End stays silent. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
+cue/direct/ChallengeSelectScreen::handleInput@38cc0/004/AppData::playSFX(2)	cue	body line 82	38cc0	port	Second tap on C1 requests cue 2. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/005/AppData::playSFX(2)	cue	body line 173	38cc0	todo	
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/006/AppData::playSFX(3)	cue	body line 184	38cc0	todo	
-cue/direct/ChallengeSelectScreen::process@38ff0/001/AppData::playSong(5)	cue	body line 23	38ff0	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/001/BHLib_RenderTexture	draw	body line 85	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/002/BHLib_RenderTexture	draw	body line 103	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/003/BHLib_RenderTexture	draw	body line 111	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/004/BHLib_RenderTexture	draw	body line 118	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/005/BHLib_RenderTexture	draw	body line 124	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/006/BHLib_RenderTexture	draw	body line 157	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/007/BHLib_PrintString	draw	body line 225	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/008/BHLib_RenderTexture	draw	body line 241	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/009/BHLib_RenderTexture	draw	body line 255	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/010/BHLib_PrintString	draw	body line 263	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/011/BHLib_PrintString	draw	body line 272	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/012/BHLib_PrintString	draw	body line 280	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/013/BHLib_PrintString	draw	body line 283	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/014/BHLib_PrintString	draw	body line 290	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/015/BHLib_PrintString	draw	body line 303	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/016/BHLib_PrintString	draw	body line 310	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/017/BHLib_PrintString	draw	body line 316	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/018/BHLib_PrintString	draw	body line 318	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/019/BHLib_PrintString	draw	body line 324	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/020/BHLib_PrintString	draw	body line 334	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/021/BHLib_RenderTexture	draw	body line 340	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/022/BHLib_PrintString	draw	body line 353	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/023/BHLib_RenderTexture	draw	body line 358	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/024/BHLib_RenderTexture	draw	body line 375	393a8	todo	
-draw/direct/ChallengeSelectScreen::render@393a8/025/BHLib_RenderFilledRect	draw	body line 389	393a8	todo	
+cue/direct/ChallengeSelectScreen::process@38ff0/001/AppData::playSong(5)	cue	body line 23	38ff0	port	Song 5 absent after 30 updates, present after 31 at 16384 microseconds per update. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::music
+draw/direct/ChallengeSelectScreen::render@393a8/001/BHLib_RenderTexture	draw	body line 85	393a8	port	Tile map 0x126, 48 draws of image 28 at 128-pixel intervals. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/002/BHLib_RenderTexture	draw	body line 103	393a8	port	Header image 34 frame 1 at (208,50). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/003/BHLib_RenderTexture	draw	body line 111	393a8	port	Image 38 frame 0 at (208,247), 300 by 186. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/004/BHLib_RenderTexture	draw	body line 118	393a8	port	Image 38 frame 1 at (548,361), 268 by 201. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/005/BHLib_RenderTexture	draw	body line 124	393a8	port	Image 38 frame 2 at (508,351), 40 by 108. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/006/BHLib_RenderTexture	draw	body line 157	393a8	port	Image 31 frame 1 on the selected cell and frame 0 elsewhere, including End. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/007/BHLib_PrintString	draw	body line 225	393a8	port	25 centred labels, Y offset 4 in Japanese and 1 otherwise. End alpha 100 until the first 24 clears. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/008/BHLib_RenderTexture	draw	body line 241	393a8	port	Clear mark image 31 frame 4, 32 by 32 at cell offset (6,-2). Checked each position. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/009/BHLib_RenderTexture	draw	body line 255	393a8	port	Time panel image 29 frame 1, 320 by 84 at (208,453). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/010/BHLib_PrintString	draw	body line 263	393a8	port	Japanese stage clock colon at (446,461). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/011/BHLib_PrintString	draw	body line 272	393a8	port	Japanese right-aligned stage minutes at Y 461. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/012/BHLib_PrintString	draw	body line 280	393a8	port	Japanese left-aligned stage seconds at Y 461. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/013/BHLib_PrintString	draw	body line 283	393a8	port	Japanese total clock colon at (446,508). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/014/BHLib_PrintString	draw	body line 290	393a8	port	Japanese right-aligned total minutes at Y 508. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/015/BHLib_PrintString	draw	body line 303	393a8	port	Western stage clock colon at (446,458). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/016/BHLib_PrintString	draw	body line 310	393a8	port	Western right-aligned stage minutes at Y 458. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/017/BHLib_PrintString	draw	body line 316	393a8	port	Western left-aligned stage seconds at Y 458. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/018/BHLib_PrintString	draw	body line 318	393a8	port	Western total clock colon at (446,505). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/019/BHLib_PrintString	draw	body line 324	393a8	port	Western right-aligned total minutes at Y 505. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/020/BHLib_PrintString	draw	body line 334	393a8	port	Both clock paths end with left-aligned total seconds, Y 508 or 505. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/021/BHLib_RenderTexture	draw	body line 340	393a8	port	Title bubble image 30 frame 0 at (548,292). Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/022/BHLib_PrintString	draw	body line 353	393a8	port	Stage name at X 682, Y 302 in Japanese or 299 otherwise. All six titles exercised. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/023/BHLib_RenderTexture	draw	body line 358	393a8	port	Preview target 0x94 at (564,367), 234 by 188. Render also sets the hit box used by the next tap. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/024/BHLib_RenderTexture	draw	body line 375	393a8	port	Back arrow image 17 frame 0 at (0,711), also tested by tapping it. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
+draw/direct/ChallengeSelectScreen::render@393a8/025/BHLib_RenderFilledRect	draw	body line 389	393a8	port	Full-screen black overlay on entry and exit only. Tested update 30 on entry and updates 1, 8 and 30 on exit. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
 draw/direct/ChallengeSelectScreen::render@393a8/026/BHLib_RenderTexture	draw	body line 398	393a8	todo	
 draw/direct/ChallengeSelectScreen::render@393a8/027/BHLib_RenderTexture	draw	body line 407	393a8	todo	
 draw/direct/ChallengeSelectScreen::render@393a8/028/BHLib_RenderTexture	draw	body line 416	393a8	todo	
@@ -1738,16 +1738,16 @@ draw/direct/EndScreen::render@3c71c/002/BHLib_PrintString	draw	body line 115	3c7
 draw/direct/EndScreen::render@3c71c/003/BHLib_RenderTextureFast	draw	body line 143	3c71c	todo	
 draw/direct/EndScreen::render@3c71c/004/BHLib_RenderFilledRect	draw	body line 152	3c71c	todo	
 draw/direct/Split::render@3e97c/001/BHLib_RenderFilledRect	draw	body line 171	3e97c	todo	
-cue/direct/GameCenterScreen::handleInput@3ff0c/001/AppData::playSFX(2)	cue	body line 17	3ff0c	todo	
-cue/direct/GameCenterScreen::handleInput@3ff0c/002/AppData::playSFX(0)	cue	body line 35	3ff0c	todo	
-draw/direct/GameCenterScreen::render@3ffac/001/BHLib_RenderTexture	draw	body line 43	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/002/BHLib_RenderTexture	draw	body line 62	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/003/BHLib_RenderTexture	draw	body line 82	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/004/BHLib_RenderTexture	draw	body line 97	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/005/BHLib_PrintString	draw	body line 112	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/006/BHLib_RenderTexture	draw	body line 126	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/007/BHLib_RenderTexture	draw	body line 141	3ffac	todo	
-draw/direct/GameCenterScreen::render@3ffac/008/BHLib_RenderFilledRect	draw	body line 150	3ffac	todo	
+cue/direct/GameCenterScreen::handleInput@3ff0c/001/AppData::playSFX(2)	cue	body line 17	3ff0c	replaced	Game Center accept cue 2. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+cue/direct/GameCenterScreen::handleInput@3ff0c/002/AppData::playSFX(0)	cue	body line 35	3ff0c	replaced	Game Center move cue 0. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/001/BHLib_RenderTexture	draw	body line 43	3ffac	replaced	Game Center background slot +0x414. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/002/BHLib_RenderTexture	draw	body line 62	3ffac	replaced	Game Center tiled background slot +0x414. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/003/BHLib_RenderTexture	draw	body line 82	3ffac	replaced	Game Center slot +0x41c. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/004/BHLib_RenderTexture	draw	body line 97	3ffac	replaced	Game Center item slot +0x3fc. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/005/BHLib_PrintString	draw	body line 112	3ffac	replaced	Game Center menu labels. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/006/BHLib_RenderTexture	draw	body line 126	3ffac	replaced	Game Center slot +0x404. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/007/BHLib_RenderTexture	draw	body line 141	3ffac	replaced	Game Center back arrow slot +0x410. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
+draw/direct/GameCenterScreen::render@3ffac/008/BHLib_RenderFilledRect	draw	body line 150	3ffac	replaced	Game Center fade outside state 0x1b. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
 cue/direct/CreditsScreen::handleInput@40d34/001/AppData::playSFX(2)	cue	body line 8	40d34	todo	
 draw/direct/CreditsScreen::render@40d68/001/BHLib_RenderFilledRect	draw	body line 27	40d68	todo	
 draw/direct/CreditsScreen::render@40d68/002/BHLib_RenderFilledRect	draw	body line 55	40d68	todo	
@@ -1961,7 +1961,7 @@ text/ccrpad_en/0125	text	48 characters	record 0125	todo
 text/ccrpad_en/0126	text	76 characters	record 0126	todo	
 text/ccrpad_en/0127	text	3216 characters	record 0127	todo	
 text/ccrpad_en/0128	text	19 characters	record 0128	todo	
-text/ccrpad_en/0129	text	3 characters	record 0129	todo	
+text/ccrpad_en/0129	text	3 characters	record 0129	port	HD key 0x17e for End, locked and open. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::render
 text/ccrpad_en/0130	text	13 characters	record 0130	todo	
 text/ccrpad_en/0131	text	43 characters	record 0131	todo	
 text/ccrpad_en/0132	text	37 characters	record 0132	todo	
@@ -1980,21 +1980,21 @@ text/ccrpad_en/0144	text	4 characters	record 0144	todo
 text/ccrpad_en/0145	text	8 characters	record 0145	todo	
 text/ccrpad_en/0146	text	15 characters	record 0146	todo	
 text/ccrpad_en/0147	text	9 characters	record 0147	todo	
-text/ccrpad_en/0148	text	10 characters	record 0148	todo	
+text/ccrpad_en/0148	text	10 characters	record 0148	port	HD key 0x191 for A1. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0149	text	25 characters	record 0149	todo	
 text/ccrpad_en/0150	text	14 characters	record 0150	todo	
-text/ccrpad_en/0151	text	10 characters	record 0151	todo	
+text/ccrpad_en/0151	text	10 characters	record 0151	port	HD key 0x194 for B1. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0152	text	13 characters	record 0152	todo	
 text/ccrpad_en/0153	text	20 characters	record 0153	todo	
-text/ccrpad_en/0154	text	12 characters	record 0154	todo	
+text/ccrpad_en/0154	text	12 characters	record 0154	port	HD key 0x197 for C1. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0155	text	12 characters	record 0155	todo	
-text/ccrpad_en/0156	text	10 characters	record 0156	todo	
+text/ccrpad_en/0156	text	10 characters	record 0156	port	HD key 0x199 for D1. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0157	text	16 characters	record 0157	todo	
 text/ccrpad_en/0158	text	14 characters	record 0158	todo	
-text/ccrpad_en/0159	text	12 characters	record 0159	todo	
+text/ccrpad_en/0159	text	12 characters	record 0159	port	HD key 0x19c for E1. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0160	text	16 characters	record 0160	todo	
 text/ccrpad_en/0161	text	16 characters	record 0161	todo	
-text/ccrpad_en/0162	text	14 characters	record 0162	todo	
+text/ccrpad_en/0162	text	14 characters	record 0162	port	HD key 0x19f for final stage. Compared the exact label, position, scale, alignment and colour. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::titleKey
 text/ccrpad_en/0163	text	19 characters	record 0163	todo	
 text/ccrpad_en/0164	text	18 characters	record 0164	todo	
 text/ccrpad_en/0165	text	18 characters	record 0165	todo	

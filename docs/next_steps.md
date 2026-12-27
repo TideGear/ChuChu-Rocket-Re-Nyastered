@@ -10,14 +10,14 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 
 ## Next, in this order
 
-1. Continue the iPad verdicts. The first 55 cover startup, Apple services and part of Costumes. Direct AppData sound calls and BHLib rendering now have separate rows. Check assembly for missed calls and iPhone 1.1 (only a functions list in analysis/decomp/ios_v11os30). The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
+1. Continue the iPad verdicts. The first 110 cover startup, Apple services, part of Costumes and the tablet branch of Challenge Select. Direct AppData sound calls and BHLib rendering now have separate rows. Check assembly for missed calls and iPhone 1.1 (only a functions list in analysis/decomp/ios_v11os30). The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
 2. The same for iPhone and Android; a row may use `same:ipad/<row>` only when the function or picture was compared.
 3. Compare the phone screens call by call, as was done for the iPad (below). Comparing texts alone missed the iPad's Costumes page; compare the pictures too.
 4. The "Finish" section of full_audit.md, then `docs/content_report.md`.
 
 ## iPad: what is known
 
-Compared with the emulated iPad program, picture by picture: Options, Language, Costumes, Help and Puzzle Select agree. So does Challenge Select, except that the capture showed no cleared marks: `CCR_CLEAR_ALL` does not set them there, so look at them once with a real save. The main menu's rows stand closer because it has more of them. Select Players and the battle settings agree except for the header and the board preview, which the port's log does not record. Sounds was compared earlier (`tools/options_diff.py`); its pictures are not in that log either.
+Compared with the emulated iPad program, picture by picture: Options, Language, Costumes, Help and Puzzle Select agree. Challenge Select now matches with saved clear marks (verification.md). Its other device branch, cleanup and preview contents still need tracing. The main menu's rows stand closer because it has more of them. Select Players and the battle settings agree except for the header and the board preview, which the port's log does not record. Sounds was compared earlier (`tools/options_diff.py`); its pictures are not in that log either.
 
 - Text row `ccrpad_en/NNNN` is key NNNN + 253. No user in the program: keys 0x158 to 0x15a. 0x157 only with Game Center.
 - Unused pictures (records): 306 "Random / None" (id 0x20), 561 floor tiles (0x53), 655 (0x61; its flag is never set). 706 (0x74) has no clear user yet: one loose end in `renderSettingsPane` 0x304c6.

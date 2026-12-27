@@ -1,5 +1,13 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · iPad Challenge Select with saved progress
+
+Ran `tools/oracle/hd_challenge_save_diff.py build/game/ccr.exe local/setup_speed/as2` using Python 3.12 and Unicorn. HD 1.0's own VMU::initChallenge and clearChallenge (0x37054 and 0x37090) set a mask and 25 times in memory. The test copied just those 104 bytes to a temporary challenge.bin and checked that the port left it unchanged. The HD screen processed and rendered every update. Its render function sets the preview tap bounds at +0x1438, so skipping intermediate renders would incorrectly suppress a preview tap.
+
+All 22 cases passed. Compared 2,758 ordered drawing calls on the sampled final frames, including image and frame numbers, positions, dimensions, opacity, text, clock alignment and fades. Song and effect requests agreed. English and Japanese covered ignored input during entry, locked and open End, partial and complete saves, each stage title, preview and repeated cell taps, and Back. French, German, Spanish and Italian covered the completed save. Viewed all captures. The preview comparison checks its destination rectangle only. The port's extra page switch is outside the call log. This does not measure pixel errors or audio waveforms.
+
+The older `tools/challenge_select_diff.py` also passed 8 cases and 975 calls. The full build passed 42 app tests, 16 setup tests, the server test and the all-source input run.
+
 Battle speed — dc_ga_flag.py returned 0.25/0.75/1/1.25/4. Battle Field now separates Dreamcast from Mobile. Existing dreamcast settings use 4x at level 5. Select mobile for the former 2x limit. Board 0 seed 1 mouse at (5,4) travels 6/3/3.75366 units in tick one (DC/Mobile/GBA). The HD comparison selects mobile explicitly.
 
 2026-12-23 First match between a phone and a PC over Wi-Fi — phone hosting (VPN on, far from the router), a hidden PC copy and two computers, one 3-minute round: 60.07 fps on average on the phone, in step to the end, but the result never opened on either side. Cause: the match stops advancing when it is over, and the screen only looked at it when it advanced. Fixed in `BattleMode::tickOnline`; `input_regression_test` now plays an online round to the winner's screen in the Dreamcast, Phone and Tablet looks (it fails without the fix). Correction to the entry below: the online-screen part of that test never ran until now, because the test had not loaded the screens' pictures; it now fails if it cannot run. It found three help texts wider than their box, now shorter.
