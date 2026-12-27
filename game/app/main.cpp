@@ -1575,7 +1575,7 @@ struct App {
         if (gbaSound) for (int i = 0; i < gbasound::kSongCount; ++i) if (gbaBank.tracks(i) && !gbasound::isTune(i)) gbaClips[i] = std::move(gbasound::render(gbaBank, i, kGbaGain).pcm);
         mobileSound = !sfxDir.empty() && requestedChoice("CCR_SOUND_SOURCE", settings.soundSource) == "mobile";
         for (int i = 0; i < static_cast<int>(sfx.size()); ++i) {   // the Dreamcast cue is preferred; mobile clips only fill cues the renderer does not support
-            if (mobileSound && i < 29) continue;   // sound_source = mobile: the mobile clips 000..028 carry these cue ids
+            if (mobileSound && (i < 29 || i >= 125)) continue;   // Mobile button effects and battle clock voices
             char cue[512]; snprintf(cue, sizeof cue, "%s/dreamcast/sfx/cue%03d.wav", root.c_str(), i);
             SDL_AudioSpec spec; Uint8* buf; Uint32 len;
             if (!SDL_LoadWAV(cue, &spec, &buf, &len)) continue;
@@ -1583,6 +1583,7 @@ struct App {
             SDL_FreeWAV(buf);
         }
         for (int i = 0; i < static_cast<int>(sfxJapanese.size()); ++i) {
+            if (mobileSound && (i < 29 || i >= 125)) continue;   // HD uses 024.ogg even in Japanese
             char cue[512]; snprintf(cue, sizeof cue, "%s/dreamcast/sfx/ja/cue%03d.wav", root.c_str(), i);
             SDL_AudioSpec spec; Uint8* buf; Uint32 len;
             if (!SDL_LoadWAV(cue, &spec, &buf, &len)) continue;
@@ -1599,6 +1600,12 @@ struct App {
                 if (frames > 0) { toStereo44k(pcm, frames, ch, rate, clip); free(pcm); }
             };
             for (int i = 0; i < 29; ++i) if (sfx[i].empty()) loadClip(i, "", sfx[i]);
+            // HD ChuSECall 125..127 -> AudioItems 29..31 (Ingame group).
+            // Keep both banks resident so a language change affects the next call.
+            for (int i = 125; i <= 127; ++i) {
+                if (sfx[i].empty()) loadClip(i, "", sfx[i]);
+                if (sfxJapanese[i].empty()) loadClip(i, "J", sfxJapanese[i]);
+            }
             // Dispatcher cues 117..124 select the correspondingly numbered localized AudioItem file.
             for (int i = 0; i < static_cast<int>(rouletteVoice.size()); ++i) {
                 loadClip(117 + i, "", rouletteVoice[i]);
@@ -10737,7 +10744,7 @@ game.sfx = [this](int id) {
         if (!quiet) { if (wasIntro < 1 && intro >= 1 && intro < 60) banners.push_back({1, roundNo, 0, 75}); if (wasIntro < 90 && intro >= 90 && intro < 119) banners.push_back({0, 6, 0, 45}); }
         netCues(now.tick, quiet); if (intro < 120) return;
         const bool frozen = game.sim.now == wasNow; if (dcProjection && mode < 4 && battleTaskClassRuns(4, game.activeTaskMask())) cursorTaskPasses += steps;
-        if (mode == 2) while (clockSeen < game.clock) { ++clockSeen; if (!quiet) clockCues(game.roundFrames - clockSeen); }
+        if (mode == 2) while (clockSeen < game.clock) { ++clockSeen; if (!quiet) clockCues(a, game.roundFrames - clockSeen); }
         if (mode < 4) mode = now.game.over ? 3 : 2; if (mode == 3) paused = false;
         if (!dcProjection || mode < 3) mousePose = dcMousePoseClock(!frozen, a.globalTime, mousePose); if (!dcProjection || mode < 3) for (int k = 0; k < std::max(1, steps); ++k) a.stepAngles(game.sim, frozen || moved == 0);
         if (mode < 4 && sure.roundNo == roundNo && sure.phase >= BattleMatch::Results) {   // the result is shown once it is certain
@@ -10745,9 +10752,12 @@ game.sfx = [this](int id) {
             if (matchOver) { int& won = a.settings.gbaWins[game.teamMode]; won = std::min(49999, won + wins[game.teamMode ? me & 1 : me]); a.saveSettings(); }   // 0x08005C68: the rounds won, counted at the end of a match
         }
     }
-    void clockCues(int left) {                          // FB_Exe_GAME checks the BCD time after decrementing it
+    void clockCues(App& a, int left) {                 // HD FB_Exe_GAME 0x1c1b4 and 0x26bb4 check the decremented BCD time
         if (left < 0) return;
-        if (game.dreamcastRng && game.sfx) { if (left == 2 * 60 * 60) game.sfx(125); else if (left == 60 * 60) game.sfx(126); else if (left == 30 * 60) game.sfx(127); }
+        // BattleGame::tick already handles the ROM announcer for local GBA sound.
+        const int cue = left == 7200 ? 125 : left == 3600 ? 126 : left == 1800 ? 127 : 0;
+        if (cue && a.gbaSound) { if (online) a.playGba(0x4c + cue - 125); }
+        else if (cue && game.sfx) game.sfx(cue);
         if (left % 60 == 0) { const int seconds = left / 60, banner = seconds == 3 ? 2 : seconds == 2 ? 1 : seconds == 1 ? 0 : seconds == 30 ? 3 : seconds == 60 ? 4 : seconds == 120 ? 5 : -1; if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)}); }
     }
     std::string notice, seatNames[4]; int noticeTicks = 0, seatWas[4] = {99, 99, 99, 99}; bool ended = false;   // notice: the line under the match while noticeTicks run; ended: the players' games no longer matched
@@ -10824,19 +10834,7 @@ game.sfx = [this](int id) {
         if (!after.on) mousePose = dcMousePoseClock(game.sim.now != simNow, a.globalTime, mousePose);
         // FB_Exe_GAME checks the BCD time after decrementing it.
         const int left = game.roundFrames - game.clock;
-        if (mode == 2 && game.clock != previousClock && left >= 0) {
-            if (game.dreamcastRng && game.sfx) {
-                if (left == 2 * 60 * 60) game.sfx(125);
-                else if (left == 60 * 60) game.sfx(126);
-                else if (left == 30 * 60) game.sfx(127);
-            }
-            if (left % 60 == 0) {
-                const int seconds = left / 60;
-                const int banner = seconds == 3 ? 2 : seconds == 2 ? 1 : seconds == 1 ? 0 :
-                                   seconds == 30 ? 3 : seconds == 60 ? 4 : seconds == 120 ? 5 : -1;
-                if (banner >= 0) banners.push_back({0, banner, 0, App::countLife(banner)});
-            }
-        }
+        if (mode == 2 && game.clock != previousClock) clockCues(a, left);
         if (!after.on) a.stepAngles(game.sim, game.sim.now == simNow);   // the entity tasks do not run while the roulette freezes them (Flycast: the cat's phase advanced 15 times over 56 frames of the spin, then every frame)
     }
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round

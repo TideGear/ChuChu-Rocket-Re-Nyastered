@@ -1,5 +1,11 @@
 # Audio: sources, playback and verification
 
+## Mobile Battle time warnings (2026-12-27)
+
+HD 1.0 FB_Exe_GAME (0x1c1b4) calls ChuSECall with 125, 126 and 127 when the clock reaches two minutes, one minute and thirty seconds. The dispatcher at 0x17dd0 maps these to slots 29, 30 and 31. Group 1 loads 125.ogg through 127.ogg or their J-prefixed versions. Switching into or out of Japanese reloads groups 1 and 2. Group 0 still uses 024.ogg in Japanese, even though the package contains J024.ogg.
+
+The port now requests the warnings in Mobile battles and keeps both sets of voice clips ready. Selecting Mobile sound prevents Japanese Dreamcast overrides from replacing Mobile effects. Auto still prefers available disc cues. Local GBA sound uses the ROM announcer once. See tools/oracle/hd_clock_audio_diff.py and verification.md for test scope.
+
 Method: `tools/audio_compare.py` decodes the 15 mobile music files (Ogg Vorbis, mono, 44.1 kHz, ~48 kbps nominal; byte-identical in every
 iOS build and in Android) and the Dreamcast CD audio tracks (raw PCM, stereo, 44.1 kHz), and correlates 10 Hz band-energy envelopes.
 

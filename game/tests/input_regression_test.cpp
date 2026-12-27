@@ -2704,6 +2704,29 @@ int main(int argc, char** argv) {
                       {battleMusic.game.roundFrames - 60 * 60, 126},
                       {battleMusic.game.roundFrames - 30 * 60, 127}},
               "Dreamcast Battle requests timer warning cues once at 2:00, 1:00 and 0:30");
+        const auto expectedWarnings = dcCountdownCues;
+        battleMusic.game.dreamcastRng = false;
+        dcCountdownCues.clear();
+        for (int remaining : {7200, 3600, 1800}) {
+            battleMusic.game.clock = battleMusic.game.roundFrames - remaining - 2;
+            for (int tick = 0; tick < 3; ++tick) battleMusic.tickBattle(app);
+        }
+        check(dcCountdownCues == expectedWarnings, "Mobile Battle voices at 2:00, 1:00 and 0:30 use the same dispatcher cues as Dreamcast");
+        dcCountdownCues.clear();
+        const bool oldGbaSound = app.gbaSound;
+        app.gbaSound = true;
+        std::vector<int> gbaWarnings;
+        const auto oldGbaSfx = battleMusic.game.gbaSfx;
+        battleMusic.game.gbaSfx = [&](int id) { gbaWarnings.push_back(id); return true; };
+        for (int remaining : {7200, 3600, 1800}) {
+            battleMusic.game.clock = battleMusic.game.roundFrames - remaining - 1;
+            battleMusic.tickBattle(app);
+        }
+        check(dcCountdownCues.empty() && gbaWarnings == std::vector<int>{0x4c, 0x4d, 0x4e},
+              "GBA Battle announcer plays without a second countdown voice");
+        battleMusic.game.gbaSfx = oldGbaSfx;
+        app.gbaSound = oldGbaSound;
+        battleMusic.game.dreamcastRng = true;
         static constexpr int rouletteSongs[4] = {6, 5, 3, 4};
         for (int outcome = 0; outcome < 8; ++outcome) {
             const int normal = outcome < 4 ? 2 : 1;

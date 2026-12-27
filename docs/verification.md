@@ -1,5 +1,13 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Mobile Battle time warnings
+
+`tools/oracle/hd_clock_audio_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` runs HD 1.0's local battle update, BCD timer, sound dispatcher and group loader. It intercepts the banner and sound requests, supplies roulette statuses 1, 2 and 0 and calls setLocale to switch from English to Japanese and back. The timer held for both nonzero statuses, then each warning fired once on the decrement to its threshold. The 30-second music request was intercepted and is outside this test.
+
+In the port, six headless battles with Mobile sound reached the same thresholds 62 updates after the intro. Each issued one matching request at tick 181. Inspected captures of both languages for Mobile tablet (120 seconds), Mobile phone (60) and Dreamcast look (30). A separate forced roulette run with 7,700 frames and seed 1 delayed cue 125 to tick 741. Exact wheel duration relative to the HD task server remains open.
+
+Isolated mixer output for the six voices and cue 24 in both languages agreed with the original Ogg files decoded independently at volume 100/255. Maximum difference was one signed 16-bit level. The reference saturates four out-of-range samples in 126.ogg before applying gain. This checks clip identity and level separately from timing. It does not compare a full FMOD mix, the online update or settings persistence. The app and setup suites passed 42/42 and 16/16, plus the server and all-source input checks.
+
 ### 2026-12-27 · HD language menu
 
 `tools/oracle/hd_language_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` enters Options in each locale and taps (400,375) at ticks 40 and 72. The HD screen processed and rendered every frame. Both programs requested cues 0 and 2. At tick 104 all five visible labels agreed in content, center, vertical position, scale and alignment, including the Japanese font indices. Inspected all six port captures. This closes records 208–212 only.

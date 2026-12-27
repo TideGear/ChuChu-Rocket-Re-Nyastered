@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Restored the three missing Mobile Battle time warnings and both voice banks. Fixed Mobile cue 24 picking up the Japanese disc override. Compared the HD local timer, dispatcher, language changes and mixed clips in tools/oracle/hd_clock_audio_diff.py. Online timer comparison remains open.
+
 - Compared five HD language labels across six locales and both entry cues through touch input. HD hides its sixth item, while iPhone 1.1.2 and the port display it. See tools/oracle/hd_language_diff.py and verification.md.
 
 - Fixed an extra HD setup text key and the iOS recorder's locale boundaries and language IDs. tools/oracle/ios_text_diff.py compared 3,638 ARM lookups and 24 locale selections. HD's unknown-machine branch still needs screen comparisons.
