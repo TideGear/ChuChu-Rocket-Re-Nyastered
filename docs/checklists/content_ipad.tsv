@@ -1,5 +1,5 @@
 id	kind	name	address	status	evidence
-function/main.m/main	function	80 bytes	5604	todo	
+function/main.m/main	function	80 bytes	5604	replaced	UIApplicationMain at 0x5604 delegates startup to UIKit. The SDL executable enters game/app/main.cpp#main instead.
 function/CCRAppDelegate.mm/-[CCRAppDelegate glView]	function	12 bytes	5654	todo	
 function/CCRAppDelegate.mm/-[CCRAppDelegate window]	function	12 bytes	5660	todo	
 function/CCRAppDelegate.mm/-[CCRAppDelegate applicationDidBecomeActive	function	48 bytes	566c	todo	
@@ -681,7 +681,7 @@ function/FourBattleGameScreen.cpp/FourBattleGameScreen::process	function	372 byt
 function/FourBattleGameScreen.cpp/FourBattleGameScreen::init	function	172 bytes	217b8	todo	
 function/FourBattleGameScreen.cpp/FourBattleGameScreen::handleInput	function	552 bytes	21864	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::assignFont	function	88 bytes	21a8c	todo	
-function/HelpOptionsScreen.cpp/HelpOptionsScreen::updateAmbientAnim	function	88 bytes	21ae4	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::updateAmbientAnim	function	88 bytes	21ae4	port	HD 0x21ae4 advances 11 poses at 22/s on subpage 4. game/app/main.cpp#OptionsMode::tick and HD agree at updates 1, 3, 6, 30 and 31. test:input_regression_test and docs/roadmap.md
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::loadTextures	function	228 bytes	21b3c	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderCostumeMenuItems	function	2476 bytes	21c20	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderLanguageMenuItems	function	988 bytes	225cc	todo	
@@ -691,7 +691,7 @@ function/HelpOptionsScreen.cpp/HelpOptionsScreen::renderMenuItems	function	48 by
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initLanguageMenuItems	function	656 bytes	236fc	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initSoundMenuItems	function	656 bytes	2398c	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMainMenuItems	function	816 bytes	23c1c	todo	
-function/HelpOptionsScreen.cpp/HelpOptionsScreen::initCostumeMenuItems	function	1000 bytes	23f4c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::initCostumeMenuItems	function	1000 bytes	23f4c	fixed	commit:3ed39e4 resets pose and elapsed time on each visit in game/app/main.cpp#OptionsMode::choose. HD +0xd9c and +0xdac both zero after reopening. test:input_regression_test and docs/roadmap.md
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMenuItems	function	72 bytes	24334	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleLanguageMenuItemSelection	function	148 bytes	2437c	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleMainMenuItemSelection	function	188 bytes	24410	todo	
@@ -932,53 +932,53 @@ function/Split_helpers.cpp/renderTeamBattleHud	function	292 bytes	3e764	todo
 function/Split_helpers.cpp/renderFourBattleHud	function	244 bytes	3e888	todo	
 function/Split_helpers.cpp/Split::render	function	1312 bytes	3e97c	todo	
 function/Split_helpers.cpp/Split::addInputRects	function	280 bytes	3ee9c	todo	
-function/ReviewRequest.mm/ReviewRequest::ShouldAskForReview	function	156 bytes	3efb4	todo	
-function/ReviewRequest.mm/-[ReviewRequestDelegate alertView	function	260 bytes	3f050	todo	
-function/ReviewRequest.mm/ReviewRequest::AskForReview	function	440 bytes	3f154	todo	
-function/GameCenterManager.m/-[GameCenterManager delegate]	function	12 bytes	3f30c	todo	
-function/GameCenterManager.m/-[GameCenterManager setDelegate	function	12 bytes	3f318	todo	
-function/GameCenterManager.m/-[GameCenterManager init]	function	52 bytes	3f324	todo	
-function/GameCenterManager.m/-[GameCenterManager mapPlayerIDtoPlayer	function	104 bytes	3f358	todo	
-function/GameCenterManager.m/-[GameCenterManager resetAchievements]	function	92 bytes	3f3c0	todo	
-function/GameCenterManager.m/__-[GameCenterManager resetAchievements]_block_invoke_1	function	40 bytes	3f41c	todo	
-function/GameCenterManager.m/__-[GameCenterManager submitAchievement	function	348 bytes	3f444	todo	
-function/GameCenterManager.m/-[GameCenterManager submitAchievement	function	400 bytes	3f474	todo	
-function/GameCenterManager.m/-[GameCenterManager reportScore	function	148 bytes	3f604	todo	
-function/GameCenterManager.m/__-[GameCenterManager reportScore	function	40 bytes	3f698	todo	
-function/GameCenterManager.m/-[GameCenterManager reloadHighScoresForCategory	function	184 bytes	3f6c0	todo	
-function/GameCenterManager.m/__-[GameCenterManager reloadHighScoresForCategory	function	48 bytes	3f778	todo	
-function/GameCenterManager.m/-[GameCenterManager authenticateLocalUser]	function	112 bytes	3f7a8	todo	
-function/GameCenterManager.m/__-[GameCenterManager authenticateLocalUser]_block_invoke_1	function	40 bytes	3f818	todo	
-function/GameCenterManager.m/__-[GameCenterManager callDelegateOnMainThread	function	40 bytes	3f840	todo	
-function/GameCenterManager.m/-[GameCenterManager dealloc]	function	56 bytes	3f868	todo	
-function/GameCenterManager.m/-[GameCenterManager callDelegate	function	172 bytes	3f8a0	todo	
-function/GameCenterManager.m/-[GameCenterManager callDelegateOnMainThread	function	76 bytes	3f94c	todo	
-function/GameCenterManager.m/__destroy_helper_block_8	function	24 bytes	3f998	todo	
-function/GameCenterManager.m/__destroy_helper_block_7	function	16 bytes	3f9b0	todo	
-function/GameCenterManager.m/__destroy_helper_block_6	function	24 bytes	3f9c0	todo	
-function/GameCenterManager.m/__destroy_helper_block_5	function	24 bytes	3f9d8	todo	
-function/GameCenterManager.m/__destroy_helper_block_4	function	16 bytes	3f9f0	todo	
-function/GameCenterManager.m/__destroy_helper_block_3	function	24 bytes	3fa00	todo	
-function/GameCenterManager.m/__destroy_helper_block_2	function	16 bytes	3fa18	todo	
-function/GameCenterManager.m/__destroy_helper_block_1	function	32 bytes	3fa28	todo	
-function/GameCenterManager.m/__copy_helper_block_8	function	36 bytes	3fa48	todo	
-function/GameCenterManager.m/__copy_helper_block_7	function	16 bytes	3fa6c	todo	
-function/GameCenterManager.m/__copy_helper_block_6	function	36 bytes	3fa7c	todo	
-function/GameCenterManager.m/__copy_helper_block_5	function	36 bytes	3faa0	todo	
-function/GameCenterManager.m/__copy_helper_block_4	function	16 bytes	3fac4	todo	
-function/GameCenterManager.m/__copy_helper_block_3	function	36 bytes	3fad4	todo	
-function/GameCenterManager.m/__copy_helper_block_2	function	16 bytes	3faf8	todo	
-function/GameCenterManager.m/__copy_helper_block_1	function	48 bytes	3fb08	todo	
-function/GameCenterManager.m/__-[GameCenterManager mapPlayerIDtoPlayer	function	216 bytes	3fb38	todo	
-function/GameCenterManager.m/-[GameCenterManager earnedAchievementCache]	function	20 bytes	3fd3c	todo	
-function/GameCenterManager.m/-[GameCenterManager setEarnedAchievementCache	function	44 bytes	3fd50	todo	
-function/GameCenterManager.m/+[GameCenterManager isGameCenterAvailable]	function	88 bytes	3fd7c	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::process	function	212 bytes	3fdd4	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::~GameCenterScreen	function	100 bytes	3fea8	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::handleInput	function	160 bytes	3ff0c	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::render	function	1248 bytes	3ffac	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::init	function	380 bytes	4048c	todo	
-function/GameCenterScreen.cpp/GameCenterScreen::GameCenterScreen	function	318 bytes	40608	todo	
+function/ReviewRequest.mm/ReviewRequest::ShouldAskForReview	function	156 bytes	3efb4	replaced	NSUserDefaults checks the bundle version and review preference. The port is distributed separately and has no original App Store listing to rate. See docs/distribution.md
+function/ReviewRequest.mm/-[ReviewRequestDelegate alertView	function	260 bytes	3f050	replaced	The review alert delegate opens the store URL. The port is distributed separately and has no original App Store listing to rate. See docs/distribution.md
+function/ReviewRequest.mm/ReviewRequest::AskForReview	function	440 bytes	3f154	replaced	UIAlertView requests an App Store review. The port is distributed separately and has no original App Store listing to rate. See docs/distribution.md
+function/GameCenterManager.m/-[GameCenterManager delegate]	function	12 bytes	3f30c	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager setDelegate	function	12 bytes	3f318	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager init]	function	52 bytes	3f324	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager mapPlayerIDtoPlayer	function	104 bytes	3f358	replaced	GKPlayer lookup and completion block at 0x3f358. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager resetAchievements]	function	92 bytes	3f3c0	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager resetAchievements]_block_invoke_1	function	40 bytes	3f41c	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager submitAchievement	function	348 bytes	3f444	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager submitAchievement	function	400 bytes	3f474	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager reportScore	function	148 bytes	3f604	replaced	GKScore submission and GKLeaderboard query at 0x3f604 and 0x3f6c0. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager reportScore	function	40 bytes	3f698	replaced	GKScore submission and GKLeaderboard query at 0x3f604 and 0x3f6c0. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager reloadHighScoresForCategory	function	184 bytes	3f6c0	replaced	GKScore submission and GKLeaderboard query at 0x3f604 and 0x3f6c0. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager reloadHighScoresForCategory	function	48 bytes	3f778	replaced	GKScore submission and GKLeaderboard query at 0x3f604 and 0x3f6c0. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager authenticateLocalUser]	function	112 bytes	3f7a8	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager authenticateLocalUser]_block_invoke_1	function	40 bytes	3f818	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager callDelegateOnMainThread	function	40 bytes	3f840	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager dealloc]	function	56 bytes	3f868	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager callDelegate	function	172 bytes	3f8a0	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager callDelegateOnMainThread	function	76 bytes	3f94c	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_8	function	24 bytes	3f998	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_7	function	16 bytes	3f9b0	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_6	function	24 bytes	3f9c0	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_5	function	24 bytes	3f9d8	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_4	function	16 bytes	3f9f0	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_3	function	24 bytes	3fa00	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_2	function	16 bytes	3fa18	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__destroy_helper_block_1	function	32 bytes	3fa28	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_8	function	36 bytes	3fa48	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_7	function	16 bytes	3fa6c	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_6	function	36 bytes	3fa7c	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_5	function	36 bytes	3faa0	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_4	function	16 bytes	3fac4	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_3	function	36 bytes	3fad4	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_2	function	16 bytes	3faf8	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__copy_helper_block_1	function	48 bytes	3fb08	replaced	Objective-C block capture and release for GameKit callbacks. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/__-[GameCenterManager mapPlayerIDtoPlayer	function	216 bytes	3fb38	replaced	GKPlayer lookup and completion block at 0x3f358. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager earnedAchievementCache]	function	20 bytes	3fd3c	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/-[GameCenterManager setEarnedAchievementCache	function	44 bytes	3fd50	replaced	GameKit achievement cache, reset and submission path at 0x3f3c0 and 0x3f474. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterManager.m/+[GameCenterManager isGameCenterAvailable]	function	88 bytes	3fd7c	replaced	GameKit availability, authentication and delegate lifecycle for the manager created by EAGLView. The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::process	function	212 bytes	3fdd4	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::~GameCenterScreen	function	100 bytes	3fea8	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::handleInput	function	160 bytes	3ff0c	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::render	function	1248 bytes	3ffac	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::init	function	380 bytes	4048c	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+function/GameCenterScreen.cpp/GameCenterScreen::GameCenterScreen	function	318 bytes	40608	replaced	Apple leaderboard and achievement menu (0x4048c creates items 0x1d9 and 0x1da, input at 0x3ff0c). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
 function/CreditsScreen.cpp/CreditsScreen::parse	function	1184 bytes	40748	todo	
 function/CreditsScreen.cpp/CreditsScreen::init	function	104 bytes	40be8	todo	
 function/CreditsScreen.cpp/CreditsScreen::process	function	228 bytes	40c50	todo	
@@ -1416,7 +1416,7 @@ picture/ccrpad/0397	picture	780 x 66	record 397	todo
 picture/ccrpad/0401	picture	996 x 133	record 401	todo	
 picture/ccrpad/0408	picture	620 x 71	record 408	todo	
 picture/ccrpad/0412	picture	764 x 63	record 412	todo	
-picture/ccrpad/0416	picture	780 x 66	record 416	todo	
+picture/ccrpad/0416	picture	780 x 66	record 416	port	Image 0x35, frames record 419. game/app/main.cpp#OptionsMode::drawCells uses the exported sheet. Mouse positions and sizes compared at five updates against HD HelpOptionsScreen in docs/roadmap.md and sheet loaded by test:input_regression_test
 picture/ccrpad/0420	picture	1024 x 132	record 420	todo	
 picture/ccrpad/0427	picture	620 x 71	record 427	todo	
 picture/ccrpad/0431	picture	768 x 63	record 431	todo	
@@ -1539,7 +1539,7 @@ text/ccrpad_en/0086	text	16 characters	record 0086	todo
 text/ccrpad_en/0087	text	19 characters	record 0087	todo	
 text/ccrpad_en/0088	text	16 characters	record 0088	todo	
 text/ccrpad_en/0089	text	23 characters	record 0089	todo	
-text/ccrpad_en/0090	text	36 characters	record 0090	todo	
+text/ccrpad_en/0090	text	36 characters	record 0090	replaced	Game Center variant of the Options description (key 0x157). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
 text/ccrpad_en/0091	text	27 characters	record 0091	todo	
 text/ccrpad_en/0092	text	19 characters	record 0092	todo	
 text/ccrpad_en/0093	text	33 characters	record 0093	todo	
@@ -1668,9 +1668,9 @@ text/ccrpad_en/0215	text	45 characters	record 0215	todo
 text/ccrpad_en/0216	text	67 characters	record 0216	todo	
 text/ccrpad_en/0217	text	69 characters	record 0217	todo	
 text/ccrpad_en/0218	text	66 characters	record 0218	todo	
-text/ccrpad_en/0219	text	11 characters	record 0219	todo	
-text/ccrpad_en/0220	text	11 characters	record 0220	todo	
-text/ccrpad_en/0221	text	12 characters	record 0221	todo	
+text/ccrpad_en/0219	text	11 characters	record 0219	replaced	Game Center menu label (key 0x1d8). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+text/ccrpad_en/0220	text	11 characters	record 0220	replaced	Game Center menu label (key 0x1d9). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
+text/ccrpad_en/0221	text	12 characters	record 0221	replaced	Game Center menu label (key 0x1da). The port hides the Game Center entry in game/app/main.cpp#OptionsMode::shown. Its own game/app/mobile_net_mode.hpp#MobileNetMode uses no Apple account.
 text/ccrpad_en/0222	text	4 characters	record 0222	todo	
 text/ccrpad_en/0223	text	4 characters	record 0223	todo	
 text/ccrpad_en/0224	text	6 characters	record 0224	todo	

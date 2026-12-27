@@ -1,5 +1,10 @@
 # Roadmap and evidence log
 
+## 2026-12-27
+
+- HD Costumes, 3ed39e4. `initCostumeMenuItems` (0x23f4c) sets three 46×30 targets at (228 + 54i, 259), names 0x1ab/0x162/0x163, count 11, rate 22 and both animation fields to zero. After 90 updates, two taps at (600,555), five updates, Back and the same two taps, the port now restarts as HD does. Compared the emulated HelpOptionsScreen with headless tablet OPTIONS at 16,384 µs per update. Image 0x35 poses 0/1/2/10/0 agreed in position and unscaled size at updates 1/3/6/30/31 after reopening. Viewed the reopened screen, a tap on Pian and Right skipping locked Chao to Cartoony. This compares calls and input, not pixel parity.
+- The older test cache lacked image 53. Exporting records 416/419 with tools/export_hd_images.py produced the same two files as full setup. All 42 app tests passed on rerun, plus 15 setup tests, the server test and the all-source input run.
+
 Dated evidence for work in progress: the frame, address and measured error behind each change, plus what is still open. Keep entries short. Record each negative result or retraction in one line, and replace an entry when it is corrected instead of appending a contradiction. Coverage lives in [audit.md](audit.md), and the current state and next tasks live in [HANDOFF.md](HANDOFF.md).
 
 The full log from 2026-11-12 to 2026-11-25, which holds every capture recipe, address trace and measurement, is in [archive/roadmap_2026-11-12_to_11-25.md](archive/roadmap_2026-11-12_to_11-25.md). Search it before re-deriving anything.

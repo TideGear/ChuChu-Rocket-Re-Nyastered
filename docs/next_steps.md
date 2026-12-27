@@ -1,4 +1,4 @@
-# Next steps (2026-12-26)
+# Next steps (2026-12-27)
 
 For whoever continues. Published release: v2026.12.24; everything after it is on `main`, unpublished. A new release needs the owner's approval.
 
@@ -10,7 +10,7 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 
 ## Next, in this order
 
-1. Write the iPad verdicts: copy `local/content/judge_dcrest.py` / `judge_dctask.py` to `judge_ipad.py` (its evidence object is built for `dreamcast`: change that), verdicts by source file with exceptions, then draw, cue, text, picture, sound and language rows. The findings below are the material.
+1. Continue the iPad verdicts. The first 55 cover startup, Apple services and part of Costumes. Include direct AppData sound calls and BHLib rendering in the inventory. The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
 2. The same for iPhone and Android; a row may use `same:ipad/<row>` only when the function or picture was compared.
 3. Compare the phone screens call by call, as was done for the iPad (below). Comparing texts alone missed the iPad's Costumes page; compare the pictures too.
 4. The "Finish" section of full_audit.md, then `docs/content_report.md`.
@@ -31,7 +31,6 @@ Compared with the emulated iPad program, picture by picture: Options, Language, 
 
 - Phones: loading screens; the flat battle screens' stars in Puzzle and Challenge if the originals draw them; add-on costume preview with Mobile files only.
 - Not captured or tested: the last lesson's congratulations screen on tablet and Android layouts; assets without a `dreamcast` folder; `tools/look_leak.py`; online pages in Japanese on the tablet layout.
-- No automatic test reaches the Costumes cells: in `input_regression_test` the panel art is not loaded at that point, so `OptionsMode::cells` is false and its cell check is skipped. Load `ssPanel`, `ssCells`, `ssBubble` and picture 0x35 there. Taps and keys on the cells have not been tried in a running game either.
 - Setup version 5 changes: run setup from the start (Dreamcast alone, mobile alone, everything) and update an old install with its saves; make a new Device Pack.
 - Mentions of the deleted `battle-result-probe` in `audio.md`, `audit.md` and `roadmap.md`; the vibration rows of `audit.md`.
 - Tell the owner in the report: GBA arrow placing and eating are silent, as in the ROM; Italian and Japanese wording of our own rows is ours; Costume names, Settings, Handicap and GBA Home Page stay English in Japanese.
