@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Fire HD trial imported the Device Pack and ran Mobile Battle and roulette. A full bar still read “Unpacking” during the slow folder switch. SetupActivity now shows a separate message with the spinner and elapsed time for that step. The changed message needs an on-device recheck.
+
 - Split HD and iPhone Battle entries that shared names across different functions. Timed the HD network warning calls in timer units, with the full online loop still open (verification.md).
 
 - HD 0x2437c selects the language and returns to Options on Back. Rechecked all five visible selections, reselections and restarts with only HD installed. Japanese resources were present in the same IPA. See tools/oracle/hd_locale_switch_diff.py and verification.md.

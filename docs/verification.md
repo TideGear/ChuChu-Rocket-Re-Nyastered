@@ -1,5 +1,11 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Fire HD release rehearsal
+
+Installed the signed 9e138c2 trial over 2026.12.24.5. With the owner's permission for this import, selected the verified pack in Downloads using ADB directional keys and Enter. Setup went from version 4 to 5. Saw 21% at 9 seconds, 70% at 67 seconds and 94% at 160 seconds. At 209 seconds the bar still showed 100% and “Unpacking” during the folder switch. Saw the launch message and then the startup logo. SHA-256 matched for settings.ini, controls.ini and online.txt before and after import. There was no existing progress file. This exercised Device Pack import, not extraction from originals on the tablet.
+
+Mobile look, automatic Tablet layout, 3D models on, Unlock All temporarily on. Local 4P Battle, one human and three computers, stage 1, high question-mark frequency. The frame trace from 21:04:22–21:04:59 device time covered 19 complete blocks of 120 frames without screen captures. Harmonic mean of reported block rates 59.88 fps (59.5–60.2), frame-thread CPU mean 6.26 ms, peak 12.41 ms. 145 of 2,280 intervals exceeded 20 ms. One frame had no tick and six had multiple ticks. Separately captured roulette at 21:03:25 and 21:03:33 (Slow Down and Cat Mania on the drum). The overlapping blocks were 60.0 and 59.6 fps with capture overhead. Observed a blue arrow after ADB swipes. Raw evidence in local/trial1227/quiet-match.log, first-match.log and roll/.
+
 ### 2026-12-27 · HD network timer callbacks (partial)
 
 The original process function at 0x2eb2c returns on odd AppData +0x66c before calling NetFourBattleLoop. The render loop increments that field. The clock display at 0x20e54 calls time2x (0x20bb8) for state 0x36. This accounts for the half-duration values below. The conditional return for pause and network status still applies.

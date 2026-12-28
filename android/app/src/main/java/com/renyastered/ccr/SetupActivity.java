@@ -62,6 +62,7 @@ public class SetupActivity extends Activity {
     private volatile boolean busy = false;
     private volatile String stepText = "";
     private volatile float stepDone = 0;
+    private volatile boolean finishingPack = false;
     private long startedAt;
 
     @Override
@@ -254,6 +255,7 @@ public class SetupActivity extends Activity {
 
     private void startWork() {
         busy = true;
+        finishingPack = false;
         stepDone = 0;
         startedAt = SystemClock.elapsedRealtime();
         buttons.setVisibility(View.GONE);
@@ -266,9 +268,14 @@ public class SetupActivity extends Activity {
     private void showWork() {
         if (!busy) return;
         long s = (SystemClock.elapsedRealtime() - startedAt) / 1000;
-        statusView.setText(stepText);
+        // On shared storage the folder switch can take tens of seconds
+        // after the last byte. Keep the spinner and elapsed time visible.
+        boolean finishing = finishingPack;
+        statusView.setText(finishing ? "Putting the new game data in place" : stepText);
+        bar.setVisibility(finishing ? View.INVISIBLE : View.VISIBLE);
         bar.setProgress((int) (stepDone * 1000));
-        timeView.setText(String.format(Locale.US, "%d%%  ·  %d:%02d so far  ·  keep this screen open", (int) (stepDone * 100), s / 60, s % 60));
+        String percent = finishing ? "" : (int) (stepDone * 100) + "%  ·  ";
+        timeView.setText(String.format(Locale.US, "%s%d:%02d so far  ·  keep this screen open", percent, s / 60, s % 60));
         bar.postDelayed(this::showWork, 500);
     }
 
@@ -459,7 +466,10 @@ public class SetupActivity extends Activity {
         String problem = null;
         try (InputStream in = getContentResolver().openInputStream(pack)) {
             if (in == null) throw new java.io.IOException("The pack cannot be opened");
-            PackImport.install(in, base, done -> stepDone = done);
+            PackImport.install(in, base, done -> {
+                if (done >= 1) finishingPack = true;
+                else stepDone = done;
+            });
         } catch (Throwable t) {
             problem = t.getMessage() != null ? t.getMessage() : t.toString();
         }
