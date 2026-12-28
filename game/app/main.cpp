@@ -1654,6 +1654,12 @@ struct App {
             printf("cat rocket clip 007.ogg %zu samples\n", clip->size());
         if (headless && id == 27 && clip && getenv("CCR_CAT_AUDIO_TRACE"))
             printf("cat cue clip 027.ogg %zu samples\n", clip->size());
+        if (mobileSound && id == 6 && adev && clip) {   // HD AppData::playSFX 0xc74c: cue 6 (006.ogg) does not overlap while still playing
+            SDL_LockAudioDevice(adev);
+            const bool playing = std::any_of(voices.begin(), voices.end(), [clip](const Voice& v) { return v.d == clip && v.pos < v.d->size(); });
+            SDL_UnlockAudioDevice(adev);
+            if (playing) return;
+        }
         queueSfxClip(clip);
     }
     void playRouletteVoice(int id) {
@@ -5356,7 +5362,7 @@ struct HelpMode : Screen {
     static constexpr int kBack = 99;
     void open(App& a, int row) { if (row == N) { sel = N; phase = 0x16; a20 = 0; leaveTo = 2; } else { topic = row; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; } }
     static bool ok(App& a) { return a.retReady() || a.opBg.tex && a.hlHdr.tex && a.hlTab.tex && a.hlFrm.tex && a.hlDia.tex && a.ssTab.tex && a.mnBars.tex && a.ssArrows.tex && a.hdFont.tex; }
-    int music() override { return phase == 0x14 ? -1 : 5; }
+    int music() override { return phase == 0x14 ? -1 : 0; }   // HD HelpScreen::process 0x24f00 and Retina 1.1.2 0x254d4: AppData::playSong(0)
     // sizes below are the anchored frame sizes (BHLib_SetTextureAnchor: size shorts - 2), as init (0x26218) and render (0x25314) read them
     static SDL_Point asz(const Sheet& sh, int f) { return {sh.sz[f].x - 2, sh.sz[f].y - 2}; }
     int hit(App& a, float lx, float ly) { for (int i = 0; i < rows(a); i++) { int w = asz(a.mnBars, 0).x, h = asz(a.mnBars, 0).y; if (px[i] <= lx && lx <= px[i] + w && py[i] <= ly && ly <= py[i] + h) return i; } int bw = (a.ssArrows.sz[0].x - 2), bh = (a.ssArrows.sz[0].y - 2); if (0 <= lx && lx <= bw && 768 - bh <= ly && ly <= 768) return kBack; return -1; }
@@ -10854,7 +10860,7 @@ game.sfx = [this](int id) {
         if (mode < 4 || c->session.predicted.roundNo != viewRound) { const BattleMatch& sure = c->session.confirmed; if (online->moved > 0 || viewRound != c->session.predicted.roundNo || (sure.roundNo == viewRound && sure.phase >= BattleMatch::Results)) takeMatch(a, online->moved); else for (size_t i = 0; i < game.sim.ents.size() && i < prev.size(); ++i) prev[i] = {game.sim.ents[i].x, game.sim.ents[i].z}; }
         if (intro < 120) return;
         gTime++; tickRockets(); tickAfter(a);
-        if (mode >= 4) { modeTick++; if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
+        if (mode >= 4) { modeTick++; if (mode == 4 && !matchOver && !drawFlag && !game.dreamcastRng && (gTime & 0x3f) == 0 && pauseReach()) a.playSfx(4); if (mode == 5) tickMatchOver(a); else if (tapped) { tapped = false; netOk = true; } }
     }
     void tickBattle(App& a) {
         static const char* const sign = a.headless ? getenv("CCR_CONGRA") : nullptr;
@@ -10881,6 +10887,7 @@ game.sfx = [this](int id) {
         if (mode == 2 && game.over) { mode = 3; modeTick = 0; }
         tickAfter(a);
         if (mode >= 4) { modeTick++;
+            if (mode == 4 && !matchOver && !drawFlag && !game.dreamcastRng && (gTime & 0x3f) == 0 && pauseReach()) a.playSfx(4);   // HD PM_DispReach 0x200c8: cue 4 every 64 frames while a player is at match point
             if (mode == 4 && modeTick > 0xf0 && tapped) { tapped = false; nextRound(); }
             else if (mode == 5) {   // FourBattleLoop mode 5 sub-states 0..3 (0x1c5c4): wait for the rocket, 30 ticks, 180 ticks (song 0x11), then the congratulations after 0xf0 ticks; a touch or 0x538 ticks ends
                 tickMatchOver(a); }
