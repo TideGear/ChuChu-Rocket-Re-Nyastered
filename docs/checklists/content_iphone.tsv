@@ -1741,10 +1741,10 @@ draw/direct/1.1.2/StageSelectScreen::render@ea9c/035/BHLib_RenderTexture	draw	bo
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/036/BHLib_RenderTexture	draw	body line 730	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/037/BHLib_RenderTexture	draw	body line 738	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/038/BHLib_RenderFilledRect	draw	body line 756	ea9c	todo	
-draw/direct/1.1.2/PuzzleGameScreen::render@11450/001/BHLib_RenderFilledRect	draw	body line 49	11450	todo	
-draw/direct/1.1.2/PuzzleGameScreen::render@11450/002/BHLib_PrintString	draw	body line 76	11450	todo	
-draw/direct/1.1.2/PuzzleGameScreen::render@11450/003/BHLib_RenderTexture	draw	body line 91	11450	todo	
-draw/direct/1.1.2/PuzzleGameScreen::render@11450/004/BHLib_RenderTexture	draw	body line 116	11450	todo	
+draw/direct/1.1.2/PuzzleGameScreen::render@11450/001/BHLib_RenderFilledRect	draw	body line 49	11450	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/PuzzleGameScreen::render@11450/002/BHLib_PrintString	draw	body line 76	11450	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/PuzzleGameScreen::render@11450/003/BHLib_RenderTexture	draw	body line 91	11450	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/PuzzleGameScreen::render@11450/004/BHLib_RenderTexture	draw	body line 116	11450	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
 draw/direct/1.1.2/PuzzleGameScreen::render@11450/005/BHLib_RenderFilledRect	draw	body line 196	11450	todo	
 cue/direct/1.1.2/BGM_Change@1667c/001/AppData::playSong(?)	cue	body line 2	1667c	todo	
 cue/direct/1.1.2/BGM_Play@16698/001/AppData::playSong(?)	cue	body line 2	16698	todo	
@@ -1995,10 +1995,10 @@ draw/direct/1.1.2/PlayerSelectScreen::render@38b88/008/BHLib_RenderFilledRect	dr
 draw/direct/1.1.2/PlayerSelectScreen::render@38b88/009/BHLib_PrintString	draw	body line 242	38b88	todo	
 draw/direct/1.1.2/drawChallengeClear@3a44c/001/BHLib_RenderFilledRect	draw	body line 59	3a44c	todo	
 draw/direct/1.1.2/drawChallengeFailed@3b000/001/BHLib_RenderFilledRect	draw	body line 18	3b000	todo	
-draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/001/BHLib_RenderFilledRect	draw	body line 45	3ca40	todo	
-draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/002/BHLib_PrintString	draw	body line 72	3ca40	todo	
-draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/003/BHLib_RenderTexture	draw	body line 87	3ca40	todo	
-draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/004/BHLib_RenderTexture	draw	body line 111	3ca40	todo	
+draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/001/BHLib_RenderFilledRect	draw	body line 45	3ca40	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/002/BHLib_PrintString	draw	body line 72	3ca40	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/003/BHLib_RenderTexture	draw	body line 87	3ca40	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
+draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/004/BHLib_RenderTexture	draw	body line 111	3ca40	fixed	commit:7ff04a0 Animated Retina 1.1.2 level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
 draw/direct/1.1.2/ChallengeGameScreen::render@3ca40/005/BHLib_RenderFilledRect	draw	body line 146	3ca40	todo	
 cue/control/1.1.2/ChallengeSelectScreen::~ChallengeSelectScreen@3cf50/001/AppData::stopSong	cue	body line 10	3cf50	fixed	ab693aa game/app/main.cpp#~HdChallengeSelectMode stops selection music on exit. tools/oracle/ios_challenge_exit.py compared preview and Back through Retina drawView at 0x4f84e.
 cue/control/1.1.2/ChallengeSelectScreen::~ChallengeSelectScreen@3cf8c/001/AppData::stopSong	cue	body line 10	3cf8c	todo	
