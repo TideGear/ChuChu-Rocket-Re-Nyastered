@@ -11,12 +11,12 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
 | iPad | 2,592 | all |
-| iPhone | 5,159 | 15 (1.1.2 scrolling lists, exit music, level intro) |
+| iPhone | 5,159 | 1,171 (languages, sounds, cues, texts, 15 early rows) |
 | Android | 2,813 | none |
 
-So `--check` fails with 7,957 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
+So `--check` fails with 6,801 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
-Latest audit work. 7ff04a0 restored animated Mobile level loading screens (`tools/oracle/ios_level_intro.py`). 828ab2a matched HD cue 6 non-overlap, match-point cue 4 (`PM_DispReach`), and Help song 0 (`HelpScreen::process`). 0170d23 fixed `DcHelpMode` clip-rect leak cutting off `GBA Homepage` and reordered Dreamcast Help Menu with `dcBiosAnsi` `#101073` labels (`Mobile Tutorial`, `GBA Homepage`). Entire iPad list is now closed (0 todo). Next close iPhone (5,144) and Android (2,813).
+Latest audit work. 7ff04a0 restored animated Mobile level loading screens (`tools/oracle/ios_level_intro.py`). 828ab2a matched HD cue 6 non-overlap, match-point cue 4 (`PM_DispReach`), and Help song 0 (`HelpScreen::process`). 0170d23 fixed `DcHelpMode` clip-rect leak cutting off `GBA Homepage` and reordered Dreamcast Help Menu with `dcBiosAnsi` `#101073` labels (`Mobile Tutorial`, `GBA Homepage`). iPad is closed (0 todo). iPhone Phase A (`language` 6, `sound` 67, `cue` 274, `text` 809) is now closed (3,988 todo left: `picture` 1,507, `draw` 1,221, `function` 1,260). Next close iPhone Phase B and Android (2,813).
 
 **Release:** v2026.12.24 (setup 2) is published. The v2026.12.27 trial at `15047a0` passed (Actions 52237444736). Setup 5 requires one rerun. Fire HD has the signed trial. Battle runs near 60 fps with occasional missed refreshes (verification.md). **Publishing needs the owner's approval.**
 
