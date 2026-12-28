@@ -10,13 +10,13 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 |---|---|---|
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
-| iPad | 2,592 | 137 (startup, services, Costumes, Challenge Select, language selection, timer voices) |
-| iPhone | 5,159 | 7 (1.1.2 scrolling lists and exit music) |
+| iPad | 2,592 | 363 (startup, services, Costumes, Challenge Select, language, sounds, cues, level intro) |
+| iPhone | 5,159 | 15 (1.1.2 scrolling lists, exit music, level intro) |
 | Android | 2,813 | none |
 
-So `--check` fails with 10,420 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
+So `--check` fails with 10,186 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
-Latest audit work. 5d21958 restored Mobile timer voices. Check online timing separately. 907de67 fixed fractional Japanese scrolling. ab693aa stops Challenge Select music on exit. tools/oracle/ios_challenge_scroll.py and ios_challenge_exit.py cover scrolling and switch behavior. Next trace HD preview and alternate draws, and check the other audio stops (next_steps.md).
+Latest audit work. 7ff04a0 restored animated Mobile level loading screens (`tools/oracle/ios_level_intro.py`). 828ab2a matched HD cue 6 non-overlap, match-point cue 4 (`PM_DispReach`), and Help song 0 (`HelpScreen::process`). iPad `language`, `sound`, and `cue` are all closed (0 todo). Next close iPad `text` (233) and `picture` (489), then `draw` and `function`.
 
 **Release:** v2026.12.24 (setup 2) is published. The v2026.12.27 trial at `15047a0` passed (Actions 52237444736). Setup 5 requires one rerun. Fire HD has the signed trial. Battle runs near 60 fps with occasional missed refreshes (verification.md). **Publishing needs the owner's approval.**
 

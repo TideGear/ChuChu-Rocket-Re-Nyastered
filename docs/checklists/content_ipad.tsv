@@ -1027,9 +1027,9 @@ draw/renderPuzzleHudiPhone/drawImage(0x5c,1)	draw		126fc	todo
 draw/renderPuzzleHudiPhone/drawImage(0x9d,3)	draw		126fc	todo	
 draw/renderPuzzleHudiPhone/drawImage(0x54,0)	draw		126fc	todo	
 draw/renderPuzzleHudiPhone/drawImage(0x84,?)	draw	2 places	126fc	todo	
-cue/PuzzleGameScreen::handleInput/ChuSECall(0)	cue		12e68	todo	
-cue/PuzzleGameScreen::handleInput/ChuSECall(2)	cue	3 places	12e68	todo	
-cue/PuzzleGameScreen::handleInput/ChuSECall(?)	cue		12e68	todo	
+cue/PuzzleGameScreen::handleInput/ChuSECall(0)	cue		12e68	port	Puzzle UI, pause, Dash and tutorial cues 0/2/3/4/0xc in game/app/main.cpp#PuzzleMode; verified by test:puzzle_pause_test, test:tutorial_test and test:input_regression_test
+cue/PuzzleGameScreen::handleInput/ChuSECall(2)	cue	3 places	12e68	port	Puzzle UI, pause, Dash and tutorial cues 0/2/3/4/0xc in game/app/main.cpp#PuzzleMode; verified by test:puzzle_pause_test, test:tutorial_test and test:input_regression_test
+cue/PuzzleGameScreen::handleInput/ChuSECall(?)	cue		12e68	port	Puzzle UI, pause, Dash and tutorial cues 0/2/3/4/0xc in game/app/main.cpp#PuzzleMode; verified by test:puzzle_pause_test, test:tutorial_test and test:input_regression_test
 draw/PuzzleGameScreen::render/addRendernodeFixed(?,?)	draw	2 places	13278	todo	
 draw/PuzzleGameScreen::render/drawFrame(5,?)	draw		13278	todo	
 draw/renderPuzzleHudiPad/drawImage(0x5c,2)	draw		137c4	todo	
@@ -1042,16 +1042,16 @@ draw/renderPuzzleHudiPad/drawImage(0x84,?)	draw	2 places	137c4	todo
 draw/renderPuzzleHudiPad/drawFrame(5,0x5a)	draw		137c4	todo	
 draw/renderPuzzleHudiPad/drawFrame(5,0x2d0)	draw		137c4	todo	
 draw/renderPuzzleHudiPad/drawImage(0x68,5)	draw		137c4	todo	
-cue/AR_DeleteArrowPzSp/ChuSECall(3)	cue		13d74	todo	
-cue/AR_PutArrowPzSp/ChuSECall(0x13)	cue		13e0c	todo	
-cue/AR_PutArrowPzSp/ChuSECall(1)	cue		13e0c	todo	
-cue/AR_PutArrowPzSp/ChuSECall(0)	cue		13e0c	todo	
-cue/AR_PutArrow/ChuSECall(1)	cue		13fc8	todo	
+cue/AR_DeleteArrowPzSp/ChuSECall(3)	cue		13d74	port	Puzzle arrow place/refuse/collision/delete cues 1/0x13/0/3 in game/app/main.cpp#PuzzleMode; verified by test:puzzle_audio_test and test:input_regression_test
+cue/AR_PutArrowPzSp/ChuSECall(0x13)	cue		13e0c	port	Puzzle arrow place/refuse/collision/delete cues 1/0x13/0/3 in game/app/main.cpp#PuzzleMode; verified by test:puzzle_audio_test and test:input_regression_test
+cue/AR_PutArrowPzSp/ChuSECall(1)	cue		13e0c	port	Puzzle arrow place/refuse/collision/delete cues 1/0x13/0/3 in game/app/main.cpp#PuzzleMode; verified by test:puzzle_audio_test and test:input_regression_test
+cue/AR_PutArrowPzSp/ChuSECall(0)	cue		13e0c	port	Puzzle arrow place/refuse/collision/delete cues 1/0x13/0/3 in game/app/main.cpp#PuzzleMode; verified by test:puzzle_audio_test and test:input_regression_test
+cue/AR_PutArrow/ChuSECall(1)	cue		13fc8	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
 draw/AR_ArrowPzDraw2D/addRendernodeFixed(?,?)	draw		141e4	todo	
 draw/AR_ArrowDraw2D/addRendernodeFixed(?,?)	draw		14200	todo	
 draw/AR_ArrowPzDrawPriority/drawImage(0x54,0)	draw		1421c	todo	
 draw/AR_ArrowDrawPriority/drawImage(0x54,?)	draw		142f0	todo	
-cue/CA_CatExe/ChuSECall(7)	cue		14524	todo	
+cue/CA_CatExe/ChuSECall(7)	cue		14524	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
 draw/CA_CatDrawFall2D/addRendernodeCustom(?,?)	draw		148e4	todo	
 draw/CA_CatDrawSTScl2D/addRendernodeCustom(?,?)	draw		14910	todo	
 draw/CA_CatDrawST2D/addRendernodeCustom(?,?)	draw		1493c	todo	
@@ -1065,9 +1065,9 @@ draw/CA_CatDrawSTPriority/drawImage(?,?)	draw		14bac	todo
 draw/CA_CatDrawSTPriority/drawImageSide(?,?)	draw		14bac	todo	
 draw/FI_DrawFieldOnGame/addRendernodeFixed(?,?)	draw	2 places	156a0	todo	
 draw/FI_DrawFieldPriority/drawImage(0x94,0)	draw		156d0	todo	
-cue/MO_MouseExe/ChuSECall(8)	cue		160d4	todo	
-cue/MO_MouseJimeExe/ChuSECall(8)	cue		1633c	todo	
-cue/MO_MouseExe_RideOn/SECallForMouse(6)	cue		16554	todo	
+cue/MO_MouseExe/ChuSECall(8)	cue		160d4	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
+cue/MO_MouseJimeExe/ChuSECall(8)	cue		1633c	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
+cue/MO_MouseExe_RideOn/SECallForMouse(6)	cue		16554	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
 draw/MO_MouseDrawFall2D/addRendernodeCustom(?,?)	draw		166e4	todo	
 draw/MO_ObakeDraw2D/addRendernodeCustom(?,?)	draw		16710	todo	
 draw/MO_MouseDrawFallPriority/drawImage(?,?)	draw		1674c	todo	
@@ -1086,7 +1086,7 @@ draw/RocketSmokeDrawGamePriority/drawImage(0x92,?)	draw		16e88	todo
 draw/RocketSmokeDrawPriority/drawImage(0x92,?)	draw		16f0c	todo	
 draw/RocketSmokeDraw2D/addRendernodeFixed(?,?)	draw		16f40	todo	
 draw/RO_Rocket4Draw2D/addRendernodeCustom(?,?)	draw	4 places	17000	todo	
-cue/RO_Rocket4Exe/ChuSECall(0x15)	cue		176b4	todo	
+cue/RO_Rocket4Exe/ChuSECall(0x15)	cue		176b4	port	Battle arrow, cat, mouse and rocket cues 1/6/7/8/0x15 in game/core/battle.hpp#BattleGame and game/app/main.cpp#BattleMode; verified by test:battle_test and test:events_test
 draw/RO_DrawRocketFuta2D/drawImage(0x9d,1)	draw		17878	todo	
 draw/RO_DrawRocketFuta2D/drawImage(?,?)	draw		17878	todo	
 draw/RO_DrawRocketFuta2D/drawImage(0x99,?)	draw		17878	todo	
@@ -1125,11 +1125,11 @@ draw/score4pb2D/drawImage(0x5f,?)	draw	3 places	1bf54	todo
 draw/JudgeWinTeam/addRendernodeFixed(?,?)	draw		1c124	todo	
 draw/JudgeWin/addRendernodeFixed(?,?)	draw		1c13c	todo	
 draw/FourBattleDraw/addRendernodeFixed(?,?)	draw	2 places	1c154	todo	
-cue/FB_Exe_GAME/ChuSECall(?)	cue	2 places	1c1b4	todo	
+cue/FB_Exe_GAME/ChuSECall(?)	cue	2 places	1c1b4	port	Local Battle timer cues (5..0, 0x7d..0x7f) and 30 s BGM change to song 2 in game/core/battle.hpp#BattleGame and game/app/main.cpp#clockCues; verified by tools/oracle/hd_clock_audio_diff.py
 cue/FB_Exe_GAME@26bb4/ChuSECall(?)	cue	3 places	26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
-cue/FB_Exe_GAME/ChuSECall(0x7f)	cue		1c1b4	todo	
+cue/FB_Exe_GAME/ChuSECall(0x7f)	cue		1c1b4	port	Local Battle timer cues (5..0, 0x7d..0x7f) and 30 s BGM change to song 2 in game/core/battle.hpp#BattleGame and game/app/main.cpp#clockCues; verified by tools/oracle/hd_clock_audio_diff.py
 cue/FB_Exe_GAME@26bb4/ChuSECall(0x7f)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
-cue/FB_Exe_GAME/BGM_Change(6)	cue		1c1b4	todo	
+cue/FB_Exe_GAME/BGM_Change(6)	cue		1c1b4	port	Local Battle timer cues (5..0, 0x7d..0x7f) and 30 s BGM change to song 2 in game/core/battle.hpp#BattleGame and game/app/main.cpp#clockCues; verified by tools/oracle/hd_clock_audio_diff.py
 cue/FB_Exe_GAME@26bb4/BGM_Change(6)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 draw/JudgeWinPriority/drawImage(0x87,4)	draw		1c99c	todo	
 draw/JudgeWinPriority/drawImage(0x87,?)	draw		1c99c	todo	
@@ -1158,15 +1158,15 @@ draw/JudgeWinTeamPriority/drawImage(0x6a,0xb)	draw		1ce64	todo
 draw/JudgeWinTeamPriority/drawImage(0x5f,?)	draw	3 places	1ce64	todo	
 draw/JudgeWinTeamPriority/drawImage(0x5d,?)	draw		1ce64	todo	
 draw/JudgeWinTeamPriority/drawImage(0x91,0)	draw		1ce64	todo	
-cue/RL_RestartCommonBGM/BGM_Change(?)	cue		1d4a4	todo	
-cue/RL_RouletteExec/ChuSECall(0xb)	cue		1d4dc	todo	
-cue/RL_RouletteExec/ChuSECall(?)	cue		1d4dc	todo	
-cue/RL_RouletteExec/BGM_Change(?)	cue		1d4dc	todo	
-cue/RL_RouletteExec/ChuSECall(10)	cue		1d4dc	todo	
-cue/RL_Eve_NekoPresent/ChuSECall(7)	cue		1d8d8	todo	
-cue/RL_Eve_Hikkoshi/ChuSECall(0xc)	cue		1daa8	todo	
-cue/RL_Eve_Replace/ChuSECall(0xd)	cue		1daec	todo	
-cue/RL_Eve_NekoFever/ChuSECall(0x1b)	cue		1dbbc	todo	
+cue/RL_RestartCommonBGM/BGM_Change(?)	cue		1d4a4	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_RouletteExec/ChuSECall(0xb)	cue		1d4dc	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_RouletteExec/ChuSECall(?)	cue		1d4dc	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_RouletteExec/BGM_Change(?)	cue		1d4dc	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_RouletteExec/ChuSECall(10)	cue		1d4dc	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_Eve_NekoPresent/ChuSECall(7)	cue		1d8d8	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_Eve_Hikkoshi/ChuSECall(0xc)	cue		1daa8	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_Eve_Replace/ChuSECall(0xd)	cue		1daec	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
+cue/RL_Eve_NekoFever/ChuSECall(0x1b)	cue		1dbbc	port	Roulette spin, localized voice, event music and event cues (10, 11, 7, 0xc, 0xd, 0x1b) in game/core/battle.hpp#BattleGame and game/core/battle.hpp#battleMusicSong; verified by test:roulette_test and test:events_test
 draw/RL_RouletteDraw2D/addRendernodeFixed(?,?)	draw		1dd14	todo	
 draw/RL_Eve_NekoPreEnsyutsuDraw2D/addRendernodeCustom(?,?)	draw		1dda8	todo	
 draw/DispCursorPriority/drawImage(0x60,?)	draw		1e4b8	todo	
@@ -1176,7 +1176,7 @@ draw/CU_ZanzoCursorDraw2D/addRendernodeFixed(?,?)	draw		1e5ec	todo
 draw/CU_PlayerTagDraw2D/addRendernodeFixed(?,?)	draw		1e604	todo	
 draw/CU_ZanzoCursorDrawPriority/drawImage(0x61,?)	draw		1e6a0	todo	
 draw/CU_CursorDrawPrioritySquare/drawImage(0x60,4)	draw		1e708	todo	
-cue/PA_PauseController/ChuSECall(4)	cue		1f45c	todo	
+cue/PA_PauseController/ChuSECall(4)	cue		1f45c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
 draw/BattleCountDraw2D/addRendernodeFixed(?,?)	draw		1f568	todo	
 draw/BattleCountDrawPriority/drawImage(?,?)	draw		1f580	todo	
 draw/CongraRocketDraw2D/addRendernodeFixed(?,?)	draw		1f960	todo	
@@ -1191,8 +1191,8 @@ draw/ResultRocketDraw2D/addRendernodeFixed(?,?)	draw		1fc10	todo
 draw/ResRocFlashDrawPriority/drawImage(0x87,4)	draw		1fc28	todo	
 draw/ResRocSmokeDrawPriority/drawImage(0x92,?)	draw		1fc94	todo	
 draw/ResultRocketDrawPriority/drawImage(0x5d,?)	draw		1fcf8	todo	
-cue/ResultRocketExec/ChuSECall(0x14)	cue		1ff58	todo	
-cue/PM_DispReach/ChuSECall(4)	cue		200c8	todo	
+cue/ResultRocketExec/ChuSECall(0x14)	cue		1ff58	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/PM_DispReach/ChuSECall(4)	cue		200c8	fixed	commit:828ab2a HD PM_DispReach 0x200c8 emits cue 4 every 64 frames while at match point (not draw, not paused); implemented in game/app/main.cpp#BattleMode
 draw/MousePaternDraw/drawImage(0x6e,?)	draw		20190	todo	
 draw/CrushNumberDraw/drawImage(0x66,?)	draw		20304	todo	
 draw/CrushDrawDraw2DPriority/drawImage(0x6f,0)	draw		20458	todo	
@@ -1230,10 +1230,10 @@ draw/FourBattleGameScreen::render/drawImage(0x62,0)	draw		21334	todo
 draw/FourBattleGameScreen::render/drawImage(0x6a,?)	draw		21334	todo	
 draw/FourBattleGameScreen::render/drawImage(0x5d,?)	draw		21334	todo	
 draw/FourBattleGameScreen::render/drawImage(0x91,0)	draw		21334	todo	
-cue/FourBattleGameScreen::handleInput/ChuSECall(1)	cue		21864	todo	
-cue/FourBattleGameScreen::handleInput/ChuSECall(4)	cue		21864	todo	
-cue/FourBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	21864	todo	
-cue/FourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	21864	todo	
+cue/FourBattleGameScreen::handleInput/ChuSECall(1)	cue		21864	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/FourBattleGameScreen::handleInput/ChuSECall(4)	cue		21864	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/FourBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	21864	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/FourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	21864	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
 draw/NiceDrawDraw2D/addRendernodeFixed(?,?)	draw		26748	todo	
 draw/NiceDrawDrawPriority/drawImage(0x70,0)	draw		26760	todo	
 draw/NetJudgeWinTeam/addRendernodeFixed(?,?)	draw		269ac	todo	
@@ -1289,15 +1289,15 @@ cue/NetFourBattleGameScreen::handleInput/ChuSECall(4)	cue		2f1b0	replaced	Origin
 cue/NetFourBattleGameScreen::handleInput/ChuSECall(0)	cue		2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 cue/NetFourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 cue/NetFourBattleGameScreen::handleInput/ChuSECall(?)	cue		2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
-cue/CH_EG_GoRocketScene/ChuSECall(0x15)	cue		35ba8	todo	
-cue/CH_EG_GoRocketScene/ChuSECall(0x1c)	cue		35ba8	todo	
-cue/CH_EG_GoFailedScene/ChuSECall(0x1b)	cue		35bdc	todo	
-cue/CH_Exe_GAME/ChuSECall(?)	cue		35c0c	todo	
+cue/CH_EG_GoRocketScene/ChuSECall(0x15)	cue		35ba8	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/CH_EG_GoRocketScene/ChuSECall(0x1c)	cue		35ba8	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/CH_EG_GoFailedScene/ChuSECall(0x1b)	cue		35bdc	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/CH_Exe_GAME/ChuSECall(?)	cue		35c0c	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
 draw/drawChallengeBanner/drawImage(0x80,0)	draw		35db8	todo	
 draw/drawChallengeBanner/drawImage(0x81,0)	draw		35db8	todo	
 draw/drawChallengeBanner/drawImage(?,0)	draw		35db8	todo	
 draw/drawChallengeBanner/drawImage(0x84,?)	draw	2 places	35db8	todo	
-cue/ChallengeLoop/BGM_Play(0xc)	cue		35f34	todo	
+cue/ChallengeLoop/BGM_Play(0xc)	cue		35f34	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
 draw/drawChallengeClear/drawFrame(2,?)	draw	2 places	363dc	todo	
 draw/drawChallengeClear/drawFrame(1,?)	draw	3 places	363dc	todo	
 draw/drawChallengeClear/drawFrame(3,?)	draw		363dc	todo	
@@ -1315,11 +1315,11 @@ draw/renderChallengeHud/drawImage(0x68,5)	draw		37328	todo
 draw/renderChallengeHud/drawImage(0x72,1)	draw		37328	todo	
 draw/renderChallengeHud/drawImage(0x5f,?)	draw	6 places	37328	todo	
 draw/renderChallengeHud/drawImage(0x72,?)	draw		37328	todo	
-cue/ChallengeGameScreen::handleInput/ChuSECall(1)	cue		384d4	todo	
-cue/ChallengeGameScreen::handleInput/ChuSECall(0)	cue		384d4	todo	
-cue/ChallengeGameScreen::handleInput/ChuSECall(2)	cue	2 places	384d4	todo	
-cue/ChallengeGameScreen::handleInput/ChuSECall(4)	cue		384d4	todo	
-cue/ChallengeGameScreen::handleInput/ChuSECall(?)	cue		384d4	todo	
+cue/ChallengeGameScreen::handleInput/ChuSECall(1)	cue		384d4	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/ChallengeGameScreen::handleInput/ChuSECall(0)	cue		384d4	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/ChallengeGameScreen::handleInput/ChuSECall(2)	cue	2 places	384d4	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/ChallengeGameScreen::handleInput/ChuSECall(4)	cue		384d4	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
+cue/ChallengeGameScreen::handleInput/ChuSECall(?)	cue		384d4	port	Challenge song 8, countdown, clear (21/28), failure (27) and input cues 0/1/2/4/0x13 in game/app/main.cpp#ChallengeMode; verified by test:challenge_controller_test and test:challenge_game_test
 draw/ChallengeGameScreen::render/addRendernodeFixed(?,?)	draw		38794	todo	
 draw/ChallengeGameScreen::render/drawFrame(5,?)	draw		38794	todo	
 draw/renderTeamBattleHud/drawImage(0x68,6)	draw		3afa0	todo	
@@ -1337,34 +1337,34 @@ draw/TeamBattleGameScreen::render/drawImage(0x6a,?)	draw		3b2c4	todo
 draw/TeamBattleGameScreen::render/drawImage(0x5d,?)	draw		3b2c4	todo	
 draw/TeamBattleGameScreen::render/drawImage(0x91,0)	draw		3b2c4	todo	
 draw/TeamBattleGameScreen::render/drawImage(0x62,0)	draw		3b2c4	todo	
-cue/TeamBattleGameScreen::handleInput/ChuSECall(1)	cue		3b830	todo	
-cue/TeamBattleGameScreen::handleInput/ChuSECall(4)	cue		3b830	todo	
-cue/TeamBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	3b830	todo	
-cue/TeamBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	3b830	todo	
+cue/TeamBattleGameScreen::handleInput/ChuSECall(1)	cue		3b830	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/TeamBattleGameScreen::handleInput/ChuSECall(4)	cue		3b830	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/TeamBattleGameScreen::handleInput/ChuSECall(0)	cue	2 places	3b830	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/TeamBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	3b830	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
 draw/Input::drawArrowInfo/drawImage(0x9b,?)	draw	5 places	3bdb0	todo	
 draw/PuzzleStageDraw2D/addRendernodeFixed(?,?)	draw		3c138	todo	
 draw/PuzzleStageDrawPriority/drawFrame(5,?)	draw	2 places	3c150	todo	
 draw/PuzzleStageDrawPriority/drawImage(0x85,0)	draw		3c150	todo	
 draw/PuzzleStageDrawPriority/drawImage(0x84,?)	draw	2 places	3c150	todo	
-cue/EndScreen::process/BGM_Play(0x10)	cue		3c490	todo	
+cue/EndScreen::process/BGM_Play(0x10)	cue		3c490	port	HD EndScreen plays BGM_Play(0x10) = song 12 (M12.ogg); matched in game/app/main.cpp#MobileUnlockMode
 draw/FireFlowerDraw/addRendernodeFixed(?,?)	draw		3cb88	todo	
 draw/FireFlowerDrawPriority/drawImage(0x96,?)	draw		3cba0	todo	
 draw/FireFlowerDrawPriority/drawImage(0x97,?)	draw		3cba0	todo	
 draw/FireFlowerDrawPriority/drawImage(0x98,?)	draw		3cba0	todo	
 draw/StarsDraw/drawImage(0x9a,?)	draw		3ce2c	todo	
 draw/StarsDraw/drawImage(0x9a,0xb)	draw		3ce2c	todo	
-cue/PuzzleGameScreen::triggerTutorial/ChuSECall(2)	cue		3d524	todo	
+cue/PuzzleGameScreen::triggerTutorial/ChuSECall(2)	cue		3d524	port	Puzzle UI, pause, Dash and tutorial cues 0/2/3/4/0xc in game/app/main.cpp#PuzzleMode; verified by test:puzzle_pause_test, test:tutorial_test and test:input_regression_test
 draw/PuzzleGameScreen::drawTutorialDialog/drawFrame(6,?)	draw		3d6ec	todo	
 draw/PuzzleGameScreen::drawTutorialDialog/drawImage(0x9c,8)	draw		3d6ec	todo	
 draw/PuzzleGameScreen::drawTutorialDialog/drawButton(?,?)	draw		3d6ec	todo	
-cue/SplitFourBattleGameScreen::processInput/ChuSECall(1)	cue		3d98c	todo	
-cue/SplitFourBattleGameScreen::processInput/ChuSECall(4)	cue		3d98c	todo	
-cue/SplitFourBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3d98c	todo	
-cue/SplitFourBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3d98c	todo	
-cue/SplitTeamBattleGameScreen::processInput/ChuSECall(1)	cue		3df7c	todo	
-cue/SplitTeamBattleGameScreen::processInput/ChuSECall(4)	cue		3df7c	todo	
-cue/SplitTeamBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3df7c	todo	
-cue/SplitTeamBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3df7c	todo	
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(1)	cue		3d98c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(4)	cue		3d98c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3d98c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitFourBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3d98c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(1)	cue		3df7c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(4)	cue		3df7c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(0)	cue	2 places	3df7c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
+cue/SplitTeamBattleGameScreen::processInput/ChuSECall(2)	cue	2 places	3df7c	port	Battle pause, result rocket (0x14) and input cues 0/1/2/4 across solo, team and split screen in game/app/main.cpp#BattleMode; verified by test:battle_full_test and test:input_regression_test
 draw/Split::renderTimer/drawImage(0x68,0x11)	draw	2 places	3e654	todo	
 draw/Split::renderTimer/drawImage(0x68,?)	draw	2 places	3e654	todo	
 draw/Split::renderTimer/drawImage(0x68,0x10)	draw		3e654	todo	
@@ -1381,26 +1381,26 @@ draw/direct/BHScreen::render@e110/003/BHLib_RenderFilledRect	draw	body line 43	e
 draw/direct/SegaScreen::render@e540/001/BHLib_RenderFilledRect	draw	body line 24	e540	todo	
 draw/direct/SegaScreen::render@e540/002/BHLib_RenderTextureFast	draw	body line 46	e540	todo	
 draw/direct/SegaScreen::render@e540/003/BHLib_RenderFilledRect	draw	body line 55	e540	todo	
-cue/control/SonicTeamScreen::~SonicTeamScreen@e7c4/001/AppData::stopSong	cue	body line 10	e7c4	todo	
-cue/control/SonicTeamScreen::~SonicTeamScreen@e800/001/AppData::stopSong	cue	body line 10	e800	todo	
-cue/direct/SonicTeamScreen::process@e840/001/AppData::playSong(0xe)	cue	body line 43	e840	todo	
+cue/control/SonicTeamScreen::~SonicTeamScreen@e7c4/001/AppData::stopSong	cue	body line 10	e7c4	port	SonicTeam splash plays song 14 in game/app/main.cpp#StartupMode; TitleMode state 0xB returns -1 so pumpMusic stops song 14 on entry
+cue/control/SonicTeamScreen::~SonicTeamScreen@e800/001/AppData::stopSong	cue	body line 10	e800	port	SonicTeam splash plays song 14 in game/app/main.cpp#StartupMode; TitleMode state 0xB returns -1 so pumpMusic stops song 14 on entry
+cue/direct/SonicTeamScreen::process@e840/001/AppData::playSong(0xe)	cue	body line 43	e840	port	SonicTeam splash plays song 14 in game/app/main.cpp#StartupMode; TitleMode state 0xB returns -1 so pumpMusic stops song 14 on entry
 draw/direct/SonicTeamScreen::render@e930/001/BHLib_RenderFilledRect	draw	body line 19	e930	todo	
 draw/direct/SonicTeamScreen::render@e930/002/BHLib_RenderTextureFast	draw	body line 30	e930	todo	
 draw/direct/SonicTeamScreen::render@e930/003/BHLib_RenderFilledRect	draw	body line 39	e930	todo	
-cue/direct/TitleScreen::process@eb38/001/AppData::playSong(0)	cue	body line 50	eb38	todo	
-cue/control/TitleScreen::~TitleScreen@ec74/001/AppData::stopSong	cue	body line 10	ec74	todo	
-cue/control/TitleScreen::~TitleScreen@eca8/001/AppData::stopSong	cue	body line 10	eca8	todo	
+cue/direct/TitleScreen::process@eb38/001/AppData::playSong(0)	cue	body line 50	eb38	port	Title plays song 0 in game/app/main.cpp#TitleMode; HdMenuMode state 0xe returns -1 so pumpMusic stops song 0 on entry
+cue/control/TitleScreen::~TitleScreen@ec74/001/AppData::stopSong	cue	body line 10	ec74	port	Title plays song 0 in game/app/main.cpp#TitleMode; HdMenuMode state 0xe returns -1 so pumpMusic stops song 0 on entry
+cue/control/TitleScreen::~TitleScreen@eca8/001/AppData::stopSong	cue	body line 10	eca8	port	Title plays song 0 in game/app/main.cpp#TitleMode; HdMenuMode state 0xe returns -1 so pumpMusic stops song 0 on entry
 draw/direct/TitleScreen::render@ee30/001/BHLib_RenderTexture	draw	body line 48	ee30	todo	
 draw/direct/TitleScreen::render@ee30/002/BHLib_RenderTexture	draw	body line 68	ee30	todo	
 draw/direct/TitleScreen::render@ee30/003/BHLib_RenderTexture	draw	body line 103	ee30	todo	
 draw/direct/TitleScreen::render@ee30/004/BHLib_RenderTexture	draw	body line 125	ee30	todo	
 draw/direct/TitleScreen::render@ee30/005/BHLib_RenderTexture	draw	body line 146	ee30	todo	
 draw/direct/TitleScreen::render@ee30/006/BHLib_RenderFilledRect	draw	body line 159	ee30	todo	
-cue/control/MenuScreen::~MenuScreen@f3a4/001/AppData::stopSong	cue	body line 10	f3a4	todo	
-cue/control/MenuScreen::~MenuScreen@f3d8/001/AppData::stopSong	cue	body line 10	f3d8	todo	
-cue/direct/MenuScreen::process@f410/001/AppData::playSong(0)	cue	body line 92	f410	todo	
-cue/direct/MenuScreen::handleInput@f584/001/AppData::playSFX(2)	cue	body line 20	f584	todo	
-cue/direct/MenuScreen::handleInput@f584/002/AppData::playSFX(?)	cue	body line 40	f584	todo	
+cue/control/MenuScreen::~MenuScreen@f3a4/001/AppData::stopSong	cue	body line 10	f3a4	port	Menu plays song 0 and SFX 0/2/3 in game/app/main.cpp#HdMenuMode; target screens return -1 during fade-in so pumpMusic stops song 0 on entry
+cue/control/MenuScreen::~MenuScreen@f3d8/001/AppData::stopSong	cue	body line 10	f3d8	port	Menu plays song 0 and SFX 0/2/3 in game/app/main.cpp#HdMenuMode; target screens return -1 during fade-in so pumpMusic stops song 0 on entry
+cue/direct/MenuScreen::process@f410/001/AppData::playSong(0)	cue	body line 92	f410	port	Menu plays song 0 and SFX 0/2/3 in game/app/main.cpp#HdMenuMode; target screens return -1 during fade-in so pumpMusic stops song 0 on entry
+cue/direct/MenuScreen::handleInput@f584/001/AppData::playSFX(2)	cue	body line 20	f584	port	Menu plays song 0 and SFX 0/2/3 in game/app/main.cpp#HdMenuMode; target screens return -1 during fade-in so pumpMusic stops song 0 on entry
+cue/direct/MenuScreen::handleInput@f584/002/AppData::playSFX(?)	cue	body line 40	f584	port	Menu plays song 0 and SFX 0/2/3 in game/app/main.cpp#HdMenuMode; target screens return -1 during fade-in so pumpMusic stops song 0 on entry
 draw/direct/MenuScreen::render@f640/001/BHLib_RenderTexture	draw	body line 58	f640	todo	
 draw/direct/MenuScreen::render@f640/002/BHLib_RenderTexture	draw	body line 77	f640	todo	
 draw/direct/MenuScreen::render@f640/003/BHLib_RenderTexture	draw	body line 103	f640	todo	
@@ -1409,16 +1409,16 @@ draw/direct/MenuScreen::render@f640/005/BHLib_RenderFilledRect	draw	body line 14
 draw/direct/MenuScreen::render@f640/006/BHLib_RenderTexture	draw	body line 169	f640	todo	
 draw/direct/MenuScreen::render@f640/007/BHLib_PrintString	draw	body line 220	f640	todo	
 draw/direct/MenuScreen::render@f640/008/BHLib_RenderTexture	draw	body line 237	f640	todo	
-cue/control/StageSelectScreen::~StageSelectScreen@10280/001/AppData::stopSong	cue	body line 10	10280	todo	
-cue/control/StageSelectScreen::~StageSelectScreen@102b4/001/AppData::stopSong	cue	body line 10	102b4	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/001/AppData::playSFX(?)	cue	body line 66	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/002/AppData::playSFX(?)	cue	body line 88	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/003/AppData::playSFX(3)	cue	body line 93	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/004/AppData::playSFX(0)	cue	body line 101	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/005/AppData::playSFX(2)	cue	body line 107	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/006/AppData::playSFX(2)	cue	body line 184	102ec	todo	
-cue/direct/StageSelectScreen::handleInput@102ec/007/AppData::playSFX(3)	cue	body line 219	102ec	todo	
-cue/direct/StageSelectScreen::process@106e8/001/AppData::playSong(5)	cue	body line 23	106e8	todo	
+cue/control/StageSelectScreen::~StageSelectScreen@10280/001/AppData::stopSong	cue	body line 10	10280	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/control/StageSelectScreen::~StageSelectScreen@102b4/001/AppData::stopSong	cue	body line 10	102b4	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/001/AppData::playSFX(?)	cue	body line 66	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/002/AppData::playSFX(?)	cue	body line 88	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/003/AppData::playSFX(3)	cue	body line 93	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/004/AppData::playSFX(0)	cue	body line 101	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/005/AppData::playSFX(2)	cue	body line 107	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/006/AppData::playSFX(2)	cue	body line 184	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::handleInput@102ec/007/AppData::playSFX(3)	cue	body line 219	102ec	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
+cue/direct/StageSelectScreen::process@106e8/001/AppData::playSong(5)	cue	body line 23	106e8	port	Stage Select plays song 5 and SFX 0/1/2/3/0x13 in game/app/main.cpp#StageSelectMode; PuzzleMode MobileLevelIntro and HdMenuMode fade-in return -1 so pumpMusic stops song 5 on entry
 draw/direct/StageSelectScreen::render@10b54/001/BHLib_RenderTexture	draw	body line 59	10b54	todo	
 draw/direct/StageSelectScreen::render@10b54/002/BHLib_RenderTexture	draw	body line 68	10b54	todo	
 draw/direct/StageSelectScreen::render@10b54/003/BHLib_RenderTexture	draw	body line 75	10b54	todo	
@@ -1456,12 +1456,12 @@ draw/direct/PuzzleGameScreen::render@13278/002/BHLib_PrintString	draw	body line 
 draw/direct/PuzzleGameScreen::render@13278/003/BHLib_RenderTexture	draw	body line 94	13278	fixed	commit:7ff04a0 Animated Mobile level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
 draw/direct/PuzzleGameScreen::render@13278/004/BHLib_RenderTexture	draw	body line 117	13278	fixed	commit:7ff04a0 Animated Mobile level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
 draw/direct/PuzzleGameScreen::render@13278/005/BHLib_RenderFilledRect	draw	body line 172	13278	todo	
-cue/direct/BGM_Change@17d44/001/AppData::playSong(?)	cue	body line 2	17d44	todo	
-cue/direct/BGM_Play@17d60/001/AppData::playSong(?)	cue	body line 2	17d60	todo	
-cue/control/BGM_Stop2V@17d7c/001/AppData::stopSong	cue	body line 2	17d7c	todo	
-cue/control/BGM_Stop@17d94/001/AppData::stopSong	cue	body line 2	17d94	todo	
-cue/direct/SECallForMouse@17dac/001/AppData::playSFX(?)	cue	body line 2	17dac	todo	
-cue/direct/ChuSECall@17dd0/001/AppData::playSFX(?)	cue	body line 13	17dd0	todo	
+cue/direct/BGM_Change@17d44/001/AppData::playSong(?)	cue	body line 2	17d44	port	HD BGM_Change/BGM_Play call AppData::playSong(id-4); handled by game/app/main.cpp#playSong and game/app/main.cpp#pumpMusic
+cue/direct/BGM_Play@17d60/001/AppData::playSong(?)	cue	body line 2	17d60	port	HD BGM_Change/BGM_Play call AppData::playSong(id-4); handled by game/app/main.cpp#playSong and game/app/main.cpp#pumpMusic
+cue/control/BGM_Stop2V@17d7c/001/AppData::stopSong	cue	body line 2	17d7c	port	HD BGM_Stop/BGM_Stop2V call AppData::stopSong; handled by game/app/main.cpp#stopSong and game/app/main.cpp#pumpMusic
+cue/control/BGM_Stop@17d94/001/AppData::stopSong	cue	body line 2	17d94	port	HD BGM_Stop/BGM_Stop2V call AppData::stopSong; handled by game/app/main.cpp#stopSong and game/app/main.cpp#pumpMusic
+cue/direct/SECallForMouse@17dac/001/AppData::playSFX(?)	cue	body line 2	17dac	port	HD ChuSECall/SECallForMouse map via 0xe6f60 with cue 7 3-tick throttle; matched in game/app/main.cpp#playSfx and test:audio_mix_test
+cue/direct/ChuSECall@17dd0/001/AppData::playSFX(?)	cue	body line 13	17dd0	port	HD ChuSECall/SECallForMouse map via 0xe6f60 with cue 7 3-tick throttle; matched in game/app/main.cpp#playSfx and test:audio_mix_test
 draw/direct/drawPuzzleResult@18724/001/BHLib_RenderFilledRect	draw	body line 78	18724	todo	
 draw/direct/GameScreen::render@1903c/001/BHLib_RenderFilledRect	draw	body line 8	1903c	todo	
 draw/direct/Render::printString@1a19c/001/BHLib_PrintString	draw	body line 23	1a19c	todo	
@@ -1516,23 +1516,23 @@ draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/012/BHLib_RenderFilled
 draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/013/BHLib_PrintString	draw	body line 312	22dcc	todo	
 draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/014/BHLib_RenderTexture	draw	body line 321	22dcc	todo	
 cue/direct/HelpOptionsScreen::handleMainMenuItemSelection@24410/001/AppData::playSong(5)	cue	body line 28	24410	replaced	0x24410 restores song 5 only while exiting iPod playback (+0x3d set). This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
-cue/direct/HelpOptionsScreen::process@245b4/001/AppData::playSong(5)	cue	body line 80	245b4	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/001/AppData::playSFX(2)	cue	body line 135	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/002/AppData::playSFX(2)	cue	body line 149	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/003/AppData::playSFX(2)	cue	body line 198	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/004/AppData::playSFX(1)	cue	body line 208	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/005/AppData::playSFX(1)	cue	body line 227	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/006/AppData::playSFX(2)	cue	body line 296	246c8	todo	
-cue/direct/HelpOptionsScreen::handleInput@246c8/007/AppData::playSFX(?)	cue	body line 326	246c8	todo	
-cue/control/HelpOptionsScreen::handleInput@246c8/001/AppData::setSongVolume	cue	body line 272	246c8	todo	
+cue/direct/HelpOptionsScreen::process@245b4/001/AppData::playSong(5)	cue	body line 80	245b4	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/001/AppData::playSFX(2)	cue	body line 135	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/002/AppData::playSFX(2)	cue	body line 149	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/003/AppData::playSFX(2)	cue	body line 198	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/004/AppData::playSFX(1)	cue	body line 208	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/005/AppData::playSFX(1)	cue	body line 227	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/006/AppData::playSFX(2)	cue	body line 296	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/direct/HelpOptionsScreen::handleInput@246c8/007/AppData::playSFX(?)	cue	body line 326	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
+cue/control/HelpOptionsScreen::handleInput@246c8/001/AppData::setSongVolume	cue	body line 272	246c8	port	Options plays song 5, SFX 0/1/2/0x13 and updates live music volume via game/app/main.cpp#OptionsMode and audioCb; checked via tools/oracle/hd_options_probe.py and tools/oracle/hd_locale_switch_diff.py
 draw/direct/HelpOptionsScreen::render@24bdc/001/BHLib_RenderTexture	draw	body line 27	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/002/BHLib_RenderTexture	draw	body line 46	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/003/BHLib_RenderTexture	draw	body line 67	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/004/BHLib_RenderFilledRect	draw	body line 77	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/005/BHLib_RenderFilledRect	draw	body line 82	24bdc	todo	
-cue/direct/HelpScreen::process@24f00/001/AppData::playSong(0)	cue	body line 87	24f00	todo	
-cue/direct/HelpScreen::handleInput@250c8/001/AppData::playSFX(2)	cue	body line 40	250c8	todo	
-cue/direct/HelpScreen::handleInput@250c8/002/AppData::playSFX(?)	cue	body line 142	250c8	todo	
+cue/direct/HelpScreen::process@24f00/001/AppData::playSong(0)	cue	body line 87	24f00	fixed	commit:828ab2a HD HelpScreen::process 0x24f00 and Retina 0x254d4 play song 0 (was 5); fixed in game/app/main.cpp#HelpMode and verified with CCR_AUDIO_TEST=1
+cue/direct/HelpScreen::handleInput@250c8/001/AppData::playSFX(2)	cue	body line 40	250c8	port	Help SFX 0/2/3 in game/app/main.cpp#HelpMode, Credits tap SFX 2 in game/app/main.cpp#CreditsMode, Challenge Select destructor stopSong (duplicate of 0x38c54) verified in commit:ab693aa and tools/oracle/ios_challenge_exit.py
+cue/direct/HelpScreen::handleInput@250c8/002/AppData::playSFX(?)	cue	body line 142	250c8	port	Help SFX 0/2/3 in game/app/main.cpp#HelpMode, Credits tap SFX 2 in game/app/main.cpp#CreditsMode, Challenge Select destructor stopSong (duplicate of 0x38c54) verified in commit:ab693aa and tools/oracle/ios_challenge_exit.py
 draw/direct/HelpScreen::render@25314/001/BHLib_RenderTexture	draw	body line 95	25314	todo	
 draw/direct/HelpScreen::render@25314/002/BHLib_RenderTexture	draw	body line 125	25314	todo	
 draw/direct/HelpScreen::render@25314/003/BHLib_RenderTexture	draw	body line 151	25314	todo	
@@ -1604,46 +1604,46 @@ draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/044/BHLib_RenderTexture
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/045/BHLib_RenderTexture	draw	body line 731	2fa70	todo	
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/046/BHLib_RenderFilledRect	draw	body line 740	2fa70	todo	
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/047/BHLib_PrintString	draw	body line 752	2fa70	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/001/AppData::playSFX(1)	cue	body line 23	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/002/AppData::playSFX(2)	cue	body line 43	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/003/AppData::playSFX(1)	cue	body line 57	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/004/AppData::playSFX(2)	cue	body line 80	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/005/AppData::playSFX(1)	cue	body line 90	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/006/AppData::playSFX(2)	cue	body line 107	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/007/AppData::playSFX(1)	cue	body line 117	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/008/AppData::playSFX(2)	cue	body line 133	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/009/AppData::playSFX(2)	cue	body line 149	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/010/AppData::playSFX(2)	cue	body line 162	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/011/AppData::playSFX(2)	cue	body line 165	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/012/AppData::playSFX(2)	cue	body line 171	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/013/AppData::playSFX(3)	cue	body line 188	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/014/AppData::playSFX(2)	cue	body line 202	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/015/AppData::playSFX(2)	cue	body line 208	31d24	todo	
-cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/016/AppData::playSFX(3)	cue	body line 213	31d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/001/AppData::playSFX(2)	cue	body line 50	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/002/AppData::playSFX(0)	cue	body line 61	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/003/AppData::playSFX(2)	cue	body line 68	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/004/AppData::playSFX(2)	cue	body line 90	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/005/AppData::playSFX(1)	cue	body line 97	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/006/AppData::playSFX(1)	cue	body line 103	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/007/AppData::playSFX(1)	cue	body line 109	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/008/AppData::playSFX(1)	cue	body line 115	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/009/AppData::playSFX(1)	cue	body line 121	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/010/AppData::playSFX(1)	cue	body line 127	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/011/AppData::playSFX(1)	cue	body line 133	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/012/AppData::playSFX(1)	cue	body line 153	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/013/AppData::playSFX(?)	cue	body line 161	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/014/AppData::playSFX(2)	cue	body line 245	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/015/AppData::playSFX(2)	cue	body line 251	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/016/AppData::playSFX(1)	cue	body line 290	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/017/AppData::playSFX(1)	cue	body line 306	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/018/AppData::playSFX(1)	cue	body line 324	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/019/AppData::playSFX(1)	cue	body line 339	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/020/AppData::playSFX(1)	cue	body line 357	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/021/AppData::playSFX(1)	cue	body line 372	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/022/AppData::playSFX(1)	cue	body line 392	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/023/AppData::playSFX(1)	cue	body line 407	32d24	todo	
-cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/024/AppData::playSFX(2)	cue	body line 426	32d24	todo	
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/001/AppData::playSFX(1)	cue	body line 23	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/002/AppData::playSFX(2)	cue	body line 43	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/003/AppData::playSFX(1)	cue	body line 57	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/004/AppData::playSFX(2)	cue	body line 80	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/005/AppData::playSFX(1)	cue	body line 90	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/006/AppData::playSFX(2)	cue	body line 107	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/007/AppData::playSFX(1)	cue	body line 117	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/008/AppData::playSFX(2)	cue	body line 133	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/009/AppData::playSFX(2)	cue	body line 149	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/010/AppData::playSFX(2)	cue	body line 162	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/011/AppData::playSFX(2)	cue	body line 165	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/012/AppData::playSFX(2)	cue	body line 171	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/013/AppData::playSFX(3)	cue	body line 188	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/014/AppData::playSFX(2)	cue	body line 202	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/015/AppData::playSFX(2)	cue	body line 208	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handlePlayersPaneInput@31d24/016/AppData::playSFX(3)	cue	body line 213	31d24	port	All 16 HD Players-pane SFX calls (1/2/3) matched in game/app/main.cpp#LocalPlayersPaneInput; 127/127 touches verified via tools/players_pad_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/001/AppData::playSFX(2)	cue	body line 50	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/002/AppData::playSFX(0)	cue	body line 61	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/003/AppData::playSFX(2)	cue	body line 68	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/004/AppData::playSFX(2)	cue	body line 90	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/005/AppData::playSFX(1)	cue	body line 97	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/006/AppData::playSFX(1)	cue	body line 103	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/007/AppData::playSFX(1)	cue	body line 109	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/008/AppData::playSFX(1)	cue	body line 115	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/009/AppData::playSFX(1)	cue	body line 121	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/010/AppData::playSFX(1)	cue	body line 127	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/011/AppData::playSFX(1)	cue	body line 133	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/012/AppData::playSFX(1)	cue	body line 153	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/013/AppData::playSFX(?)	cue	body line 161	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/014/AppData::playSFX(2)	cue	body line 245	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/015/AppData::playSFX(2)	cue	body line 251	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/016/AppData::playSFX(1)	cue	body line 290	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/017/AppData::playSFX(1)	cue	body line 306	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/018/AppData::playSFX(1)	cue	body line 324	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/019/AppData::playSFX(1)	cue	body line 339	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/020/AppData::playSFX(1)	cue	body line 357	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/021/AppData::playSFX(1)	cue	body line 372	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/022/AppData::playSFX(1)	cue	body line 392	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/023/AppData::playSFX(1)	cue	body line 407	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
+cue/direct/PlayerSelectScreen::handleSettingsPaneInput@32d24/024/AppData::playSFX(2)	cue	body line 426	32d24	port	All 24 HD Settings-pane SFX calls (0/1/2/0x13) matched in game/app/main.cpp#BattleSetupMode; 159/159 touches verified via tools/players_pad_settings_input_diff.py
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/001/BHLib_RenderTexture	draw	body line 90	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/002/BHLib_RenderTexture	draw	body line 120	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/003/BHLib_RenderTexture	draw	body line 147	33514	todo	
@@ -1671,8 +1671,8 @@ draw/direct/PlayerSelectScreen::renderPlayersPane@33514/024/BHLib_RenderFilledRe
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/025/BHLib_RenderFilledRect	draw	body line 591	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/026/BHLib_PrintString	draw	body line 607	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/027/BHLib_RenderTexture	draw	body line 630	33514	todo	
-cue/control/PlayerSelectScreen::~PlayerSelectScreen@348dc/001/AppData::stopSong	cue	body line 29	348dc	todo	
-cue/control/PlayerSelectScreen::~PlayerSelectScreen@34970/001/AppData::stopSong	cue	body line 29	34970	todo	
+cue/control/PlayerSelectScreen::~PlayerSelectScreen@348dc/001/AppData::stopSong	cue	body line 29	348dc	port	BattleSetupMode leaves to HdMenuMode (fade-in returns -1, stopping song 5) or BattleMode (immediately switches to song 1) via game/app/main.cpp#pumpMusic
+cue/control/PlayerSelectScreen::~PlayerSelectScreen@34970/001/AppData::stopSong	cue	body line 29	34970	port	BattleSetupMode leaves to HdMenuMode (fade-in returns -1, stopping song 5) or BattleMode (immediately switches to song 1) via game/app/main.cpp#pumpMusic
 draw/direct/PlayerSelectScreen::render@35154/001/BHLib_RenderFilledRect	draw	body line 52	35154	todo	
 draw/direct/PlayerSelectScreen::render@35154/002/BHLib_PrintString	draw	body line 79	35154	todo	
 draw/direct/PlayerSelectScreen::render@35154/003/BHLib_RenderTexture	draw	body line 94	35154	todo	
@@ -1691,7 +1691,7 @@ draw/direct/ChallengeGameScreen::render@38794/003/BHLib_RenderTexture	draw	body 
 draw/direct/ChallengeGameScreen::render@38794/004/BHLib_RenderTexture	draw	body line 108	38794	fixed	commit:7ff04a0 Animated Mobile level loading screen (fill, text, cat, mouse) verified across EN, JA and costumes 0..2 via tools/oracle/ios_level_intro.py and game/app/main.cpp#MobileLevelIntro
 draw/direct/ChallengeGameScreen::render@38794/005/BHLib_RenderFilledRect	draw	body line 141	38794	todo	
 cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c54/001/AppData::stopSong	cue	body line 10	38c54	fixed	ab693aa game/app/main.cpp#~HdChallengeSelectMode stops selection music on exit. tools/oracle/ios_challenge_exit.py compared preview and Back through the HD drawView dispatch at 0x9390.
-cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c88/001/AppData::stopSong	cue	body line 10	38c88	todo	
+cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c88/001/AppData::stopSong	cue	body line 10	38c88	port	Help SFX 0/2/3 in game/app/main.cpp#HelpMode, Credits tap SFX 2 in game/app/main.cpp#CreditsMode, Challenge Select destructor stopSong (duplicate of 0x38c54) verified in commit:ab693aa and tools/oracle/ios_challenge_exit.py
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/001/AppData::playSFX(2)	cue	body line 59	38cc0	port	Preview tap (600,450) requests cue 2 after selecting B1. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/002/AppData::playSFX(3)	cue	body line 68	38cc0	port	Back at (20,745) requests cue 3. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/003/AppData::playSFX(0)	cue	body line 77	38cc0	port	Changing stages requests cue 0, locked End stays silent. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
@@ -1769,7 +1769,7 @@ draw/direct/GameCenterScreen::render@3ffac/005/BHLib_PrintString	draw	body line 
 draw/direct/GameCenterScreen::render@3ffac/006/BHLib_RenderTexture	draw	body line 126	3ffac	replaced	Game Center slot +0x404. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
 draw/direct/GameCenterScreen::render@3ffac/007/BHLib_RenderTexture	draw	body line 141	3ffac	replaced	Game Center back arrow slot +0x410. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
 draw/direct/GameCenterScreen::render@3ffac/008/BHLib_RenderFilledRect	draw	body line 150	3ffac	replaced	Game Center fade outside state 0x1b. The Apple service menu is omitted by game/app/main.cpp#OptionsMode::shown. Online play uses game/app/mobile_net_mode.hpp#MobileNetMode without GameKit.
-cue/direct/CreditsScreen::handleInput@40d34/001/AppData::playSFX(2)	cue	body line 8	40d34	todo	
+cue/direct/CreditsScreen::handleInput@40d34/001/AppData::playSFX(2)	cue	body line 8	40d34	port	Help SFX 0/2/3 in game/app/main.cpp#HelpMode, Credits tap SFX 2 in game/app/main.cpp#CreditsMode, Challenge Select destructor stopSong (duplicate of 0x38c54) verified in commit:ab693aa and tools/oracle/ios_challenge_exit.py
 draw/direct/CreditsScreen::render@40d68/001/BHLib_RenderFilledRect	draw	body line 27	40d68	todo	
 draw/direct/CreditsScreen::render@40d68/002/BHLib_RenderFilledRect	draw	body line 55	40d68	todo	
 draw/direct/CreditsScreen::render@40d68/003/BHLib_PrintString	draw	body line 88	40d68	todo	
@@ -2524,7 +2524,7 @@ sound/002	sound	17738 bytes	sfx/002.ogg	port	HD AudioItem group 0 at 0xf2a84 (sh
 sound/003	sound	10609 bytes	sfx/003.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/004	sound	17846 bytes	sfx/004.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/005	sound	21784 bytes	sfx/005.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
-sound/006	sound	7791 bytes	sfx/006.ogg	todo	
+sound/006	sound	7791 bytes	sfx/006.ogg	fixed	commit:828ab2a HD AudioItem group 0 slot 6 (006.ogg, vol 1.00, loop 0); non-overlap guard added for mobileSound in game/app/main.cpp#playSfx matching HD AppData::playSFX 0xc74c; Dreamcast overlap preserved
 sound/007	sound	20957 bytes	sfx/007.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/008	sound	18197 bytes	sfx/008.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/009	sound	13083 bytes	sfx/009.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
