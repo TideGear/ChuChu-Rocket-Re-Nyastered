@@ -5353,7 +5353,7 @@ struct RetStair {
 };
 #include "gba_help_mode.hpp"
 #include "gba_ending_mode.hpp"
-static constexpr const char* kGbaHomePage = "GBA Home Page";
+static constexpr const char* kGbaHomePage = "GBA Homepage";
 struct HelpMode : Screen {
     int phase = 0x14, a34 = -1, topic = -1, page = 0, sel = 0, mascot = 0, leaveTo = 0; bool a31 = false, a32 = false, leave = false; double a20 = 500000.0, t = 0;
     static constexpr int N = 6; static constexpr int key[N] = {0x169, 0x16a, 0x16b, 0x16c, 0x16d, 0x16e}; static constexpr int pagesN[N] = {6, 2, 2, 1, 1, 1}, firstKey[N] = {367, 373, 375, 377, 378, 379};   // DAT 0xe78ac: (page count, first text key)
@@ -6739,10 +6739,21 @@ struct DcHelpMode : Screen {
     }
     struct Quad { int frame; float x, y, w, h; };
     int sel = 0, page = -1, first = 0, last = 0; bool leave = false, tutorial = false, home = false;
-    // the disc's nine, then the mobile versions' playable Tutorial and the GBA's home page when their files are installed
-    static int tutorialRow(App& a) { return HdMenuMode::basicsAvailable(a) ? 9 : -1; }
-    static int homeRow(App& a) { return GbaHelpMode::available(a) ? (tutorialRow(a) < 0 ? 9 : 10) : -1; }
-    static int rows(App& a) { return 9 + (tutorialRow(a) >= 0) + (homeRow(a) >= 0); }
+    // the disc's nine, with Mobile Tutorial below The Basics and GBA Homepage below Homepage when their files are installed
+    static int entryList(App& a, std::array<int, 11>& out) {
+        int n = 0;
+        out[n++] = 0;   // The Basics
+        if (HdMenuMode::basicsAvailable(a)) out[n++] = -1;   // Mobile Tutorial
+        for (int e = 1; e <= 7; ++e) out[n++] = e;   // 4P Battle .. Homepage
+        if (GbaHelpMode::available(a)) out[n++] = -2;   // GBA Homepage
+        out[n++] = 8;   // Options
+        return n;
+    }
+    static int entryAt(App& a, int slot) { std::array<int, 11> list{}; const int n = entryList(a, list); return slot >= 0 && slot < n ? list[(size_t)slot] : 0; }
+    static int slotOf(App& a, int entry) { std::array<int, 11> list{}; const int n = entryList(a, list); for (int i = 0; i < n; ++i) if (list[(size_t)i] == entry) return i; return -1; }
+    static int tutorialRow(App& a) { return slotOf(a, -1); }
+    static int homeRow(App& a) { return slotOf(a, -2); }
+    static int rows(App& a) { std::array<int, 11> list{}; return entryList(a, list); }
     std::vector<std::vector<Quad>> pages; std::vector<int> pageEntry;   // pages of every Help entry (dc_help_pages.bin, layouts read from Flycast frames)
     static bool available(App& a) { return a.dcHelp.tex && a.dcHelp.fr.size() == 4; }
     void loadPages(App& a) {
@@ -6760,8 +6771,9 @@ struct DcHelpMode : Screen {
             else if (what == 2) { a.playSfx(1); if (--page < first) page = -1; }
             else if (what == 3) { a.playSfx(1); page = -1; }
             return; }
-        if (what == 0 && sel >= 9) { a.playSfx(1); (sel == homeRow(a) ? home : tutorial) = true; return; }
-        if (what == 0) { loadPages(a); first = last = -1; for (int i = 0; i < (int)pages.size(); ++i) if (pageEntry[i] == sel) { if (first < 0) first = i; last = i; } if (first >= 0) { a.playSfx(1); page = first; return; } }
+        const int e = entryAt(a, sel);
+        if (what == 0 && e < 0) { a.playSfx(1); (e == -2 ? home : tutorial) = true; return; }
+        if (what == 0) { loadPages(a); first = last = -1; for (int i = 0; i < (int)pages.size(); ++i) if (pageEntry[i] == e) { if (first < 0) first = i; last = i; } if (first >= 0) { a.playSfx(1); page = first; return; } }
         if (what == 0) a.playSfx(1);
         if (what == 0 || what == 2) leave = true;   // the pages of the other entries are not built yet: back to Mode Select
     }
@@ -6808,11 +6820,30 @@ struct DcHelpMode : Screen {
         if (page >= 0 && page < (int)pages.size()) {
             const Sheet& pg = a.dcHelpPages; SDL_Rect clip{0, 0, 640, 480}; SDL_RenderSetClipRect(a.ren, &clip);
             for (const Quad& q : pages[page]) { if (q.frame < 0 || q.frame >= (int)pg.fr.size()) continue; const SDL_Rect& r = pg.fr[q.frame]; const SDL_FRect d{q.x, q.y, q.w, q.h}; const bool stretched = q.w > 4.0f * r.w || q.h > 4.0f * r.h; if (stretched) { SDL_RenderFlush(a.ren); SDL_SetTextureScaleMode(pg.tex, SDL_ScaleModeNearest); } SDL_RenderCopyF(a.ren, pg.tex, &r, &d); if (stretched) { SDL_RenderFlush(a.ren); SDL_SetTextureScaleMode(pg.tex, SDL_ScaleModeLinear); } }   // SDL reads the filter when the queue runs, so flush around the switch   // the quad's own size: the 8 x 8 border strips are stretched over 576 x 8
+            SDL_RenderSetClipRect(a.ren, nullptr);
             return; }
         const Sheet& sh = a.dcHelp;
         auto put = [&](int f, int x, int y) { const SDL_Rect& r = sh.fr[f]; const SDL_Rect d{x, y, r.w, r.h}; SDL_RenderCopy(a.ren, sh.tex, &r, &d); };
-        put(0, 16, 48); put(1, 104, 88); put(2, 280, 160); put(3, 16, 320);
-        for (int i = 9; i < rows(a); ++i) { const char* name = i == homeRow(a) ? kGbaHomePage : "Tutorial"; const float mid = 160.0f + (float)i * 29 + 12.0f; const SDL_Color navy{33, 32, 110, 255}; if (a.hdFont1.box.size() > 91) a.drawTitle(name, 282.0f, mid, 300.0f, 33.0f / (float)a.hdFont1.box[91].y, 1, 1, navy); else a.drawTitle(name, 282.0f, mid, 300.0f, 24.0f, 2, 1, navy); }
+        put(0, 16, 48); put(1, 104, 88); put(3, 16, 320);
+        static constexpr int kCut[10] = {0, 28, 57, 86, 115, 144, 174, 204, 231, 256};
+        std::array<int, 11> list{}; const int count = entryList(a, list);
+        const SDL_Rect& base = sh.fr[2];
+        const SDL_Color navy{16, 16, 115, 255};   // sampled from Dreamcast Help Menu entries ("The Basics".."Options")
+        for (int slot = 0; slot < count; ++slot) {
+            const int e = list[(size_t)slot];
+            if (e >= 0) {
+                const int sy = kCut[e], shh = kCut[e + 1] - kCut[e];
+                const SDL_Rect src{base.x, base.y + sy, base.w, shh};
+                const SDL_Rect dst{280, 160 + slot * 29 + (sy - e * 29), base.w, shh};
+                SDL_RenderCopy(a.ren, sh.tex, &src, &dst);
+                continue;
+            }
+            const char* name = e == -2 ? kGbaHomePage : "Mobile Tutorial";
+            const float midY = 160.0f + (float)slot * 29.0f + 11.0f;
+            if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() >= 95) a.drawTitle(name, 280.0f, midY, 320.0f, 24.0f, 2, 1, navy);
+            else if (a.hdFont1.box.size() > 91) a.drawTitle(name, 280.0f, midY, 320.0f, 33.0f / (float)a.hdFont1.box[91].y, 1, 1, navy);
+            else a.drawTitle(name, 280.0f, midY, 320.0f, 24.0f, 2, 1, navy);
+        }
         const int y = 160 + sel * 29;   // entry pitch measured from the frame: nine entries in the 256-high list
         SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
         for (int i = 0; i < 22; ++i) { const SDL_Rect d{240, y + i, 30 - std::abs(i - 11) * 30 / 11, 1}; SDL_RenderFillRect(a.ren, &d); }
@@ -12121,6 +12152,7 @@ int main(int argc, char** argv) {
         app.warmImages();
         trace.lap(FrameTrace::Music);
         { int prevLw = 0, prevLh = 0; SDL_RenderGetLogicalSize(app.ren, &prevLw, &prevLh);
+          SDL_RenderSetClipRect(app.ren, nullptr);   // never leak a previous screen's clip rect
           SDL_RenderSetLogicalSize(app.ren, 0, 0);
           SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255);
           SDL_RenderClear(app.ren);

@@ -3720,7 +3720,7 @@ int main(int argc, char** argv) {
                 HdMenuMode m; m.phase = 0xf; for (int up = HdMenuMode::count(app) - 5; up > 0; --up) key(m, SDLK_UP); check(m.sel == 5, "Mobile main menu has Puzzle Edit as its sixth row"); key(m, SDLK_RETURN); m.leave = true; const char* n = m.next();
                 check(n && std::string(n) == "DC_EDIT", "Mobile Puzzle Edit opens the editor");
             }
-            { DcHelpMode h; if (DcHelpMode::tutorialRow(app) == 9) { h.sel = 0; key(h, SDLK_UP); if (DcHelpMode::homeRow(app) == 10) key(h, SDLK_UP); key(h, SDLK_RETURN); const char* n = h.next(); check(n && std::string(n) == "BASICS", "Dreamcast Help opens the Tutorial"); } }
+            { DcHelpMode h; const int tr = DcHelpMode::tutorialRow(app); if (tr >= 0) { h.sel = 0; for (int s = 0; s < tr; ++s) key(h, SDLK_DOWN); key(h, SDLK_RETURN); const char* n = h.next(); check(n && std::string(n) == "BASICS", "Dreamcast Help opens the Tutorial"); } const int hr = DcHelpMode::homeRow(app); if (hr >= 0) { h.sel = 0; for (int s = 0; s < hr; ++s) key(h, SDLK_DOWN); key(h, SDLK_RETURN); const char* n = h.next(); check(n && std::string(n) == "GBA_HELP", "Dreamcast Help opens the GBA Homepage"); } }
             app.dcLook = true; app.stageSet = 0; StageSelectMode p;
             if (p.load(app.root, 0) && p.dc() && p.sets.size() > 1) { key(p, SDLK_TAB); check(app.stageSet == p.sets[1] && p.cur == 0, "Dreamcast Stage Select goes to the next puzzle set"); }
             app.dcLook = look; app.settings.unlockAll = unlock; app.testRun = run; app.stageSet = set; app.settings.characterStyle = style; app.settings.dlcSkin = dlc; gApp = was;

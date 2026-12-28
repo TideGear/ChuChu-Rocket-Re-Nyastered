@@ -1,5 +1,11 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-28 · GBA Homepage clip-rect leak and Dreamcast Help Menu entries
+
+Live ADB screenshot of Fire HD (`1920x1200`) showed the GBA Homepage cut off at `x = 1659` (rightmost 200 px of the 1800x1200 logical viewport starting at `x = 60`). `DcHelpMode::draw` set `SDL_Rect clip{0, 0, 640, 480}` when drawing a Dreamcast Help page and returned without clearing it, leaking a `1600x1200` clip rect into `GbaHelpMode`. Cleared the clip rect before returning from `DcHelpMode::draw` and at the top of each frame before `mode->draw`. Captured `GBA_HELP` at `1920x1200`: full screen renders unclipped.
+
+Reordered `DcHelpMode` so `Mobile Tutorial` (from `mobile_tutorial.bin`, not GBA) sits below `The Basics` and `GBA Homepage` sits below `Homepage` (matching Dreamcast's spelling), slicing `dc_help.tex.bin` frame 2 at measured row cuts `{0, 28, 57, 86, 115, 144, 174, 204, 231, 256}` and drawing the two added rows in `dcBiosAnsi` (`font = 2`, 24 px) with the sampled Help Menu ink `{16, 16, 115, 255}`. Viewed `HELP` captures in Dreamcast (`1280x800`) and Mobile (`1024x768`, `960x640`) looks: clean alignment, zero clipped descenders or overlaps. Updated `input_regression_test.cpp` to step down to `tutorialRow` and `homeRow`.
+
 ### 2026-12-28 · HD cue 6 non-overlap, match-point cue 4, and Help music
 
 Read HD 1.0 `AppData::playSFX` (`0xc74c`), `PM_DispReach` (`0x200c8`), `HelpScreen::process` (`0x24f00`), and Retina 1.1.2 `HelpScreen::process` (`0x254d4`). `playSFX` skips queueing cue 6 (`006.ogg`) while its previous channel is still playing; `game/app/main.cpp#playSfx` enforces this strictly when `mobileSound` is active so Dreamcast audio is unchanged. `PM_DispReach` emits `ChuSECall(4, 0)` when `(globalTime & 0x3f) == 0`, not paused, not a draw (`resultType != 2`), and at least one player/team equals `winPoint`; `BattleMode` now triggers cue 4 on the same condition for non-Dreamcast rounds. Both HD and Retina `HelpScreen::process` call `AppData::playSong(0)` on entering state `0x15`; `HelpMode::music()` previously returned song 5 and now returns song 0. Verified via headless mixer test (`CCR_PLAY_SFX=6,6` with `CCR_SOUND_SOURCE=mobile`), `HELP` audio trace (`CCR_AUDIO_TEST=1`), and full 42-test suite.

@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Fixed stale clip-rect leak from `DcHelpMode::draw` that cut off the right 200 px of `GbaHelpMode` on `1920x1200` tablet displays (confirmed via ADB screenshot), and cleared any clip rect before each frame's `mode->draw`. In Dreamcast Help Menu, placed `Mobile Tutorial` below `The Basics` and `GBA Homepage` below `Homepage` by slicing `dc_help` frame 2, rendered in Dreamcast BIOS font (`dcBiosAnsi`) and sampled Help Menu ink `#101073`.
+
 - Matched three HD 1.0 audio behaviors: Mobile cue 6 (`006.ogg`) no longer overlaps itself while still playing (`AppData::playSFX` `0xc74c`), Mobile Battle result screens play the match-point warning cue 4 every 64 ticks (`PM_DispReach` `0x200c8`), and Mobile How to Play plays song 0 instead of song 5 (`HelpScreen::process` `0x24f00`, Retina `0x254d4`).
 
 - Restored the animated Mobile Puzzle and Challenge loading screens (`MobileLevelIntro`) for HD and 1.1.2 layouts, including Japanese formatting and alternate costumes, with gameplay audio held until the 500 ms settle ends. Verified against both original loops via `tools/oracle/ios_level_intro.py`.
