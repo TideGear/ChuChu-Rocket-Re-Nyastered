@@ -24,7 +24,7 @@ The project brings together the strongest parts of the Dreamcast, Game Boy Advan
 
 ## Status and plan
 
-**Playable now on Windows:** Puzzle with stage select, Battle and Team Battle with local hotseat and CPU opponents, Stage Challenge, Dreamcast startup and Mode Select, Help & Options with a Settings page (display, log detail, controller button remapping, Battle CPU style), Puzzle Edit, and a portable data mode. Dreamcast-only setup and launcher flow are tested; see the [verification results](docs/verification.md) and [requirement audit](docs/audit.md) for coverage and remaining gaps.
+**Playable now on Windows:** Puzzle with stage select, Battle and Team Battle with local hotseat and CPU opponents, Stage Challenge, Dreamcast startup and Mode Select, Help & Options with a Settings page (display, log detail, controller button remapping, Battle CPU style), Puzzle Edit, and a portable data mode. The full content audit of all five originals (14,007 items) is complete — see [content_report.md](docs/content_report.md), [verification results](docs/verification.md), and [requirement audit](docs/audit.md).
 
 **Online play:** 2 to 4 players over the internet or the same Wi-Fi, in 4P Battle and Team Battle, between Windows, Linux, macOS and Android, with rollback as in fighting games. Host from inside the game or run your own server: [hosting guide](docs/hosting.md).
 

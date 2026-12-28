@@ -1,6 +1,6 @@
 # Presentation audit
 
-This inventory compares the current playable routes with the iPad HD 1.0 original. The Dreamcast presentation, alternate modes, and every sound and animation trigger still need their own full reference pass. Function names below refer to the local original binaries and their decompiles.
+Status (2026-12-28): the full content audit across all five originals is now complete ([content_report.md](content_report.md); `tools/content_audit.py --check` exits 0 with 14,007/14,007 rows closed). Animated Mobile loading screens (`7ff04a0`), HD audio parity (`828ab2a`), Dreamcast Help Menu clip fix & ordering (`0170d23`), and phone Puzzle/Challenge Retina starfield (`1a68bef`) are all landed and verified. The table below retains the original iPad HD 1.0 reference notes.
 
 | Trigger or screen | What the original does | Port coverage and open checks |
 | --- | --- | --- |

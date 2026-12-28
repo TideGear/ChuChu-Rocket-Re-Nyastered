@@ -25,6 +25,7 @@ Added by the owner on 2026-12-24 and built: a filter for offensive names, bans, 
 
 v2026.12.24 was published on 2026-12-24 with the owner's approval. The test app, its folder, recordings, properties and temporary files are gone from the phone, and the release app is installed.
 
+- Japanese online pages on tablet layout (`DC_NET_LOBBY`, `CCR_LANG=ja`, `CCR_LAYOUT=pad`) captured and verified on PC (2026-12-28).
 - Phone: run setup in the release app with the originals in `Download/ChuChu_Originals`, then, with the app stopped, copy the saves from `local/online_tools/phone_backup` into the data folder's `assets` and look at the result. Not while the owner is on a call.
 - Not seen on the phone: the "Special!" bubble and Night Time's dark (PC only).
 - Never tested: the real internet. Watch for reports.

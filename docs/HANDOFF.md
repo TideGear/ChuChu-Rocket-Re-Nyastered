@@ -1,10 +1,10 @@
-# Handoff — Project Status · 2026-12-27
+# Handoff — Project Status · 2026-12-28
 
-Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (what to do next, findings, helpers), [full_audit.md](full_audit.md) (the milestone) and [goal.md](goal.md) (rules).
+Keep under 6,000 characters. Read this, then [content_report.md](content_report.md), [next_steps.md](next_steps.md), [full_audit.md](full_audit.md) and [goal.md](goal.md).
 
 ## Current state
 
-**Milestone: the full content audit, not finished.** Lists of everything in each original: `docs/checklists/content_<version>.tsv`, checked by `py -3.12 tools/content_audit.py --check`.
+**Milestone: the full content audit is COMPLETE.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report for the owner: [content_report.md](content_report.md).
 
 | List | Rows | Judged |
 |---|---|---|
@@ -14,11 +14,9 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 | iPhone | 5,159 | all |
 | Android | 2,813 | all |
 
-So `--check` exits 0 with **0 open rows** across all 14,007 rows (`gba`, `dreamcast`, `ipad`, `iphone`, `android`). `tools/ios_pack_ranges.py` maps the 49 iOS packs. Next come the remaining `docs/next_steps.md` items and the milestone's "Finish" section.
+Latest audit work & checks (2026-12-28): `7ff04a0` restored animated Mobile level loading screens; `828ab2a` matched HD cue 6 non-overlap, match-point cue 4 (`PM_DispReach`), and Help song 0; `0170d23` fixed `DcHelpMode` clip-rect leak cutting off `GBA Homepage` and reordered Dreamcast Help Menu (`Mobile Tutorial`, `GBA Homepage`); `1a68bef` fixed missing Retina `StarsDraw` (`0xa7`) in phone Puzzle/Challenge. Verified: `fullcheck.sh` exit 0 (`42/42` app tests, `17` setup tests, `ccr-server`, `input_regression_test rc 0`), setup v5 (DC-only, Mobile-only, Full, upgrade keeping save), `look_leak.py` (Mobile `0/21` differ, Dreamcast `22/23` identical + intentional `Mobile Tutorial`), and second-pass mobile oracles.
 
-Latest audit work. 7ff04a0 restored animated Mobile level loading screens (`tools/oracle/ios_level_intro.py`). 828ab2a matched HD cue 6 non-overlap, match-point cue 4 (`PM_DispReach`), and Help song 0 (`HelpScreen::process`). 0170d23 fixed `DcHelpMode` clip-rect leak cutting off `GBA Homepage` and reordered Dreamcast Help Menu with `dcBiosAnsi` `#101073` labels (`Mobile Tutorial`, `GBA Homepage`). 1a68bef fixed missing Retina `StarsDraw` (`0xa7`) in phone Puzzle and Challenge. All 5 content checklists are closed (0 todo, 0 problems).
-
-**Release:** v2026.12.24 (setup 2) is published. The v2026.12.27 trial at `15047a0` passed (Actions 52237444736). Setup 5 requires one rerun. Fire HD has the signed trial. Battle runs near 60 fps with occasional missed refreshes (verification.md). **Publishing needs the owner's approval.**
+**Release:** v2026.12.24 (setup 2) is published. Fire HD has the signed `v2026.12.27` trial (`15047a0`, setup 5). **Publishing needs the owner's approval.**
 
 **Newest work (2026-12-25/26):** the board seen from the side when a round ends; four-player split screen on one tablet; every phone screen from Android files alone; all iPad texts in Japanese (`App::hdJa`); the iPad's Costumes page (`OptionsMode::drawCells`); menu bars at the iPad's exact size.
 

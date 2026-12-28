@@ -1,21 +1,18 @@
-# Next steps (2026-12-27)
+# Next steps (2026-12-28)
 
 For whoever continues. Published release: v2026.12.24; everything after it is on `main`, unpublished. A new release needs the owner's approval.
 
-## The owner's requests in progress
+## Milestone status
 
-1. **Full content audit** ([full_audit.md](full_audit.md)): nothing missed from Dreamcast or Mobile, GBA exclusives fully accounted for, then a plain report to the owner. GBA and Dreamcast lists are judged; iPad, iPhone and Android are not.
-2. **Fire HD tablet**: Mobile Battle, roulette and split-screen tested. See "Tablet" for follow-up.
-3. Faster setup and the Device Pack: done and timed on the tablet.
+1. **Full content audit** ([full_audit.md](full_audit.md), [content_report.md](content_report.md)): **COMPLETE** (2026-12-28). `py -3.12 tools/content_audit.py --check` exits 0 with **14,007 / 14,007** rows closed (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`, zero `todo`/`missing`). `fullcheck.sh` passed (`42/42` app tests, `17` setup tests, `ccr-server`, `input_regression_test rc 0`), setup v5 passed (Dreamcast-only, Mobile-only, Full, upgrade with save kept), and `look_leak.py` passed (Mobile `0/21` differ, Dreamcast `22/23` identical plus intentional `Mobile Tutorial` row).
+2. **Fire HD tablet**: currently running signed `v2026.12.27` trial (update when owner approves a new APK/release containing `0170d23` Help menu fix and `1a68bef` phone starfield fix).
+3. **Faster setup and Device Pack**: done and verified at setup version 5 (no format change needed).
 
-## Next, in this order
+## Owner / hardware follow-ups
 
-HD follow-up. HD alone supplies Japanese text. Language switches, reselection and all six restarts passed. Check online FB_Exe_GAME at 0x26bb4 separately from the local timer. Compare the `-hd-unknown` scrolling interface with the port. HD alone supplies ccrphn but App::resolveLayout looks for phone_ret or phone_and. Establish where that branch should be available before changing layout selection. See verification.md for the machine check and pack evidence.
-
-1. Continue the iPad verdicts. The first 137 include Challenge Select fallback cues and music on exit. See verification.md for the HD -3 differences, 907de67 for fractional scrolling and ab693aa for music. Seven 1.1.2 rows were checked directly alongside HD. Check the other cue/control rows, including Stage Select and Player Select. Check assembly for missed calls and iPhone 1.1 (only a functions list in analysis/decomp/ios_v11os30). The local Python with Capstone and Unicorn is at `$env:LOCALAPPDATA/Programs/Python/Python312/python.exe`.
-2. The same for iPhone and Android; a row may use `same:ipad/<row>` only when the function or picture was compared.
-3. Compare the phone screens call by call, as was done for the iPad (below). Comparing texts alone missed the iPad's Costumes page; compare the pictures too.
-4. The "Finish" section of full_audit.md, then `docs/content_report.md`.
+- Decide when to publish the next release (and install the updated APK on the Fire HD tablet).
+- Real hardware checks: physical controllers, button remapping, Jump Pack and mobile rumble output, multi-touch with people at the tablet, native macOS/Linux desktop runs, WebAssembly PWA in a browser, real-internet online play.
+- Owner choices: open-source license before public source distribution, cleaning originals/packs from tablet `Download` folder, and deferred items (original Dreamcast modem play, CHD v5 GD-ROM setup).
 
 ## iPad: what is known
 
@@ -31,13 +28,13 @@ Compared with the emulated iPad program, picture by picture: Options, Language, 
 - Credits: "$i" pictures occur in no language and the original does not draw them. Nothing to add.
 - Replaced by the port's own online play or by the platform: the `game_netfourbattle`, `NetFourBattleGameScreen`, `Comms`, `udpsend`, `delaycheck`, `netgameinfo`, `gamevoice`, `setudancheck` files; `GameCenter*`, `EAGLView`, `CCRAppDelegate`, `ReviewRequest`, `main.m`.
 
-## Still open elsewhere
+## Closed items (2026-12-28)
 
-- Phones: loading screens; the flat battle screens' stars in Puzzle and Challenge if the originals draw them; add-on costume preview with Mobile files only.
-- Not captured or tested: the last lesson's congratulations screen on tablet and Android layouts; assets without a `dreamcast` folder; `tools/look_leak.py`; online pages in Japanese on the tablet layout.
-- Setup version 5 changes: run setup from the start (Dreamcast alone, mobile alone, everything) and update an old install with its saves; make a new Device Pack.
-- Mentions of the deleted `battle-result-probe` in `audio.md`, `audit.md` and `roadmap.md`; the vibration rows of `audit.md`.
-- Tell the owner in the report: GBA arrow placing and eating are silent, as in the ROM; Italian and Japanese wording of our own rows is ours; Costume names, Settings, Handicap and GBA Home Page stay English in Japanese.
+- Mobile loading screens (`7ff04a0`), phone Puzzle/Challenge Retina `StarsDraw` (`1a68bef`), add-on costume preview without `dreamcast/` (`App::drawSkinPortrait` / `OptionsMode::drawCells`).
+- Captured/tested: mobile-only Title/Player Select/Puzzle (no `dreamcast/`), Japanese online pages on tablet layout (`DC_NET_LOBBY`), last lesson on tablet & Android (tiny bubble tile seam noted as accepted residue), `tools/look_leak.py` (Mobile `0/21` differ, Dreamcast `22/23` identical plus intentional `Mobile Tutorial` row).
+- Setup v5 (`tools/extract_all.py`): Dreamcast-only, Mobile-only (fresh `TITLE` boot exit 0), Full (2m10s), and upgrade keeping dummy save SHA-256 all exited 0 with `setup_version.txt == 5`.
+- Cleaned stale deleted-probe references in `audio.md`, `audit.md`, and `roadmap.md`, and updated vibration rows in `audit.md`.
+- Owner-facing notes (GBA quiet arrow placing/eating, Italian/Japanese wording of port-added rows, English labels kept in Japanese) recorded in [content_report.md](content_report.md).
 
 ## Tablet (Fire HD, connected by USB; the owner does all Android pickers)
 
@@ -49,9 +46,9 @@ Compared with the emulated iPad program, picture by picture: Options, Language, 
 - Updated to signed trial 15047a0 over setup 5. See verification.md for the SurfaceFlinger timing comparison. For remaining missed refreshes, trace buffer submission, latch and presentation together before changing pacing. Recheck the final pack message from c96555f on a future device import. Also check simultaneous multi-touch with people at the tablet. Ask before removing originals or packs from Download.
 - `Progress.WEIGHTS` has the tablet's times and the bar now also covers the copy (it stood at 99% for two minutes); not in build .5, checked on the PC only.
 
-## Documents to update
+## Documents updated (2026-12-28)
 
-`verification.md` (setup speed, pack, tablet numbers, frame pacing, effect comparison), `rules_events.md` line 13 (Cat Attack), `presentation_audit.md`, `online.md` "Still to do", release notes when a release is wanted.
+Updated `content_report.md`, `verification.md`, `audit.md`, `audio.md`, `roadmap.md`, `rules_events.md`, `presentation_audit.md`, `online.md`, `next_steps.md`, `README.md`, and `HANDOFF.md`. Release notes remain to be written when the owner approves a release.
 
 ## Helpers (`local/setup_speed`, not in the repository; run from the repository root with `py -3.12`)
 
