@@ -7,6 +7,7 @@ OWN_AFTER = 'protocol.cpp', 'netutils.cpp'
 CALL = re.compile(r'\b(drawImage\w*|drawButton|drawFrame|addRendernode\w*|addButtonRect|ChuSECall|SECallForMouse|BGM_Play|BGM_Change)\s*\(')
 SOUND = ('ChuSECall', 'SECallForMouse', 'BGM_Play', 'BGM_Change')
 DIRECT = re.compile(r'\b(AppData::play(?:SFX|Song)|_?BHLib_(?:Render\w+|PrintString))\s*\(')
+CONTROL = re.compile(r'\bAppData::(stopSong|stopAllSFX|setSongVolume)\s*\(')
 
 
 def own(path):
@@ -65,6 +66,11 @@ def calls(decompiled, keep, build=''):
                 call += '(' + value + ')'
             key = '%s/direct/%s%s@%x/%03d/%s' % (kind, build, owner, a, index, call)
             direct.append((key, kind, 'body line %d' % (body.count('\n', 0, m.start()) + 1), '%x' % a))
+        # Number controls separately so adding a stop does not renumber the
+        # previously compared draw and playback sites within the same function.
+        for index, m in enumerate(CONTROL.finditer(body), 1):
+            key = 'cue/control/%s%s@%x/%03d/AppData::%s' % (build, owner, a, index, m[1])
+            direct.append((key, 'cue', 'body line %d' % (body.count('\n', 0, m.start()) + 1), '%x' % a))
         for m in CALL.finditer(body):
             args = arguments(body, m.end()); kind = 'cue' if m.group(1) in SOUND else 'draw'
             num = [x for x in args if re.fullmatch(r'-?(0x[0-9a-f]+|\d+)', x)]

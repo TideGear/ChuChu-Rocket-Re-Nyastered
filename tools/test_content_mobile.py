@@ -57,7 +57,11 @@ class ScreenCalls(unittest.TestCase):
 void handleInput(int index)
 {
   AppData::playSFX((AppData *)get(a,b),2);
+  AppData::stopSong(self);
   AppData::playSFX(self,2);
+  AppData::setSongVolume(self,v);
+  AppData::stopAllSFX(self);
+  AppData::stopSong(self);
   AppData::playSong(self,index);
   _BHLib_RenderTexture
       (x,y,w,h);
@@ -79,8 +83,10 @@ void ignored()
                              ['draw/Menu::handleInput/drawImage(0x35,0)', 'cue/Menu::handleInput/ChuSECall(3)'])
             self.assertEqual([r[0].split('/')[-1] for r in first[2:]],
                              ['AppData::playSFX(2)', 'AppData::playSFX(2)', 'AppData::playSong(?)',
-                              'BHLib_RenderTexture', 'BHLib_PrintString'])
-            self.assertEqual(len({r[0] for r in first[2:] + other[2:]}), 10)
+                              'BHLib_RenderTexture', 'BHLib_PrintString', 'AppData::stopSong',
+                              'AppData::setSongVolume', 'AppData::stopAllSFX', 'AppData::stopSong'])
+            self.assertIn('/002/AppData::playSFX(2)', first[3][0])
+            self.assertEqual(len({r[0] for r in first[2:] + other[2:]}), 18)
             self.assertTrue(all(r[3] == '1234' for r in first))
 
 

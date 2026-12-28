@@ -1381,17 +1381,23 @@ draw/direct/BHScreen::render@e110/003/BHLib_RenderFilledRect	draw	body line 43	e
 draw/direct/SegaScreen::render@e540/001/BHLib_RenderFilledRect	draw	body line 24	e540	todo	
 draw/direct/SegaScreen::render@e540/002/BHLib_RenderTextureFast	draw	body line 46	e540	todo	
 draw/direct/SegaScreen::render@e540/003/BHLib_RenderFilledRect	draw	body line 55	e540	todo	
+cue/control/SonicTeamScreen::~SonicTeamScreen@e7c4/001/AppData::stopSong	cue	body line 10	e7c4	todo	
+cue/control/SonicTeamScreen::~SonicTeamScreen@e800/001/AppData::stopSong	cue	body line 10	e800	todo	
 cue/direct/SonicTeamScreen::process@e840/001/AppData::playSong(0xe)	cue	body line 43	e840	todo	
 draw/direct/SonicTeamScreen::render@e930/001/BHLib_RenderFilledRect	draw	body line 19	e930	todo	
 draw/direct/SonicTeamScreen::render@e930/002/BHLib_RenderTextureFast	draw	body line 30	e930	todo	
 draw/direct/SonicTeamScreen::render@e930/003/BHLib_RenderFilledRect	draw	body line 39	e930	todo	
 cue/direct/TitleScreen::process@eb38/001/AppData::playSong(0)	cue	body line 50	eb38	todo	
+cue/control/TitleScreen::~TitleScreen@ec74/001/AppData::stopSong	cue	body line 10	ec74	todo	
+cue/control/TitleScreen::~TitleScreen@eca8/001/AppData::stopSong	cue	body line 10	eca8	todo	
 draw/direct/TitleScreen::render@ee30/001/BHLib_RenderTexture	draw	body line 48	ee30	todo	
 draw/direct/TitleScreen::render@ee30/002/BHLib_RenderTexture	draw	body line 68	ee30	todo	
 draw/direct/TitleScreen::render@ee30/003/BHLib_RenderTexture	draw	body line 103	ee30	todo	
 draw/direct/TitleScreen::render@ee30/004/BHLib_RenderTexture	draw	body line 125	ee30	todo	
 draw/direct/TitleScreen::render@ee30/005/BHLib_RenderTexture	draw	body line 146	ee30	todo	
 draw/direct/TitleScreen::render@ee30/006/BHLib_RenderFilledRect	draw	body line 159	ee30	todo	
+cue/control/MenuScreen::~MenuScreen@f3a4/001/AppData::stopSong	cue	body line 10	f3a4	todo	
+cue/control/MenuScreen::~MenuScreen@f3d8/001/AppData::stopSong	cue	body line 10	f3d8	todo	
 cue/direct/MenuScreen::process@f410/001/AppData::playSong(0)	cue	body line 92	f410	todo	
 cue/direct/MenuScreen::handleInput@f584/001/AppData::playSFX(2)	cue	body line 20	f584	todo	
 cue/direct/MenuScreen::handleInput@f584/002/AppData::playSFX(?)	cue	body line 40	f584	todo	
@@ -1403,6 +1409,8 @@ draw/direct/MenuScreen::render@f640/005/BHLib_RenderFilledRect	draw	body line 14
 draw/direct/MenuScreen::render@f640/006/BHLib_RenderTexture	draw	body line 169	f640	todo	
 draw/direct/MenuScreen::render@f640/007/BHLib_PrintString	draw	body line 220	f640	todo	
 draw/direct/MenuScreen::render@f640/008/BHLib_RenderTexture	draw	body line 237	f640	todo	
+cue/control/StageSelectScreen::~StageSelectScreen@10280/001/AppData::stopSong	cue	body line 10	10280	todo	
+cue/control/StageSelectScreen::~StageSelectScreen@102b4/001/AppData::stopSong	cue	body line 10	102b4	todo	
 cue/direct/StageSelectScreen::handleInput@102ec/001/AppData::playSFX(?)	cue	body line 66	102ec	todo	
 cue/direct/StageSelectScreen::handleInput@102ec/002/AppData::playSFX(?)	cue	body line 88	102ec	todo	
 cue/direct/StageSelectScreen::handleInput@102ec/003/AppData::playSFX(3)	cue	body line 93	102ec	todo	
@@ -1450,6 +1458,8 @@ draw/direct/PuzzleGameScreen::render@13278/004/BHLib_RenderTexture	draw	body lin
 draw/direct/PuzzleGameScreen::render@13278/005/BHLib_RenderFilledRect	draw	body line 172	13278	todo	
 cue/direct/BGM_Change@17d44/001/AppData::playSong(?)	cue	body line 2	17d44	todo	
 cue/direct/BGM_Play@17d60/001/AppData::playSong(?)	cue	body line 2	17d60	todo	
+cue/control/BGM_Stop2V@17d7c/001/AppData::stopSong	cue	body line 2	17d7c	todo	
+cue/control/BGM_Stop@17d94/001/AppData::stopSong	cue	body line 2	17d94	todo	
 cue/direct/SECallForMouse@17dac/001/AppData::playSFX(?)	cue	body line 2	17dac	todo	
 cue/direct/ChuSECall@17dd0/001/AppData::playSFX(?)	cue	body line 13	17dd0	todo	
 draw/direct/drawPuzzleResult@18724/001/BHLib_RenderFilledRect	draw	body line 78	18724	todo	
@@ -1514,6 +1524,7 @@ cue/direct/HelpOptionsScreen::handleInput@246c8/004/AppData::playSFX(1)	cue	body
 cue/direct/HelpOptionsScreen::handleInput@246c8/005/AppData::playSFX(1)	cue	body line 227	246c8	todo	
 cue/direct/HelpOptionsScreen::handleInput@246c8/006/AppData::playSFX(2)	cue	body line 296	246c8	todo	
 cue/direct/HelpOptionsScreen::handleInput@246c8/007/AppData::playSFX(?)	cue	body line 326	246c8	todo	
+cue/control/HelpOptionsScreen::handleInput@246c8/001/AppData::setSongVolume	cue	body line 272	246c8	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/001/BHLib_RenderTexture	draw	body line 27	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/002/BHLib_RenderTexture	draw	body line 46	24bdc	todo	
 draw/direct/HelpOptionsScreen::render@24bdc/003/BHLib_RenderTexture	draw	body line 67	24bdc	todo	
@@ -1660,6 +1671,8 @@ draw/direct/PlayerSelectScreen::renderPlayersPane@33514/024/BHLib_RenderFilledRe
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/025/BHLib_RenderFilledRect	draw	body line 591	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/026/BHLib_PrintString	draw	body line 607	33514	todo	
 draw/direct/PlayerSelectScreen::renderPlayersPane@33514/027/BHLib_RenderTexture	draw	body line 630	33514	todo	
+cue/control/PlayerSelectScreen::~PlayerSelectScreen@348dc/001/AppData::stopSong	cue	body line 29	348dc	todo	
+cue/control/PlayerSelectScreen::~PlayerSelectScreen@34970/001/AppData::stopSong	cue	body line 29	34970	todo	
 draw/direct/PlayerSelectScreen::render@35154/001/BHLib_RenderFilledRect	draw	body line 52	35154	todo	
 draw/direct/PlayerSelectScreen::render@35154/002/BHLib_PrintString	draw	body line 79	35154	todo	
 draw/direct/PlayerSelectScreen::render@35154/003/BHLib_RenderTexture	draw	body line 94	35154	todo	
@@ -1677,6 +1690,8 @@ draw/direct/ChallengeGameScreen::render@38794/002/BHLib_PrintString	draw	body li
 draw/direct/ChallengeGameScreen::render@38794/003/BHLib_RenderTexture	draw	body line 85	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/004/BHLib_RenderTexture	draw	body line 108	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/005/BHLib_RenderFilledRect	draw	body line 141	38794	todo	
+cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c54/001/AppData::stopSong	cue	body line 10	38c54	todo	
+cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c88/001/AppData::stopSong	cue	body line 10	38c88	todo	
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/001/AppData::playSFX(2)	cue	body line 59	38cc0	port	Preview tap (600,450) requests cue 2 after selecting B1. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/002/AppData::playSFX(3)	cue	body line 68	38cc0	port	Back at (20,745) requests cue 3. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/003/AppData::playSFX(0)	cue	body line 77	38cc0	port	Changing stages requests cue 0, locked End stays silent. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
