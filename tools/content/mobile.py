@@ -41,7 +41,7 @@ def bodies(decompiled):
 
 
 def calls(decompiled, keep, build=''):
-    """Group gameplay calls by function and constants. Keep direct UI calls per site."""
+    """Group gameplay calls within one function body. Keep direct UI calls per site."""
     seen = collections.OrderedDict()
     direct = []
     for a, n, b in bodies(decompiled):
@@ -71,7 +71,15 @@ def calls(decompiled, keep, build=''):
             first = ','.join(x if x in num else '?' for x in (args[:2] if kind == 'draw' and len(args) > 1 else args[:1]))
             if args and args[0] in ('this', 'param_1') and len(args) > 2 and kind == 'draw' and args[0] == 'this': first = ','.join(x if x in num else '?' for x in args[1:3])
             seen.setdefault((n, m.group(1), first), []).append(a)
-    for (n, c, f), l in seen.items(): yield '%s/%s/%s(%s)' % ('cue' if c in SOUND else 'draw', n.replace(' ', '_').replace('*', ''), c, f), 'cue' if c in SOUND else 'draw', '%d places' % len(l) if len(l) > 1 else '', '%x' % l[0]
+    for (n, c, f), sites in seen.items():
+        # Local and network battle both define FB_Exe_GAME. A shared name
+        # and argument need not imply the same trigger or timing.
+        kind = 'cue' if c in SOUND else 'draw'
+        name = n.replace(' ', '_').replace('*', '')
+        for address, count in collections.Counter(sites).items():
+            owner = name if address == sites[0] else '%s%s@%x' % (build, name, address)
+            key = '%s/%s/%s(%s)' % (kind, owner, c, f)
+            yield key, kind, '%d places' % count if count > 1 else '', '%x' % address
     yield from direct
 
 

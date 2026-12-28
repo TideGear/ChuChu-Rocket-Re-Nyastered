@@ -1125,9 +1125,12 @@ draw/score4pb2D/drawImage(0x5f,?)	draw	3 places	1bf54	todo
 draw/JudgeWinTeam/addRendernodeFixed(?,?)	draw		1c124	todo	
 draw/JudgeWin/addRendernodeFixed(?,?)	draw		1c13c	todo	
 draw/FourBattleDraw/addRendernodeFixed(?,?)	draw	2 places	1c154	todo	
-cue/FB_Exe_GAME/ChuSECall(?)	cue	5 places	1c1b4	todo	
-cue/FB_Exe_GAME/ChuSECall(0x7f)	cue	2 places	1c1b4	todo	
-cue/FB_Exe_GAME/BGM_Change(6)	cue	2 places	1c1b4	todo	
+cue/FB_Exe_GAME/ChuSECall(?)	cue	2 places	1c1b4	todo	
+cue/FB_Exe_GAME@26bb4/ChuSECall(?)	cue	3 places	26bb4	todo	
+cue/FB_Exe_GAME/ChuSECall(0x7f)	cue		1c1b4	todo	
+cue/FB_Exe_GAME@26bb4/ChuSECall(0x7f)	cue		26bb4	todo	
+cue/FB_Exe_GAME/BGM_Change(6)	cue		1c1b4	todo	
+cue/FB_Exe_GAME@26bb4/BGM_Change(6)	cue		26bb4	todo	
 draw/JudgeWinPriority/drawImage(0x87,4)	draw		1c99c	todo	
 draw/JudgeWinPriority/drawImage(0x87,?)	draw		1c99c	todo	
 draw/JudgeWinPriority/drawImage(0x88,0)	draw		1c99c	todo	
@@ -1216,9 +1219,11 @@ draw/renderFourBattleHud/drawImage(0x68,2)	draw	2 places	21038	todo
 draw/renderFourBattleHud/drawImage(0x68,3)	draw		21038	todo	
 draw/renderFourBattleHud/drawImage(0x68,0)	draw		21038	todo	
 draw/renderFourBattleHud/drawImage(0x65,0)	draw		21038	todo	
-draw/renderFourBattleHud/drawImage(0x65,?)	draw	2 places	21038	todo	
+draw/renderFourBattleHud/drawImage(0x65,?)	draw		21038	todo	
+draw/renderFourBattleHud@3e888/drawImage(0x65,?)	draw		3e888	todo	
 draw/renderFourBattleHud/drawImage(0x65,1)	draw		21038	todo	
-draw/renderFourBattleHud/drawImage(0x68,4)	draw	2 places	21038	todo	
+draw/renderFourBattleHud/drawImage(0x68,4)	draw		21038	todo	
+draw/renderFourBattleHud@3e888/drawImage(0x68,4)	draw		3e888	todo	
 draw/renderFourBattleHud/drawImage(0x68,5)	draw		21038	todo	
 draw/FourBattleGameScreen::render/addRendernodeFixed(?,?)	draw		21334	todo	
 draw/FourBattleGameScreen::render/drawImage(0x62,0)	draw		21334	todo	
@@ -1324,7 +1329,8 @@ draw/renderTeamBattleHud/drawImage(0x68,2)	draw	2 places	3afa0	todo
 draw/renderTeamBattleHud/drawImage(0x68,3)	draw		3afa0	todo	
 draw/renderTeamBattleHud/drawImage(0x68,0)	draw		3afa0	todo	
 draw/renderTeamBattleHud/drawImage(?,?)	draw	2 places	3afa0	todo	
-draw/renderTeamBattleHud/drawImage(0x68,4)	draw	5 places	3afa0	todo	
+draw/renderTeamBattleHud/drawImage(0x68,4)	draw	3 places	3afa0	todo	
+draw/renderTeamBattleHud@3e764/drawImage(0x68,4)	draw	2 places	3e764	todo	
 draw/renderTeamBattleHud/drawImage(0x68,5)	draw		3afa0	todo	
 draw/TeamBattleGameScreen::render/addRendernodeFixed(?,?)	draw		3b2c4	todo	
 draw/TeamBattleGameScreen::render/drawImage(0x6a,?)	draw		3b2c4	todo	

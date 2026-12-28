@@ -1,5 +1,13 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · HD network timer callbacks (partial)
+
+The original process function at 0x2eb2c returns on odd AppData +0x66c before calling NetFourBattleLoop. The render loop increments that field. The clock display at 0x20e54 calls time2x (0x20bb8) for state 0x36. This accounts for the half-duration values below. The conditional return for pause and network status still applies.
+
+The recorder previously combined sound and drawing calls from different functions with the same name and arguments. Separating their addresses added six HD rows and six each for iPhone 1.1.2 and 1.0.2. All 18 remain open.
+
+In tools/oracle/hd_clock_audio_diff.py the original NGI_SetGameTimer at 0x27ffc loaded 60, 120 and 180 timer units for the three normal rules and 30, 60 and 90 for state 0x36. The byte override was zero. The network FB_Exe_GAME callback at 0x26bb4 held the timer during roulette states 1 and 2. At 60, 30 and 15 units it requested the same banners and SFX 29–31 as local 0x1c1b4 at 120, 60 and 30. Compared English and Japanese. This test calls the callbacks directly with communication resets stubbed. Wall-clock cadence, the override, final countdown and the port's rollback path still need separate checks.
+
 ### 2026-12-27 · Windows release rehearsal at 9e138c2
 
 Extracted the Windows zip to a clean directory with a separate APPDATA. Ran the packaged executable with RecompLauncher's `--prepare <input> --cache <data>` arguments for the US Dreamcast zip alone, Android alone, iOS alone and the entire game folder. The manifests recorded 1, 2, 6 and 22 inputs respectively (the last includes 10 DLC entries). Each reached setup version 5, listed Puzzle, Battle and Stage Challenge and had no manifest error fields. Inspected eight headless captures of launcher startup and Battle across the four caches, including Android Phone and iOS Tablet. These are smoke tests, not original-frame comparisons. The launcher application itself was not exercised.

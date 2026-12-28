@@ -51,19 +51,41 @@ class Clock(Pad):
         if self.items[24] != 'sfx/024.ogg':
             raise ValueError('Unexpected HD effect for cue 24')
 
-    def warning(self, seconds):
+    def check_network_setup(self):
+        # NGI_SetGameTimer with the ordinary one-, two- and three-minute
+        # rules. The separate byte override bypasses this branch.
+        o = self.o
+        o.write(o.u32(0x28094) + 1, b'\0')
+        rule = o.u32(o.u32(0x28098)) + 8
+        duration = o.u32(o.u32(0x280a0))
+        for state, values in [(0, (60, 120, 180)), (0x36, (30, 60, 90))]:
+            o.write(self.app + self.STATE, state.to_bytes(4, 'little'))
+            for index, units in enumerate(values):
+                o.write(rule, index.to_bytes(4, 'little'))
+                self.call(0x27ffc)
+                bcd = int(f'{units // 60}{units % 60:02}', 16) << 8
+                if o.u32(duration) != units or o.u32(o.u32(0x18194) + 8) != bcd:
+                    raise ValueError((state, index, 'unexpected initial timer'))
+        self.hook('_ZN5Comms17resetSendCountersEv', lambda a: 0)
+
+    def warning(self, seconds, network=False):
+        # FB_Exe_GAME has distinct local and network implementations.
         self.banners = []
         self.sounds.clear()
-        bcd = int(f'{seconds // 60}{seconds % 60:02}', 16) << 8
+        units = seconds // 2 if network else seconds
+        bcd = int(f'{units // 60}{units % 60:02}', 16) << 8
         self.call(0x18124, bcd + 2)
         for tick, self.roulette in enumerate((1, 2, 0, 0, 0)):
-            self.call(0x1c1b4)
+            self.call(0x26bb4 if network else 0x1c1b4)
             if tick <= 3 and self.o.u32(self.o.u32(0x18194) + 8) != bcd + min(2, 3 - tick):
                 raise ValueError('Unexpected clock value through roulette')
             expected = [] if tick < 3 else [{120: 5, 60: 4, 30: 3}[seconds]]
             if len(self.sounds) != len(expected) or self.banners != expected:
                 raise ValueError((seconds, tick, self.banners, self.sounds))
-        return self.items[self.sounds[0][1]]
+        cue = {120: 29, 60: 30, 30: 31}[seconds]
+        if self.sounds != [('sfx', cue)]:
+            raise ValueError((seconds, network, self.sounds))
+        return self.items[cue]
 
 
 def check_clip(args, env, cue, path, tmp):
@@ -96,6 +118,8 @@ def check_clip(args, env, cue, path, tmp):
 
 def main(args):
     clock = Clock()
+    network = Clock()
+    network.check_network_setup()
     with tempfile.TemporaryDirectory() as folder:
         tmp = Path(folder)
         env = {k: v for k, v in os.environ.items() if not k.startswith('CCR_')}
@@ -104,9 +128,12 @@ def main(args):
                    CCR_SHOT=str(tmp / 'battle.bmp'), CCR_TICKS='185')
         for language, code in [(5, 'ja'), (0, 'en')]:
             clock.switch(language)
+            network.switch(language)
             env['CCR_LANG'] = code
             for seconds, look, layout in [(120, 'mobile', 'pad'), (60, 'mobile', 'phone'), (30, 'dreamcast', 'pad')]:
                 path = clock.warning(seconds)
+                if network.warning(seconds, network=True) != path:
+                    raise ValueError('HD local and network warning files disagree')
                 cue = int(Path(path).stem.lstrip('J'))
                 env.update(CCR_PRESENTATION=look, CCR_LAYOUT=layout)
                 if args.out:

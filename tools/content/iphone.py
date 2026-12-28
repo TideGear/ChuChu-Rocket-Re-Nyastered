@@ -17,7 +17,7 @@ def items(root):
     rows = list(mobile.calls(p('analysis/decomp/ios_v112/CCR_ios_v112.c'), lambda a, n: a in mine, '1.1.2/')); have = {r[0] for r in rows}; yield from rows
     old = {a & ~1 for a, _, _, _ in mobile.own(p('analysis/thin', APPS[1]))}
     for r in mobile.calls(p('analysis/decomp/ios_102/CCR_ios_102.c'), lambda a, n: a in old, '1.0.2/'):
-        if '/direct/' in r[0]: yield r
+        if '/direct/' in r[0] or '/1.0.2/' in r[0]: yield r
         elif r[0] not in have: yield r[0], r[1], (r[2] + ' only in 1.0.2').strip(), r[3]
     for a in APPS:
         families = ('ccrphn',) if a == 'CCR_ios_102' else ('ccrret', 'ccrphn')

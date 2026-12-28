@@ -10,11 +10,11 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 |---|---|---|
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
-| iPad | 2,571 | 134 (startup, services, Costumes, Challenge Select, language selection, timer voices) |
-| iPhone | 5,117 | none |
+| iPad | 2,577 | 134 (startup, services, Costumes, Challenge Select, language selection, timer voices) |
+| iPhone | 5,129 | none |
 | Android | 2,789 | none |
 
-So `--check` fails with 10,343 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
+So `--check` fails with 10,361 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
 Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks the local HD timer and sound banks. Check online timing separately. `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` checks the HD text export, four ARM resource tables and language selection. Corrected the extra HD key 843 and the recorder's language IDs and pack boundaries. Live switches, portable restarts and the iPod row substitution checked in tools/oracle/hd_locale_switch_diff.py. Next check the alternate scrolling screens under `-hd-unknown` (next_steps.md). Data checks alone leave text use open.
 

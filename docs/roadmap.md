@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Split HD and iPhone Battle entries that shared names across different functions. Timed the HD network warning calls in timer units, with the full online loop still open (verification.md).
+
 - HD 0x2437c selects the language and returns to Options on Back. Rechecked all five visible selections, reselections and restarts with only HD installed. Japanese resources were present in the same IPA. See tools/oracle/hd_locale_switch_diff.py and verification.md.
 
 - Compared live HD Options changes and six portable restarts in tools/oracle/hd_locale_switch_diff.py. The five shared labels and both saved volume values passed. Recorded how the port replaces the iOS playlist service.
