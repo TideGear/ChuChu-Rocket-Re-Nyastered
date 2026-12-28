@@ -1708,7 +1708,7 @@ draw/direct/1.1.2/StageSelectScreen::render@ea9c/010/BHLib_RenderTexture	draw	bo
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/011/BHLib_RenderTexture	draw	body line 310	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/012/BHLib_RenderFilledRect	draw	body line 320	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/013/BHLib_RenderTexture	draw	body line 355	ea9c	todo	
-draw/direct/1.1.2/StageSelectScreen::render@ea9c/014/BHLib_PrintString	draw	body line 380	ea9c	todo	
+draw/direct/1.1.2/StageSelectScreen::render@ea9c/014/BHLib_PrintString	draw	body line 380	ea9c	fixed	907de67 preserves fractional scroll offsets. Compared 0xfc8e all 25 Japanese Puzzle names at pitch 50.5 after swipes in tools/oracle/ios_challenge_scroll.py with game/app/main.cpp#RetList and game/app/main.cpp#drawRetList
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/015/BHLib_RenderAlphaFilledRect	draw	body line 388	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/016/BHLib_RenderAlphaFilledRect	draw	body line 394	ea9c	todo	
 draw/direct/1.1.2/StageSelectScreen::render@ea9c/017/BHLib_RenderTexture	draw	body line 404	ea9c	todo	
@@ -1761,7 +1761,7 @@ draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/003/BHLib_Rend
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/004/BHLib_PrintString	draw	body line 135	218c4	todo	
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/005/BHLib_RenderTexture	draw	body line 157	218c4	todo	
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/006/BHLib_RenderFilledRect	draw	body line 188	218c4	todo	
-draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/007/BHLib_PrintString	draw	body line 216	218c4	todo	
+draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/007/BHLib_PrintString	draw	body line 216	218c4	fixed	907de67 preserves fractional scroll offsets. Compared 0x22202 the three unlocked original Japanese costumes at pitch 50.5 after swipes in tools/oracle/ios_challenge_scroll.py with game/app/main.cpp#RetList and game/app/main.cpp#drawRetList
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/008/BHLib_RenderAlphaFilledRect	draw	body line 227	218c4	todo	
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/009/BHLib_RenderAlphaFilledRect	draw	body line 233	218c4	todo	
 draw/direct/1.1.2/HelpOptionsScreen::renderCostumeMenuItems@218c4/010/BHLib_RenderTexture	draw	body line 240	218c4	todo	
@@ -1867,7 +1867,7 @@ draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/023/BHLib_RenderT
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/024/BHLib_RenderTexture	draw	body line 436	31634	todo	
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/025/BHLib_RenderTexture	draw	body line 448	31634	todo	
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/026/BHLib_RenderFilledRect	draw	body line 470	31634	todo	
-draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/027/BHLib_PrintString	draw	body line 490	31634	todo	
+draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/027/BHLib_PrintString	draw	body line 490	31634	fixed	907de67 preserves fractional scroll offsets. Compared 0x332ca all 25 Japanese Battle settings rows at pitch 51.5 after swipes in tools/oracle/ios_challenge_scroll.py with game/app/main.cpp#RetList and game/app/main.cpp#drawRetList
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/028/BHLib_RenderAlphaFilledRect	draw	body line 500	31634	todo	
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/029/BHLib_RenderAlphaFilledRect	draw	body line 506	31634	todo	
 draw/direct/1.1.2/PlayerSelectScreen::renderSettingsPane@31634/030/BHLib_RenderTexture	draw	body line 514	31634	todo	
@@ -1991,7 +1991,7 @@ cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/001/AppData::playSFX(2
 cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/002/AppData::playSFX(3)	cue	body line 70	3d4ec	todo	
 cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/003/AppData::playSFX(0)	cue	body line 79	3d4ec	todo	
 cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/004/AppData::playSFX(2)	cue	body line 84	3d4ec	todo	
-cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/005/AppData::playSFX(2)	cue	body line 188	3d4ec	todo	
+cue/direct/1.1.2/ChallengeSelectScreen::handleInput@3d4ec/005/AppData::playSFX(2)	cue	body line 188	3d4ec	port	Retina OK and preview request 2 after dragging to index 4 in English and Japanese. Compared tools/oracle/ios_challenge_scroll.py against game/app/main.cpp#HdChallengeSelectMode::phoneLeave
 cue/direct/1.1.2/ChallengeSelectScreen::process@3d858/001/AppData::playSong(5)	cue	body line 23	3d858	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/001/BHLib_RenderTexture	draw	body line 90	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/002/BHLib_RenderTexture	draw	body line 114	3df0c	todo	
@@ -2017,7 +2017,7 @@ draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/021/BHLib_RenderFilledRect
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/022/BHLib_RenderTexture	draw	body line 390	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/023/BHLib_RenderFilledRect	draw	body line 400	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/024/BHLib_RenderTexture	draw	body line 427	3df0c	todo	
-draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/025/BHLib_PrintString	draw	body line 436	3df0c	todo	
+draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/025/BHLib_PrintString	draw	body line 436	3df0c	fixed	907de67 preserves fractional scroll offsets. Compared 0x3fd46 locked final Challenge row at alpha 100 in English and Japanese after swipes in tools/oracle/ios_challenge_scroll.py with game/app/main.cpp#RetList and game/app/main.cpp#drawRetList
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/026/BHLib_RenderAlphaFilledRect	draw	body line 444	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/027/BHLib_RenderAlphaFilledRect	draw	body line 449	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/028/BHLib_RenderTexture	draw	body line 455	3df0c	todo	
@@ -2037,7 +2037,7 @@ draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/041/BHLib_PrintString	draw
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/042/BHLib_RenderTexture	draw	body line 556	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/043/BHLib_RenderTexture	draw	body line 587	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/044/BHLib_RenderTexture	draw	body line 595	3df0c	todo	
-draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/045/BHLib_PrintString	draw	body line 612	3df0c	todo	
+draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/045/BHLib_PrintString	draw	body line 612	3df0c	fixed	907de67 preserves fractional scroll offsets. Compared 0x3fcbe the first 24 Challenge rows in English and Japanese after swipes in tools/oracle/ios_challenge_scroll.py with game/app/main.cpp#RetList and game/app/main.cpp#drawRetList
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/046/BHLib_RenderTexture	draw	body line 628	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/047/BHLib_RenderTexture	draw	body line 637	3df0c	todo	
 draw/direct/1.1.2/ChallengeSelectScreen::render@3df0c/048/BHLib_RenderFilledRect	draw	body line 647	3df0c	todo	

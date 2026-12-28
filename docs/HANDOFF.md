@@ -10,13 +10,13 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 |---|---|---|
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
-| iPad | 2,577 | 134 (startup, services, Costumes, Challenge Select, language selection, timer voices) |
-| iPhone | 5,129 | none |
+| iPad | 2,577 | 136 (startup, services, Costumes, Challenge Select, language selection, timer voices) |
+| iPhone | 5,129 | 6 (1.1.2 scrolling lists) |
 | Android | 2,789 | none |
 
-So `--check` fails with 10,361 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
+So `--check` fails with 10,353 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
-Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks the local HD timer and sound banks. Check online timing separately. `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` checks the HD text export, four ARM resource tables and language selection. Corrected the extra HD key 843 and the recorder's language IDs and pack boundaries. Live switches, portable restarts and the iPod row substitution checked in tools/oracle/hd_locale_switch_diff.py. Next check the alternate scrolling screens under `-hd-unknown` (next_steps.md). Data checks alone leave text use open.
+Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks local HD timing. Check online separately. ios_text_diff.py and hd_locale_switch_diff.py cover HD text export, language changes and restarts. 907de67 fixed fractional Japanese scrolling. tools/oracle/ios_challenge_scroll.py compares the HD fallback cues and Retina lists. Next trace HD Challenge cleanup, preview and alternate draws (next_steps.md).
 
 **Release:** v2026.12.24 (setup 2) is published. The v2026.12.27 trial at `15047a0` passed (Actions 52237444736). Setup 5 requires one rerun. Fire HD has the signed trial. Battle runs near 60 fps with occasional missed refreshes (verification.md). **Publishing needs the owner's approval.**
 
