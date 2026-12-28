@@ -189,9 +189,9 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect toolRect(Skin s, int t) { return s == Disc ? SDL_Rect{8, 142 + 37 * t, 96, 36} : SDL_Rect{20, 18 + 66 * t, 172, 60}; }
     static SDL_Rect buttonRect(Skin s, int k) { static constexpr int x[5] = {8, 196, 340, 466, 600}; return s == Disc ? SDL_Rect{x[k], 434, x[k + 1] - x[k] - 2, 42} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }
     SDL_Rect discButton(int k) const { return tool == File ? buttonRect(Disc, k) : SDL_Rect{k == BtnB ? 122 : 288, 434, 160, 42}; }   // the GBA has B before A
-    static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{502, 10, 100, 32} : SDL_Rect{760, 10, 172, 60}; }
-    static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{502, 48, 138, 36} : SDL_Rect{760, 72, 172, 60}; }
-    static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{502, 230, 138, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
+    static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{502, 10, 104, 32} : SDL_Rect{760, 10, 172, 60}; }
+    static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{503, 48, 133, 36} : SDL_Rect{760, 72, 172, 60}; }
+    static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{503, 230, 133, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
     static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{44, 82 + 58 * r, 872, 58}; }
     static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
     static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
@@ -310,10 +310,23 @@ struct GbaCharEditMode : Screen {
     void drawHand(const Pen& p, float size) const {   // the GBA's hand on the chosen button, its fingertip clear of the word
         const SDL_Rect r = originalRect(p.s, original); if (SDL_Texture* hand = p.a.gbaPicture(true)) { const SDL_FRect at{(float)(r.x + p.ox) + (float)r.w * 0.84f - size * 0.4f, (float)(r.y + p.oy) + (float)r.h * 0.55f, size, size}; SDL_RenderCopyF(p.a.ren, hand, nullptr, &at); }
     }
+    static void drawDiscLabel(App& a, int id, float x, float y, SDL_Color c, int align = 0, float maxW = 0.0f) {
+        SDL_Texture* tex = a.ensureDcCharEditLabels();
+        if (!tex || id < 0 || id >= kCedLblCount) return;
+        const DcCharEditRect& lr = kDcCharEditLabelRects[id];
+        const SDL_Rect src{lr.x, lr.y, lr.w, lr.h};
+        float dw = lr.w1, dh = lr.h1;
+        if (maxW > 0.0f && dw > maxW) { const float sc = maxW / dw; dw *= sc; dh *= sc; }
+        const float dx = align == 0 ? x - dw * 0.5f : x;
+        const SDL_FRect dst{dx, y - dh * 0.5f, dw, dh};
+        SDL_SetTextureColorMod(tex, c.r, c.g, c.b);
+        SDL_RenderCopyF(a.ren, tex, &src, &dst);
+        SDL_SetTextureColorMod(tex, 255, 255, 255);
+    }
     void drawColors(const Pen& p, float px) const {
         const Layout& l = layout(p.s); static constexpr SDL_Color of[3] = {{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}}; static constexpr const char* const letter[3] = {"R", "G", "B"};
         const SDL_Rect all{l.bars[0].x, l.bars[0].y, l.bars[2].x + l.bars[2].w - l.bars[0].x, l.bars[0].h}; p.rim(all, 4, kInk); p.fill(all, {0, 0, 0, 255});
-        for (int k = 0; k < 3; ++k) { const SDL_Rect& r = l.bars[k]; const int h = r.h * channelValue(k) / 31; p.fill({r.x, r.y + r.h - h, r.w, h}, of[k]); const float x = (float)r.x + (float)r.w * 0.5f, y = (float)(r.y + r.h) + px * 0.75f; const bool on = tool == Color && k == channel; if (on) p.round({x - px * 0.42f, y - px * 0.5f, px * 0.84f, px}, 3, kWhite); p.text(letter[k], x, y, px, on ? kRed : kInk); }   // the GBA marks the channel in red on white
+        for (int k = 0; k < 3; ++k) { const SDL_Rect& r = l.bars[k]; const int h = r.h * channelValue(k) / 31; p.fill({r.x, r.y + r.h - h, r.w, h}, of[k]); const float x = (float)r.x + (float)r.w * 0.5f, y = (float)(r.y + r.h) + px * 0.75f; const bool on = tool == Color && k == channel; if (on) p.round({x - px * 0.42f, y - px * 0.5f, px * 0.84f, px}, 3, kWhite); if (p.s == Disc) drawDiscLabel(p.a, kCedLblChanR + k, x, y, on ? kRed : kBlack); else p.text(letter[k], x, y, px, on ? kRed : kInk); }   // the GBA marks the channel in red on white
     }
     static void arrowLeft(const Pen& p, float x, float y, float r) { const float l = x + (float)p.ox, m = y + (float)p.oy; const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{l, m}, c, {}}, {{l + r, m - r * 0.7f}, c, {}}, {{l + r, m + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
     std::string boxName() const { return "Box " + std::to_string(current() + 1); }
@@ -335,25 +348,51 @@ struct GbaCharEditMode : Screen {
     static void arrowRight(const Pen& p, float x, float y, float r) { const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{x + r, y}, c, {}}, {{x, y - r * 0.7f}, c, {}}, {{x, y + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
     static void discBar(const Pen& p, const SDL_Rect& r) { p.rim(r, 2, kPurple); p.fill(r, kBar); p.fill({r.x, r.y, r.w, 2}, kCream); }
     void drawDiscEdit(App& a, const Pen& p) const {
+        static constexpr SDL_Color kSoftInk{90, 88, 150, 255};
         const Layout& l = layout(Disc); p.fill({0, 0, 640, 480}, kOrange);
         auto sky = [&](const SDL_Rect& r) { p.rim(r, 2, kSkyEdge); p.fill(r, kSky); };
-        sky({6, 6, 100, 56}); p.text("Start", 12, 20, 20, kInk, 90, 1); arrowRight(p, 16, 44, 11); p.text("Exit", 36, 44, 28, kBlack, 66, 1);
-        sky({6, 72, 100, 56}); p.text("L / R", 12, 86, 20, kInk, 90, 1); arrowRight(p, 12, 110, 11); p.text("Switch", 28, 110, 24, kBlack, 76, 1);
-        sky({6, 138, 100, 194}); static constexpr const char* const names[Tools] = {"File", "Write", "Color", "Animation", "Copy"};
-        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); p.text(names[t], 56, (float)r.y + 18, 28, kInk, 90); if (t == tool) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); }
-        // the sheet the canvas lies on and the panel at the right edge
+        sky({6, 6, 100, 56}); drawDiscLabel(a, kCedLblStart, 12, 20, kSoftInk, 1); arrowRight(p, 16, 44, 10); drawDiscLabel(a, kCedLblExit, 34, 44, kBlack, 1);
+        sky({6, 72, 100, 56}); drawDiscLabel(a, kCedLblLR, 12, 86, kSoftInk, 1); arrowRight(p, 12, 110, 9); drawDiscLabel(a, kCedLblSwitch, 26, 110, kBlack, 1);
+        sky({6, 138, 100, 194}); static constexpr const int toolLbl[Tools] = {kCedLblToolFile, kCedLblToolWrite, kCedLblToolColor, kCedLblToolAnimation, kCedLblToolCopy};
+        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); drawDiscLabel(a, toolLbl[t], 56, (float)r.y + 18, kInk, 0, 92.0f); if (t == tool) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); }
+        // the sheet the canvas lies on and the two separate orange boxes on the cream right strip
         p.fill({113, 0, 388, 418}, kPurple); p.fill({116, 0, 382, 415}, kWhite); drawCanvas(p);
-        p.fill({501, 0, 139, 418}, kCream); p.fill({514, 60, 126, 356}, kPurple); p.fill({517, 60, 123, 353}, kPanel);
-        auto plate = [&](const SDL_Rect& r, const std::string& t) { p.fill({r.x + r.w, r.y + r.h / 2 - 5, 640 - r.x - r.w, 10}, kPurple); p.fill({r.x + r.w, r.y + r.h / 2 - 2, 640 - r.x - r.w, 4}, kWhite); p.rim(r, 3, kPurple); p.fill(r, kWhite); p.text(t, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f, 26, kBlack, (float)r.w - 8); };
-        auto prompt = [&](const SDL_Rect& r, int button, const std::string& t) { p.rim(r, 2, {65, 65, 65, 255}); p.fill(r, kWhite); round(a, button, (float)r.x + 18, (float)r.y + (float)r.h * 0.5f, 30); const size_t cut = t.find('\n'); const float x = (float)r.x + 38, y = (float)r.y + (float)r.h * 0.5f;
-            if (cut == std::string::npos) p.text(t, x, y, 26, kBlack, 98, 1); else { p.text(t.substr(0, cut), x, y - 11, 23, kBlack, 98, 1); p.text(t.substr(cut + 1), x + 28, y + 11, 23, kBlack, 70, 1); } };
-        plate(boxRect(Disc), boxName()); if (tool != File && tool != Animation) prompt(forwardRect(Disc), BtnX, "Forward");
-        p.rim(l.preview, 3, kBrown); picture(p, slot, slot.pixels[(size_t)current()], l.preview); arrowLeft(p, 505, 175, 10); p.text("Walk direction", 517, 175, 20, kBlack, 121, 1);
-        plate({502, 192, 100, 32}, "Color"); if (tool == Write || tool == Color) prompt(changeRect(Disc), BtnY, "Change\nColor"); drawColors(p, 26);
-        if (tool == Copy) { p.fill({0, 344, 110, 136}, kPurple); p.fill({0, 347, 107, 133}, kPanel); p.rim(l.copy, 4, kBrown); picture(p, slot, clip, l.copy); p.text("Copy", 61, 459, 28, kBlack, 90); }
-        for (int k = 0; k < 4; ++k) if (std::string t = label(k); !t.empty()) { std::replace(t.begin(), t.end(), '\n', ' '); const SDL_Rect r = discButton(k); round(a, k, (float)r.x + 17, 455, 30); p.text(t, (float)r.x + 36, 455, 26, kBlack, (float)r.w - 38, 1); }
-        if (tool == Color) { cross(p, 470, 455); p.text("Select Paint", 487, 455, 26, kBlack, 150, 1); }
-        if (tool == Animation) p.text("Automatic Play", 306, 455, 28, kBlack);
+        p.fill({501, 0, 139, 418}, kCream);
+        p.fill({514, 24, 126, 182}, kPurple); p.fill({517, 27, 123, 176}, kPanel);
+        p.fill({514, 210, 126, 208}, kPurple); p.fill({517, 213, 123, 202}, kPanel);
+        // Help-Menu-style rounded purple pills with thin black text
+        auto pill = [&](const SDL_Rect& r, int lblId) {
+            p.round({(float)r.x, (float)r.y, (float)r.w, (float)r.h}, (float)r.h * 0.5f, kPurple);
+            p.round({(float)(r.x + 9), (float)(r.y + 3), (float)(r.w - 18), (float)(r.h - 6)}, (float)(r.h - 6) * 0.5f, kWhite);
+            drawDiscLabel(a, lblId, (float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f, kBlack, 0, (float)(r.w - 22));
+        };
+        // Uniform-border rounded prompt boxes (no thick left/right end-caps)
+        auto prompt = [&](const SDL_Rect& r, int button, int lbl1, int lbl2) {
+            p.round({(float)(r.x - 2), (float)(r.y - 2), (float)(r.w + 4), (float)(r.h + 4)}, 11.0f, {65, 65, 65, 255});
+            p.round({(float)r.x, (float)r.y, (float)r.w, (float)r.h}, 9.0f, kWhite);
+            round(a, button, (float)r.x + 20, (float)r.y + (float)r.h * 0.5f, 28);
+            const float x = (float)r.x + 39, y = (float)r.y + (float)r.h * 0.5f;
+            if (lbl2 < 0) drawDiscLabel(a, lbl1, x, y, kBlack, 1, (float)(r.w - 43));
+            else { drawDiscLabel(a, lbl1, x, y - 10.5f, kBlack, 1, (float)(r.w - 43)); drawDiscLabel(a, lbl2, x + 20, y + 10.5f, kBlack, 1, (float)(r.w - 63)); }
+        };
+        pill(boxRect(Disc), kCedLblBox1 + current());
+        if (tool != File && tool != Animation) prompt(forwardRect(Disc), BtnX, kCedLblForward, -1);
+        p.rim(l.preview, 3, kBrown); picture(p, slot, slot.pixels[(size_t)current()], l.preview);
+        arrowLeft(p, 520, 175, 7); drawDiscLabel(a, kCedLblWalkDirection, 529, 175, kBlack, 1, 109.0f);
+        pill({502, 192, 104, 32}, kCedLblHeaderColor);
+        if (tool == Write || tool == Color) prompt(changeRect(Disc), BtnY, kCedLblChange, kCedLblChangeColor);
+        drawColors(p, 26);
+        if (tool == Copy) { p.fill({0, 344, 110, 136}, kPurple); p.fill({0, 347, 107, 133}, kPanel); p.rim(l.copy, 4, kBrown); picture(p, slot, clip, l.copy); drawDiscLabel(a, kCedLblCopyPreview, 61, 459, kBlack); }
+        auto btnLabelId = [&](int k) -> int {
+            if (tool == File) { static constexpr int ids[4] = {kCedLblCreateNew, kCedLblDelete, kCedLblLoad, kCedLblSave}; return ids[k]; }
+            if (tool == Write) return k == BtnA ? kCedLblBtnWrite : k == BtnB ? kCedLblDelete : -1;
+            if (tool == Color) return k == BtnA ? kCedLblIncrease : k == BtnB ? kCedLblDecrease : -1;
+            if (tool == Copy) return k == BtnA ? kCedLblPasteBox : k == BtnB ? kCedLblCopyBox : -1;
+            return -1;
+        };
+        for (int k = 0; k < 4; ++k) if (const int id = btnLabelId(k); id >= 0) { const SDL_Rect r = discButton(k); round(a, k, (float)r.x + 17, 455, 30); drawDiscLabel(a, id, (float)r.x + 36, 455, kBlack, 1, (float)r.w - 38); }
+        if (tool == Color) { cross(p, 470, 455); drawDiscLabel(a, kCedLblSelectPaint, 487, 455, kBlack, 1, 148.0f); }
+        if (tool == Animation) drawDiscLabel(a, kCedLblAutomaticPlay, 306, 455, kBlack);
     }
     static void discBackground(App& a) { if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty()) SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr); else { SDL_SetRenderDrawColor(a.ren, 214, 214, 214, 255); SDL_RenderClear(a.ren); } }
     void drawDiscList(App& a, const Pen& p) const {   // name, the four boxes, Character n over two lines; the small words Mouse and Cat are ours: the GBA leaves out which line is which

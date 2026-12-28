@@ -29,6 +29,7 @@
 #include "side_view.hpp"
 #include "dc_rocket.hpp"
 #include "dc_help_labels.hpp"
+#include "dc_char_edit_labels.hpp"
 #include "../core/challenge.hpp"
 #include "../core/challenge_battle.hpp"
 #include "../core/userdata.hpp"
@@ -1067,10 +1068,27 @@ struct App {
     bool battlePreviewLoaded = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcHelpLabels{nullptr, SDL_DestroyTexture};
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcCharEditLabels{nullptr, SDL_DestroyTexture};
     void releaseTextures() {   // before the renderer goes: whatever App would otherwise free after it
         for (auto& t : dlcSkinTex) t.reset();
         for (auto& t : gbaPictureTex) t.reset();
-        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); dcHelpLabels.reset(); rouletteDraw.reset(); models3d.clear();
+        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); dcHelpLabels.reset(); dcCharEditLabels.reset(); rouletteDraw.reset(); models3d.clear();
+    }
+    SDL_Texture* ensureDcCharEditLabels() {
+        if (dcCharEditLabels) return dcCharEditLabels.get();
+        if (!ren) return nullptr;
+        std::vector<uint8_t> rgba;
+        decodeDcCharEditLabelsRgba(rgba);
+        SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kDcCharEditAtlasW, kDcCharEditAtlasH);
+        if (!tex) return nullptr;
+        if (SDL_UpdateTexture(tex, nullptr, rgba.data(), kDcCharEditAtlasW * 4) != 0) {
+            SDL_DestroyTexture(tex);
+            return nullptr;
+        }
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+        dcCharEditLabels.reset(tex);
+        return dcCharEditLabels.get();
     }
     SDL_Texture* ensureDcHelpLabels() {
         if (dcHelpLabels) return dcHelpLabels.get();
