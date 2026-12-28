@@ -3288,7 +3288,9 @@ struct App {
         void press(int py) { dragY = py; dragging = true; }
         void drag(int py, int rows, float pitch) { if (!dragging) return; scroll = std::clamp(scroll + (float)(py - dragY), -(float)(rows - 1) * pitch, 0.0f); dragY = py; }
         int release(float pitch) { dragging = false; const int s = (int)scroll, p = (int)pitch; int at = std::abs(s / p); if ((float)std::abs(s % p) >= pitch / 2) ++at; return at; }
-        void show(int row, float pitch) { scroll = (float)(int)(-(float)row * pitch); }
+        // 1.1.2 0xdc68, 0x24bf0, 0x35860, 0x3d4ec. Only the quotient and
+        // remainder use integers. Snapping retains the Japanese half pixel.
+        void show(int row, float pitch) { scroll = -(float)row * pitch; }
     };
     template <class Row, class Mark> void drawRetList(const RetList& list, int rows, float pitch, float markX, float markY, Row&& row, Mark&& mark) {   // row(i, y) prints one line, mark(i) = cleared
         retFill(38, 126, 422, 256, {255, 255, 255, 255});
