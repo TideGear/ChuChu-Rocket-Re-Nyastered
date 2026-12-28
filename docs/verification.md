@@ -1,5 +1,21 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Fire HD presentation timing
+
+Compared two signed builds on the same KFTUWI, Mobile look, automatic tablet layout, 3D on. Each row covers about 61 seconds of overlapping SurfaceFlinger latency dumps of the game's SurfaceView at 60.080 Hz. Single view had three CPU opponents and frequent roulette. Split used four human seats. Runs were live with different game events. No screenshots during timed polling.
+
+| Build and capture | Display fps | Missed refreshes (est.) | Display p99 / worst (ms) | Frame thread CPU mean / peak (ms) |
+|---|---:|---:|---:|---:|
+| 9e138c2 baseline | 59.758 | 20 | 18.11 / 50.36 | 6.53 / 12.73 |
+| 15047a0 optimized | 59.807 | 17 | 18.83 / 34.03 | 6.86 / 13.48 |
+| 15047a0 repeat | 59.856 | 14 | 19.52 / 33.54 | 6.50 / 11.87 |
+| 9e138c2 oldsplit | 59.841 | 15 | 17.73 / 33.79 | 6.94 / 13.04 |
+| 15047a0 newsplit | 59.856 | 14 | 18.13 / 33.70 | 6.94 / 13.05 |
+
+On 15047a0, 45 of 10,961 intervals exceeded 1.5 refresh periods. For each, Android reported the next buffer ready over 1.5 periods before presentation. With perf logging off on 9e138c2, Battle missed 15 refreshes and the menu missed 16. The cause remains open. No clear speedup. The 16.64 ms budget left at least 3.16 ms against measured frame thread CPU peaks. GPU work and scheduling can consume that margin. CPU summaries cover 120-frame blocks logged during polling and can straddle capture boundaries.
+
+Reproduce with `python tools/android_frame_times.py local/trial1227/repeat.sf --log local/trial1227/repeat.log`. Use the capture names above or omit the log for nolog and menunolog. The earlier app rates below include driver waits. Installed 15047a0 over setup 5 without reimport. Restored settings, verified all three hashes and cleared both debug properties.
+
 ### 2026-12-27 · Fire HD release rehearsal
 
 The three-minute Battle reached the final countdown, side view, draw and automatic next round. Paused, quit to the main menu and selected four humans with the split layout. Four sequential ADB swipes, one per seat, placed four different players' arrows on all views. Top views rotated correctly. Simultaneous multi-touch remains untested. Split-screen trace from 21:08:01–21:08:23 device time, 12 complete blocks of 120 frames without captures, averaged 59.76 fps (59.5–60.2), CPU 7.03 ms mean and 12.65 ms peak. 36 intervals exceeded 20 ms. See local/trial1227/four-seats.png, finish/ and tablet-18002.log. Restored the three original file hashes and cleared both debug properties. The trial remains installed with setup version 5.

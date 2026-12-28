@@ -18,7 +18,7 @@ So `--check` fails with 10,361 open rows. `tools/ios_pack_ranges.py` maps the 49
 
 Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks the local HD timer and sound banks. Check online timing separately. `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` checks the HD text export, four ARM resource tables and language selection. Corrected the extra HD key 843 and the recorder's language IDs and pack boundaries. Live switches, portable restarts and the iPod row substitution checked in tools/oracle/hd_locale_switch_diff.py. Next check the alternate scrolling screens under `-hd-unknown` (next_steps.md). Data checks alone leave text use open.
 
-**Release:** v2026.12.24 (setup version 2) is published. The v2026.12.27 trial at `9e138c2` passed (Actions 52202497932, Android retried after HTTP 503). Setup version 5 requires one rerun. Signed trial installed on Fire HD. **Publishing needs the owner's approval.** See next_steps.md for tablet status and verification.md for setup tests.
+**Release:** v2026.12.24 (setup 2) is published. The v2026.12.27 trial at `15047a0` passed (Actions 52237444736). Setup 5 requires one rerun. Fire HD has the signed trial. Battle runs near 60 fps with occasional missed refreshes (verification.md). **Publishing needs the owner's approval.**
 
 **Newest work (2026-12-25/26):** the board seen from the side when a round ends; four-player split screen on one tablet; every phone screen from Android files alone; all iPad texts in Japanese (`App::hdJa`); the iPad's Costumes page (`OptionsMode::drawCells`); menu bars at the iPad's exact size.
 

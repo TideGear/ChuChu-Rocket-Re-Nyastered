@@ -46,7 +46,7 @@ Compared with the emulated iPad program, picture by picture: Options, Language, 
 - Old setup: 58 min, phone 10-11 min. PC with the new setup: 2:14 (was 17:53). Busy Dreamcast battle, title and menus: 59.1-60.1 fps; Mobile menu 59.6-60.1.
 - Last recorded state (2026-12-25): trial build 2026.12.24.5 and the new pack `Download/ChuChuRocket-new.ccrpack`; `ChuChuRocket.ccrpack` beside it is the old one. New setup, 2026-12-25: 4:40-4:50 from the first log line to Done (conversion 2:37, the rest is the copy to the shared folder), all 17 files used, settings kept (there were no saves), old files deleted by the game within about a minute.
 - With no iOS art the Mobile menu refused Options, which also hid Add Game Files. It now opens the Dreamcast Options, or setup itself on Android when there is none (not in build .5; only the Dreamcast Options case is checked, on the PC).
-- Recheck the final pack message from c96555f on a future device import. The installed build still says “Unpacking” at 100% during the slow folder switch. Also check simultaneous multi-touch with people at the tablet. Ask before removing originals or packs from Download.
+- Updated to signed trial 15047a0 over setup 5. See verification.md for the SurfaceFlinger timing comparison. For remaining missed refreshes, trace buffer submission, latch and presentation together before changing pacing. Recheck the final pack message from c96555f on a future device import. Also check simultaneous multi-touch with people at the tablet. Ask before removing originals or packs from Download.
 - `Progress.WEIGHTS` has the tablet's times and the bar now also covers the copy (it stood at 99% for two minutes); not in build .5, checked on the PC only.
 
 ## Documents to update
