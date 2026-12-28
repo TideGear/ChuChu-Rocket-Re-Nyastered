@@ -24,6 +24,8 @@ Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_cloc
 
 **Standing facts**
 
+- Fire HD setup 5, Mobile Battle, roulette and four seats tested. Settings restored. Recheck c96555f on the next import (next_steps.md).
+
 - Owner clarification (2026-12-27). The GBA ROM adds content to Dreamcast or Mobile installations. Standalone GBA play is outside scope.
 
 - Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
