@@ -2534,10 +2534,10 @@ sound/121	sound	18464 bytes	sfx/121.ogg	todo
 sound/122	sound	23372 bytes	sfx/122.ogg	todo	
 sound/123	sound	16503 bytes	sfx/123.ogg	todo	
 sound/124	sound	19623 bytes	sfx/124.ogg	todo	
-sound/125	sound	14565 bytes	sfx/125.ogg	todo	
-sound/126	sound	17287 bytes	sfx/126.ogg	todo	
-sound/127	sound	18296 bytes	sfx/127.ogg	todo	
-sound/J024	sound	16415 bytes	sfx/J024.ogg	todo	
+sound/125	sound	14565 bytes	sfx/125.ogg	fixed	commit:5d21958 English Battle warning at 120 seconds. HD group 1 slot 29. Compared request timing and 63843 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
+sound/126	sound	17287 bytes	sfx/126.ogg	fixed	commit:5d21958 English Battle warning at 60 seconds. HD group 1 slot 30. Compared request timing and 79399 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
+sound/127	sound	18296 bytes	sfx/127.ogg	fixed	commit:5d21958 English Battle warning at 30 seconds. HD group 1 slot 31. Compared request timing and 83660 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
+sound/J024	sound	16415 bytes	sfx/J024.ogg	unused	HD has no J024 filename in the executable. AppData::loadSFXGroup 0xc96c loads 024 in group 0 even in Japanese. setLocale 0xddac reloads only groups 1 and 2. Both directions checked in tools/oracle/hd_clock_audio_diff.py
 sound/J117	sound	25007 bytes	sfx/J117.ogg	todo	
 sound/J118	sound	23735 bytes	sfx/J118.ogg	todo	
 sound/J119	sound	30171 bytes	sfx/J119.ogg	todo	
@@ -2546,9 +2546,9 @@ sound/J121	sound	25135 bytes	sfx/J121.ogg	todo
 sound/J122	sound	25639 bytes	sfx/J122.ogg	todo	
 sound/J123	sound	24429 bytes	sfx/J123.ogg	todo	
 sound/J124	sound	25970 bytes	sfx/J124.ogg	todo	
-sound/J125	sound	25981 bytes	sfx/J125.ogg	todo	
-sound/J126	sound	26313 bytes	sfx/J126.ogg	todo	
-sound/J127	sound	25182 bytes	sfx/J127.ogg	todo	
+sound/J125	sound	25981 bytes	sfx/J125.ogg	fixed	commit:5d21958 Japanese Battle warning at 120 seconds. HD group 1 slot 29. Compared request timing and 127211 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
+sound/J126	sound	26313 bytes	sfx/J126.ogg	fixed	commit:5d21958 Japanese Battle warning at 60 seconds. HD group 1 slot 30. Compared request timing and 129491 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
+sound/J127	sound	25182 bytes	sfx/J127.ogg	fixed	commit:5d21958 Japanese Battle warning at 30 seconds. HD group 1 slot 31. Compared request timing and 120639 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/M00	sound	723566 bytes	song/M00.ogg	todo	
 sound/M01	sound	1219097 bytes	song/M01.ogg	todo	
 sound/M02	sound	265579 bytes	song/M02.ogg	todo	
