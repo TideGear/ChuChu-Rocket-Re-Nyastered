@@ -1,5 +1,9 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-28 · Mobile Puzzle and Challenge loading screens
+
+`python tools/oracle/ios_level_intro.py build/game/ccr.exe local/setup_speed/as2 <out>` runs HD 1.0 and Retina 1.1.2 `PuzzleGameScreen` and `ChallengeGameScreen` loading loops across English, Japanese and all three costumes (0/1/2). Because SDL already holds the texture sheets, `MobileLevelIntro` replays the original per-update counter (HD Puzzle 52/49, HD Challenge 69/66, Retina Puzzle 52/49, Retina Challenge 70/67 entries) followed by the 500,000 us black settle (`(500000 + 16383) / 16384` ticks) with input blocked and music held until the level starts (Puzzle starts song 9 on the settle expiry tick). All 16 combinations matched every logged fill, text, cat/mouse quad, animation frame (`tick % 20`, `tick % 11`), and song event. Viewed six headless captures (HD EN/JA, Phone EN/JA, Chao and Pian costumes): Retina Japanese displays `ロード中…` without a counter line, matching the original 1.1.2 text lookup.
+
 ### 2026-12-27 · Leaving Mobile Challenge Select
 
 `python tools/oracle/ios_challenge_exit.py build/game/ccr.exe local/setup_speed/as2 build/hd-exit` runs the HD and 1.1.2 screen loops with a preview press or Back at tick 31. After tick 61 each original requests a switch. The test executes the switch and teardown part of drawView (HD 0x9390–0x93c4, Retina 0x4f84e–0x4f88e) before the next screen is constructed. Both delete through vtable slot +4 and clear the screen pointer. The stop request comes from 0x38c54 or 0x3cf50. Sound requests are logged, platform audio and texture disposal are stubbed. The other destructor bodies and preview contents need independent checks.

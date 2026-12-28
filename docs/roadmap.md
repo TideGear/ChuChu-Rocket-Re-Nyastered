@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Restored the animated Mobile Puzzle and Challenge loading screens (`MobileLevelIntro`) for HD and 1.1.2 layouts, including Japanese formatting and alternate costumes, with gameplay audio held until the 500 ms settle ends. Verified against both original loops via `tools/oracle/ios_level_intro.py`.
+
 - Fixed the selection music carrying into the Mobile Challenge intro. Tested preview and Back through both original iOS screen switches and the two port layouts. Added 69 separate mobile checklist entries for audio stops and volume changes.
 
 - Preserved fractional Japanese row positions in four Phone lists. The original 1.1.2 draw calls matched after a swipe in Puzzle, Challenge, Battle settings and Costumes. HD fallback Challenge cues compared separately. See verification.md for scope and remaining layout differences.

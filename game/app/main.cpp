@@ -2941,11 +2941,11 @@ struct App {
         const Wide& t = retTexts[at]; for (size_t i = 0; i < t.size(); ++i) if (t[i] == '%' && i + 1 < t.size() && t[i + 1] == 'd') { const Wide n = wide(std::to_string(k++ ? b : a)); out.insert(out.end(), n.begin(), n.end()); ++i; } else out.push_back(t[i]);
         return out;
     }
-    Wide retFormat(int key, int number, const Wide& word = {}) const {   // a text with %d, %s and %%
+    Wide retFormat(int key, int number, const Wide& word = {}, int second = -1) const {   // a text with %d, %s and %%
         Wide out; const size_t at = (size_t)(key - 0x18e); if (at >= retTexts.size()) return out; const Wide& t = retTexts[at];
         for (size_t i = 0; i < t.size(); ++i) {
             const uint16_t next = t[i] == '%' && i + 1 < t.size() ? t[i + 1] : 0; if (next == 'd' || next == 's' || next == '%') ++i;
-            if (next == 'd') { const Wide n = wide(std::to_string(number)); out.insert(out.end(), n.begin(), n.end()); } else if (next == 's') out.insert(out.end(), word.begin(), word.end()); else out.push_back(t[i]);
+            if (next == 'd') { const Wide n = wide(std::to_string(number)); out.insert(out.end(), n.begin(), n.end()); if (second >= 0) number = second; } else if (next == 's') out.insert(out.end(), word.begin(), word.end()); else out.push_back(t[i]);
         }
         return out;
     }
@@ -7581,7 +7581,61 @@ struct PadAim : DcCursor {
 };
 
 // ---------------------------------------------------------------- puzzle
+// The originals visit one texture per update, then wait 500000 us before
+// starting the level. SDL already has the sheets. Replay the original counter,
+// independent of disk speed. HD Puzzle 0x12994, Challenge 0x380cc.
+struct MobileLevelIntro {
+    int elapsed = 0, count = 0, costume = 0;
+    bool retina = false;
+    void begin(App& a, bool challenge) {
+        if (a.dcLook) return;
+        retina = a.retReady();
+        if (retina && a.phoneFiles != "phone_ret") return;
+        costume = a.dcCharacterStyle() == 1 ? 2 : a.dcCharacterStyle() == 2 ? 1 : 0;
+        if (retina) {
+            if (a.retText(0x1be).empty() || !a.ret(0x33) || !a.ret(mouse())) return;
+        } else if (!a.hdString(0x17d) || !a.imgSheet(40) || !a.imgSheet(mouse())) return;
+        // Original constructor list lengths from ios_level_intro.py, with
+        // three fewer entries for either alternate costume.
+        count = (challenge ? (retina ? 70 : 69) : 52) - (costume ? 3 : 0);
+    }
+    int mouse() const { return (costume == 1 ? 75 : costume == 2 ? 63 : 51) + (retina ? 11 : 0); }
+    bool active() const { return count && elapsed <= count + (500000 + 16383) / 16384; }
+    bool tick() { if (!active()) return false; ++elapsed; return active(); }
+    bool draw(App& a) const {
+        if (!active()) return false;
+        if (retina) a.retBegin();
+        else SDL_RenderSetLogicalSize(a.ren, GW, GH);
+        if (!elapsed || elapsed > count) {
+            SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255);
+            SDL_RenderClear(a.ren);
+            return true;
+        }
+        // HD 0x12a50 advances both positions by five. Each animation
+        // advances once per 16384 us process call and wraps independently.
+        const int catFrame = elapsed % 20, mouseFrame = elapsed % 11;
+        if (retina) {
+            const auto text = a.retFormat(0x1be, elapsed, {}, count);
+            a.retPrint(0, text, 480, a.lang == 5 ? 297 : 288, {255,255,255,255}, 1, 0);
+            a.retAnchored(0x33, catFrame, -144.0f + 5 * elapsed, 480, {});
+            a.retAnchored(mouse(), mouseFrame, -48.0f + 5 * elapsed, 480, {});
+        } else {
+            PlayersFrame frame;
+            frame.loaded = elapsed;
+            frame.textureCount = count;
+            frame.costume = costume;
+            frame.catX += 5 * elapsed;
+            frame.mouseX += 5 * elapsed;
+            frame.catFrame = catFrame;
+            frame.mouseFrame = mouseFrame;
+            frame.draw(a, {});
+        }
+        return true;
+    }
+};
+
 struct PuzzleMode : Screen {
+    MobileLevelIntro loading;
     static constexpr int kFailureHoldFrames = 120;
     MouseAim aim;
     CursorTrail cursorTrail;
@@ -7733,7 +7787,7 @@ struct PuzzleMode : Screen {
         drag.on = false; pauseState.pressNow(); paused = true; dcPauseAge = 0; pconf = false; pauseQuit = false; a.playSfx(4);
     }
     bool lTrigDown = false, rTrigDown = false;
-    int music() override { return 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
+    int music() override { return loading.active() ? -1 : 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
     bool load(const std::string& root, int stage) { if (basics ? !loadStages(tutorialFile(root).c_str(), stages, kMobilePuzzleSource) || stages.list.size() != 3 : !loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); phoneArt = gApp && gApp->retPuzzleReady(); cardArt = gApp ? findCardArt(*gApp) : 0; cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
     bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
@@ -7757,6 +7811,7 @@ struct PuzzleMode : Screen {
     int arrowCount() const { int n = 0; for (const auto& arrow : sim.arrows) n += arrow.live; return n; }
     ~PuzzleMode() override { if (pad) SDL_GameControllerClose(pad); if (gApp) gApp->stopSong(); }
     bool onBackButton(App& a) override {
+        if (loading.active()) return true;
         if (state == 2) {
             if (!resultReady()) return true;
             if (staffRoll && !passwordRoll) { staffRoll = false; rollNext = true; }
@@ -7773,6 +7828,7 @@ struct PuzzleMode : Screen {
         return true;
     }
     void event(App& a, const SDL_Event& e) override {
+        if (loading.active() && e.type != SDL_CONTROLLERDEVICEADDED && e.type != SDL_CONTROLLERDEVICEREMOVED) return;
         if (e.type == SDL_KEYDOWN && !e.key.repeat) touchInput = false;
         kb.event(e, !(mouseCursor && aim.inside));
         if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
@@ -8046,6 +8102,7 @@ struct PuzzleMode : Screen {
     static constexpr int kDcPauseOverlayAge = 4;
     bool dcPauseOverlayVisible() const { return paused && dcPauseAge >= kDcPauseOverlayAge; }
     void tick(App& a) override {
+        if (loading.tick()) return;
         if (paused) ++dcPauseAge; else dcPauseAge = 0;
         static const int pauseAt = getenv("CCR_PAUSE_TICK") ? atoi(getenv("CCR_PAUSE_TICK")) : -1;
         if (pauseAt >= 0 && cticks == pauseAt) paused = true;
@@ -8230,6 +8287,7 @@ struct PuzzleMode : Screen {
             if (!ln.empty()) a.printString(ln, 542.0f, ty, 0, 0, 0, 255, 1.0f, 0, true, -1); }
         a.hdDrawButton(542.0f, 460.0f, a.hdString(0x1b0), tut.a70 > 0, sparkle()); }
     void draw(App& a, float alpha) override {
+        if (loading.draw(a)) return;
         dcPanelDrawn = false;
         const bool hasBoardTasks = failureFrames <= kFailureHoldFrames;
         App::playCanvas(a.ren, pf(a));
@@ -8485,7 +8543,7 @@ struct ChallengeMode : Screen {
     // Dreamcast layout (Flycast Challenge A1): the same measured floor plane as Battle and Puzzle, and the Battle task's left column (strip, clock, nine-rocket time gauge).
     bool paused = false;   // P key (the original's START) or CCR_PAUSE_TICK in headless tests
     bool fromStageSelect = false;
-    int ipadHold = 0;   // ChallengeGameScreen state 0x39 (process 0x38364): after the texture load (0x38; skipped here as SDL has the sheets, as on the Players screen) the screen draws nothing while +0xa1c falls from 500000 by the frame time; the game is set up on entering 0x3a (CoreInit, ChallengeInit, LevelSelect)
+    MobileLevelIntro loading;
     // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
     int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
     bool ipad(App& a) const { return !(a.phoneLayout() && phone(a)) && !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
@@ -8693,7 +8751,7 @@ struct ChallengeMode : Screen {
         else nextStageRequested = true;
     }
     bool onBackButton(App& a) override {
-        if (ipadHold > 0) return true;
+        if (loading.active()) return true;
         if (!supportedNow()) { back = true; return true; }
         const int ph = phase();
         if (ph == ChallengeGame::Result) {
@@ -8730,7 +8788,7 @@ struct ChallengeMode : Screen {
             return;
         }
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
-        if (ipadHold > 0) return;   // handleInput acts only in state 0x3a
+        if (loading.active()) return;   // handleInput acts only in state 0x3a
         if (e.type == SDL_CONTROLLERBUTTONDOWN && supportedNow() && !a.dcLook && (phoneRet(a) || (ipad(a) && !a.dcChallengeResult.tex)) && (phase() == ChallengeGame::Result || phase() == ChallengeGame::Failure || (paused && phoneRet(a)))) {   // the panels by controller: the keys' own path
             const int b = e.cbutton.button; SDL_Event as{}; as.type = SDL_KEYDOWN; SDL_Keycode& k = as.key.keysym.sym; touchInput = false;
             k = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? SDLK_UP : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? SDLK_DOWN : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? SDLK_LEFT : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? SDLK_RIGHT : b == SDL_CONTROLLER_BUTTON_A ? SDLK_RETURN : b == a.padMap.pause ? (paused ? SDLK_p : SDLK_RETURN) : b == SDL_CONTROLLER_BUTTON_B ? SDLK_ESCAPE : 0;
@@ -8889,7 +8947,7 @@ struct ChallengeMode : Screen {
         }
     }
     void tick(App& a) override {
-        if (ipadHold > 0) { --ipadHold; return; }
+        if (loading.tick()) return;
         if (nextStageRequested && (mobileUnlock || gbaEnd)) { nextStageRequested = false; a.nextStage = cur; fromStageSelect = true; back = true; }
         if (nextStageRequested) {
             nextStageRequested = false;
@@ -9116,7 +9174,7 @@ struct ChallengeMode : Screen {
     }
     void draw(App& a, float alpha) override {
         App::playCanvas(a.ren, pf(a));
-        if (ipadHold > 0) { SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 255); SDL_RenderClear(a.ren); return; }
+        if (loading.draw(a)) return;
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
         a.stars.draw(a);
@@ -11547,7 +11605,7 @@ int main(int argc, char** argv) {
         else if (name == "STARTUP" && (app.dcLook || !app.titleOk) && DcStartupMode::available(app)) mode = std::make_unique<DcStartupMode>();
         else if (name == "STARTUP" && app.titleOk && StartupMode::available(app)) mode = std::make_unique<StartupMode>();
         else if ((name == "STARTUP" || name == "TITLE" || name == "title" || name == "DC_TITLE") && app.titleOk) mode = std::make_unique<TitleMode>();
-        else if (name == "PUZZLE" || name == "puzzle") { auto m = std::make_unique<PuzzleMode>(); int sn = app.nextStage >= 0 ? app.nextStage : stageNo; app.nextStage = -1; if (!m->load(app.root, sn)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
+        else if (name == "PUZZLE" || name == "puzzle") { auto m = std::make_unique<PuzzleMode>(); int sn = app.nextStage >= 0 ? app.nextStage : stageNo; app.nextStage = -1; if (!m->load(app.root, sn)) { printf("cannot load puzzle stages\n"); return false; } if (dynamic_cast<StageSelectMode*>(mode.get())) m->loading.begin(app, false); mode = std::move(m); }
         else if (name == "CHALLENGE_SELECT" && ChallengeSelectMode::available(app)) {
             auto m = std::make_unique<ChallengeSelectMode>();
             if (!m->load(app, app.nextStage >= 0 ? app.nextStage : 0)) { puts("cannot load challenge stages"); return false; }
@@ -11564,7 +11622,7 @@ int main(int argc, char** argv) {
             auto m = std::make_unique<ChallengeMode>();
             if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { puts("cannot load challenge stages"); return false; }
             m->fromStageSelect = name == "CHALLENGE_FROM_SELECT";
-            if (m->fromStageSelect && m->ipad(app)) m->ipadHold = (500000 + 16383) / 16384;   // state 0x39: 31 ticks at the port's 16384 us fade step
+            if (m->fromStageSelect) m->loading.begin(app, true);
             app.nextStage = -1;
             mode = std::move(m);
         }
