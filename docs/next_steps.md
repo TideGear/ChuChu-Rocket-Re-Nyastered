@@ -5,12 +5,12 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 ## Milestone status
 
 1. **Full content audit** ([full_audit.md](full_audit.md), [content_report.md](content_report.md)): **COMPLETE** (2026-12-28). `py -3.12 tools/content_audit.py --check` exits 0 with **14,007 / 14,007** rows closed (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`, zero `todo`/`missing`). `fullcheck.sh` passed (`42/42` app tests, `17` setup tests, `ccr-server`, `input_regression_test rc 0`), setup v5 passed (Dreamcast-only, Mobile-only, Full, upgrade with save kept), and `look_leak.py` passed (Mobile `0/21` differ, Dreamcast `22/23` identical plus intentional `Mobile Tutorial` row).
-2. **Fire HD tablet**: currently running signed `v2026.12.27` trial (update when owner approves a new APK/release containing `0170d23` Help menu fix and `1a68bef` phone starfield fix).
+2. **Fire HD tablet**: updated in place to signed `v2026.12.28.1` (`versionCode=202612281`, Actions `52279448749`, saves kept; Help Menu verified on device).
 3. **Faster setup and Device Pack**: done and verified at setup version 5 (no format change needed).
 
 ## Owner / hardware follow-ups
 
-- Decide when to publish the next release (and install the updated APK on the Fire HD tablet).
+- Decide when to publish the next release.
 - Real hardware checks: physical controllers, button remapping, Jump Pack and mobile rumble output, multi-touch with people at the tablet, native macOS/Linux desktop runs, WebAssembly PWA in a browser, real-internet online play.
 - Owner choices: open-source license before public source distribution, cleaning originals/packs from tablet `Download` folder, and deferred items (original Dreamcast modem play, CHD v5 GD-ROM setup).
 
