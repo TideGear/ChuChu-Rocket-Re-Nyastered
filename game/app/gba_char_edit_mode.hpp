@@ -217,13 +217,13 @@ struct GbaCharEditMode : Screen {
         if (page == Ask) { if (down) { if (in(yesRect(s, true))) answer(a, true); else if (in(yesRect(s, false))) answer(a, false); } return; }
         if (page == Download) {
             if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickOriginal(a); return; }
-            for (int n = 0; n < 6; ++n) if (in(originalRect(s, n)) || in(originalPicture(s, n))) { const bool pick = n == original || ccrIsTouchMouse(e); original = n; if (pick) pickOriginal(a); else a.playSfx(0); return; }
+            for (int n = 0; n < 6; ++n) if (in(originalRect(s, n)) || in(originalPicture(s, n))) { original = n; pickOriginal(a); return; }
             return; }
         if (page == List) {
             if (!down) return; if (s != Disc && hasDownloads(a) && in(downloadRect(a.downloadCornerOpen()))) { openDownloads(a); return; }
             if (s == Disc && hasDownloads(a) && y >= 434 && y < 476) { if (x >= 456) openDownloads(a); else if (x >= 322) back(a); else if (x >= 134) pickRow(a); return; }   // the longer line at the bottom
             if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
-            for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { const bool pick = r == row || ccrIsTouchMouse(e); row = r; if (pick) pickRow(a); else a.playSfx(0); return; }
+            for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { row = r; pickRow(a); return; }
             return; }
         if (page == Name) {
             if (!down) return;

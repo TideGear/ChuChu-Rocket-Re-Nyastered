@@ -86,7 +86,7 @@ struct GbaHelpMode : Screen {
         } else if (e.type == SDL_MOUSEBUTTONUP) heldPicture = false;
         else if (e.type == SDL_MOUSEMOTION || (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT)) {
             const bool motion = e.type == SDL_MOUSEMOTION; float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, W, H); ccrWindowToLogical(a.ren, motion ? e.motion.x : e.button.x, motion ? e.motion.y : e.button.y, &lx, &ly);
-            pointer = false; const bool green = ly >= 110, list = section == Menu;   // a finger or the mouse points at the button itself: the ROM's places are for the pointer's corner, 7,4 / 4,1 / 0,0 from what is drawn
+            pointer = false; const bool green = ly >= 119 + 4, list = section == Menu;   // a finger or the mouse points at the button itself: the ROM's places are for the pointer's corner, 7,4 / 4,1 / 0,0 from what is drawn
             x = std::clamp(lx - (list ? 0 : green ? 7 : 4), 0.0f, 222.0f); y = std::clamp(ly - (list ? 0 : green ? 4 : 1), 2.0f, 142.0f); if (motion) return;
             if (section == Connecting) { if (ly >= 136) back(a); return; }
             if (section == Connected) { if (ly >= 136) enter(a); else heldPicture = lx >= 104 && lx < 136 && ly >= 52 && ly < 100; return; }

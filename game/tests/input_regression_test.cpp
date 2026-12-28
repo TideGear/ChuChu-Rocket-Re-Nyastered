@@ -3554,7 +3554,10 @@ int main(int argc, char** argv) {
             { HM h; int pages = 0; for (int s : {0, 1, 2, 3, 4, 5, 6, 8}) { h.go(s); h.x = 60; h.y = 125; int n = 1; while (h.section == s && n < 20) { pad(h, A); if (h.section == s) ++n; } check(h.section == HM::Menu, "Next leads from the last page to the menu"); pages += n; } check(pages == 21, "The home page has 21 pages of text besides the Download corner"); h.go(1, 2); pad(h, B); check(h.section == 1 && h.sub == 1, "B goes back a page"); pad(h, B); pad(h, B); check(h.section == HM::Menu, "and from the first to the menu"); pad(h, B); const char* n = h.next(); check(n && std::string(n) == "HELP_LIST", "B leaves the menu"); }
             { HM h; h.go(HM::Downloads1); h.x = 60; h.y = 125; pad(h, A); check(h.section == HM::Downloads2, "Next leads to the characters"); h.x = 200; h.y = 95; pad(h, A); const char* n = h.next(); check(n && std::string(n) == "HELP_DOWNLOAD" && app.helpDownload == 3, "The second row's Cats button picks that character");
                 GbaCharEditMode edit; edit.fromHelp = true; edit.home = "GBA_HELP_BACK"; edit.original = app.helpDownload; edit.pickOriginal(app); check(edit.page == GbaCharEditMode::List && edit.row == 1 && !edit.next(), "It asks for a file"); edit.pickRow(app); n = edit.next(); check(app.gbaSlot(1) && app.gbaSlot(1)->name == "Pin" && n && std::string(n) == "GBA_HELP_BACK", "The character is saved and the home page comes back");
-                GbaCharEditMode no; no.fromHelp = true; no.home = "GBA_HELP_BACK"; no.pickOriginal(app); no.back(app); n = no.next(); check(n && std::string(n) == "GBA_HELP_BACK", "Go back from the files leads to the home page too"); }
+                HM again; again.go(HM::Downloads2); again.x = app.helpPointer.x; again.y = app.helpPointer.y;
+                again.x = 160; again.y = 114; pad(again, A); n = again.next();
+                check(n && std::string(n) == "HELP_DOWNLOAD" && app.helpDownload == 4 && !again.next(), "Returning from Cats picks the new Mouse exactly once");
+                GbaCharEditMode no; no.original = app.helpDownload; no.fromHelp = true; no.home = "GBA_HELP_BACK"; no.pickOriginal(app); no.back(app); n = no.next(); check(n && std::string(n) == "GBA_HELP_BACK", "Go back from the files leads to the home page too"); }
             { HM h; int good = 0; for (int l : {0, 1, 2, 3, 4, 5}) for (int s = 0; s <= HM::Menu; ++s) for (int k = 0; k <= HM::lastSub(s); ++k) { app.lang = l; h.go(s, k); h.loadPage(app); good += h.page != nullptr && h.corner != 0; } check(good == 6 * 26, "All 26 pictures are there in every language"); }
             app.saveDir = savedDir; app.testRun = run; app.settings.unlockAll = unlock; app.helpVisits = visits; app.lang = lang; gApp = was; app.forgetGbaSlots(); fs::remove_all(dir);
         }
@@ -4042,6 +4045,38 @@ int main(int argc, char** argv) {
                     return {wx, wy};
                 };
 
+                if (app.downloadCharacters().size() == 6) {
+                    using HM = GbaHelpMode; using CE = GbaCharEditMode; using SE = GbaStageEditMode;
+                    const bool dc = app.dcLook; app.dcLook = true;
+                    for (Uint32 device : {Uint32(0), Uint32(SDL_TOUCH_MOUSEID)}) {
+                        auto clickRow = [&](Screen& screen, SDL_Rect r, int w = 640, int h = 480) {
+                            auto [wx, wy] = logicalToWin(w, h, r.x + r.w * 0.5f, r.y + r.h * 0.5f);
+                            SDL_Event e{}; e.type = SDL_MOUSEBUTTONDOWN; e.button.button = SDL_BUTTON_LEFT; e.button.which = device;
+                            e.button.x = wx; e.button.y = wy; screen.event(app, e); e.type = SDL_MOUSEBUTTONUP; screen.event(app, e);
+                        };
+                        CE editor; editor.page = CE::Download;
+                        for (int i : {5, 4, 1, 2, 3, 0}) {
+                            HM home; home.go(HM::Downloads2);
+                            clickRow(home, {153 + 40 * (i % 2), 84 + 16 * (i / 2), 2, 2}, HM::W, HM::H);
+                            check(home.download == i, "Help picks the current character at the lower left of each red button");
+                            clickRow(editor, CE::originalRect(CE::Disc, i));
+                            check(editor.page == CE::List && editor.incoming && editor.incoming->name == app.downloadCharacters()[(size_t)i].name, "One press picks the new download");
+                            editor.back(app);
+                        }
+                        editor.back(app); editor.openList(app, CE::Save);
+                        clickRow(editor, CE::rowRect(CE::Disc, 4));
+                        check(editor.row == 4 && (editor.page == CE::Name || editor.page == CE::Ask), "One press opens the character file");
+                        editor.back(app);
+                        SE stage; clickRow(stage, stage.kindRow(CE::Disc, 2));
+                        check(stage.view == SE::ChallengeList, "One press opens the challenge list");
+                        clickRow(stage, stage.kindRow(CE::Disc, 1));
+                        check(stage.view == SE::Board && stage.kind == SE::G::RunAway, "One press chooses the challenge");
+                        stage.view = SE::Slots; clickRow(stage, SE::slotRect(CE::Disc, 1));
+                        check(stage.slotRow == 1 && (stage.page == CE::Name || stage.asking == SE::Overwrite), "One press opens the stage file");
+                        stage.back(app);
+                    }
+                    app.dcLook = dc;
+                }
                 DcHelpMode help;
                 auto [hx, hy] = logicalToWin(640, 480, 320.0f, 168.0f);
                 SDL_Event tev{};
@@ -4302,7 +4337,7 @@ int main(int argc, char** argv) {
                 auto gbaTap = [&](float x, float y) { auto [gx, gy] = logicalToWin(640, 480, x, y); tev.type = SDL_MOUSEBUTTONDOWN; tev.button.x = gx; tev.button.y = gy; gbaEd.event(app, tev); tev.type = SDL_MOUSEBUTTONUP; gbaEd.event(app, tev); };
                 if (app.downloadCharacters().size() == 6) { using CE = GbaCharEditMode; const uint32_t visits = app.helpVisits; const bool unlock = app.settings.unlockAll; app.settings.unlockAll = false; app.helpVisits = 0; tev.button.which = 0; auto on = [&](const SDL_Rect& r) { gbaTap((float)r.x + (float)r.w * 0.5f, (float)r.y + (float)r.h * 0.5f); };
                     on(CE::toolRect(CE::Disc, CE::File)); on(CE::buttonRect(CE::Disc, CE::BtnX)); gbaTap(550, 453); check(gbaEd.page == CE::List && gbaEd.action == CE::Load, "Dreamcast Character Edit: the Download corner is closed at first"); app.helpVisits = 4; gbaTap(550, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: a click opens the Download corner");
-                    on(CE::originalRect(CE::Disc, 5)); check(gbaEd.original == 5 && gbaEd.page == CE::Download, "Dreamcast Character Edit: a first click marks a character"); on(CE::originalRect(CE::Disc, 5)); check(gbaEd.page == CE::List && gbaEd.incoming && gbaEd.incoming->name == "Fire", "Dreamcast Character Edit: a second click picks it");
+                    on(CE::originalRect(CE::Disc, 5)); check(gbaEd.original == 5 && gbaEd.page == CE::List && gbaEd.incoming && gbaEd.incoming->name == "Fire", "Dreamcast Character Edit: one click picks Fire");
                     gbaTap(500, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: Go back under the files returns to the corner"); gbaTap(500, 453); gbaTap(400, 453); check(gbaEd.page == CE::Edit, "Dreamcast Character Edit: Go back leaves the corner and the list"); app.helpVisits = visits; app.settings.unlockAll = unlock; gbaEd = GbaCharEditMode(); }
                 gbaTap((float)gbaAt.canvas.x + 3.5f * (float)gbaAt.cell, (float)gbaAt.canvas.y + 2.5f * (float)gbaAt.cell); check(gbaEd.slot.pixel(0, 3, 2) == 1 && !gbaEd.pencil, "Dreamcast Character Edit: a click paints, without the pencil"); gbaEd.keyboard(app, SDLK_RIGHT, true, false); gbaEd.keyboard(app, SDLK_RIGHT, false, false); check(gbaEd.pencil && gbaEd.cx == 4, "Dreamcast Character Edit: the arrow keys bring the pencil back"); gbaTap(560, 254); check(gbaEd.color == 2, "Dreamcast Character Edit: a click on Y takes the next color"); gbaTap(56, 234); check(gbaEd.tool == GbaCharEditMode::Color, "Dreamcast Character Edit: a click on a tool opens it"); gbaTap(70, 50); check(gbaEd.paused, "Dreamcast Character Edit: a click on Exit pauses"); app.dcLook = gbaLook; app.resolveLayout();
 

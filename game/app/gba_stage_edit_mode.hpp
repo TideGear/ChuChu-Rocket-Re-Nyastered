@@ -210,7 +210,7 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (view == KindList || view == ChallengeList) {
             if (arrow) { goBack(a); return; }
             if (s == Disc && y >= 434 && y < 476) { if (x >= 320) goBack(a); else pick(a); return; }
-            for (int r = 0; r < listRows(); ++r) if (in(kindRow(s, r))) { const bool ok = r == at || ccrIsTouchMouse(e); at = r; if (ok) pick(a); else a.playSfx(0); return; }
+            for (int r = 0; r < listRows(); ++r) if (in(kindRow(s, r))) { at = r; pick(a); return; }
         } else if (view == Message) {
             if (asking == NoQuestion) back(a); else if (in(answerBox(s, true))) answerStage(a, true); else if (in(answerBox(s, false))) answerStage(a, false);
         } else if (view == Trial) {
@@ -222,7 +222,7 @@ struct GbaStageEditMode : GbaCharEditMode {
             const int n = std::min(kShown, G::slots(kind)); const SDL_Rect first = slotRect(s, 0), up{first.x, first.y - 34, first.w, 34}, below{first.x, first.y + first.h * n, first.w, 40};
             if (in(slotPicture(s)) || (s != Disc && in(slotOk(s)))) { pickSlot(a); return; }
             if (n < G::slots(kind) && in(up)) { page9(a, -1); return; } if (n < G::slots(kind) && in(below)) { page9(a, 1); return; }
-            for (int r = 0; r < n; ++r) if (in(slotRect(s, r))) { if (slotTop + r == slotRow) pickSlot(a); else { slotRow = slotTop + r; stale = true; a.playSfx(0); } return; }
+            for (int r = 0; r < n; ++r) if (in(slotRect(s, r))) { slotRow = slotTop + r; stale = true; pickSlot(a); return; }
         }
     }
     void page9(App& a, int by) { const int n = G::slots(kind); slotTop = std::clamp(slotTop + by * (kShown - 1), 0, n - kShown); slotRow = std::clamp(slotRow, slotTop, slotTop + kShown - 1); stale = true; a.playSfx(0); }

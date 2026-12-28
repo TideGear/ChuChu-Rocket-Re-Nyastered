@@ -1,5 +1,9 @@
 # Roadmap and evidence log
 
+## 2026-12-28
+
+- Download Corner and editor pointer fixes. GBA Help 0x0801874c and return 0x08019358 use the saved cursor. The port now switches offsets at the first navigation hit (119 + 4), after the last red row. Both editors set the selected index before activation for touch and mouse. A new character was previously only highlighted on mouse down. No separate stale file was found on the controller path. Headless input tests cover all six lower-left hits on each pointer device, repeated choices, cancel, save and return, stage kinds and slots. Pinned Ninja and 42/42 tests passed with local/cache/assets. Physical stylus input remains untested.
+
 ## 2026-12-27
 
 - Fixed stale clip-rect leak from `DcHelpMode::draw` that cut off the right 200 px of `GbaHelpMode` on `1920x1200` tablet displays (confirmed via ADB screenshot), and cleared any clip rect before each frame's `mode->draw`. In Dreamcast Help Menu, placed `Mobile Tutorial` below `The Basics` and `GBA Homepage` below `Homepage` by slicing `dc_help` frame 2, rendered in Dreamcast BIOS font (`dcBiosAnsi`) and sampled Help Menu ink `#101073`.
