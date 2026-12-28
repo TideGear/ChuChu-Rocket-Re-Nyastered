@@ -413,7 +413,7 @@ struct StarBackground {
         }
         for (auto& star : twinkles) if (--star.remaining < 0) star.remaining = star.period;
     }
-    void draw(App& a) const;
+    void draw(App& a, bool phone = false) const;
 };
 
 #include "online_text.hpp"
@@ -4003,8 +4003,8 @@ struct App {
     }
 };
 
-void StarBackground::draw(App& a) const {
-    if (a.phoneBattle) {   // StarsCons and StarsDraw (iPhone 1.1.2 0x41f14, 0x41e2c): the phones' own picture and count, and no twinkling ones
+void StarBackground::draw(App& a, bool phone) const {
+    if (a.phoneBattle || (phone && !a.dcLook && a.ret(0xa7))) {   // StarsCons and StarsDraw (iPhone 1.1.2 0x41f14, 0x41e2c): the phones' own picture and count, and no twinkling ones
         const size_t count = std::min(stars.size(), (size_t)(a.phoneFiles == "phone_and" ? 222 : 322));
         for (size_t k = 0; k < count; ++k) a.retImage(0xa7, stars[k].frame, stars[k].x * (float)App::kPhW / (float)GW, stars[k].y * (float)App::kPhH / (float)GH, 0, 1.0f, 128);
         return;
@@ -8332,7 +8332,7 @@ struct PuzzleMode : Screen {
         const bool dcBackdrop = dreamcastPuzzleControls(a) && a.useModels3d();
         SDL_SetRenderDrawColor(a.ren, 0, 0, dcBackdrop ? 8 : 26, 255);
         SDL_RenderClear(a.ren);
-        a.stars.draw(a);
+        a.stars.draw(a, pf(a).cell == App::phoneField.cell);
         if (dcBackdrop) if (const Model3D* sky = a.models3d.find("sky")) {   // background sky task 0x8c01f272 / 0x8c01f2a0 (audit.md Puzzle task inventory): angles +8 / +16 / +8 per pass since the task's creation, which the Puzzle table's phases 0/1 (0x8c02baf2 / 0x8c02bba0) do when the stage loads; the Hard 05 run reads 266 passes at the frame matching tick 200, so the stage load is 66 passes before the port's tick 0
             static const int skyOff = getenv("CCR_SKY_OFFSET") ? atoi(getenv("CCR_SKY_OFFSET")) : 0; const int n = skyPasses + skyOff; const int ang[3] = {8 * n, 16 * n, 8 * n};
             const FieldLayout field = pf(a);
@@ -9214,7 +9214,7 @@ struct ChallengeMode : Screen {
         if (loading.draw(a)) return;
         const bool dc = dcLayout(a); const FieldLayout field = pf(a);
         SDL_SetRenderDrawColor(a.ren, 0, 0, dc ? 8 : 26, 255); SDL_RenderClear(a.ren);   // the Dreamcast background plane is (0, 0, 8) in the Challenge frames too (iPad clear colour: blue 26)
-        a.stars.draw(a);
+        a.stars.draw(a, pf(a).cell == App::phoneField.cell);
         if (supportedNow() && phase() <= ChallengeGame::Play) for (int p = 1; p < 4; ++p) if (const auto at = cpuPointer(p); at.first >= 0) a.queueBracket(at.first, at.second, p, cticks, (simRef().coll[at.second][at.first] & 0xF00) != 0, 18);
         { const bool fc = supportedNow() && !touchInput && phase() <= ChallengeGame::Play; if (fc && !(mouseCursor && aim.inside) && dc) { const int bx = std::clamp(padAim.cellX(), 0, kCols - 1), by = std::clamp(padAim.cellY(), 0, kRows - 1); a.queueBracket(bx, by, 0, cticks, (simRef().coll[by][bx] & 0xF00) != 0, 18); } }   /* on a rocket the bracket dims and pulses as in Battle and Puzzle (flyhost Challenge A1, cursor on the rocket, frames 2580-2589: c0717171 ... c07f7f7f); grey phase origin: 90 shots 2560-2649 of the cursor on the rocket, a sine of period 64 frames fits the corner pixel with its minimum at frame 2584 = tick 286 (frame 2500 = tick 202), i.e. n = tick + 18 (mod 64) */   // the corner bracket follows the controller tip's cell
         const bool fieldDepth = dc && a.useModels3d() && failureFocusAge > 0 && failureFocusAge < 180 && a.models3d.find("focus_ring");
