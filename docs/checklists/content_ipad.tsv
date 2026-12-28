@@ -1773,251 +1773,251 @@ cue/direct/CreditsScreen::handleInput@40d34/001/AppData::playSFX(2)	cue	body lin
 draw/direct/CreditsScreen::render@40d68/001/BHLib_RenderFilledRect	draw	body line 27	40d68	todo	
 draw/direct/CreditsScreen::render@40d68/002/BHLib_RenderFilledRect	draw	body line 55	40d68	todo	
 draw/direct/CreditsScreen::render@40d68/003/BHLib_PrintString	draw	body line 88	40d68	todo	
-picture/ccrpad/0000	picture	1024 x 63	record 0	todo	
-picture/ccrpad/0004	picture	1024 x 548	record 4	todo	
-picture/ccrpad/0024	picture	1024 x 217	record 24	todo	
-picture/ccrpad/0033	picture	322 x 230	record 33	todo	
-picture/ccrpad/0040	picture	258 x 84	record 40	todo	
-picture/ccrpad/0044	picture	257 x 157	record 44	todo	
-picture/ccrpad/0049	picture	910 x 910	record 49	todo	
-picture/ccrpad/0102	picture	204 x 34	record 102	todo	
-picture/ccrpad/0105	picture	100 x 145	record 105	todo	
-picture/ccrpad/0108	picture	910 x 780	record 108	todo	
-picture/ccrpad/0154	picture	112 x 81	record 154	todo	
-picture/ccrpad/0157	picture	340 x 248	record 157	todo	
-picture/ccrpad/0162	picture	460 x 76	record 162	todo	
-picture/ccrpad/0166	picture	780 x 132	record 166	todo	
-picture/ccrpad/0172	picture	120 x 59	record 172	todo	
-picture/ccrpad/0175	picture	910 x 780	record 175	todo	
-picture/ccrpad/0221	picture	116 x 116	record 221	todo	
-picture/ccrpad/0224	picture	144 x 37	record 224	todo	
-picture/ccrpad/0227	picture	468 x 23	record 227	todo	
-picture/ccrpad/0230	picture	352 x 34	record 230	todo	
-picture/ccrpad/0233	picture	264 x 38	record 233	todo	
-picture/ccrpad/0236	picture	24 x 229	record 236	todo	
-picture/ccrpad/0239	picture	900 x 320	record 239	todo	
-picture/ccrpad/0250	picture	910 x 780	record 250	todo	
-picture/ccrpad/0296	picture	324 x 120	record 296	todo	
-picture/ccrpad/0300	picture	272 x 65	record 300	todo	
-picture/ccrpad/0303	picture	220 x 34	record 303	todo	
-picture/ccrpad/0306	picture	244 x 205	record 306	todo	
-picture/ccrpad/0310	picture	452 x 71	record 310	todo	
-picture/ccrpad/0313	picture	592 x 311	record 313	todo	
-picture/ccrpad/0321	picture	220 x 175	record 321	todo	
-picture/ccrpad/0325	picture	308 x 102	record 325	todo	
-picture/ccrpad/0328	picture	616 x 203	record 328	todo	
-picture/ccrpad/0334	picture	240 x 95	record 334	todo	
-picture/ccrpad/0337	picture	1024 x 218	record 337	todo	
-picture/ccrpad/0346	picture	1016 x 214	record 346	todo	
-picture/ccrpad/0355	picture	1004 x 199	record 355	todo	
-picture/ccrpad/0364	picture	1024 x 352	record 364	todo	
-picture/ccrpad/0377	picture	672 x 61	record 377	todo	
-picture/ccrpad/0381	picture	612 x 75	record 381	todo	
-picture/ccrpad/0385	picture	604 x 57	record 385	todo	
-picture/ccrpad/0389	picture	640 x 71	record 389	todo	
-picture/ccrpad/0393	picture	772 x 62	record 393	todo	
-picture/ccrpad/0397	picture	780 x 66	record 397	todo	
-picture/ccrpad/0401	picture	996 x 133	record 401	todo	
-picture/ccrpad/0408	picture	620 x 71	record 408	todo	
-picture/ccrpad/0412	picture	764 x 63	record 412	todo	
+picture/ccrpad/0000	picture	1024 x 63	record 0	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0004	picture	1024 x 548	record 4	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0024	picture	1024 x 217	record 24	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0033	picture	322 x 230	record 33	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0040	picture	258 x 84	record 40	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0044	picture	257 x 157	record 44	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0049	picture	910 x 910	record 49	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0102	picture	204 x 34	record 102	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0105	picture	100 x 145	record 105	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0108	picture	910 x 780	record 108	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0154	picture	112 x 81	record 154	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0157	picture	340 x 248	record 157	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0162	picture	460 x 76	record 162	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0166	picture	780 x 132	record 166	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0172	picture	120 x 59	record 172	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0175	picture	910 x 780	record 175	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0221	picture	116 x 116	record 221	replaced	Replaced iOS network/service art: 0221 (0x15 Game Center icon) and 0325 (0x25 Nearby/Bluetooth/Online icons); visually inspected; replaced by port online UI in game/app/online.hpp
+picture/ccrpad/0224	picture	144 x 37	record 224	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0227	picture	468 x 23	record 227	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0230	picture	352 x 34	record 230	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0233	picture	264 x 38	record 233	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0236	picture	24 x 229	record 236	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0239	picture	900 x 320	record 239	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0250	picture	910 x 780	record 250	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0296	picture	324 x 120	record 296	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0300	picture	272 x 65	record 300	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0303	picture	220 x 34	record 303	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0306	picture	244 x 205	record 306	unused	Unused in HD 1.0: 0306 (0x20 Random/None), 0561 (0x53 floor tiles), 0655 (0x61 flag never set), 0706 (0x74 blank black squares, zero draw callers); visually inspected and noted in docs/next_steps.md
+picture/ccrpad/0310	picture	452 x 71	record 310	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0313	picture	592 x 311	record 313	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0321	picture	220 x 175	record 321	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0325	picture	308 x 102	record 325	replaced	Replaced iOS network/service art: 0221 (0x15 Game Center icon) and 0325 (0x25 Nearby/Bluetooth/Online icons); visually inspected; replaced by port online UI in game/app/online.hpp
+picture/ccrpad/0328	picture	616 x 203	record 328	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0334	picture	240 x 95	record 334	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0337	picture	1024 x 218	record 337	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0346	picture	1016 x 214	record 346	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0355	picture	1004 x 199	record 355	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0364	picture	1024 x 352	record 364	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0377	picture	672 x 61	record 377	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0381	picture	612 x 75	record 381	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0385	picture	604 x 57	record 385	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0389	picture	640 x 71	record 389	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0393	picture	772 x 62	record 393	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0397	picture	780 x 66	record 397	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0401	picture	996 x 133	record 401	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0408	picture	620 x 71	record 408	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0412	picture	764 x 63	record 412	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
 picture/ccrpad/0416	picture	780 x 66	record 416	port	Image 0x35, frames record 419. game/app/main.cpp#OptionsMode::drawCells uses the exported sheet. Mouse positions and sizes compared at five updates against HD HelpOptionsScreen in docs/roadmap.md and sheet loaded by test:input_regression_test
-picture/ccrpad/0420	picture	1024 x 132	record 420	todo	
-picture/ccrpad/0427	picture	620 x 71	record 427	todo	
-picture/ccrpad/0431	picture	768 x 63	record 431	todo	
-picture/ccrpad/0435	picture	780 x 66	record 435	todo	
-picture/ccrpad/0439	picture	1012 x 189	record 439	todo	
-picture/ccrpad/0447	picture	512 x 78	record 447	todo	
-picture/ccrpad/0451	picture	584 x 77	record 451	todo	
-picture/ccrpad/0455	picture	556 x 82	record 455	todo	
-picture/ccrpad/0459	picture	1024 x 149	record 459	todo	
-picture/ccrpad/0466	picture	508 x 78	record 466	todo	
-picture/ccrpad/0470	picture	584 x 77	record 470	todo	
-picture/ccrpad/0474	picture	556 x 82	record 474	todo	
-picture/ccrpad/0478	picture	1024 x 148	record 478	todo	
-picture/ccrpad/0485	picture	508 x 78	record 485	todo	
-picture/ccrpad/0489	picture	584 x 77	record 489	todo	
-picture/ccrpad/0493	picture	556 x 82	record 493	todo	
-picture/ccrpad/0497	picture	1024 x 149	record 497	todo	
-picture/ccrpad/0504	picture	508 x 74	record 504	todo	
-picture/ccrpad/0508	picture	592 x 78	record 508	todo	
-picture/ccrpad/0512	picture	564 x 76	record 512	todo	
-picture/ccrpad/0516	picture	1008 x 149	record 516	todo	
-picture/ccrpad/0523	picture	508 x 74	record 523	todo	
-picture/ccrpad/0527	picture	592 x 78	record 527	todo	
-picture/ccrpad/0531	picture	564 x 76	record 531	todo	
-picture/ccrpad/0535	picture	1008 x 149	record 535	todo	
-picture/ccrpad/0542	picture	508 x 74	record 542	todo	
-picture/ccrpad/0546	picture	592 x 78	record 546	todo	
-picture/ccrpad/0550	picture	564 x 76	record 550	todo	
-picture/ccrpad/0554	picture	1008 x 149	record 554	todo	
-picture/ccrpad/0561	picture	264 x 198	record 561	todo	
-picture/ccrpad/0565	picture	304 x 66	record 565	todo	
-picture/ccrpad/0568	picture	96 x 66	record 568	todo	
-picture/ccrpad/0571	picture	968 x 305	record 571	todo	
-picture/ccrpad/0583	picture	968 x 305	record 583	todo	
-picture/ccrpad/0595	picture	968 x 305	record 595	todo	
-picture/ccrpad/0607	picture	968 x 305	record 607	todo	
-picture/ccrpad/0619	picture	968 x 305	record 619	todo	
-picture/ccrpad/0631	picture	968 x 305	record 631	todo	
-picture/ccrpad/0643	picture	160 x 41	record 643	todo	
-picture/ccrpad/0646	picture	252 x 52	record 646	todo	
-picture/ccrpad/0649	picture	244 x 34	record 649	todo	
-picture/ccrpad/0652	picture	136 x 68	record 652	todo	
-picture/ccrpad/0655	picture	136 x 34	record 655	todo	
-picture/ccrpad/0658	picture	188 x 168	record 658	todo	
-picture/ccrpad/0661	picture	464 x 134	record 661	todo	
-picture/ccrpad/0665	picture	180 x 21	record 665	todo	
-picture/ccrpad/0668	picture	84 x 26	record 668	todo	
-picture/ccrpad/0671	picture	504 x 238	record 671	todo	
-picture/ccrpad/0677	picture	200 x 34	record 677	todo	
-picture/ccrpad/0680	picture	612 x 507	record 680	todo	
-picture/ccrpad/0692	picture	264 x 128	record 692	todo	
-picture/ccrpad/0696	picture	124 x 66	record 696	todo	
-picture/ccrpad/0699	picture	424 x 32	record 699	todo	
-picture/ccrpad/0702	picture	200 x 264	record 702	todo	
-picture/ccrpad/0706	picture	108 x 36	record 706	todo	
-picture/ccrpad/0709	picture	176 x 58	record 709	todo	
-picture/ccrpad/0712	picture	176 x 58	record 712	todo	
-picture/ccrpad/0715	picture	148 x 50	record 715	todo	
-picture/ccrpad/0718	picture	176 x 58	record 718	todo	
-picture/ccrpad/0721	picture	156 x 200	record 721	todo	
-picture/ccrpad/0724	picture	156 x 200	record 724	todo	
-picture/ccrpad/0727	picture	156 x 200	record 727	todo	
-picture/ccrpad/0730	picture	156 x 200	record 730	todo	
-picture/ccrpad/0733	picture	156 x 200	record 733	todo	
-picture/ccrpad/0736	picture	156 x 200	record 736	todo	
-picture/ccrpad/0739	picture	484 x 76	record 739	todo	
-picture/ccrpad/0743	picture	172 x 50	record 743	todo	
-picture/ccrpad/0746	picture	152 x 47	record 746	todo	
-picture/ccrpad/0749	picture	120 x 47	record 749	todo	
-picture/ccrpad/0752	picture	204 x 106	record 752	todo	
-picture/ccrpad/0755	picture	104 x 50	record 755	todo	
-picture/ccrpad/0758	picture	260 x 58	record 758	todo	
-picture/ccrpad/0761	picture	440 x 177	record 761	todo	
-picture/ccrpad/0766	picture	176 x 49	record 766	todo	
-picture/ccrpad/0769	picture	324 x 118	record 769	todo	
-picture/ccrpad/0773	picture	512 x 132	record 773	todo	
-picture/ccrpad/0778	picture	512 x 132	record 778	todo	
-picture/ccrpad/0783	picture	512 x 132	record 783	todo	
-picture/ccrpad/0788	picture	512 x 132	record 788	todo	
-picture/ccrpad/0793	picture	512 x 132	record 793	todo	
-picture/ccrpad/0798	picture	512 x 132	record 798	todo	
-picture/ccrpad/0803	picture	280 x 34	record 803	todo	
-picture/ccrpad/0806	picture	164 x 159	record 806	todo	
-picture/ccrpad/0809	picture	832 x 640	record 809	todo	
-picture/ccrpad/0828	picture	124 x 126	record 828	todo	
-picture/ccrpad/0831	picture	488 x 65	record 831	todo	
-picture/ccrpad/0834	picture	452 x 63	record 834	todo	
-picture/ccrpad/0837	picture	448 x 66	record 837	todo	
-picture/ccrpad/0840	picture	64 x 132	record 840	todo	
-picture/ccrpad/0843	picture	48 x 21	record 843	todo	
-picture/ccrpad/0846	picture	624 x 195	record 846	todo	
-picture/ccrpad/0852	picture	212 x 170	record 852	todo	
-picture/ccrpad/0856	picture	488 x 285	record 856	todo	
-picture/ccrpad/0863	picture	200 x 76	record 863	todo	
-picture/ccrpad/0866	picture	780 x 132	record 866	todo	
-picture/ccrpad_de/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_de/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_de/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_de/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_de/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_de/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_de/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_de/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_de/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_de/0048	picture	380 x 49	record 48	todo	
-picture/ccrpad_de/0051	picture	436 x 76	record 51	todo	
-picture/ccrpad_de/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_de/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_de/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_de/0065	picture	388 x 276	record 65	todo	
-picture/ccrpad_de/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_de/0077	picture	156 x 56	record 77	todo	
-picture/ccrpad_en/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_en/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_en/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_en/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_en/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_en/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_en/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_en/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_en/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_en/0048	picture	380 x 49	record 48	todo	
-picture/ccrpad_en/0051	picture	436 x 76	record 51	todo	
-picture/ccrpad_en/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_en/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_en/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_en/0065	picture	388 x 276	record 65	todo	
-picture/ccrpad_en/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_en/0077	picture	156 x 56	record 77	todo	
-picture/ccrpad_es/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_es/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_es/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_es/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_es/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_es/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_es/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_es/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_es/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_es/0048	picture	380 x 49	record 48	todo	
-picture/ccrpad_es/0051	picture	436 x 76	record 51	todo	
-picture/ccrpad_es/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_es/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_es/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_es/0065	picture	388 x 276	record 65	todo	
-picture/ccrpad_es/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_es/0077	picture	156 x 56	record 77	todo	
-picture/ccrpad_fr/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_fr/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_fr/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_fr/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_fr/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_fr/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_fr/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_fr/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_fr/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_fr/0048	picture	380 x 49	record 48	todo	
-picture/ccrpad_fr/0051	picture	436 x 76	record 51	todo	
-picture/ccrpad_fr/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_fr/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_fr/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_fr/0065	picture	388 x 276	record 65	todo	
-picture/ccrpad_fr/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_fr/0077	picture	156 x 56	record 77	todo	
-picture/ccrpad_it/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_it/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_it/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_it/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_it/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_it/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_it/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_it/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_it/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_it/0048	picture	380 x 49	record 48	todo	
-picture/ccrpad_it/0051	picture	436 x 76	record 51	todo	
-picture/ccrpad_it/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_it/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_it/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_it/0065	picture	388 x 276	record 65	todo	
-picture/ccrpad_it/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_it/0077	picture	156 x 56	record 77	todo	
-picture/ccrpad_ja/0000	picture	520 x 265	record 0	todo	
-picture/ccrpad_ja/0007	picture	612 x 39	record 7	todo	
-picture/ccrpad_ja/0010	picture	188 x 163	record 10	todo	
-picture/ccrpad_ja/0014	picture	612 x 38	record 14	todo	
-picture/ccrpad_ja/0017	picture	612 x 38	record 17	todo	
-picture/ccrpad_ja/0020	picture	612 x 232	record 20	todo	
-picture/ccrpad_ja/0027	picture	360 x 244	record 27	todo	
-picture/ccrpad_ja/0032	picture	380 x 514	record 32	todo	
-picture/ccrpad_ja/0040	picture	380 x 514	record 40	todo	
-picture/ccrpad_ja/0048	picture	376 x 53	record 48	todo	
-picture/ccrpad_ja/0051	picture	536 x 72	record 51	todo	
-picture/ccrpad_ja/0055	picture	92 x 51	record 55	todo	
-picture/ccrpad_ja/0058	picture	92 x 63	record 58	todo	
-picture/ccrpad_ja/0061	picture	792 x 81	record 61	todo	
-picture/ccrpad_ja/0065	picture	384 x 275	record 65	todo	
-picture/ccrpad_ja/0071	picture	596 x 200	record 71	todo	
-picture/ccrpad_ja/0077	picture	156 x 56	record 77	todo	
+picture/ccrpad/0420	picture	1024 x 132	record 420	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0427	picture	620 x 71	record 427	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0431	picture	768 x 63	record 431	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0435	picture	780 x 66	record 435	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0439	picture	1012 x 189	record 439	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0447	picture	512 x 78	record 447	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0451	picture	584 x 77	record 451	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0455	picture	556 x 82	record 455	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0459	picture	1024 x 149	record 459	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0466	picture	508 x 78	record 466	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0470	picture	584 x 77	record 470	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0474	picture	556 x 82	record 474	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0478	picture	1024 x 148	record 478	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0485	picture	508 x 78	record 485	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0489	picture	584 x 77	record 489	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0493	picture	556 x 82	record 493	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0497	picture	1024 x 149	record 497	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0504	picture	508 x 74	record 504	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0508	picture	592 x 78	record 508	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0512	picture	564 x 76	record 512	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0516	picture	1008 x 149	record 516	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0523	picture	508 x 74	record 523	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0527	picture	592 x 78	record 527	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0531	picture	564 x 76	record 531	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0535	picture	1008 x 149	record 535	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0542	picture	508 x 74	record 542	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0546	picture	592 x 78	record 546	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0550	picture	564 x 76	record 550	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0554	picture	1008 x 149	record 554	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0561	picture	264 x 198	record 561	unused	Unused in HD 1.0: 0306 (0x20 Random/None), 0561 (0x53 floor tiles), 0655 (0x61 flag never set), 0706 (0x74 blank black squares, zero draw callers); visually inspected and noted in docs/next_steps.md
+picture/ccrpad/0565	picture	304 x 66	record 565	port	HD image ids 0x54 and 0x60 drawn from larger retina sheets with iPad frame tables (docs/ui_art.md) in game/app/main.cpp#App
+picture/ccrpad/0568	picture	96 x 66	record 568	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0571	picture	968 x 305	record 571	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0583	picture	968 x 305	record 583	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0595	picture	968 x 305	record 595	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0607	picture	968 x 305	record 607	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0619	picture	968 x 305	record 619	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0631	picture	968 x 305	record 631	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0643	picture	160 x 41	record 643	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0646	picture	252 x 52	record 646	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0649	picture	244 x 34	record 649	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0652	picture	136 x 68	record 652	port	HD image ids 0x54 and 0x60 drawn from larger retina sheets with iPad frame tables (docs/ui_art.md) in game/app/main.cpp#App
+picture/ccrpad/0655	picture	136 x 34	record 655	unused	Unused in HD 1.0: 0306 (0x20 Random/None), 0561 (0x53 floor tiles), 0655 (0x61 flag never set), 0706 (0x74 blank black squares, zero draw callers); visually inspected and noted in docs/next_steps.md
+picture/ccrpad/0658	picture	188 x 168	record 658	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0661	picture	464 x 134	record 661	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0665	picture	180 x 21	record 665	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0668	picture	84 x 26	record 668	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0671	picture	504 x 238	record 671	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0677	picture	200 x 34	record 677	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0680	picture	612 x 507	record 680	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0692	picture	264 x 128	record 692	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0696	picture	124 x 66	record 696	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0699	picture	424 x 32	record 699	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0702	picture	200 x 264	record 702	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0706	picture	108 x 36	record 706	unused	Unused in HD 1.0: 0306 (0x20 Random/None), 0561 (0x53 floor tiles), 0655 (0x61 flag never set), 0706 (0x74 blank black squares, zero draw callers); visually inspected and noted in docs/next_steps.md
+picture/ccrpad/0709	picture	176 x 58	record 709	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0712	picture	176 x 58	record 712	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0715	picture	148 x 50	record 715	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0718	picture	176 x 58	record 718	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0721	picture	156 x 200	record 721	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0724	picture	156 x 200	record 724	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0727	picture	156 x 200	record 727	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0730	picture	156 x 200	record 730	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0733	picture	156 x 200	record 733	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0736	picture	156 x 200	record 736	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0739	picture	484 x 76	record 739	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0743	picture	172 x 50	record 743	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0746	picture	152 x 47	record 746	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0749	picture	120 x 47	record 749	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0752	picture	204 x 106	record 752	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0755	picture	104 x 50	record 755	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0758	picture	260 x 58	record 758	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0761	picture	440 x 177	record 761	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0766	picture	176 x 49	record 766	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0769	picture	324 x 118	record 769	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0773	picture	512 x 132	record 773	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0778	picture	512 x 132	record 778	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0783	picture	512 x 132	record 783	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0788	picture	512 x 132	record 788	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0793	picture	512 x 132	record 793	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0798	picture	512 x 132	record 798	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0803	picture	280 x 34	record 803	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0806	picture	164 x 159	record 806	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0809	picture	832 x 640	record 809	port	HD image id 0x94 (832x640) is the offscreen board-preview canvas target, replaced by SDL target texture in game/app/main.cpp#StageSelectMode::preview
+picture/ccrpad/0828	picture	124 x 126	record 828	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0831	picture	488 x 65	record 831	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0834	picture	452 x 63	record 834	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0837	picture	448 x 66	record 837	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0840	picture	64 x 132	record 840	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0843	picture	48 x 21	record 843	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0846	picture	624 x 195	record 846	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0852	picture	212 x 170	record 852	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0856	picture	488 x 285	record 856	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0863	picture	200 x 76	record 863	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad/0866	picture	780 x 132	record 866	port	Exported HD ccrpad shared sheet mapped by picmap/hdcov to game/app/main.cpp#App and active HD screens (docs/ui_art.md)
+picture/ccrpad_de/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_de/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_de/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0048	picture	380 x 49	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0051	picture	436 x 76	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0065	picture	388 x 276	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_de/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_en/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_en/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0048	picture	380 x 49	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0051	picture	436 x 76	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0065	picture	388 x 276	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_en/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_es/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_es/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0048	picture	380 x 49	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0051	picture	436 x 76	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0065	picture	388 x 276	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_es/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_fr/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_fr/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0048	picture	380 x 49	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0051	picture	436 x 76	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0065	picture	388 x 276	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_fr/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_it/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_it/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0048	picture	380 x 49	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0051	picture	436 x 76	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0065	picture	388 x 276	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_it/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0000	picture	520 x 265	record 0	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0007	picture	612 x 39	record 7	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0010	picture	188 x 163	record 10	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_ja/0014	picture	612 x 38	record 14	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0017	picture	612 x 38	record 17	replaced	Replaced localized HD sheets: image 0x10 (More Sega Games advert curl) and image 0x14 (Game Center header bar); visually inspected
+picture/ccrpad_ja/0020	picture	612 x 232	record 20	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0027	picture	360 x 244	record 27	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0032	picture	380 x 514	record 32	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0040	picture	380 x 514	record 40	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0048	picture	376 x 53	record 48	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0051	picture	536 x 72	record 51	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0055	picture	92 x 51	record 55	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0058	picture	92 x 63	record 58	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0061	picture	792 x 81	record 61	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0065	picture	384 x 275	record 65	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0071	picture	596 x 200	record 71	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
+picture/ccrpad_ja/0077	picture	156 x 56	record 77	port	Localized HD ccrpad sheet (15 active ids across de/en/es/fr/it/ja, incl. split roulette drum 0x64) exported and used by game/app/main.cpp#App
 text/ccrpad_en/0080	text	8 characters	record 0080	port	HD Menu labels, descriptions and footer bubble in game/app/main.cpp#HdMenuMode; lookups verified in tools/oracle/ios_text_diff.py
 text/ccrpad_en/0081	text	6 characters	record 0081	port	HD Menu labels, descriptions and footer bubble in game/app/main.cpp#HdMenuMode; lookups verified in tools/oracle/ios_text_diff.py
 text/ccrpad_en/0082	text	9 characters	record 0082	port	HD Menu labels, descriptions and footer bubble in game/app/main.cpp#HdMenuMode; lookups verified in tools/oracle/ios_text_diff.py
@@ -2273,251 +2273,251 @@ text/ccrpad_en/0331	text	22 characters	record 0331	port	All 100 HD Puzzle titles
 text/ccrpad_en/0332	text	8 characters	record 0332	port	All 100 HD Puzzle titles (0x1e8 + stage) in game/app/main.cpp#PuzzleMode and game/app/main.cpp#StageSelectMode; lookups verified in tools/oracle/ios_text_diff.py
 text/ccrpad_en/0333	text	2 characters	record 0333	port	All 100 HD Puzzle titles (0x1e8 + stage) in game/app/main.cpp#PuzzleMode and game/app/main.cpp#StageSelectMode; lookups verified in tools/oracle/ios_text_diff.py
 text/ccrpad_en/0334	text	5 characters	record 0334	port	All 100 HD Puzzle titles (0x1e8 + stage) in game/app/main.cpp#PuzzleMode and game/app/main.cpp#StageSelectMode; lookups verified in tools/oracle/ios_text_diff.py
-picture/ccrphn/0000	picture	1024 x 63	record 0	todo	
-picture/ccrphn/0004	picture	1024 x 548	record 4	todo	
-picture/ccrphn/0024	picture	1024 x 217	record 24	todo	
-picture/ccrphn/0033	picture	242 x 172	record 33	todo	
-picture/ccrphn/0038	picture	222 x 73	record 38	todo	
-picture/ccrphn/0041	picture	194 x 119	record 41	todo	
-picture/ccrphn/0045	picture	482 x 322	record 45	todo	
-picture/ccrphn/0057	picture	152 x 26	record 57	todo	
-picture/ccrphn/0060	picture	76 x 109	record 60	todo	
-picture/ccrphn/0063	picture	482 x 322	record 63	todo	
-picture/ccrphn/0075	picture	84 x 61	record 75	todo	
-picture/ccrphn/0078	picture	200 x 134	record 78	todo	
-picture/ccrphn/0081	picture	460 x 76	record 81	todo	
-picture/ccrphn/0085	picture	980 x 100	record 85	todo	
-picture/ccrphn/0091	picture	88 x 44	record 91	todo	
-picture/ccrphn/0094	picture	482 x 322	record 94	todo	
-picture/ccrphn/0106	picture	76 x 109	record 106	todo	
-picture/ccrphn/0109	picture	76 x 22	record 109	todo	
-picture/ccrphn/0112	picture	468 x 23	record 112	todo	
-picture/ccrphn/0115	picture	264 x 27	record 115	todo	
-picture/ccrphn/0118	picture	264 x 38	record 118	todo	
-picture/ccrphn/0121	picture	24 x 230	record 121	todo	
-picture/ccrphn/0124	picture	768 x 240	record 124	todo	
-picture/ccrphn/0132	picture	482 x 322	record 132	todo	
-picture/ccrphn/0144	picture	304 x 97	record 144	todo	
-picture/ccrphn/0147	picture	204 x 49	record 147	todo	
-picture/ccrphn/0150	picture	168 x 26	record 150	todo	
-picture/ccrphn/0153	picture	184 x 154	record 153	todo	
-picture/ccrphn/0156	picture	228 x 77	record 156	todo	
-picture/ccrphn/0159	picture	444 x 233	record 159	todo	
-picture/ccrphn/0165	picture	164 x 135	record 165	todo	
-picture/ccrphn/0168	picture	232 x 77	record 168	todo	
-picture/ccrphn/0171	picture	464 x 152	record 171	todo	
-picture/ccrphn/0176	picture	240 x 95	record 176	todo	
-picture/ccrphn/0179	picture	892 x 63	record 179	todo	
-picture/ccrphn/0183	picture	692 x 67	record 183	todo	
-picture/ccrphn/0187	picture	648 x 71	record 187	todo	
-picture/ccrphn/0191	picture	1008 x 127	record 191	todo	
-picture/ccrphn/0197	picture	368 x 33	record 197	todo	
-picture/ccrphn/0200	picture	340 x 40	record 200	todo	
-picture/ccrphn/0203	picture	336 x 31	record 203	todo	
-picture/ccrphn/0206	picture	348 x 39	record 206	todo	
-picture/ccrphn/0209	picture	424 x 34	record 209	todo	
-picture/ccrphn/0212	picture	424 x 37	record 212	todo	
-picture/ccrphn/0215	picture	1008 x 64	record 215	todo	
-picture/ccrphn/0219	picture	340 x 39	record 219	todo	
-picture/ccrphn/0222	picture	416 x 35	record 222	todo	
-picture/ccrphn/0225	picture	428 x 36	record 225	todo	
-picture/ccrphn/0228	picture	1024 x 37	record 228	todo	
-picture/ccrphn/0232	picture	340 x 39	record 232	todo	
-picture/ccrphn/0235	picture	416 x 35	record 235	todo	
-picture/ccrphn/0238	picture	428 x 36	record 238	todo	
-picture/ccrphn/0241	picture	1024 x 67	record 241	todo	
-picture/ccrphn/0246	picture	288 x 43	record 246	todo	
-picture/ccrphn/0249	picture	324 x 42	record 249	todo	
-picture/ccrphn/0252	picture	312 x 44	record 252	todo	
-picture/ccrphn/0255	picture	896 x 42	record 255	todo	
-picture/ccrphn/0259	picture	288 x 43	record 259	todo	
-picture/ccrphn/0262	picture	324 x 42	record 262	todo	
-picture/ccrphn/0265	picture	312 x 44	record 265	todo	
-picture/ccrphn/0268	picture	896 x 42	record 268	todo	
-picture/ccrphn/0272	picture	288 x 43	record 272	todo	
-picture/ccrphn/0275	picture	324 x 42	record 275	todo	
-picture/ccrphn/0278	picture	312 x 44	record 278	todo	
-picture/ccrphn/0281	picture	896 x 42	record 281	todo	
-picture/ccrphn/0285	picture	288 x 41	record 285	todo	
-picture/ccrphn/0288	picture	328 x 43	record 288	todo	
-picture/ccrphn/0291	picture	316 x 42	record 291	todo	
-picture/ccrphn/0294	picture	924 x 41	record 294	todo	
-picture/ccrphn/0298	picture	284 x 40	record 298	todo	
-picture/ccrphn/0301	picture	328 x 43	record 301	todo	
-picture/ccrphn/0304	picture	316 x 42	record 304	todo	
-picture/ccrphn/0307	picture	924 x 41	record 307	todo	
-picture/ccrphn/0311	picture	284 x 40	record 311	todo	
-picture/ccrphn/0314	picture	328 x 43	record 314	todo	
-picture/ccrphn/0317	picture	316 x 42	record 317	todo	
-picture/ccrphn/0320	picture	924 x 41	record 320	todo	
-picture/ccrphn/0324	picture	148 x 111	record 324	todo	
-picture/ccrphn/0327	picture	188 x 37	record 327	todo	
-picture/ccrphn/0330	picture	68 x 37	record 330	todo	
-picture/ccrphn/0333	picture	1008 x 86	record 333	todo	
-picture/ccrphn/0338	picture	1008 x 86	record 338	todo	
-picture/ccrphn/0343	picture	1008 x 86	record 343	todo	
-picture/ccrphn/0348	picture	1008 x 86	record 348	todo	
-picture/ccrphn/0353	picture	1008 x 86	record 353	todo	
-picture/ccrphn/0358	picture	1008 x 86	record 358	todo	
-picture/ccrphn/0363	picture	128 x 32	record 363	todo	
-picture/ccrphn/0366	picture	132 x 28	record 366	todo	
-picture/ccrphn/0369	picture	132 x 18	record 369	todo	
-picture/ccrphn/0372	picture	168 x 37	record 372	todo	
-picture/ccrphn/0375	picture	128 x 32	record 375	todo	
-picture/ccrphn/0378	picture	188 x 44	record 378	todo	
-picture/ccrphn/0381	picture	372 x 85	record 381	todo	
-picture/ccrphn/0384	picture	180 x 21	record 384	todo	
-picture/ccrphn/0387	picture	48 x 14	record 387	todo	
-picture/ccrphn/0390	picture	308 x 56	record 390	todo	
-picture/ccrphn/0393	picture	60 x 33	record 393	todo	
-picture/ccrphn/0396	picture	488 x 282	record 396	todo	
-picture/ccrphn/0403	picture	264 x 128	record 403	todo	
-picture/ccrphn/0407	picture	64 x 34	record 407	todo	
-picture/ccrphn/0410	picture	424 x 32	record 410	todo	
-picture/ccrphn/0413	picture	240 x 68	record 413	todo	
-picture/ccrphn/0416	picture	68 x 22	record 416	todo	
-picture/ccrphn/0419	picture	104 x 34	record 419	todo	
-picture/ccrphn/0422	picture	104 x 34	record 422	todo	
-picture/ccrphn/0425	picture	92 x 30	record 425	todo	
-picture/ccrphn/0428	picture	104 x 34	record 428	todo	
-picture/ccrphn/0431	picture	84 x 109	record 431	todo	
-picture/ccrphn/0434	picture	84 x 109	record 434	todo	
-picture/ccrphn/0437	picture	84 x 109	record 437	todo	
-picture/ccrphn/0440	picture	84 x 109	record 440	todo	
-picture/ccrphn/0443	picture	84 x 109	record 443	todo	
-picture/ccrphn/0446	picture	84 x 109	record 446	todo	
-picture/ccrphn/0449	picture	484 x 76	record 449	todo	
-picture/ccrphn/0453	picture	172 x 50	record 453	todo	
-picture/ccrphn/0456	picture	152 x 47	record 456	todo	
-picture/ccrphn/0459	picture	120 x 47	record 459	todo	
-picture/ccrphn/0462	picture	204 x 106	record 462	todo	
-picture/ccrphn/0465	picture	104 x 50	record 465	todo	
-picture/ccrphn/0468	picture	260 x 58	record 468	todo	
-picture/ccrphn/0471	picture	440 x 177	record 471	todo	
-picture/ccrphn/0476	picture	176 x 49	record 476	todo	
-picture/ccrphn/0479	picture	220 x 81	record 479	todo	
-picture/ccrphn/0482	picture	292 x 74	record 482	todo	
-picture/ccrphn/0485	picture	292 x 74	record 485	todo	
-picture/ccrphn/0488	picture	292 x 74	record 488	todo	
-picture/ccrphn/0491	picture	292 x 74	record 491	todo	
-picture/ccrphn/0494	picture	292 x 73	record 494	todo	
-picture/ccrphn/0497	picture	292 x 73	record 497	todo	
-picture/ccrphn/0500	picture	280 x 34	record 500	todo	
-picture/ccrphn/0503	picture	132 x 126	record 503	todo	
-picture/ccrphn/0506	picture	484 x 382	record 506	todo	
-picture/ccrphn/0514	picture	124 x 126	record 514	todo	
-picture/ccrphn/0517	picture	488 x 65	record 517	todo	
-picture/ccrphn/0520	picture	452 x 63	record 520	todo	
-picture/ccrphn/0523	picture	448 x 66	record 523	todo	
-picture/ccrphn/0526	picture	92 x 47	record 526	todo	
-picture/ccrphn/0529	picture	48 x 21	record 529	todo	
-picture/ccrphn/0532	picture	260 x 109	record 532	todo	
-picture/ccrphn/0535	picture	116 x 69	record 535	todo	
-picture/ccrphn/0538	picture	248 x 133	record 538	todo	
-picture/ccrphn/0542	picture	200 x 76	record 542	todo	
-picture/ccrphn/0545	picture	780 x 132	record 545	todo	
-picture/ccrphn_de/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_de/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_de/0008	picture	104 x 90	record 8	todo	
-picture/ccrphn_de/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_de/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_de/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_de/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_de/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_de/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_de/0041	picture	288 x 38	record 41	todo	
-picture/ccrphn_de/0044	picture	424 x 55	record 44	todo	
-picture/ccrphn_de/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_de/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_de/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_de/0056	picture	388 x 276	record 56	todo	
-picture/ccrphn_de/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_de/0067	picture	124 x 44	record 67	todo	
-picture/ccrphn_en/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_en/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_en/0008	picture	105 x 91	record 8	todo	
-picture/ccrphn_en/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_en/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_en/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_en/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_en/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_en/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_en/0041	picture	288 x 38	record 41	todo	
-picture/ccrphn_en/0044	picture	424 x 55	record 44	todo	
-picture/ccrphn_en/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_en/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_en/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_en/0056	picture	388 x 276	record 56	todo	
-picture/ccrphn_en/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_en/0067	picture	124 x 44	record 67	todo	
-picture/ccrphn_es/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_es/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_es/0008	picture	104 x 90	record 8	todo	
-picture/ccrphn_es/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_es/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_es/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_es/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_es/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_es/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_es/0041	picture	288 x 38	record 41	todo	
-picture/ccrphn_es/0044	picture	424 x 55	record 44	todo	
-picture/ccrphn_es/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_es/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_es/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_es/0056	picture	388 x 276	record 56	todo	
-picture/ccrphn_es/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_es/0067	picture	124 x 44	record 67	todo	
-picture/ccrphn_fr/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_fr/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_fr/0008	picture	104 x 90	record 8	todo	
-picture/ccrphn_fr/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_fr/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_fr/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_fr/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_fr/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_fr/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_fr/0041	picture	288 x 38	record 41	todo	
-picture/ccrphn_fr/0044	picture	424 x 55	record 44	todo	
-picture/ccrphn_fr/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_fr/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_fr/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_fr/0056	picture	388 x 276	record 56	todo	
-picture/ccrphn_fr/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_fr/0067	picture	124 x 44	record 67	todo	
-picture/ccrphn_it/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_it/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_it/0008	picture	104 x 90	record 8	todo	
-picture/ccrphn_it/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_it/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_it/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_it/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_it/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_it/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_it/0041	picture	288 x 38	record 41	todo	
-picture/ccrphn_it/0044	picture	424 x 55	record 44	todo	
-picture/ccrphn_it/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_it/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_it/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_it/0056	picture	388 x 276	record 56	todo	
-picture/ccrphn_it/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_it/0067	picture	124 x 44	record 67	todo	
-picture/ccrphn_ja/0000	picture	392 x 218	record 0	todo	
-picture/ccrphn_ja/0005	picture	460 x 29	record 5	todo	
-picture/ccrphn_ja/0008	picture	104 x 90	record 8	todo	
-picture/ccrphn_ja/0011	picture	460 x 29	record 11	todo	
-picture/ccrphn_ja/0014	picture	460 x 29	record 14	todo	
-picture/ccrphn_ja/0017	picture	460 x 176	record 17	todo	
-picture/ccrphn_ja/0022	picture	124 x 101	record 22	todo	
-picture/ccrphn_ja/0025	picture	380 x 514	record 25	todo	
-picture/ccrphn_ja/0033	picture	380 x 514	record 33	todo	
-picture/ccrphn_ja/0041	picture	288 x 41	record 41	todo	
-picture/ccrphn_ja/0044	picture	404 x 52	record 44	todo	
-picture/ccrphn_ja/0047	picture	92 x 53	record 47	todo	
-picture/ccrphn_ja/0050	picture	92 x 63	record 50	todo	
-picture/ccrphn_ja/0053	picture	64 x 171	record 53	todo	
-picture/ccrphn_ja/0056	picture	384 x 275	record 56	todo	
-picture/ccrphn_ja/0062	picture	444 x 150	record 62	todo	
-picture/ccrphn_ja/0067	picture	120 x 42	record 67	todo	
+picture/ccrphn/0000	picture	1024 x 63	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0004	picture	1024 x 548	record 4	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0024	picture	1024 x 217	record 24	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0033	picture	242 x 172	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0038	picture	222 x 73	record 38	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0041	picture	194 x 119	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0045	picture	482 x 322	record 45	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0057	picture	152 x 26	record 57	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0060	picture	76 x 109	record 60	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0063	picture	482 x 322	record 63	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0075	picture	84 x 61	record 75	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0078	picture	200 x 134	record 78	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0081	picture	460 x 76	record 81	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0085	picture	980 x 100	record 85	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0091	picture	88 x 44	record 91	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0094	picture	482 x 322	record 94	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0106	picture	76 x 109	record 106	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0109	picture	76 x 22	record 109	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0112	picture	468 x 23	record 112	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0115	picture	264 x 27	record 115	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0118	picture	264 x 38	record 118	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0121	picture	24 x 230	record 121	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0124	picture	768 x 240	record 124	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0132	picture	482 x 322	record 132	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0144	picture	304 x 97	record 144	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0147	picture	204 x 49	record 147	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0150	picture	168 x 26	record 150	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0153	picture	184 x 154	record 153	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0156	picture	228 x 77	record 156	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0159	picture	444 x 233	record 159	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0165	picture	164 x 135	record 165	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0168	picture	232 x 77	record 168	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0171	picture	464 x 152	record 171	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0176	picture	240 x 95	record 176	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0179	picture	892 x 63	record 179	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0183	picture	692 x 67	record 183	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0187	picture	648 x 71	record 187	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0191	picture	1008 x 127	record 191	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0197	picture	368 x 33	record 197	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0200	picture	340 x 40	record 200	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0203	picture	336 x 31	record 203	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0206	picture	348 x 39	record 206	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0209	picture	424 x 34	record 209	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0212	picture	424 x 37	record 212	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0215	picture	1008 x 64	record 215	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0219	picture	340 x 39	record 219	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0222	picture	416 x 35	record 222	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0225	picture	428 x 36	record 225	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0228	picture	1024 x 37	record 228	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0232	picture	340 x 39	record 232	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0235	picture	416 x 35	record 235	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0238	picture	428 x 36	record 238	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0241	picture	1024 x 67	record 241	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0246	picture	288 x 43	record 246	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0249	picture	324 x 42	record 249	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0252	picture	312 x 44	record 252	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0255	picture	896 x 42	record 255	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0259	picture	288 x 43	record 259	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0262	picture	324 x 42	record 262	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0265	picture	312 x 44	record 265	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0268	picture	896 x 42	record 268	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0272	picture	288 x 43	record 272	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0275	picture	324 x 42	record 275	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0278	picture	312 x 44	record 278	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0281	picture	896 x 42	record 281	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0285	picture	288 x 41	record 285	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0288	picture	328 x 43	record 288	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0291	picture	316 x 42	record 291	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0294	picture	924 x 41	record 294	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0298	picture	284 x 40	record 298	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0301	picture	328 x 43	record 301	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0304	picture	316 x 42	record 304	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0307	picture	924 x 41	record 307	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0311	picture	284 x 40	record 311	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0314	picture	328 x 43	record 314	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0317	picture	316 x 42	record 317	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0320	picture	924 x 41	record 320	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0324	picture	148 x 111	record 324	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0327	picture	188 x 37	record 327	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0330	picture	68 x 37	record 330	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0333	picture	1008 x 86	record 333	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0338	picture	1008 x 86	record 338	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0343	picture	1008 x 86	record 343	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0348	picture	1008 x 86	record 348	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0353	picture	1008 x 86	record 353	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0358	picture	1008 x 86	record 358	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0363	picture	128 x 32	record 363	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0366	picture	132 x 28	record 366	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0369	picture	132 x 18	record 369	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0372	picture	168 x 37	record 372	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0375	picture	128 x 32	record 375	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0378	picture	188 x 44	record 378	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0381	picture	372 x 85	record 381	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0384	picture	180 x 21	record 384	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0387	picture	48 x 14	record 387	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0390	picture	308 x 56	record 390	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0393	picture	60 x 33	record 393	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0396	picture	488 x 282	record 396	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0403	picture	264 x 128	record 403	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0407	picture	64 x 34	record 407	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0410	picture	424 x 32	record 410	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0413	picture	240 x 68	record 413	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0416	picture	68 x 22	record 416	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0419	picture	104 x 34	record 419	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0422	picture	104 x 34	record 422	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0425	picture	92 x 30	record 425	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0428	picture	104 x 34	record 428	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0431	picture	84 x 109	record 431	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0434	picture	84 x 109	record 434	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0437	picture	84 x 109	record 437	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0440	picture	84 x 109	record 440	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0443	picture	84 x 109	record 443	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0446	picture	84 x 109	record 446	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0449	picture	484 x 76	record 449	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0453	picture	172 x 50	record 453	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0456	picture	152 x 47	record 456	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0459	picture	120 x 47	record 459	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0462	picture	204 x 106	record 462	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0465	picture	104 x 50	record 465	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0468	picture	260 x 58	record 468	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0471	picture	440 x 177	record 471	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0476	picture	176 x 49	record 476	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0479	picture	220 x 81	record 479	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0482	picture	292 x 74	record 482	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0485	picture	292 x 74	record 485	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0488	picture	292 x 74	record 488	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0491	picture	292 x 74	record 491	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0494	picture	292 x 73	record 494	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0497	picture	292 x 73	record 497	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0500	picture	280 x 34	record 500	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0503	picture	132 x 126	record 503	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0506	picture	484 x 382	record 506	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0514	picture	124 x 126	record 514	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0517	picture	488 x 65	record 517	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0520	picture	452 x 63	record 520	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0523	picture	448 x 66	record 523	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0526	picture	92 x 47	record 526	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0529	picture	48 x 21	record 529	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0532	picture	260 x 109	record 532	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0535	picture	116 x 69	record 535	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0538	picture	248 x 133	record 538	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0542	picture	200 x 76	record 542	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn/0545	picture	780 x 132	record 545	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0008	picture	104 x 90	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0041	picture	288 x 38	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0044	picture	424 x 55	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0056	picture	388 x 276	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_de/0067	picture	124 x 44	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0008	picture	105 x 91	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0041	picture	288 x 38	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0044	picture	424 x 55	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0056	picture	388 x 276	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_en/0067	picture	124 x 44	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0008	picture	104 x 90	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0041	picture	288 x 38	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0044	picture	424 x 55	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0056	picture	388 x 276	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_es/0067	picture	124 x 44	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0008	picture	104 x 90	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0041	picture	288 x 38	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0044	picture	424 x 55	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0056	picture	388 x 276	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_fr/0067	picture	124 x 44	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0008	picture	104 x 90	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0041	picture	288 x 38	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0044	picture	424 x 55	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0056	picture	388 x 276	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_it/0067	picture	124 x 44	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0000	picture	392 x 218	record 0	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0005	picture	460 x 29	record 5	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0008	picture	104 x 90	record 8	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0011	picture	460 x 29	record 11	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0014	picture	460 x 29	record 14	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0017	picture	460 x 176	record 17	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0022	picture	124 x 101	record 22	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0025	picture	380 x 514	record 25	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0033	picture	380 x 514	record 33	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0041	picture	288 x 41	record 41	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0044	picture	404 x 52	record 44	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0047	picture	92 x 53	record 47	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0050	picture	92 x 63	record 50	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0053	picture	64 x 171	record 53	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0056	picture	384 x 275	record 56	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0062	picture	444 x 150	record 62	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
+picture/ccrphn_ja/0067	picture	120 x 42	record 67	replaced	HD bundled 480x320 ccrphn fallback pack (143 shared + 17x6 localized, 1-to-1 with ccrpad) is unreachable on UIDeviceFamily [2] iPads; HD-only installs use ccrpad tablet art and phone layouts use ccrret/Android art via game/app/main.cpp#App::retReady
 sound/000	sound	11142 bytes	sfx/000.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/001	sound	8912 bytes	sfx/001.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/002	sound	17738 bytes	sfx/002.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
