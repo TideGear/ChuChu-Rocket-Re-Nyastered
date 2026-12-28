@@ -1126,11 +1126,11 @@ draw/JudgeWinTeam/addRendernodeFixed(?,?)	draw		1c124	todo
 draw/JudgeWin/addRendernodeFixed(?,?)	draw		1c13c	todo	
 draw/FourBattleDraw/addRendernodeFixed(?,?)	draw	2 places	1c154	todo	
 cue/FB_Exe_GAME/ChuSECall(?)	cue	2 places	1c1b4	todo	
-cue/FB_Exe_GAME@26bb4/ChuSECall(?)	cue	3 places	26bb4	todo	
+cue/FB_Exe_GAME@26bb4/ChuSECall(?)	cue	3 places	26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 cue/FB_Exe_GAME/ChuSECall(0x7f)	cue		1c1b4	todo	
-cue/FB_Exe_GAME@26bb4/ChuSECall(0x7f)	cue		26bb4	todo	
+cue/FB_Exe_GAME@26bb4/ChuSECall(0x7f)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 cue/FB_Exe_GAME/BGM_Change(6)	cue		1c1b4	todo	
-cue/FB_Exe_GAME@26bb4/BGM_Change(6)	cue		26bb4	todo	
+cue/FB_Exe_GAME@26bb4/BGM_Change(6)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 draw/JudgeWinPriority/drawImage(0x87,4)	draw		1c99c	todo	
 draw/JudgeWinPriority/drawImage(0x87,?)	draw		1c99c	todo	
 draw/JudgeWinPriority/drawImage(0x88,0)	draw		1c99c	todo	
@@ -1240,10 +1240,10 @@ draw/NetJudgeWinTeam/addRendernodeFixed(?,?)	draw		269ac	todo
 draw/NetJudgeWin/addRendernodeFixed(?,?)	draw		269c4	todo	
 draw/NetFourBattleDraw/addRendernodeFixed(?,?)	draw		269dc	todo	
 draw/scoreN4pb2D/drawImage(0x5f,?)	draw	3 places	26a2c	todo	
-cue/FB_Exe_GAME/ChuSECall(0x11)	cue		26bb4	todo	
-cue/FB_Exe_GAME/ChuSECall(0x10)	cue		26bb4	todo	
-cue/FB_Exe_GAME/ChuSECall(0x12)	cue		26bb4	todo	
-cue/NFB_ReturnServer/ChuSECall(3)	cue		26d7c	todo	
+cue/FB_Exe_GAME/ChuSECall(0x11)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/FB_Exe_GAME/ChuSECall(0x10)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/FB_Exe_GAME/ChuSECall(0x12)	cue		26bb4	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/NFB_ReturnServer/ChuSECall(3)	cue		26d7c	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 draw/NetJudgeWinTeamPriority/drawImage(0x87,4)	draw		276d4	todo	
 draw/NetJudgeWinTeamPriority/drawImage(0x87,?)	draw		276d4	todo	
 draw/NetJudgeWinTeamPriority/drawImage(0x88,0)	draw		276d4	todo	
@@ -1285,10 +1285,10 @@ draw/NetFourBattleGameScreen::render/drawImage(0x6a,?)	draw		2eeb4	todo
 draw/NetFourBattleGameScreen::render/drawImage(0x5d,?)	draw		2eeb4	todo	
 draw/NetFourBattleGameScreen::render/drawImage(0x91,0)	draw		2eeb4	todo	
 draw/NetFourBattleGameScreen::render/drawImage(0x62,?)	draw		2eeb4	todo	
-cue/NetFourBattleGameScreen::handleInput/ChuSECall(4)	cue		2f1b0	todo	
-cue/NetFourBattleGameScreen::handleInput/ChuSECall(0)	cue		2f1b0	todo	
-cue/NetFourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	2f1b0	todo	
-cue/NetFourBattleGameScreen::handleInput/ChuSECall(?)	cue		2f1b0	todo	
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(4)	cue		2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(0)	cue		2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(2)	cue	2 places	2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
+cue/NetFourBattleGameScreen::handleInput/ChuSECall(?)	cue		2f1b0	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 cue/CH_EG_GoRocketScene/ChuSECall(0x15)	cue		35ba8	todo	
 cue/CH_EG_GoRocketScene/ChuSECall(0x1c)	cue		35ba8	todo	
 cue/CH_EG_GoFailedScene/ChuSECall(0x1b)	cue		35bdc	todo	
@@ -1556,7 +1556,7 @@ draw/direct/HelpScreen::render@25314/020/BHLib_PrintString	draw	body line 492	25
 draw/direct/HelpScreen::render@25314/021/BHLib_RenderTexture	draw	body line 501	25314	todo	
 draw/direct/HelpScreen::render@25314/022/BHLib_RenderFilledRect	draw	body line 514	25314	todo	
 draw/direct/NetFourBattleGameScreen::render@2eeb4/001/BHLib_RenderFilledRect	draw	body line 98	2eeb4	todo	
-cue/direct/PlayerSelectScreen::CLIENT_decodeLaunchData@2f954/001/AppData::playSFX(2)	cue	body line 5	2f954	todo	
+cue/direct/PlayerSelectScreen::CLIENT_decodeLaunchData@2f954/001/AppData::playSFX(2)	cue	body line 5	2f954	replaced	Original iOS/GameCenter network battle (0x26bb4 30 Hz state 0x36 branch, NFB_ReturnServer 0x26d7c, NetFourBattleGameScreen 0x2f1b0, CLIENT_decodeLaunchData 0x2f954) is replaced by 60 Hz rollback online play in game/core/net_match.hpp, game/app/online.hpp and game/app/main.cpp#clockCues
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/001/BHLib_RenderTexture	draw	body line 67	2fa70	todo	
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/002/BHLib_RenderTexture	draw	body line 73	2fa70	todo	
 draw/direct/PlayerSelectScreen::renderSettingsPane@2fa70/003/BHLib_RenderTexture	draw	body line 80	2fa70	todo	
@@ -2518,76 +2518,76 @@ picture/ccrphn_ja/0053	picture	64 x 171	record 53	todo
 picture/ccrphn_ja/0056	picture	384 x 275	record 56	todo	
 picture/ccrphn_ja/0062	picture	444 x 150	record 62	todo	
 picture/ccrphn_ja/0067	picture	120 x 42	record 67	todo	
-sound/000	sound	11142 bytes	sfx/000.ogg	todo	
-sound/001	sound	8912 bytes	sfx/001.ogg	todo	
-sound/002	sound	17738 bytes	sfx/002.ogg	todo	
-sound/003	sound	10609 bytes	sfx/003.ogg	todo	
-sound/004	sound	17846 bytes	sfx/004.ogg	todo	
-sound/005	sound	21784 bytes	sfx/005.ogg	todo	
+sound/000	sound	11142 bytes	sfx/000.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/001	sound	8912 bytes	sfx/001.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/002	sound	17738 bytes	sfx/002.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/003	sound	10609 bytes	sfx/003.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/004	sound	17846 bytes	sfx/004.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/005	sound	21784 bytes	sfx/005.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
 sound/006	sound	7791 bytes	sfx/006.ogg	todo	
-sound/007	sound	20957 bytes	sfx/007.ogg	todo	
-sound/008	sound	18197 bytes	sfx/008.ogg	todo	
-sound/009	sound	13083 bytes	sfx/009.ogg	todo	
-sound/010	sound	13768 bytes	sfx/010.ogg	todo	
-sound/011	sound	13208 bytes	sfx/011.ogg	todo	
-sound/012	sound	19070 bytes	sfx/012.ogg	todo	
-sound/013	sound	31700 bytes	sfx/013.ogg	todo	
-sound/014	sound	13439 bytes	sfx/014.ogg	todo	
-sound/015	sound	13156 bytes	sfx/015.ogg	todo	
-sound/016	sound	13547 bytes	sfx/016.ogg	todo	
-sound/017	sound	13498 bytes	sfx/017.ogg	todo	
-sound/018	sound	13450 bytes	sfx/018.ogg	todo	
-sound/019	sound	13466 bytes	sfx/019.ogg	todo	
-sound/020	sound	13600 bytes	sfx/020.ogg	todo	
-sound/021	sound	56581 bytes	sfx/021.ogg	todo	
-sound/022	sound	26949 bytes	sfx/022.ogg	todo	
-sound/023	sound	19815 bytes	sfx/023.ogg	todo	
-sound/024	sound	19606 bytes	sfx/024.ogg	todo	
-sound/025	sound	15332 bytes	sfx/025.ogg	todo	
-sound/026	sound	19120 bytes	sfx/026.ogg	todo	
-sound/027	sound	16776 bytes	sfx/027.ogg	todo	
-sound/028	sound	23875 bytes	sfx/028.ogg	todo	
-sound/117	sound	15887 bytes	sfx/117.ogg	todo	
-sound/118	sound	17141 bytes	sfx/118.ogg	todo	
-sound/119	sound	18401 bytes	sfx/119.ogg	todo	
-sound/120	sound	19556 bytes	sfx/120.ogg	todo	
-sound/121	sound	18464 bytes	sfx/121.ogg	todo	
-sound/122	sound	23372 bytes	sfx/122.ogg	todo	
-sound/123	sound	16503 bytes	sfx/123.ogg	todo	
-sound/124	sound	19623 bytes	sfx/124.ogg	todo	
+sound/007	sound	20957 bytes	sfx/007.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/008	sound	18197 bytes	sfx/008.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/009	sound	13083 bytes	sfx/009.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/010	sound	13768 bytes	sfx/010.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/011	sound	13208 bytes	sfx/011.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/012	sound	19070 bytes	sfx/012.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/013	sound	31700 bytes	sfx/013.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/014	sound	13439 bytes	sfx/014.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/015	sound	13156 bytes	sfx/015.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/016	sound	13547 bytes	sfx/016.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/017	sound	13498 bytes	sfx/017.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/018	sound	13450 bytes	sfx/018.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/019	sound	13466 bytes	sfx/019.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/020	sound	13600 bytes	sfx/020.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/021	sound	56581 bytes	sfx/021.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/022	sound	26949 bytes	sfx/022.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/023	sound	19815 bytes	sfx/023.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/024	sound	19606 bytes	sfx/024.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/025	sound	15332 bytes	sfx/025.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/026	sound	19120 bytes	sfx/026.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/027	sound	16776 bytes	sfx/027.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/028	sound	23875 bytes	sfx/028.ogg	port	HD AudioItem group 0 at 0xf2a84 (shared EN/JA, vol 1.00, loop 0); ChuSECall table 0xe6f60 maps 0..28 to slots 0..28; loaded by game/app/main.cpp#loadSoundFiles and played by game/app/main.cpp#playSfx
+sound/117	sound	15887 bytes	sfx/117.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/118	sound	17141 bytes	sfx/118.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/119	sound	18401 bytes	sfx/119.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/120	sound	19556 bytes	sfx/120.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/121	sound	18464 bytes	sfx/121.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/122	sound	23372 bytes	sfx/122.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/123	sound	16503 bytes	sfx/123.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/124	sound	19623 bytes	sfx/124.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
 sound/125	sound	14565 bytes	sfx/125.ogg	fixed	commit:5d21958 English Battle warning at 120 seconds. HD group 1 slot 29. Compared request timing and 63843 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/126	sound	17287 bytes	sfx/126.ogg	fixed	commit:5d21958 English Battle warning at 60 seconds. HD group 1 slot 30. Compared request timing and 79399 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/127	sound	18296 bytes	sfx/127.ogg	fixed	commit:5d21958 English Battle warning at 30 seconds. HD group 1 slot 31. Compared request timing and 83660 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/J024	sound	16415 bytes	sfx/J024.ogg	unused	HD has no J024 filename in the executable. AppData::loadSFXGroup 0xc96c loads 024 in group 0 even in Japanese. setLocale 0xddac reloads only groups 1 and 2. Both directions checked in tools/oracle/hd_clock_audio_diff.py
-sound/J117	sound	25007 bytes	sfx/J117.ogg	todo	
-sound/J118	sound	23735 bytes	sfx/J118.ogg	todo	
-sound/J119	sound	30171 bytes	sfx/J119.ogg	todo	
-sound/J120	sound	26538 bytes	sfx/J120.ogg	todo	
-sound/J121	sound	25135 bytes	sfx/J121.ogg	todo	
-sound/J122	sound	25639 bytes	sfx/J122.ogg	todo	
-sound/J123	sound	24429 bytes	sfx/J123.ogg	todo	
-sound/J124	sound	25970 bytes	sfx/J124.ogg	todo	
+sound/J117	sound	25007 bytes	sfx/J117.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J118	sound	23735 bytes	sfx/J118.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J119	sound	30171 bytes	sfx/J119.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J120	sound	26538 bytes	sfx/J120.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J121	sound	25135 bytes	sfx/J121.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J122	sound	25639 bytes	sfx/J122.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J123	sound	24429 bytes	sfx/J123.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
+sound/J124	sound	25970 bytes	sfx/J124.ogg	port	HD AudioItem group 2 at 0xf2c84 (EN) and 0xf2d34 (JA), slots 32..39, vol 1.00, loop 0; ChuSECall 0x75..0x7c mapped via 0xe6f60; loaded by game/app/main.cpp#loadSoundFiles and dispatched on slots 5..7 by game/app/main.cpp#playRouletteVoice
 sound/J125	sound	25981 bytes	sfx/J125.ogg	fixed	commit:5d21958 Japanese Battle warning at 120 seconds. HD group 1 slot 29. Compared request timing and 127211 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/J126	sound	26313 bytes	sfx/J126.ogg	fixed	commit:5d21958 Japanese Battle warning at 60 seconds. HD group 1 slot 30. Compared request timing and 129491 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
 sound/J127	sound	25182 bytes	sfx/J127.ogg	fixed	commit:5d21958 Japanese Battle warning at 30 seconds. HD group 1 slot 31. Compared request timing and 120639 decoded frames with peak error 1 via tools/oracle/hd_clock_audio_diff.py and game/app/main.cpp#clockCues plus game/app/main.cpp#loadSoundFiles
-sound/M00	sound	723566 bytes	song/M00.ogg	todo	
-sound/M01	sound	1219097 bytes	song/M01.ogg	todo	
-sound/M02	sound	265579 bytes	song/M02.ogg	todo	
-sound/M03	sound	552206 bytes	song/M03.ogg	todo	
-sound/M04	sound	546655 bytes	song/M04.ogg	todo	
-sound/M05	sound	169509 bytes	song/M05.ogg	todo	
-sound/M06	sound	283743 bytes	song/M06.ogg	todo	
-sound/M07	sound	736581 bytes	song/M07.ogg	todo	
-sound/M08	sound	501682 bytes	song/M08.ogg	todo	
-sound/M09	sound	525218 bytes	song/M09.ogg	todo	
-sound/M10	sound	596151 bytes	song/M10.ogg	todo	
-sound/M11	sound	542192 bytes	song/M11.ogg	todo	
-sound/M12	sound	811382 bytes	song/M12.ogg	todo	
-sound/M13	sound	160101 bytes	song/M13.ogg	todo	
-sound/M14	sound	32041 bytes	song/M14.ogg	todo	
-language/en	language	pack ccrpad_en	ccrpad_en	todo	
-language/fr	language	pack ccrpad_fr	ccrpad_fr	todo	
-language/it	language	pack ccrpad_it	ccrpad_it	todo	
-language/de	language	pack ccrpad_de	ccrpad_de	todo	
-language/es	language	pack ccrpad_es	ccrpad_es	todo	
-language/ja	language	pack ccrpad_ja	ccrpad_ja	todo	
+sound/M00	sound	723566 bytes	song/M00.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M01	sound	1219097 bytes	song/M01.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M02	sound	265579 bytes	song/M02.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M03	sound	552206 bytes	song/M03.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M04	sound	546655 bytes	song/M04.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M05	sound	169509 bytes	song/M05.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M06	sound	283743 bytes	song/M06.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M07	sound	736581 bytes	song/M07.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M08	sound	501682 bytes	song/M08.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M09	sound	525218 bytes	song/M09.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M10	sound	596151 bytes	song/M10.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M11	sound	542192 bytes	song/M11.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M12	sound	811382 bytes	song/M12.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M13	sound	160101 bytes	song/M13.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+sound/M14	sound	32041 bytes	song/M14.ogg	port	HD song table 0xf2930 (M00..M13 loop=1, M14 loop=0); loaded with matching loop policy in game/app/main.cpp#decodeSong and game/app/main.cpp#playSong (game/app/main.cpp#Song)
+language/en	language	pack ccrpad_en	ccrpad_en	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
+language/fr	language	pack ccrpad_fr	ccrpad_fr	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
+language/it	language	pack ccrpad_it	ccrpad_it	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
+language/de	language	pack ccrpad_de	ccrpad_de	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
+language/es	language	pack ccrpad_es	ccrpad_es	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
+language/ja	language	pack ccrpad_ja	ccrpad_ja	port	HD locale pack loaded and switched via game/app/main.cpp#hdJa; 3,638 ARM lookups and 24 locale selections verified in tools/oracle/ios_text_diff.py; HD-only switches, reselections and restarts verified in tools/oracle/hd_locale_switch_diff.py
