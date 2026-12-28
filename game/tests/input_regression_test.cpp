@@ -1230,6 +1230,22 @@ int main(int argc, char** argv) {
         if (std::filesystem::exists(packPath)) {
             ModelPack costumeModels;
             check(costumeModels.load(app.ren, packPath), "load exported Dreamcast costume models");
+            bool validRuns = !costumeModels.models.empty();
+            for (const auto& model : costumeModels.models) {
+                size_t first = 0;
+                for (size_t end : model.surfaceEnds) {
+                    if (end <= first || end > model.tris.size()) { validRuns = false; break; }
+                    const auto& a = model.tris[first];
+                    for (size_t i = first; i < end; ++i) {
+                        const auto& b = model.tris[i];
+                        if (a.mat != b.mat || a.alphaStrip != b.alphaStrip || a.untextured != b.untextured)
+                            validRuns = false;
+                    }
+                    first = end;
+                }
+                if (first != model.tris.size() || first * 3 != model.index.size()) validRuns = false;
+            }
+            check(validRuns, "GPU surface runs cover every model index in order with matching texture and blend flags");
             bool allPoses = true;
             for (int i = 0; i < 8; ++i) {
                 const Model3D* chao = costumeModels.find("chao" + std::to_string(i));

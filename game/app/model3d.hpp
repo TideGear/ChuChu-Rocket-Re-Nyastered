@@ -22,7 +22,17 @@ struct Model3D {
     std::string name; std::vector<Tri> tris; std::vector<uint32_t> matTex; std::vector<std::vector<float>> frames; bool hasStripAlpha = false; std::vector<std::array<uint8_t, 8>> colours;   /* CCM4: per triangle material diffuse then ambient (B, G, R, A) */   // animation poses: 18 floats per triangle (3 x position xyz + normal xyz)
     // Corners that are the same in every pose and on the same kind of surface are transformed once: shared[index[3 * triangle + k]] is the corner (3 * triangle + k) to read.
     std::vector<uint32_t> shared, index;
+    // Only these three per-triangle fields affect surface() in the indexed path.
+    // Texture remaps and translucency masks are still evaluated on every draw.
+    std::vector<uint32_t> surfaceEnds;
     void shareCorners() {
+        surfaceEnds.clear();
+        for (size_t i = 1; i < tris.size(); ++i) {
+            const auto& a = tris[i - 1]; const auto& b = tris[i];
+            if (a.mat != b.mat || a.untextured != b.untextured || a.alphaStrip != b.alphaStrip)
+                surfaceEnds.push_back((uint32_t)i);
+        }
+        if (!tris.empty()) surfaceEnds.push_back((uint32_t)tris.size());
         const size_t count = tris.size() * 3; shared.clear(); index.assign(count, 0);
         const auto surface = [&](size_t t) { return (uint64_t)(tris[t].envMap ? 1 : 0) | (tris[t].mat == 10 ? 2u : 0u); };
         const auto same = [&](uint32_t a, uint32_t b) {
@@ -874,7 +884,7 @@ public:
             o.u = uv.x; o.v = uv.y;
         }
         if (!camera3d.on && gpu.usable(ren) && std::all_of(corners.begin(), corners.end(), [](const GlRaster::Corner& c) { return c.iw > 0; })) {
-            gpu.drawIndexed(ren, corners, m.index, surface, sceneWidth > 0, cpuPixels, cpuSize);
+            gpu.drawIndexed(ren, corners, m.index, m.surfaceEnds, surface, sceneWidth > 0, cpuPixels, cpuSize);
             return;
         }
         static thread_local std::vector<SoftTri> out;

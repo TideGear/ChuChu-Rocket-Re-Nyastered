@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Fire HD performance work. Indexed 3D models now resolve materials per contiguous run while preserving triangle order, remaps and blend flags. Skip the depth range scan when scene depth is fixed. All exported models passed the index coverage check. Six hidden OpenGL captures at ticks 240, 550 and 1100 in both looks matched the 9e138c2 executable byte for byte. Tablet comparison pending.
+
 - Fire HD trial imported the Device Pack and ran Mobile Battle and roulette. A full bar still read “Unpacking” during the slow folder switch. SetupActivity now shows a separate message with the spinner and elapsed time for that step. The changed message needs an on-device recheck.
 
 - Split HD and iPhone Battle entries that shared names across different functions. Timed the HD network warning calls in timer units, with the full online loop still open (verification.md).

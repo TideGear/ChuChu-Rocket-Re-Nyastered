@@ -98,19 +98,30 @@ public:
         if (!batching || additive) flush(ren);
     }
     // A model whose triangles share corners: index[3 * t + k] is the corner, material(t) its surface. All corners must be in front of the camera.
-    template <class MaterialOf> void drawIndexed(SDL_Renderer* ren, const std::vector<Corner>& corners, const std::vector<uint32_t>& index, MaterialOf&& material, bool inScene,
+    template <class MaterialOf> void drawIndexed(SDL_Renderer* ren, const std::vector<Corner>& corners, const std::vector<uint32_t>& index,
+                                                 const std::vector<uint32_t>& surfaceEnds, MaterialOf&& material, bool inScene,
                                                  const std::vector<std::vector<uint8_t>>& pixels, const std::vector<SDL_Point>& sizes) {
         if (!open(ren, pixels, sizes) || !makeRoom(ren, corners.size(), depthNeeded(inScene))) return;
-        float low = 1e30f, high = 0; for (const Corner& c : corners) { low = std::min(low, c.iw); high = std::max(high, c.iw); }
+        float low = 1e30f, high = 0;
+        if (!inScene) for (const Corner& c : corners) { low = std::min(low, c.iw); high = std::max(high, c.iw); }
         openDraw(inScene, low, high, false);
-        const size_t first = vertices.size(), triangles = index.size() / 3;
+        const size_t first = vertices.size();
         for (const Corner& c : corners) push(c);
         bool translucent = false;
-        for (int pass = 0; pass < (translucent ? 2 : 1); ++pass) for (size_t t = 0; t < triangles; ++t) {
-            const Material m = material(t);
-            if (m.translucent != (pass == 1)) { translucent = translucent || m.translucent; continue; }
-            auto& list = bucket(m).indices;
-            for (int k = 0; k < 3; ++k) list.push_back((uint16_t)(first + index[t * 3 + k]));
+        for (int pass = 0; pass < (translucent ? 2 : 1); ++pass) {
+            size_t start = 0;
+            for (size_t end : surfaceEnds) {
+                const Material m = material(start);
+                translucent = translucent || m.translucent;
+                if (m.translucent == (pass == 1)) {
+                    auto& list = bucket(m).indices;
+                    const size_t offset = list.size(), count = 3 * (end - start);
+                    list.resize(offset + count);
+                    for (size_t k = 0; k < count; ++k)
+                        list[offset + k] = (uint16_t)(first + index[3 * start + k]);
+                }
+                start = end;
+            }
         }
         if (!batching) flush(ren);
     }
