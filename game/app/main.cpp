@@ -28,6 +28,7 @@
 #include "rocket_lid.hpp"
 #include "side_view.hpp"
 #include "dc_rocket.hpp"
+#include "dc_help_labels.hpp"
 #include "../core/challenge.hpp"
 #include "../core/challenge_battle.hpp"
 #include "../core/userdata.hpp"
@@ -1065,10 +1066,27 @@ struct App {
     Stages battlePreviewStages;
     bool battlePreviewLoaded = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcHelpLabels{nullptr, SDL_DestroyTexture};
     void releaseTextures() {   // before the renderer goes: whatever App would otherwise free after it
         for (auto& t : dlcSkinTex) t.reset();
         for (auto& t : gbaPictureTex) t.reset();
-        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); rouletteDraw.reset(); models3d.clear();
+        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); dcHelpLabels.reset(); rouletteDraw.reset(); models3d.clear();
+    }
+    SDL_Texture* ensureDcHelpLabels() {
+        if (dcHelpLabels) return dcHelpLabels.get();
+        if (!ren) return nullptr;
+        std::vector<uint8_t> rgba;
+        decodeDcHelpLabelsRgba(rgba);
+        SDL_Texture* tex = SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kDcHelpLabelW, kDcHelpLabelH * kDcHelpLabelCount);
+        if (!tex) return nullptr;
+        if (SDL_UpdateTexture(tex, nullptr, rgba.data(), kDcHelpLabelW * 4) != 0) {
+            SDL_DestroyTexture(tex);
+            return nullptr;
+        }
+        SDL_SetTextureBlendMode(tex, SDL_BLENDMODE_BLEND);
+        SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
+        dcHelpLabels.reset(tex);
+        return dcHelpLabels.get();
     }
     int battlePreviewKey = -1;
 
@@ -6754,6 +6772,8 @@ struct DcHelpMode : Screen {
     static int tutorialRow(App& a) { return slotOf(a, -1); }
     static int homeRow(App& a) { return slotOf(a, -2); }
     static int rows(App& a) { std::array<int, 11> list{}; return entryList(a, list); }
+    static int listStartY(int count) { return count > 9 ? 154 : 160; }
+    static int listPitch(int count) { return count > 9 ? 28 : 29; }
     std::vector<std::vector<Quad>> pages; std::vector<int> pageEntry;   // pages of every Help entry (dc_help_pages.bin, layouts read from Flycast frames)
     static bool available(App& a) { return a.dcHelp.tex && a.dcHelp.fr.size() == 4; }
     void loadPages(App& a) {
@@ -6791,15 +6811,17 @@ struct DcHelpMode : Screen {
             case SDL_CONTROLLER_BUTTON_A: act(a, 0); break; case SDL_CONTROLLER_BUTTON_B: act(a, 2); break; case SDL_CONTROLLER_BUTTON_X: act(a, 3); break; default: break; }
         } else if (e.type == SDL_MOUSEMOTION && page < 0 && !ccrIsTouchMouse(e)) {
             float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.motion.x, e.motion.y, &lx, &ly);
-            if (lx >= 220 && lx < 580 && ly >= 156 && ly < 156 + rows(a) * 29) {
-                const int row = std::clamp((int)((ly - 156) / 29), 0, rows(a) - 1);
+            const int n = rows(a), sy = listStartY(n), pitch = listPitch(n);
+            if (lx >= 220 && lx < 580 && ly >= sy - 2 && ly < sy + n * pitch) {
+                const int row = std::clamp((int)((ly - (sy - 2)) / pitch), 0, n - 1);
                 if (row != sel) { sel = row; a.playSfx(0); }
             }
         } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
             float lx = 0, ly = 0; SDL_RenderSetLogicalSize(a.ren, 640, 480); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
             if (page < 0) {
-                if (lx >= 220 && lx < 590 && ly >= 154 && ly < 154 + rows(a) * 29) {
-                    sel = std::clamp((int)((ly - 154) / 29), 0, rows(a) - 1);
+                const int n = rows(a), sy = listStartY(n), pitch = listPitch(n);
+                if (lx >= 220 && lx < 590 && ly >= sy - 2 && ly < sy + n * pitch) {
+                    sel = std::clamp((int)((ly - (sy - 2)) / pitch), 0, n - 1);
                     act(a, 0);
                 } else if (lx >= 0 && lx < 176 && ly >= 352 && ly < 404) act(a, 0);
                 else if (lx >= 0 && lx < 176 && ly >= 404 && ly < 476) act(a, 2);
@@ -6827,24 +6849,40 @@ struct DcHelpMode : Screen {
         put(0, 16, 48); put(1, 104, 88); put(3, 16, 320);
         static constexpr int kCut[10] = {0, 28, 57, 86, 115, 144, 174, 204, 231, 256};
         std::array<int, 11> list{}; const int count = entryList(a, list);
+        const int sy = listStartY(count), pitch = listPitch(count);
         const SDL_Rect& base = sh.fr[2];
-        const SDL_Color navy{16, 16, 115, 255};   // sampled from Dreamcast Help Menu entries ("The Basics".."Options")
-        for (int slot = 0; slot < count; ++slot) {
-            const int e = list[(size_t)slot];
-            if (e >= 0) {
-                const int sy = kCut[e], shh = kCut[e + 1] - kCut[e];
-                const SDL_Rect src{base.x, base.y + sy, base.w, shh};
-                const SDL_Rect dst{280, 160 + slot * 29 + (sy - e * 29), base.w, shh};
-                SDL_RenderCopy(a.ren, sh.tex, &src, &dst);
-                continue;
+        if (count == 9) {
+            put(2, 280, 160);
+        } else if (!a.dcJapanese) {
+            if (SDL_Texture* lbl = a.ensureDcHelpLabels()) {
+                for (int slot = 0; slot < count; ++slot) {
+                    const int idx = dcHelpLabelIndex(list[(size_t)slot]);
+                    if (idx < 0) continue;
+                    const SDL_Rect src{0, idx * kDcHelpLabelH, kDcHelpLabelW, kDcHelpLabelH};
+                    const SDL_Rect dst{279, sy + slot * pitch - 3, kDcHelpLabelW, kDcHelpLabelH};
+                    SDL_RenderCopy(a.ren, lbl, &src, &dst);
+                }
             }
-            const char* name = e == -2 ? kGbaHomePage : "Mobile Tutorial";
-            const float midY = 160.0f + (float)slot * 29.0f + 11.0f;
-            if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() >= 95) a.drawTitle(name, 280.0f, midY, 320.0f, 24.0f, 2, 1, navy);
-            else if (a.hdFont1.box.size() > 91) a.drawTitle(name, 280.0f, midY, 320.0f, 33.0f / (float)a.hdFont1.box[91].y, 1, 1, navy);
-            else a.drawTitle(name, 280.0f, midY, 320.0f, 24.0f, 2, 1, navy);
+        } else {
+            SDL_Texture* lbl = a.ensureDcHelpLabels();
+            for (int slot = 0; slot < count; ++slot) {
+                const int e = list[(size_t)slot];
+                if (e >= 0) {
+                    const int cutY = kCut[e], shh = kCut[e + 1] - kCut[e];
+                    const SDL_Rect src{base.x, base.y + cutY, base.w, shh};
+                    const SDL_Rect dst{280, sy + slot * pitch + (cutY - e * 29), base.w, shh};
+                    SDL_RenderCopy(a.ren, sh.tex, &src, &dst);
+                    continue;
+                }
+                const int idx = dcHelpLabelIndex(e);
+                if (lbl && idx >= 0) {
+                    const SDL_Rect src{0, idx * kDcHelpLabelH, kDcHelpLabelW, kDcHelpLabelH};
+                    const SDL_Rect dst{279, sy + slot * pitch - 3, kDcHelpLabelW, kDcHelpLabelH};
+                    SDL_RenderCopy(a.ren, lbl, &src, &dst);
+                }
+            }
         }
-        const int y = 160 + sel * 29;   // entry pitch measured from the frame: nine entries in the 256-high list
+        const int y = sy + sel * pitch - 1;   // red cursor centered on the 19 px cap height
         SDL_SetRenderDrawColor(a.ren, 255, 0, 0, 255);
         for (int i = 0; i < 22; ++i) { const SDL_Rect d{240, y + i, 30 - std::abs(i - 11) * 30 / 11, 1}; SDL_RenderFillRect(a.ren, &d); }
     }
