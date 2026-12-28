@@ -9394,6 +9394,9 @@ struct ChallengeSelectMode : Screen {
 // 0x448 stage cells (31: 0 normal, 1 selected, 4 clear mark), 0x440 time panel (29, frame 1), 0x444 title bubble (30), 0x61c preview (0x94), 0x410 back (17).
 // tools/oracle/hd_cs_probe.py runs the original; tools/challenge_select_diff.py compares its draw calls with CCR_CSTEST.
 struct HdChallengeSelectMode : Screen {
+    // HD 0x38c54, Retina 0x3cf50, Android 0x44270. The incoming Challenge
+    // leaves music unchanged until its own cue, so end the menu song here.
+    ~HdChallengeSelectMode() override { if (gApp) gApp->stopSong(); }
     static constexpr int kStages = 25, kFinal = 24;
     Stages stages; ChallengeMode::Save progress;
     int phase = 0x28, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;

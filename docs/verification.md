@@ -1,5 +1,11 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Leaving Mobile Challenge Select
+
+`python tools/oracle/ios_challenge_exit.py build/game/ccr.exe local/setup_speed/as2 build/hd-exit` runs the HD and 1.1.2 screen loops with a preview press or Back at tick 31. After tick 61 each original requests a switch. The test executes the switch and teardown part of drawView (HD 0x9390–0x93c4, Retina 0x4f84e–0x4f88e) before the next screen is constructed. Both delete through vtable slot +4 and clear the screen pointer. The stop request comes from 0x38c54 or 0x3cf50. Sound requests are logged, platform audio and texture disposal are stubbed. The other destructor bodies and preview contents need independent checks.
+
+Before the fix the port's tablet trace went directly from song 5 at tick 30 to song 8 at tick 212. Now it stops at tick 61 and still plays 8 at 212. Both layouts and exits matched the original start and stop requests. Viewed four captures at 80 updates. Both Back paths show the menu. Phone shows the challenge introduction. Tablet is in the black hold (HD render 0x38794, state 0x39). This comparison covers selection music at the boundary, not the subsequent gameplay cue or loading duration.
+
 ### 2026-12-27 · Mobile scrolling lists
 
 Run `python tools/oracle/ios_challenge_scroll.py build/game/ccr.exe local/setup_speed/as2 build/hd-scroll`. Inspected 15 headless captures. The original 1.1.2 touch handlers divide using integers, then multiply the selected index by a floating point pitch. RetList previously truncated that product. Before the fix the first Japanese row after selecting B1 was at y=177.25 instead of 176.75. The locked final drag differed by the same half pixel. After the fix all 32 text calls per Challenge capture matched, including font, glyphs, coordinates, color, alpha, scale and alignment. English and Japanese each covered a drag below threshold, first rounding up, locked final, Back, OK and preview. At update 243 compared all 25 Japanese Puzzle rows, three original unlocked Costumes and 25 Battle choices after a 51 pixel drag. All matched. Observed PrintString calls in the 1.1.2 binary at 0xfc8e, 0x22202, 0x332ca, 0x3fcbe and 0x3fd46 respectively for Puzzle, Costumes, Battle, Challenge and its locked final. No inference about other builds from these positions.

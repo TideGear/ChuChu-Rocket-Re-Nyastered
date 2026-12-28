@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Fixed the selection music carrying into the Mobile Challenge intro. Tested preview and Back through both original iOS screen switches and the two port layouts. Added 69 separate mobile checklist entries for audio stops and volume changes.
+
 - Preserved fractional Japanese row positions in four Phone lists. The original 1.1.2 draw calls matched after a swipe in Puzzle, Challenge, Battle settings and Costumes. HD fallback Challenge cues compared separately. See verification.md for scope and remaining layout differences.
 
 - Fire HD performance work. Indexed 3D models now resolve materials per contiguous run while preserving triangle order, remaps and blend flags. Skip the depth range scan when scene depth is fixed. All exported models passed the index coverage check. Six hidden OpenGL captures at ticks 240, 550 and 1100 in both looks matched the 9e138c2 executable byte for byte. Fire HD split-screen averaged 59.86 fps. CPU headroom was similar on both builds. See verification.md for presentation timing.
