@@ -1690,7 +1690,7 @@ draw/direct/ChallengeGameScreen::render@38794/002/BHLib_PrintString	draw	body li
 draw/direct/ChallengeGameScreen::render@38794/003/BHLib_RenderTexture	draw	body line 85	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/004/BHLib_RenderTexture	draw	body line 108	38794	todo	
 draw/direct/ChallengeGameScreen::render@38794/005/BHLib_RenderFilledRect	draw	body line 141	38794	todo	
-cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c54/001/AppData::stopSong	cue	body line 10	38c54	todo	
+cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c54/001/AppData::stopSong	cue	body line 10	38c54	fixed	ab693aa game/app/main.cpp#~HdChallengeSelectMode stops selection music on exit. tools/oracle/ios_challenge_exit.py compared preview and Back through the HD drawView dispatch at 0x9390.
 cue/control/ChallengeSelectScreen::~ChallengeSelectScreen@38c88/001/AppData::stopSong	cue	body line 10	38c88	todo	
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/001/AppData::playSFX(2)	cue	body line 59	38cc0	port	Preview tap (600,450) requests cue 2 after selecting B1. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
 cue/direct/ChallengeSelectScreen::handleInput@38cc0/002/AppData::playSFX(3)	cue	body line 68	38cc0	port	Back at (20,745) requests cue 3. Compared in tools/oracle/hd_challenge_save_diff.py with game/app/main.cpp#HdChallengeSelectMode::event
