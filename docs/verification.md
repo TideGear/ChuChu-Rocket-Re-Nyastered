@@ -1,6 +1,14 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Windows release rehearsal at 9e138c2
+
+Extracted the Windows zip to a clean directory with a separate APPDATA. Ran the packaged executable with RecompLauncher's `--prepare <input> --cache <data>` arguments for the US Dreamcast zip alone, Android alone, iOS alone and the entire game folder. The manifests recorded 1, 2, 6 and 22 inputs respectively (the last includes 10 DLC entries). Each reached setup version 5, listed Puzzle, Battle and Stage Challenge and had no manifest error fields. Inspected eight headless captures of launcher startup and Battle across the four caches, including Android Phone and iOS Tablet. These are smoke tests, not original-frame comparisons. The launcher application itself was not exercised.
+
+Ran the published v2026.12.24 setup scripts on the Android inputs in another directory. Added synthetic files at all 16 preserved file paths and a probe in each of the four preserved directories. The packaged update from version 2 to 5 kept all 20 SHA-256 hashes. This tests preservation only. The Windows zip and the locally generated Device Pack passed ZIP integrity checks. The pack contains 3,716 data files and its header. The 519,437,895-byte copy in Fire HD Downloads matched the local SHA-256.
+
 ### 2026-12-27 · Language changes and portable restarts
+
+Repeated with a single HD 1.0 IPA in its own directory (one manifest input). The cache included `ret_all/loc_ja/hd_text.tsv`. Inspected 22 captures. Reselecting each of the five visible languages gave the same cues, labels and saved values as expected, with no resource locale change in the ARM loop at 0xddac. At 0x244cc the only dispatch to 0x2437c requires +0xa28 to equal 2, so Back returns to the main list. The Japanese choice in the port remains an extension. Its resulting labels match HD Japanese startup.
 
 `tools/oracle/hd_locale_switch_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` runs the HD HelpOptionsScreen loop and the port with the same taps from Japanese to English, French, Italian, German and Spanish. The two taps on Language, two on the target and Back agreed on all five cue IDs and ticks. The recorder uses the ARM-selected directory for loadStrings and stubs texture replacement. Five shared Options labels agreed on glyphs, positions, scale and alignment after Back and after a portable restart. The extra Japanese choice in the port was compared with HD starting in Japanese. All six saved languages survived restart with both volume bytes unchanged. Inspected twelve captures. Each case used a temporary program copy and data directory.
 

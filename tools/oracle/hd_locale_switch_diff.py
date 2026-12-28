@@ -16,8 +16,8 @@ from hd_challenge_save_diff import decode
 from ios_screens import LANGS, Pad
 
 
-def original(target, taps):
-    pad = Pad(5)
+def original(target, taps, initial):
+    pad = Pad(initial)
     switches = []
 
     def change(a):
@@ -40,7 +40,7 @@ def original(target, taps):
         calls = pad.render(screen)
         cues.extend((tick, cue) for kind, cue in pad.sounds if kind == 'sfx')
         pad.sounds.clear()
-    if switches != ([] if target == 5 else [LANGS[target]]) or pad.o.u32(screen + 0xa28) != 0:
+    if switches != ([] if target == initial else [LANGS[target]]) or pad.o.u32(screen + 0xa28) != 0:
         raise ValueError((target, switches))
     labels = ['PS %s %.1f %.1f %.3f %d' % (c[2], c[3], c[4], c[9], c[10])
               for c in calls if c[0] == 'text']
@@ -49,10 +49,10 @@ def original(target, taps):
     return labels, cues
 
 
-def compare(args, target):
+def compare(args, target, reselect=False):
     row = (312 + 80 * target, 203 + 90 * target)
     taps = {40: (400, 375), 72: (400, 375), 104: row, 136: row, 160: (25, 748)}
-    labels, expected = original(target, taps)
+    labels, expected = original(target, taps, target if reselect else 5)
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         exe = root / args.exe.name
@@ -60,14 +60,16 @@ def compare(args, target):
         data = root / 'data'
         data.mkdir()
         options = data / 'options.bin'
-        options.write_bytes(bytes([0 if target == 5 else 5, 90, 110]))
+        start = target if reselect else (0 if target == 5 else 5)
+        options.write_bytes(bytes([start, 90, 110]))
         env = {k: v for k, v in os.environ.items() if not k.startswith('CCR_')}
         env.update(CCR_PORTABLE='1', CCR_USERDATA_TEST='1', CCR_PRESENTATION='mobile',
-                   CCR_LAYOUT='pad', CCR_NO_INTRO='1', CCR_SIZE='1024x768', CCR_UILOG='1',
+                   CCR_LAYOUT='tablet', CCR_NO_INTRO='1', CCR_SIZE='1024x768', CCR_UILOG='1',
                    CCR_SFX_LOG='1', CCR_AUDIO_TEST='1', SDL_AUDIODRIVER='dummy',
                    CCR_CLICKS=';'.join('%d:%d,%d' % (t, *xy) for t, xy in taps.items()))
         for step in ('switch', 'restart'):
-            shot = (args.out or root) / (LANGS[target] + '-' + step + '.bmp')
+            prefix = 'reselect-' if reselect else ''
+            shot = (args.out or root) / (prefix + LANGS[target] + '-' + step + '.bmp')
             if step == 'restart':
                 del env['CCR_CLICKS']
             env.update(CCR_TICKS='168' if step == 'switch' else '40', CCR_SHOT=str(shot))
@@ -84,7 +86,7 @@ def compare(args, target):
             cues = [(int(t), int(n)) for n, t in re.findall(rb'sfx cue (\d+) at globalTime (\d+)', run.stderr)]
             if (step == 'restart' and cues) or (step == 'switch' and target != 5 and cues != expected):
                 raise ValueError((step, target, cues, expected))
-        print(LANGS[target], 'Options labels and saved values match on switch and restart')
+        print(LANGS[target], 'reselect' if reselect else 'switch', 'and restart match')
 
 
 if __name__ == '__main__':
@@ -99,3 +101,5 @@ if __name__ == '__main__':
         args.out.mkdir(parents=True, exist_ok=True)
     for target in range(6):
         compare(args, target)
+        if target != 5:  # HD has no Japanese row to select again.
+            compare(args, target, reselect=True)

@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- HD 0x2437c selects the language and returns to Options on Back. Rechecked all five visible selections, reselections and restarts with only HD installed. Japanese resources were present in the same IPA. See tools/oracle/hd_locale_switch_diff.py and verification.md.
+
 - Compared live HD Options changes and six portable restarts in tools/oracle/hd_locale_switch_diff.py. The five shared labels and both saved volume values passed. Recorded how the port replaces the iOS playlist service.
 
 - Restored the three missing Mobile Battle time warnings and both voice banks. Fixed Mobile cue 24 picking up the Japanese disc override. Compared the HD local timer, dispatcher, language changes and mixed clips in tools/oracle/hd_clock_audio_diff.py. Online timer comparison remains open.

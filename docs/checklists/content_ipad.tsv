@@ -693,7 +693,7 @@ function/HelpOptionsScreen.cpp/HelpOptionsScreen::initSoundMenuItems	function	65
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMainMenuItems	function	816 bytes	23c1c	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initCostumeMenuItems	function	1000 bytes	23f4c	fixed	commit:3ed39e4 resets pose and elapsed time on each visit in game/app/main.cpp#OptionsMode::choose. HD +0xd9c and +0xdac both zero after reopening. test:input_regression_test and docs/roadmap.md
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::initMenuItems	function	72 bytes	24334	todo	
-function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleLanguageMenuItemSelection	function	148 bytes	2437c	todo	
+function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleLanguageMenuItemSelection	function	148 bytes	2437c	port	0x244cc dispatches only with +0xa28=2. Five HD choices, reselection and Back compared against game/app/main.cpp#OptionsMode::choose in tools/oracle/hd_locale_switch_diff.py including cues, post-switch labels and saved volumes. Extra Japanese row uses HD Japanese startup as reference.
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleMainMenuItemSelection	function	188 bytes	24410	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::handleMenuItemSelection	function	28 bytes	244cc	todo	
 function/HelpOptionsScreen.cpp/HelpOptionsScreen::init	function	104 bytes	244e8	todo	
