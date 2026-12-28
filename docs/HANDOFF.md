@@ -10,19 +10,21 @@ Keep under 6,000 characters. Read this, then [next_steps.md](next_steps.md) (wha
 |---|---|---|
 | GBA | 1,625 | all |
 | Dreamcast | 1,818 | all |
-| iPad | 2,571 | 122 (startup, services, Costumes, Challenge Select, language labels, timer voices) |
+| iPad | 2,571 | 133 (startup, services, Costumes, Challenge Select, language labels, timer voices) |
 | iPhone | 5,117 | none |
 | Android | 2,789 | none |
 
-So `--check` fails with 10,355 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
+So `--check` fails with 10,344 open rows. `tools/ios_pack_ranges.py` maps the 49 iOS packs. After the lists come the milestone's "Finish" points.
 
-Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks the local HD timer and sound banks. Check online timing separately. `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` checks the HD text export, four ARM resource tables and language selection. Corrected the extra HD key 843 and the recorder's language IDs and pack boundaries. Five visible labels compared. Next check HD language switching and the alternate scrolling screens under `-hd-unknown` (next_steps.md). Data checks alone leave text use open.
+Latest audit work. Mobile timer voices restored in 5d21958. tools/oracle/hd_clock_audio_diff.py checks the local HD timer and sound banks. Check online timing separately. `tools/oracle/ios_text_diff.py local/setup_speed/as2/ret_all` checks the HD text export, four ARM resource tables and language selection. Corrected the extra HD key 843 and the recorder's language IDs and pack boundaries. Live switches, portable restarts and the iPod row substitution checked in tools/oracle/hd_locale_switch_diff.py. Next check the alternate scrolling screens under `-hd-unknown` (next_steps.md). Data checks alone leave text use open.
 
 **Release:** v2026.12.24 (setup version 2) is published. Everything after it is on `main`, unpublished, with setup version 5: players will run setup once. **Publishing needs the owner's approval.** Every push builds all platforms, Android included (`991c9df` passed); the last trial build with a version number, the kind to put on the tablet, was of `b5e58e3` (2026-12-25).
 
 **Newest work (2026-12-25/26):** the board seen from the side when a round ends; four-player split screen on one tablet; every phone screen from Android files alone; all iPad texts in Japanese (`App::hdJa`); the iPad's Costumes page (`OptionsMode::drawCells`); menu bars at the iPad's exact size.
 
 **Standing facts**
+
+- Owner clarification (2026-12-27). The GBA ROM adds content to Dreamcast or Mobile installations. Standalone GBA play is outside scope.
 
 - Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
 - The owner does all Android file pickers. Ask before removing the originals and packs from the tablet's Download folder. Never delete saves.

@@ -1,5 +1,11 @@
 # Verification against the original code (Android libccrjni.so, emulated)
 
+### 2026-12-27 · Language changes and portable restarts
+
+`tools/oracle/hd_locale_switch_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` runs the HD HelpOptionsScreen loop and the port with the same taps from Japanese to English, French, Italian, German and Spanish. The two taps on Language, two on the target and Back agreed on all five cue IDs and ticks. The recorder uses the ARM-selected directory for loadStrings and stubs texture replacement. Five shared Options labels agreed on glyphs, positions, scale and alignment after Back and after a portable restart. The extra Japanese choice in the port was compared with HD starting in Japanese. All six saved languages survived restart with both volume bytes unchanged. Inspected twelve captures. Each case used a temporary program copy and data directory.
+
+HD itself starts from NSLocale and keeps the language at AppData +0x664, outside the 28 bytes saved by 0xcd7c. Remembering it across launches is a port feature. The fourth bar in the port opens Settings. In HD, two taps at (552,463) in the main list set +0x1a when +0x3d was zero. With +0x3d set they cleared it and requested song 5 again. The system picker, selection and cancellation were traced statically at 0x63ec, 0x8118, 0x68b8 and 0x6634. The port does not expose the iPod library.
+
 ### 2026-12-27 · Mobile Battle time warnings
 
 `tools/oracle/hd_clock_audio_diff.py build/game/ccr.exe local/setup_speed/as2 --out <scratch>` runs HD 1.0's local battle update, BCD timer, sound dispatcher and group loader. It intercepts the banner and sound requests, supplies roulette statuses 1, 2 and 0 and calls setLocale to switch from English to Japanese and back. The timer held for both nonzero statuses, then each warning fired once on the decrement to its threshold. The 30-second music request was intercepted and is outside this test.

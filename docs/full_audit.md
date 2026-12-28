@@ -8,6 +8,8 @@ Owner's request (2026-12-25): list everything the originals contain from their o
 
 ## 1. The lists
 
+The owner confirmed on 2026-12-27 that GBA is an optional content source for Dreamcast and Mobile installations. Audit the ROM and verify its additions in both looks. Standalone GBA play is outside scope.
+
 `tools/content_audit.py` reads the originals (`analysis/`, `Original Game Files/`) and writes one checklist per version, `docs/checklists/content_<version>.tsv`: id, kind, name, address or file, status, evidence. Generated rows are never removed or merged by hand; running the tool again keeps status and evidence and adds what is new. `--check` also fails when a source has an item without a row, a row has no evidence, or cited port code or a test no longer exists. Commit ids, addresses and our own descriptions only: no game pictures, sound or long text.
 
 | Version | Source | Kinds |

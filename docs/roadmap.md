@@ -2,6 +2,8 @@
 
 ## 2026-12-27
 
+- Compared live HD Options changes and six portable restarts in tools/oracle/hd_locale_switch_diff.py. The five shared labels and both saved volume values passed. Recorded how the port replaces the iOS playlist service.
+
 - Restored the three missing Mobile Battle time warnings and both voice banks. Fixed Mobile cue 24 picking up the Japanese disc override. Compared the HD local timer, dispatcher, language changes and mixed clips in tools/oracle/hd_clock_audio_diff.py. Online timer comparison remains open.
 
 - Compared five HD language labels across six locales and both entry cues through touch input. HD hides its sixth item, while iPhone 1.1.2 and the port display it. See tools/oracle/hd_language_diff.py and verification.md.

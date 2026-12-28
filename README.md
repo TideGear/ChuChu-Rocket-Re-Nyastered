@@ -95,7 +95,7 @@ For Dreamcast, a dump whose track checksums match the **USA multilingual ChuChu 
 
 - **Phone-only setups** use the available menu and gameplay art. Some HUD panels and effects still require the iPad assets. In Puzzle, use Space or the controller's Start button to run the puzzle.
 - **Dreamcast only** supplies the 100 main puzzles, 25 Battle boards, 25 Challenge boards, and original models, textures and music. A fresh Windows build and setup from the USA CUE/BIN tracks produced playable Puzzle, Battle, Team Battle and Challenge headless runs without mobile files. The disc-only interface uses original Mode Select and Challenge selection art. See the [audit](docs/audit.md) for remaining presentation and platform gaps.
-- **Game Boy Advance only** supplies puzzles. A GBA graphics path is still needed for standalone play.
+- **Game Boy Advance** is an optional add-on. Include your GBA ROM alongside a supported Dreamcast or Mobile game during setup to add GBA content and rules.
 - **All four platforms shipped Battle.** The old Dreamcast requirement came from the stage exporter. Setup now recognizes the byte-identical mobile Battle maps. With the GBA ROM at setup, the GBA's 24 Battle boards can be chosen (Battle Boards setting). `CCR_CPU=gba` enables the port's GBA-style AI with any exported Battle boards. Like the GBA's other rules, boards and Character Edit, it needs the GBA ROM at setup. [Stage format notes](docs/stages.md)
 - **Missing optional files** reduce the available art, music or stage sets. The mobile Ogg soundtrack plays if Dreamcast CD tracks are absent. In the mobile look, the port uses the iPad assets when available, then the Android phone art. With neither set, it opens a simple Puzzle and Battle menu.
 

@@ -37,7 +37,7 @@ function/EAGLView.mm/-[EAGLView sendData	function	100 bytes	6174	todo
 function/EAGLView.mm/-[EAGLView session	function	840 bytes	61d8	todo	
 function/EAGLView.mm/-[EAGLView connectAgain	function	60 bytes	62a0	todo	
 function/EAGLView.mm/-[EAGLView connect]	function	272 bytes	62dc	todo	
-function/EAGLView.mm/-[EAGLView showPlaylistPicker]	function	68 bytes	63ec	todo	
+function/EAGLView.mm/-[EAGLView showPlaylistPicker]	function	68 bytes	63ec	replaced	0x63ec allocates a controller and calls action (selector at 0x642c). This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
 function/EAGLView.mm/-[EAGLView actionOpenMoreGames]	function	120 bytes	6430	todo	
 function/EAGLView.mm/-[EAGLView showMessageBox	function	84 bytes	64a8	todo	
 function/EAGLView.mm/-[EAGLView setAnimationInterval	function	60 bytes	64fc	todo	
@@ -45,10 +45,10 @@ function/EAGLView.mm/-[EAGLView setAnimationTimer	function	36 bytes	6538	todo
 function/EAGLView.mm/-[EAGLView stopAnimation]	function	108 bytes	655c	todo	
 function/EAGLView.mm/-[EAGLView layoutSubviews]	function	80 bytes	65c8	todo	
 function/EAGLView.mm/+[EAGLView layerClass]	function	28 bytes	6618	todo	
-function/EAGLView.mm/-[TestBedViewController mediaPickerDidCancel	function	76 bytes	6634	todo	
+function/EAGLView.mm/-[TestBedViewController mediaPickerDidCancel	function	76 bytes	6634	replaced	0x6634 clears AppData +6, dismisses and releases the picker on cancel. This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
 function/EAGLView.mm/-[GCRootViewController loadView]	function	128 bytes	6680	todo	
 function/EAGLView.mm/+[PeerTracker vetPeerID	function	440 bytes	6700	todo	
-function/EAGLView.mm/-[TestBedViewController mediaPicker	function	336 bytes	68b8	todo	
+function/EAGLView.mm/-[TestBedViewController mediaPicker	function	336 bytes	68b8	replaced	0x68b8 queues the selection on iPodMusicPlayer and changes the audio session, then dismisses the picker. This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
 function/EAGLView.mm/-[EAGLView dealloc]	function	120 bytes	6a08	todo	
 function/EAGLView.mm/-[EAGLView moreGamesExit	function	148 bytes	6a80	todo	
 function/EAGLView.mm/-[EAGLView createFramebuffer]	function	164 bytes	6b14	todo	
@@ -75,7 +75,7 @@ function/EAGLView.mm/-[EAGLView setInitialOrientation]	function	112 bytes	7950	t
 function/EAGLView.mm/-[EAGLView touchesCancelled	function	468 bytes	79c0	todo	
 function/EAGLView.mm/-[EAGLView touchesEnded	function	468 bytes	7b94	todo	
 function/EAGLView.mm/-[EAGLView touchesMoved	function	944 bytes	7d68	todo	
-function/EAGLView.mm/-[TestBedViewController action]	function	316 bytes	8118	todo	
+function/EAGLView.mm/-[TestBedViewController action]	function	316 bytes	8118	replaced	0x8118 presents MPMediaPickerController with multiple selection. This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
 function/EAGLView.mm/-[EAGLView disconnect]	function	168 bytes	84d4	todo	
 function/EAGLView.mm/-[EAGLView initWithFrame	function	2872 bytes	857c	todo	
 function/EAGLView.mm/-[EAGLView drawView]	function	2354 bytes	90b4	todo	
@@ -1499,7 +1499,7 @@ draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/011/BHLib_RenderFilled
 draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/012/BHLib_RenderFilledRect	draw	body line 303	22dcc	todo	
 draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/013/BHLib_PrintString	draw	body line 312	22dcc	todo	
 draw/direct/HelpOptionsScreen::renderSoundMenuItems@22dcc/014/BHLib_RenderTexture	draw	body line 321	22dcc	todo	
-cue/direct/HelpOptionsScreen::handleMainMenuItemSelection@24410/001/AppData::playSong(5)	cue	body line 28	24410	todo	
+cue/direct/HelpOptionsScreen::handleMainMenuItemSelection@24410/001/AppData::playSong(5)	cue	body line 28	24410	replaced	0x24410 restores song 5 only while exiting iPod playback (+0x3d set). This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
 cue/direct/HelpOptionsScreen::process@245b4/001/AppData::playSong(5)	cue	body line 80	245b4	todo	
 cue/direct/HelpOptionsScreen::handleInput@246c8/001/AppData::playSFX(2)	cue	body line 135	246c8	todo	
 cue/direct/HelpOptionsScreen::handleInput@246c8/002/AppData::playSFX(2)	cue	body line 149	246c8	todo	
@@ -2012,12 +2012,12 @@ text/ccrpad_en/0091	text	27 characters	record 0091	todo
 text/ccrpad_en/0092	text	19 characters	record 0092	todo	
 text/ccrpad_en/0093	text	33 characters	record 0093	todo	
 text/ccrpad_en/0094	text	20 characters	record 0094	todo	
-text/ccrpad_en/0095	text	11 characters	record 0095	todo	
-text/ccrpad_en/0096	text	6 characters	record 0096	todo	
-text/ccrpad_en/0097	text	8 characters	record 0097	todo	
-text/ccrpad_en/0098	text	10 characters	record 0098	todo	
-text/ccrpad_en/0099	text	8 characters	record 0099	todo	
-text/ccrpad_en/0100	text	7 characters	record 0100	todo	
+text/ccrpad_en/0095	text	11 characters	record 0095	port	How to Play key 0x15c. Compared glyphs, placement and scale in six languages after selection and restart using tools/oracle/hd_locale_switch_diff.py against game/app/main.cpp#OptionsMode::draw
+text/ccrpad_en/0096	text	6 characters	record 0096	port	Sounds key 0x15d. Compared glyphs, placement and scale in six languages after selection and restart using tools/oracle/hd_locale_switch_diff.py against game/app/main.cpp#OptionsMode::draw
+text/ccrpad_en/0097	text	8 characters	record 0097	port	Language key 0x15e. Compared glyphs, placement and scale in six languages after selection and restart using tools/oracle/hd_locale_switch_diff.py against game/app/main.cpp#OptionsMode::draw
+text/ccrpad_en/0098	text	10 characters	record 0098	replaced	Key 0x15f names the iPod picker in the fourth bar. This iOS system media service has no portable picker here. The fourth row opens port Settings in game/app/main.cpp#OptionsMode::choose. See docs/verification.md
+text/ccrpad_en/0099	text	8 characters	record 0099	port	Costumes key 0x160. Compared glyphs, placement and scale in six languages after selection and restart using tools/oracle/hd_locale_switch_diff.py against game/app/main.cpp#OptionsMode::draw
+text/ccrpad_en/0100	text	7 characters	record 0100	port	Credits key 0x161. Compared glyphs, placement and scale in six languages after selection and restart using tools/oracle/hd_locale_switch_diff.py against game/app/main.cpp#OptionsMode::draw
 text/ccrpad_en/0101	text	4 characters	record 0101	todo	
 text/ccrpad_en/0102	text	4 characters	record 0102	todo	
 text/ccrpad_en/0103	text	11 characters	record 0103	todo	
