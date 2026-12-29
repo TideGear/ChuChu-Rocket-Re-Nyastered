@@ -2,13 +2,11 @@
 
 Keep under 6,000 characters. Read this, then [content_report.md](content_report.md), [next_steps.md](next_steps.md), [full_audit.md](full_audit.md) and [goal.md](goal.md).
 
-## Next up
+## Visual comparison and input
 
-- **Owner request**: "Make a visual comparison for me of all screens of all versions. Original DC, Original GBA, Original Mobile (Tablet and Phone), then our port's versions of those screens where applicable."
-- **Open input bugs to fix**:
-  - `GbaHelpMode::Downloads2` (`game/app/gba_help_mode.hpp:83`): `green = ly >= 110` overlaps row 3 red `Mice`/`Cats` buttons (`ly = 105..117`), shifting the tap offset. Confirm with owner whether "choose Mice/Cats twice in Download Corner 2 or it puts the last thing picked" happened via touch, S-Pen/mouse, or controller, then fix.
-  - `GbaStageEditMode` `Slots` (`game/app/gba_stage_edit_mode.hpp:223`): missing `|| ccrIsTouchMouse(e)` (requires two taps even on touch).
-  - `GbaCharEditMode` `Download`/`List` (`game/app/gba_char_edit_mode.hpp:220,226`) and `GbaStageEditMode` `KindList`/`ChallengeList` (`game/app/gba_stage_edit_mode.hpp:213`): require two clicks on mouse/S-Pen (`!ccrIsTouchMouse(e)`).
+- Open `private/screens/index.html` locally. Partial gallery with 202 sheets, 813 frames. Search or filter by section, version and pairing. Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `build` with the same script. Original captures stay local (tools/screen_references.json).
+- Next up: missing originals for several editor dialogs, mobile results, link and online sessions. Mobile software draw replay is approximate (iPhone Sounds text, editor canvas). See roadmap for evidence. No parity sign-off.
+- Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Tested repeated selection and return from HELP_DOWNLOAD, no separate stale controller choice reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Pinned Ninja build and 42/42 tests passed.
 
 ## Current state
 

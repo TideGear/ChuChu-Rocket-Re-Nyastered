@@ -1,0 +1,350 @@
+"""Local, offline screen comparison. Run from repo root with the full asset cache.
+
+py -3.12 tools/screen_gallery.py capture --refresh
+py -3.12 tools/screen_gallery.py build
+
+Capture reuses cached shots unless refreshed or selected by screen name.
+Requires build/game/ccr.exe, local/setup_speed/as2 and local/kbcap/E01_AB.bin.
+Build requires local oracle outputs listed in screen_references.json.
+Keep all media and generated pages local.
+"""
+from pathlib import Path
+import shutil, os, sys, subprocess, json, concurrent.futures, tempfile
+from PIL import Image, ImageDraw, ImageFont
+
+OUT = Path('private/comparison')
+OUT.mkdir(parents=True, exist_ok=True)
+looks = {'dc': ('dreamcast', 'pad', '640x480'), 'pad': ('mobile', 'pad', '1024x768'), 'phone': ('mobile', 'phone', '960x640')}
+cases = {}
+
+def add(name, mode, ticks=60, keys='', tick=5, versions=looks, **env):
+    if keys:
+        env.update(KEYS=keys, KEY_TICK=tick)
+    for v in versions:
+        cases[name, v] = mode, ticks, env.copy()
+
+add('Startup', 'STARTUP', 50)
+add('Studio', 'STARTUP', 200)
+add('Title', 'DC_TITLE')
+add('Memory card', 'DC_VMU_SELECT', versions=['dc'])
+add('Main menu', 'MENU')
+add('Demo', 'DC_DEMO', 480, versions=['dc'])
+add('Puzzle select', 'STAGES', 90)
+add('Puzzle planning', 'puzzle 0')
+for v,swipe in zip(looks,['30:342,75>342,12','30:543,115>543,20','30:500,105>500,10']):
+    add('Puzzle placed','puzzle 0',65,versions=[v],CLICKS=swipe)
+add('Team ranking','battle 0 1 3,3,3',5050,MINUTES=1,TEAM=1,NO_INTRO=0)
+add('Puzzle running', 'puzzle 0', 88, ' ', 30)
+add('Puzzle pause', 'puzzle 0', 120, 'p', 60)
+add('Puzzle clear', 'puzzle 0', 335, FORCE_CLEAR_TICK=20)
+add('Puzzle failure', 'puzzle 29', 647, ' ', 108)
+add('Challenge select', 'CHALLENGE_SELECT', 90)
+add('Challenge start', 'challenge 0', 45, NO_INTRO=0)
+add('Challenge play', 'challenge 0', 500)
+add('Challenge pause', 'challenge 0', 550, 'p', 480)
+add('Challenge clear', 'challenge 0', 880, FORCE_CLEAR_TICK=100)
+add('Challenge timeout', 'challenge 0', 2450)
+add('Players', 'BATTLE', 90)
+add('Battle settings', 'BATTLE', 155, 'E', 90, ['pad','phone'])
+add('Team players', 'TEAM_BATTLE', 90, versions=['dc'])
+for n,t in [('Battle start',60),('Battle play',900),('Battle final seconds',3900),('Battle countdown',4300),('Battle ranking',5050)]:
+    add(n,'battle 0 1 3,3,3',t,MINUTES=1,NO_INTRO=0)
+add('Battle pause','battle 0 1 3,3,3',750,' ',690)
+for n,flags in [('Team start',dict(TEAM=1)),('Split start',dict(SPLIT=1)),('Split team start',dict(SPLIT=1,TEAM=1))]:
+    add(n,'battle 0 1 3,3,3',108,versions=['pad','phone'] if 'Split' in n else looks,**flags)
+add('Team battle','battle 0 1 3,3,3',900,TEAM=1)
+add('Team pause','battle 0 1 3,3,3',750,' ',690,TEAM=1)
+add('Puzzle editor','DC_PUZZLE_EDIT')
+for n,k in [('Stage types',''),('Challenge types','DDE'),('Four player editor','E'),('Team editor','DE'),('No stage files','Eqqx'),('Stage files','ETERxRcRvRTEqqqqE'),('Stage confirmation','Eqqc'),('Stage pause','Ep'),('Stage trial','ETERxRcRvRTEqqqqEETE'),('Stage warning','EqqE')]:
+    add(n,'DC_EDIT',12,k)
+for i in range(5):
+    add('Challenge editor '+str(i+1),'DC_EDIT',12,'DDE'+'D'*i+'E')
+for n,k in [('Character editor',''),('Character file','q'),('Character colors','T'),('Character animation','TT'),('Character copy','TTT'),('Paste character','TTTE'),('Character pause','p'),('Character files','qc'),('New character','qE'),('Character name','qvE'),('Editor downloads','qcc'),('Download destination','qccRE')]:
+    add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
+add('Help','HELP')
+for i,(topic,dc,mob) in enumerate([
+        ('Basics',6,6),('Battle',2,1),('Team',1,1),('Challenge',2,2),('Puzzle',2,2),
+        ('Puzzle editor',2,0),('Network',4,0),('Homepage',1,0),('Options',1,1)]):
+    for j in range(max(dc,mob)):
+        title=f'Help - {topic} {j+1}'
+        if j<dc:
+            add(title,'HELP',120,'D'*(i+(i>0)+(i==8))+'E'*(j+1),30,['dc'])
+        if j<mob:
+            for v in ['pad','phone']:
+                add(title,'HELP',185,('E' if v=='phone' else '')+'D'*[0,3,4,2,1,0,0,0,5][i]+'E',65,[v],KEYS2='R'*j,KEY_TICK2=162)
+add('Tutorial','BASICS',150,versions=['pad','phone'])
+add('Options','OPTIONS')
+for i,n in enumerate(['General','Battle rules','Records','Language','Keyboard','Phrase','Phrase prompt']):
+    add(n,'OPTIONS',100,versions=['dc'],OPTIONS_SUB=10+i)
+for i,n in enumerate(['Sounds','Language','Settings','Costumes'],1):
+    add(n,'OPTIONS',200,versions=['pad','phone'],OPTIONS_SUB=i)
+add('Settings','OPTIONS',100,versions=['dc'],OPTIONS_SUB=3)
+for r in (8,16,23):
+    add('Settings row '+str(r+1),'OPTIONS',150,OPTIONS_SUB=f'3,{r}')
+add('Split battle','battle 0 1 3,3,3',700,versions=['pad','phone'],SPLIT=1)
+add('Split team','battle 0 1 3,3,3',700,versions=['pad','phone'],SPLIT=1,TEAM=1)
+add('Battle stages','DC_BATTLE_STAGES',100,versions=['dc'])
+add('Puzzle intro','puzzle 1',3,NO_INTRO=0)
+add('GBA unlock','GBA_ENDING',60,GBA_ENDING=1,GBA_ROLL=2657)
+add('GBA completion','GBA_ENDING',90,GBA_ENDING=2,GBA_ROLL=2657)
+for i in range(5):
+    add('Unlock '+str(i+1),'DC_STAFFROLL_CHAO' if i==4 else 'DC_STAFFROLL',4900,versions=['dc'],CLEAR_GROUPS=(1<<(i+1))-1)
+    add('Unlock '+str(i+1),'UNLOCK_'+str(i),35,versions=['pad','phone'])
+add('Online','DC_NET_LOBBY')
+for i,n in enumerate('Servers Rooms Room Seat Rules Leave History Player Report Warning'.split(),1):
+    add('Online '+n,'DC_NET_LOBBY',12,NET_PAGE=i)
+add('Credits','CREDITS',300,versions=['pad','phone'])
+add('Staff roll','DC_STAFFROLL',315,versions=['dc'])
+add('Staff roll alternate','DC_STAFFROLL_CHAO',1046,versions=['dc'])
+add('GBA credits','GBA_ENDING',35,GBA_ROLL=555)
+add('GBA connection','GBA_HELP',65)
+add('GBA connected','GBA_HELP',160)
+add('GBA home','GBA_HELP',165,'E',155,CLEAR_ALL=1)
+add('Download Corner 2','GBA_HELP_BACK',10)
+for i,(x,y,count) in enumerate([(30,33,2),(30,49,4),(30,65,5),(180,33,1),(180,49,1),(30,81,2),(30,97,4),(30,113,1),(30,129,2)]):
+    for j in range(count):
+        for v,(_,_,size) in looks.items():
+            w,h=map(int,size.split('x'))
+            def pos(x,y):
+                return f'{round(w/2+(x-120)*w/240)},{round(h/2+(y-80)*w/240)}'
+            clicks=['158:'+pos(x,y)]+[str(160+k)+':'+pos(60,128) for k in range(j)]
+            add('Download Corner 1' if i==7 else f'GBA help {i+1}.{j+1}','GBA_HELP',170,'E',154,[v],CLEAR_ALL=1,CLICKS=';'.join(clicks))
+
+for i,n in [(3,'play first'),(9,'mouse limit'),(10,'cat limit'),(11,'goal limit'),(12,'arrow limit'),(1,'load'),(2,'delete'),(4,'empty'),(5,'warning'),(6,'no mice'),(7,'save'),(8,'saving')]:
+    add('Puzzle editor '+n,'DC_PUZZLE_EDIT',40,EDIT_FILES=i)
+add('Puzzle editor comment','DC_PUZZLE_EDIT',40,EDIT_KEYBOARD='16,0,')
+add('Puzzle editor pause','DC_PUZZLE_EDIT',40,EDIT_PAUSE=1)
+add('Puzzle editor trial','DC_PUZZLE_EDIT',35,EDIT_SCRIPT='3,2,3,A;6,8,3,A;1,0,0,A')
+add('Roulette','battle 0 1 3,3,3',322,ROULETTE_FORCE=1)
+add('Battle go','battle 0 1 3,3,3',108)
+add('GBA 100 mice','challenge 23',45,NO_INTRO=0,CHALLENGE_BOARDS='gba')
+add('GBA cat soccer','challenge 4',45,NO_INTRO=0,CHALLENGE_BOARDS='gba')
+add('Puzzle editor confirmation','DC_PUZZLE_EDIT',40,'E')
+for n,i in [('overwrite',7),('load confirm',1),('delete confirm',2)]:
+    add('Puzzle editor '+n,'DC_PUZZLE_EDIT',40,EDIT_FILES=f'{i},0,1')
+add('Puzzle editor populated','DC_PUZZLE_EDIT',40,EDIT_FILES=7)
+add('Battle parade','battle 0 1 3,3,3',5800,MINUTES=1)
+
+add('Studio','STARTUP',440,versions=['pad','phone'])
+add('Binary Hammer','STARTUP',250,versions=['pad','phone'])
+add('Team players','BATTLE',110,'R',85,['pad','phone'])
+add('Puzzle loading','STAGES',130,'EE',90,['pad','phone'])
+add('Challenge loading','CHALLENGE_SELECT',130,'EE',90,['pad','phone'])
+add('Tutorial pause','BASICS',210,'p',165,['pad','phone'])
+add('Staff thanks','DC_STAFFROLL_PLAIN',4900,versions=['dc'])
+add('Team stages','TEAM_BATTLE',125,'T',90,['dc'])
+add('Battle sign','battle 0 1 3,3,3',38,CONGRA=0)
+for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete prompt','vE'),('Stage load','x')]:
+    add(n,'DC_EDIT',12,'ETERxRcRvRTEqqqqEE'+k)
+for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Character loaded','qcE')]:
+    add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
+
+
+def capture(item):
+    (name,v),(mode,ticks,opts)=item
+    look,layout,size=looks[v]
+    path=OUT/f'{name}.{v}.png'
+    if path.exists() and '--refresh' not in sys.argv and name not in sys.argv:
+        return
+    with tempfile.TemporaryDirectory(dir=OUT) as tmp:
+        bmp=Path(tmp)/'shot.bmp'
+        env=dict(HEADLESS=1,SHOT=bmp,TICKS=ticks,TEST_SAVE_DIR=tmp,PRESENTATION=look,LAYOUT=layout,SIZE=size,NO_INTRO=1,MODELS=int(v=='dc'))
+        env.update(opts)
+        if not env['NO_INTRO']:
+            del env['NO_INTRO']
+        if name in ('Character overwrite','Character delete prompt','Character loaded'):
+            data=Path('local/cache/assets/gba/characters.bin').read_bytes()
+            (Path(tmp)/'gba_char_slot0.bin').write_bytes(data[:len(data)//6])
+        if 'EDIT_FILES' in opts and name not in ('Puzzle editor empty','Puzzle editor save'):
+            folder = Path(tmp)/'puzzle_edit'
+            folder.mkdir()
+            shutil.copyfile('local/kbcap/E01_AB.bin',folder/'CCRE01.VMS')
+        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CHALLENGE_BOARDS' in opts or name=='Puzzle intro' or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
+        if run.returncode or not bmp.exists():
+            raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
+        with Image.open(bmp) as im:
+            im.convert('RGB').save(path)
+
+if __name__=='__main__' and 'capture' in sys.argv:
+    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+        list(pool.map(capture,cases.items()))
+
+# Originals are intentionally local. The JSON lists paths only.
+GALLERY = Path('private/screens')
+labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'ipad':'iPad / draw replay',
+          'iphone':'iPhone / draw replay', 'dc':'Port / Dreamcast',
+          'pad':'Port / Tablet', 'phone':'Port / Phone'}
+sections = {
+    'Start': 'Dreamcast BIOS|Startup|Binary Hammer|Studio|Title|Memory card|Memory card setup|Main menu|Demo|Tutorial|Tutorial pause',
+    'Puzzle': 'Puzzle select|Puzzle loading|Puzzle intro|Puzzle planning|Puzzle placed|Puzzle running|Puzzle pause|Puzzle failure|Puzzle clear',
+    'Challenge': 'Challenge select|Challenge loading|Challenge start|Challenge play|Challenge pause|Challenge timeout|Challenge clear|GBA 100 mice|GBA cat soccer',
+    'Battle': 'Start method|Players|Battle settings|Battle stages|Battle start|Battle go|Battle play|Roulette|Battle pause|Battle final seconds|Battle countdown|Battle ranking|Battle parade|Battle sign|Team players|Team stages|Team start|Team battle|Team pause|Team ranking|Split start|Split battle|Split team start|Split team',
+    'Puzzle editor': 'Puzzle editor|Editor tools',
+    'Stage editor': 'Stage types|Challenge types|Four player editor|Team editor|Stage overwrite|Stage save populated',
+    'Character editor': 'Character editor|Character overwrite|Character delete prompt|Paste character|New character',
+    'Options': 'Options|General|Battle rules|Control method|Records|Language|Keyboard|Phrase|Phrase prompt|Sounds|Costumes|Settings',
+    'Help': 'Help',
+    'GBA Help': 'GBA connection|GBA connected|GBA home',
+    'Data exchange': 'Exchange data|Exchange contents|Waiting link',
+    'Online': 'Game Center',
+    'Endings': 'Staff roll|Staff roll alternate|Staff thanks|Credits|GBA credits|GBA unlock|GBA completion|Upsell',
+}
+
+def grouping(names):
+    groups = {g:s.split('|') for g,s in sections.items()}
+    known = {n for group in groups.values() for n in group}
+    for n in names:
+        if n in known:
+            continue
+        for prefix,g in [('Puzzle editor','Puzzle editor'),('Stage','Stage editor'),('Challenge editor','Stage editor'),
+                         ('No stage','Stage editor'),('Character','Character editor'),('Editor downloads','Character editor'),
+                         ('Settings','Options'),('Help','Help'),('GBA help','GBA Help'),
+                         ('Download','GBA Help'),('Online','Online'),('Unlock','Endings')]:
+            if n.startswith(prefix):
+                groups[g].append(n)
+                break
+        else:
+            raise ValueError(n)
+    return groups
+
+def note(name):
+    if name=='Online connection error':
+        return 'Original iOS receive routine stubbed offline.'
+    if name.startswith('Online'):
+        return 'Port lobby in offline test mode. Room and player lists can be empty.'
+    if name=='Editor tools':
+        return 'Partial replay of the iPhone toolbar. The canvas is blank.'
+    if name=='Sounds':
+        return 'Partial replay. The iPhone labels are corrupt.'
+    if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
+        return 'ROM renderer has limited sprite blending.'
+    if name in ('Challenge clear','Puzzle clear'):
+        return 'Port result triggered with the headless clear hook.'
+    return ''
+
+def font(px,bold=False):
+    for family in (('arialbd.ttf','DejaVuSans-Bold.ttf') if bold else ('arial.ttf','DejaVuSans.ttf')):
+        try:
+            return ImageFont.truetype(family,px)
+        except OSError:
+            pass
+    return ImageFont.load_default(size=px)
+
+def sheet(job):
+    number,group,name,sources=job
+    key=f'{number:03}'
+    originals=[v for v in sources if v not in looks]
+    ports=[v for v in sources if v in looks]
+    rows=[row for row in (originals,ports) if row]
+    width=1920
+    height=108+len(rows)*454
+    canvas=Image.new('RGB',(width,height),'#101923')
+    d=ImageDraw.Draw(canvas)
+    d.text((32,16),key+'    '+group.upper(),font=font(19,True),fill='#79dfc9')
+    d.text((30,43),name,font=font(38,True),fill='white')
+    d.text((width-32,66),note(name),font=font(20),fill='#f9cd88',anchor='rm')
+    for r,row in enumerate(rows):
+        w=min(668,(width-48)//len(row))
+        for j,v in enumerate(row):
+            x=(width-w*len(row))//2+j*w
+            y=102+454*r
+            d.rounded_rectangle((x+7,y,x+w-7,y+435),10,'#1b2939')
+            with Image.open(sources[v]) as src:
+                im=src.convert('RGB')
+            im.save(GALLERY/'frames'/f'{key}-{v}.png',compress_level=2)
+            d.text((x+22,y+12),labels[v],font=font(21,True),fill='#90ccff' if v in looks else '#79dfc9')
+            d.text((x+w-22,y+25),f'{im.width} x {im.height}',font=font(17),fill='#bfcede',anchor='rm')
+            scale=min((w-44)/im.width,376/im.height)
+            im=im.resize((round(im.width*scale),round(im.height*scale)),
+                         Image.Resampling.NEAREST if v=='gba' else Image.Resampling.LANCZOS)
+            canvas.paste(im,(x+(w-im.width)//2,y+47+(376-im.height)//2))
+    canvas.save(GALLERY/'sheets'/f'{key}.png',compress_level=2)
+    canvas.thumbnail((1200,720))
+    canvas.save(GALLERY/'preview'/f'{key}.jpg',quality=91,subsampling=0)
+    return dict(id=key,group=group,name=name,note=note(name),sources=sources,
+                capture={v:cases[name,v] for v in ports})
+
+def build():
+    refs=json.loads(Path('tools/screen_references.json').read_text())
+    for sub in ('sheets','frames','preview'):
+        (GALLERY/sub).mkdir(parents=True,exist_ok=True)
+    for name,v in cases:
+        refs.setdefault(v,{})[name]=str((OUT/f'{name}.{v}.png').as_posix())
+    all_names=dict.fromkeys(n for data in refs.values() for n in data)
+    jobs=[]
+    for group,names in grouping(all_names).items():
+        for n in names:
+            sources={v:refs[v][n] for v in labels if n in refs[v]}
+            if sources:
+                jobs.append((len(jobs)+1,group,n,sources))
+    assert len(jobs)==len(all_names)
+    for *_,sources in jobs:
+        for p in sources.values():
+            if not Path(p).is_file():
+                raise FileNotFoundError(p)
+    with concurrent.futures.ThreadPoolExecutor(4) as pool:
+        data=list(pool.map(sheet,jobs))
+    (GALLERY/'sources.json').write_text(json.dumps(data,indent=2),encoding='utf8')
+    index(data)
+    print(GALLERY/'index.html',len(data),'sheets',sum(len(d['sources']) for d in data),'frames')
+
+def index(data):
+    counts={v:sum(v in row['sources'] for row in data) for v in labels}
+    matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
+    cards=[]
+    for row in data:
+        k,g,n,src=(row[t] for t in ('id','group','name','sources'))
+        state='paired' if row['capture'] and len(src)>len(row['capture']) else 'port' if row['capture'] else 'reference'
+        links=''.join(f'<a href="frames/{k}-{v}.png" title="{p}">{labels[v]}</a>' for v,p in src.items())
+        cards.append(f"""<article id="s{k}" data-group="{g}" data-state="{state}" data-versions="{' '.join(src)}">
+        <h2><a href="#s{k}">{k}</a> {n} <small>{g}</small></h2>
+        <a href="sheets/{k}.png"><img loading="lazy" alt="{n}" width="1920" height="{1016 if state=='paired' else 562}" src="preview/{k}.jpg"></a>
+        <footer>{links}</footer></article>""")
+    page="""<!doctype html><html lang="en"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>ChuChu Rocket! · Screen comparison</title>
+    <style>
+    *{box-sizing:border-box}body{margin:0;background:#0b1119;color:#ecf2fa;font:16px/1.5 system-ui}
+    main{max-width:1320px;margin:auto;padding:0 4% 60px}h1{font-size:clamp(24px,4vw,42px);letter-spacing:-.04em;margin:32px 0 8px}
+    p,details{color:#c4d3e3;max-width:88ch}summary{cursor:pointer;color:#79dfc9}
+    nav{position:sticky;top:0;z-index:1;background:#0b1119f7;padding:14px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+    select,input,footer a{font:inherit;background:#1b2939;color:#edf5ff;border:1px solid #36516c;border-radius:6px;padding:8px;max-width:100%}
+    input{min-width:100px;flex:1}article{scroll-margin-top:110px;margin:14px 0 50px}
+    a{color:#79dfc9;text-decoration:none}a:hover{color:white;text-decoration:underline}
+    h2{font-size:22px}small{float:right;color:#a8bad0;font-weight:400}img{display:block;width:100%;height:auto;border-radius:10px}
+    footer{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}footer a{font-size:14px;color:#a7ceff}footer a:hover{background:#283c52}
+    @media(max-width:700px){nav{position:static}article{scroll-margin-top:0}small{display:none}}
+    </style><main id="top"><h1>ChuChu Rocket! · Screen comparison</h1>"""
+    page+=f"""<strong>{matched} comparisons · {len(data)-matched} single-sided sheets · {sum(counts.values())} local frames</strong>
+    <p>Open a sheet for a larger view. The links below it open individual frames at capture size. Originals appear above port captures when both are available.</p>
+    <details open><summary>Sources and gaps</summary>
+    <p>Partial coverage. Dreamcast uses local Flycast snapshots. GBA uses ROM emulator renders, including scripted states.
+    Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
+    Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
+    <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
+    Gaps include original network sessions, link outcomes, some results and dialogs, and mobile tutorial and battle states.
+    Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
+    <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
+    <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
+    <select id="version" aria-label="Version"><option value="">All versions</option>{''.join(f'<option value="{v}">{labels[v]} ({c})</option>' for v,c in counts.items())}</select>
+    <select id="state" aria-label="Coverage"><option value="">All sheets</option><option value="paired">Comparisons</option><option value="reference">Original only</option><option value="port">Port only</option></select>
+    <output></output> <a href="#top">Top</a></nav>"""
+    page+=''.join(cards)+"""</main><script>
+    const el=id=>document.getElementById(id)
+    function filter(){
+      let count=0
+      for(const a of document.querySelectorAll('article')){
+        a.hidden=!a.querySelector('h2').textContent.toLowerCase().includes(el('q').value.trim().toLowerCase())||
+          ['group','state'].some(id=>el(id).value&&a.dataset[id]!==el(id).value)||
+          (el('version').value&&!a.dataset.versions.split(' ').includes(el('version').value))
+        if(!a.hidden)count++
+      }
+      document.querySelector('output').textContent=count+' sheets'
+    }
+    document.querySelector('nav').oninput=()=>{filter();document.querySelector('nav').scrollIntoView()}
+    filter()
+    </script></html>"""
+    (GALLERY/'index.html').write_text(page,encoding='utf8')
+
+if __name__=='__main__' and 'build' in sys.argv:
+    build()
