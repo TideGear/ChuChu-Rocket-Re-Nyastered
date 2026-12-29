@@ -11246,8 +11246,13 @@ game.sfx = [this](int id) {
             if (panels) for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
             if (mode == 5 && sub5 == 3 && cnt5 <= 0xf0 + 30) drawCongraRockets(a);
             if (congra) signCat.draw(a, {a.layF(0x208) - 250, a.layF(0x20c) - 37, 494, 62});
-            if (congra && phoneArt && game.teamMode) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); for (int k = 0; k < 2; ++k) a.drawImage(0x62, roundWinner + 2 * k, a.retLayF(0x430 + 4 * k), a.retLayF(0x438), 0, 2.0f, 255); }
-            else if (congra) { a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255); a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255); }   // DispCongraDrawPriority 0x1f990
+            if (congra) {   // DispCongraDrawPriority (HD 0x1f990, phone 0x1f3b0). layF maps 0x41c to 0x430 on phone.
+                a.drawImage(0x90, 0, a.layF(0x208), a.layF(0x20c), 0, 1.0f, 255);
+                if (game.teamMode) {
+                    for (int k = 0; k < 2; ++k)
+                        a.drawImage(0x62, (roundWinner & 1) + 2 * k, a.layF(0x41c + 4 * k), a.layF(0x424), 0, 2.0f, 255);
+                } else a.drawImage(0x62, roundWinner, a.layF(0x214), a.layF(0x218), 0, 2.0f, 255);
+            }
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
         ccrResetLogicalViewport(a.ren);
         if (paused && dcProjection && a.dcPause.tex) {

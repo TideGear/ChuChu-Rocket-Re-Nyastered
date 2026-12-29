@@ -99,7 +99,11 @@
     "Puzzle editor arrow limit": "private/flygallery/fullarrow_00630.bmp",
     "Puzzle editor goal limit": "private/flygallery/fullgoal_01000.bmp",
     "Puzzle editor no mice": "private/flygallery/nomice_00558.bmp",
-    "Puzzle editor delete": "private/flygallery/fulldelete_00480.bmp"
+    "Puzzle editor delete": "private/flygallery/fulldelete_00480.bmp",
+    "Battle sign": "private/flygallery/prize_04280.bmp",
+    "Team sign": "private/flygallery/twoprize_04180.bmp",
+    "Team ranking": "private/flygallery/twoprize_03480.bmp",
+    "Battle final seconds": "private/flygallery/last_03050.bmp"
   },
   "gba": {
     "Startup": "local/content/walk5/800c58c_24_0.png",
@@ -287,7 +291,8 @@
     "Puzzle failure": "private/rot/setPuzzleGame60.ipad.png",
     "Challenge clear": "private/rot/win450.ipad.png",
     "Tutorial pause": "private/endios/tutorial-hold.ipad.png",
-    "Battle sign": "private/endios/sign.ipad.png"
+    "Battle sign": "private/endios/sign.ipad.png",
+    "Team sign": "private/twins/sign.ipad.png"
   },
   "iphone": {
     "Startup": "private/comparison/Sega.iphone.png",
@@ -357,6 +362,7 @@
     "Team ranking": "private/endios/TeamBattleGame-r1020.iphone.png",
     "Puzzle failure": "private/rot/setPuzzleGame60.iphone.png",
     "Challenge clear": "private/rot/win450.iphone.png",
-    "Battle sign": "private/endios/sign.iphone.png"
+    "Battle sign": "private/endios/sign.iphone.png",
+    "Team sign": "private/twins/sign.iphone.png"
   }
 }

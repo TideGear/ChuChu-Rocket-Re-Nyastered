@@ -145,7 +145,8 @@ add('Challenge loading','CHALLENGE_SELECT',130,'EE',90,['pad','phone'])
 add('Tutorial pause','BASICS',210,'p',165,['pad','phone'])
 add('Staff thanks','DC_STAFFROLL_PLAIN',4900,versions=['dc'])
 add('Team stages','TEAM_BATTLE',125,'T',90,['dc'])
-add('Battle sign','battle 0 1 3,3,3',38,CONGRA=0)
+add('Battle sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2')
+add('Team sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2',TEAM=1)
 for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete prompt','vE'),('Stage load','x')]:
     add(n,'DC_EDIT',12,'ETERxRcRvRTEqqqqEE'+k)
 for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Character loaded','qcE')]:
@@ -203,7 +204,7 @@ sections = {
     'Start': 'Dreamcast BIOS|First language choice|Startup|Binary Hammer|Studio|Title|Memory card|Memory card setup|Main menu|Demo|Tutorial|Tutorial pause',
     'Puzzle': 'Puzzle select|Puzzle loading|Puzzle intro|Puzzle planning|Puzzle placed|Puzzle running|Puzzle pause|Puzzle failure|Puzzle clear',
     'Challenge': 'Challenge select|Challenge loading|Challenge start|Challenge play|Challenge pause|Challenge timeout|Challenge clear|GBA 100 mice|GBA cat soccer',
-    'Battle': 'Start method|Players|Battle settings|Battle stages|Battle start|Battle go|Battle play|Roulette|Battle pause|Battle final seconds|Battle countdown|Battle ranking|Battle parade|Battle sign|Team players|Team stages|Team start|Team battle|Team pause|Team ranking|Split start|Split battle|Split team start|Split team',
+    'Battle': 'Start method|Players|Battle settings|Battle stages|Battle start|Battle go|Battle play|Roulette|Battle pause|Battle final seconds|Battle countdown|Battle ranking|Battle parade|Battle sign|Team players|Team stages|Team start|Team battle|Team pause|Team ranking|Team sign|Split start|Split battle|Split team start|Split team',
     'Puzzle editor': 'Puzzle editor|Editor tools',
     'Stage editor': 'Stage types|Challenge types|Four player editor|Team editor|Stage overwrite|Stage save populated',
     'Character editor': 'Character editor|Character overwrite|Character delete prompt|Paste character|New character',
@@ -245,8 +246,10 @@ def note(name):
         return 'Partial replay. The iPhone labels are corrupt.'
     if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
         return 'ROM renderer has limited sprite blending.'
-    if name=='Battle sign':
-        return 'Isolated congratulations draw calls. The full victory sequence is not shown.'
+    if name=='Puzzle editor warning':
+        return 'Port only. The puzzle file could not be written to disk.'
+    if name in ('Battle sign','Team sign'):
+        return 'Flycast and port start with two wins per side. Mobile originals show isolated banner draws.'
     if name=='Link search':
         return 'GBA link discovery animation. No linked second console.'
     if name=='Tutorial pause':
@@ -400,7 +403,7 @@ def index(data):
     Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
-    Gaps include original network sessions, link outcomes, the Dreamcast save-error dialog and some victory sequences.
+    Gaps include original network sessions, link outcomes and some transitions. The editor disk error is exclusive to the port.
     Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
     <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
