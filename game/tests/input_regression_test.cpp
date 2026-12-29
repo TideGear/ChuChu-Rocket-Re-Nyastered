@@ -664,6 +664,21 @@ int main(int argc, char** argv) {
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
     app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
     check(app.ren != nullptr, "software renderer creation");
+    {
+        SDL_Texture* tile = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
+        const Uint32 white = 0xffffffff;
+        SDL_UpdateTexture(tile, nullptr, &white, 4);
+        SDL_RenderSetLogicalSize(app.ren, 384, 384); // scale 2, 128 output pixels on each side
+        SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255); SDL_RenderClear(app.ren);
+        app.copySprite(tile, nullptr, SDL_Rect{10, 10, 10, 10}, SDL_FLIP_HORIZONTAL);
+        float sx, sy; SDL_RenderGetScale(app.ren, &sx, &sy);
+        check(sx == 2 && sy == 2, "mirrored tile restores logical scale");
+        SDL_RenderSetLogicalSize(app.ren, 0, 0);
+        SDL_Rect pixel{158, 30, 1, 1}; Uint32 color = 0;
+        check(SDL_RenderReadPixels(app.ren, &pixel, SDL_PIXELFORMAT_ARGB8888, &color, 4) == 0 &&
+              (color & 0xffffff) == 0xffffff, "mirrored tile uses the pillarbox origin once");
+        SDL_DestroyTexture(tile);
+    }
     if (std::filesystem::exists(app.root + "/ret_all/hd_ss_panel.tex.bin")) {   // HD 1.0 art: absent from disc-only and Android-only caches
         Sheet oldPanel = std::move(app.ssPanel), oldArrows = std::move(app.ssArrows);
         check(app.loadSheet(app.root + "/ret_all/hd_ss_panel", app.ssPanel) &&

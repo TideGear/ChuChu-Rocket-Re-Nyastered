@@ -1381,10 +1381,36 @@ struct App {
         for (size_t i = 0; i < cells.size(); i += 2) { s.in.push_back(cells[i]); s.whole.push_back(cells[i + 1]); }
         s.empty.swap(lead);
     }
+    // SDL2 software CopyEx adds the output viewport origin before Blit_to_Screen scales
+    // the result. A flipped tile then moves by (scale - 1) * origin relative to its
+    // unflipped neighbour. Submit output pixels at unit scale for those copies only.
+    template<class Rect>
+    void copySprite(SDL_Texture* tex, const SDL_Rect* src, const Rect& dst, SDL_RendererFlip flip) {
+        SDL_FRect d{(float)dst.x, (float)dst.y, (float)dst.w, (float)dst.h};
+        if (headless && flip != SDL_FLIP_NONE) {
+            float sx, sy; SDL_RenderGetScale(ren, &sx, &sy);
+            if (sx != 1 || sy != 1) {
+                SDL_RendererInfo info{};
+                SDL_GetRendererInfo(ren, &info);
+                if (info.flags & SDL_RENDERER_SOFTWARE) {
+                    SDL_RenderSetScale(ren, 1, 1);
+                    SDL_Rect vp; SDL_RenderGetViewport(ren, &vp);
+                    if (vp.x || vp.y) {
+                        SDL_FRect pixels{d.x * sx, d.y * sy, d.w * sx, d.h * sy};
+                        SDL_RenderCopyExF(ren, tex, src, &pixels, 0, nullptr, flip);
+                        SDL_RenderSetScale(ren, sx, sy);
+                        return;
+                    }
+                    SDL_RenderSetScale(ren, sx, sy);
+                }
+            }
+        }
+        SDL_RenderCopyExF(ren, tex, src, &d, 0, nullptr, flip);
+    }
     void copyInnerRect(Sheet& s, const SDL_Rect& from, const SDL_Rect& dst, SDL_RendererFlip flip) {
         Uint8 r, g, bl, al; SDL_BlendMode mode; SDL_GetTextureColorMod(s.tex, &r, &g, &bl); SDL_GetTextureAlphaMod(s.tex, &al); SDL_GetTextureBlendMode(s.tex, &mode);
         SDL_SetTextureColorMod(s.inner, r, g, bl); SDL_SetTextureAlphaMod(s.inner, al); SDL_SetTextureBlendMode(s.inner, mode);
-        SDL_RenderCopyEx(ren, s.inner, &from, &dst, 0.0, nullptr, flip);
+        copySprite(s.inner, &from, dst, flip);
     }
     // Draws the frame without its border into dst; false when there is no such copy or the size is not 1:1 (the caller then draws the plain way).
     bool copyInner(Sheet& s, int frame, const SDL_Rect& dst) {
@@ -2144,7 +2170,7 @@ struct App {
     void rtexBox(Sheet& sh, int frame, float x, float y) { if (frame >= 0 && frame < (int)sh.box.size()) rtex(sh, frame, x, y, sh.box[frame].x - 2, sh.box[frame].y - 2); }   // the common call: size = frame box shorts - 2
     void blitFlip(Sheet& sh, int frame, float ax, float ay, float scale, bool mirror) {   // Render::drawImage flags & 2 = swap u0/u1 (horizontal mirror of the frame in place; these frames are centred on their anchor)
         if (frame < 0 || frame >= (int)sh.fr.size()) return; SDL_Rect fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame];
-        SDL_Rect dst{(int)std::lround(ax + of.x * scale), (int)std::lround(ay + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)}; SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); }
+        SDL_Rect dst{(int)std::lround(ax + of.x * scale), (int)std::lround(ay + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)}; copySprite(sh.tex, &fr, dst, mirror ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); }
     // ---- Render::drawBubble (HD 1.0 0x1ae80): word-wrapped text in a bubble built from 34 px tiles of image 0x9c (3 x 3 style body, frames 4..7 = the tail notch), plus a tail image (image 0xb for flag 1, image 0x9c frame 8 scaled 0.6 otherwise).
     // Checked against the original under Unicorn (tools/oracle/hd_bubble_probe.py) by tools/bubble_diff.py.
     static int wrapText(const std::vector<uint8_t>& fw, const std::string& s, std::vector<uint16_t>& out, int maxLines, int maxW, float scale) {   // _BHLib_WrapText 0x9aac
@@ -2176,7 +2202,7 @@ struct App {
         SDL_Rect dst{static_cast<int>(x + offsetX * scale), static_cast<int>(y + of.y * scale),
                      static_cast<int>(std::lround(size.x * scale)), static_cast<int>(std::lround(size.y * scale))};
         const auto flip = (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0));
-        SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); if (!copyWhole(sh, frame, dst, flip)) SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, flip); SDL_SetTextureAlphaMod(sh.tex, 255); }
+        SDL_SetTextureAlphaMod(sh.tex, (Uint8)alpha); if (!copyWhole(sh, frame, dst, flip)) copySprite(sh.tex, &fr, dst, flip); SDL_SetTextureAlphaMod(sh.tex, 255); }
     void drawBubbleBorderJoin(int x, int y, int alpha) {
         if (bubbleLog) return;
         // The mirrored notch and the next bottom tile meet at their transparent
@@ -2185,7 +2211,7 @@ struct App {
         SDL_Rect src{edge.x + edge.w / 2, edge.y, 2, edge.h};
         SDL_Rect dst{x, y - edge.h / 2, 2, edge.h};
         SDL_SetTextureAlphaMod(hdBub9.tex, (Uint8)alpha);
-        SDL_RenderCopyEx(ren, hdBub9.tex, &src, &dst, 0.0, nullptr, SDL_FLIP_VERTICAL);
+        copySprite(hdBub9.tex, &src, dst, SDL_FLIP_VERTICAL);
         SDL_SetTextureAlphaMod(hdBub9.tex, 255);
     }
     void drawBubble(int x, int y, int width, const std::string& text, int f, int p6, int alpha, int tex = -1) {
@@ -2298,7 +2324,7 @@ struct App {
         if (imgLog) { char t[160]; snprintf(t, sizeof t, "drawImage %d %d %.2f %.2f %d %.3f %d", id, frame, x, y, flags, scale, alpha); imgLog->push_back(t); return; }
         Sheet* sh = imgSheet(id); if (!sh || frame < 0 || frame >= (int)sh->fr.size()) return; const SDL_Rect& fr = sh->fr[frame]; const SDL_Point& of = sh->off[frame];
         const SDL_Point& sz = sh->sz[frame]; SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(sz.x * scale), (int)std::lround(sz.y * scale)};   // Render::drawImage: the quad is the frame's size shorts (after SetTextureAnchor), the UVs its inset rect
-        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); SDL_RenderCopyEx(ren, sh->tex, &fr, &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh->tex, 255); }
+        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); copySprite(sh->tex, &fr, dst, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh->tex, 255); }
 
     // Pictures on the board by their iPad number. The phone layout has the iPhone's own (the same list, 11 to 13 places further on); without either file set-up has the plain records.
     std::map<int, Sheet> recordCache;
@@ -2325,7 +2351,7 @@ struct App {
         }
         const SDL_FRect dst{x + (float)of.x * scale, y + (float)of.y * scale, (float)sz.x * scale, (float)sz.y * scale};
         if (sum && SDL_SetTextureBlendMode(sh->tex, plainSum()) != 0) SDL_SetTextureBlendMode(sh->tex, SDL_BLENDMODE_ADD);   // the software renderer has no such mode
-        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); SDL_RenderCopyExF(ren, sh->tex, &sh->fr[(size_t)frame], &dst, 0.0, nullptr, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0)));
+        SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); copySprite(sh->tex, &sh->fr[(size_t)frame], dst, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0)));
         SDL_SetTextureAlphaMod(sh->tex, 255); SDL_SetTextureBlendMode(sh->tex, SDL_BLENDMODE_BLEND);
     }
     // The Tutorial's yellow highlights (Render::getGlowFlag / getGlowScale, iPad 0x1a124, iPhone 0x18fec, Android 0x386b8): 1 the arrows left, 2 Start/Dash, 4 the hole, 8 cats, 0x10 rockets, 0x20 Cancel.
@@ -2537,7 +2563,7 @@ struct App {
             const SDL_Rect& src = dcPause.fr[pt.piece];
             // Exact float rectangles: rounding to the 1.6x grid put the board at 143.75 on the 640 x 480 screen and blurred every texel row (Flycast draws it on whole pixels).
             const SDL_FRect dst{pt.x * 1.6f, (pt.y + dy) * 1.6f, src.w * 1.6f, src.h * 1.6f};
-            SDL_RenderCopyExF(ren, dcPause.tex, &src, &dst, 0.0, nullptr, pt.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+            copySprite(dcPause.tex, &src, dst, pt.flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
         }
         if (playerPlateY >= 0) {   // Fixed pause-overlay name plate, separate from animated gameplay-tag task 0x8c013e5e: 256 x 64 at x 230 (Battle y 270, Challenge y 400 in Flycast frames)
             const SDL_Rect src = dcPause.fr[DpPlate], dst{368, (int)std::lround(playerPlateY * 1.6f), 410, 102};
@@ -3002,7 +3028,7 @@ struct App {
         const float x0 = std::round(x * sx), y0 = std::round(y * sy), x1 = std::round((x + w) * sx), y1 = std::round((y + h) * sy);
         const SDL_FRect d{(x0 + 0.01f) / sx, (y0 + 0.01f) / sy, (x1 - x0 + 0.01f) / sx, (y1 - y0 + 0.01f) / sy};
         SDL_SetTextureColorMod(sheet->tex, st.c.r, st.c.g, st.c.b); SDL_SetTextureAlphaMod(sheet->tex, st.c.a);
-        SDL_RenderCopyExF(ren, sheet->tex, &sheet->fr[frame], &d, 0, nullptr, (SDL_RendererFlip)st.flip);
+        copySprite(sheet->tex, &sheet->fr[frame], d, (SDL_RendererFlip)st.flip);
         SDL_SetTextureColorMod(sheet->tex, 255, 255, 255); SDL_SetTextureAlphaMod(sheet->tex, 255);
     }
     void retQuad(int id, int frame, float x, float y) { retQuad(id, frame, x, y, RetStyle{}); }
@@ -3970,7 +3996,7 @@ struct App {
                     const float foot = en.mouse ? 0.125f * field.cell - 0.5f * (float)tall : field.cell / 16.0f;
                     const SDL_Rect dst{(int)std::lround(x - (float)size * 0.5f), (int)std::lround(z - drawHeight * (field.cell / 15.0f) - (foot + (float)tall)), size, tall};
                     if (side) { side->stand(ren, tex, src, (float)dst.x, (float)(dst.x + dst.w), z, 0.0f, (float)tall, customFace[i] ? 2 : 0); continue; }
-                    SDL_RenderCopyEx(ren, tex, &src, &dst, 0.0, nullptr, customFace[i] ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    copySprite(tex, &src, dst, customFace[i] ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     continue;
                 }
             }
@@ -3987,7 +4013,7 @@ struct App {
                     else SDL_SetTextureColorMod(tex, 255, 255, 255);
                     SDL_Rect dst{(int)std::lround(x) - dw / 2, (int)std::lround(z - drawHeight * (field.cell / 15.0f)) - dh * 2 / 3, dw, dh};
                     if (side) { side->stand(ren, tex, {0, 0, 32, 32}, (float)dst.x, (float)(dst.x + dst.w), z, 0.0f, (float)dh, flip ? 2 : 0); continue; }
-                    SDL_RenderCopyEx(ren, tex, nullptr, &dst, 0.0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
+                    copySprite(tex, nullptr, dst, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE);
                     continue;
                 }
             }
@@ -4029,7 +4055,7 @@ struct App {
                 const SDL_Rect& fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame]; float sc = walkScale * imageScale; if (frame < (int)sh.fit.size()) sc *= sh.fit[frame];   // drawn at the original iPad (HD 1.0) frame size
                 SDL_Rect dst{(int)std::lround(x + of.x * sc), (int)std::lround(z + of.y * sc), (int)std::lround(fr.w * sc), (int)std::lround(fr.h * sc)};
                 bool flip = view == 0 && a > 0x2000 && a < 0x8000; if (side) { const float w = (float)fr.w * sc, h = (float)fr.h * sc, left = flip ? x - (float)of.x * sc - w : x + (float)of.x * sc, low = (float)of.y * sc + h / 2; side->stand(ren, sh.tex, fr, left, left + w, z, low, low + h, flip ? 2 : 0); continue; }   // the side art faces east; west-facing is mirrored (unverified: the flag the original passes to drawImage is not in the decompile)
-                SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, 0.0, nullptr, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); continue;
+                copySprite(sh.tex, &fr, dst, flip ? SDL_FLIP_HORIZONTAL : SDL_FLIP_NONE); continue;
             }
             Sheet& sh = !en.mouse ? cat : (en.type == 1 ? gold : mouse);
             if (sh.fr.size() < 32 || !sh.tex) continue;   // no mobile sprite sheet (Dreamcast-only install): nothing to draw rather than an out-of-range frame
