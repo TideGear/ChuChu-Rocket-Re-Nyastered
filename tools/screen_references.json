@@ -134,12 +134,12 @@
     "GBA connection": "local/content/walk5/801874c_24_0.png",
     "GBA connected": "local/content/gba_walk/801f2e0_7_0.png",
     "Character name": "local/content/walk6/801a4e0_10_0.png",
-    "Stage overwrite": "local/content/walk5/801bb4c_11_0.png",
-    "Stage files": "local/content/walk5/801be1c_11_0.png",
-    "Stage save populated": "local/content/walk5/801be1c_11_2.png",
+    "Stage overwrite": "private/romstageAask.png",
+    "Stage files": "private/romstageslots.png",
+    "Stage save populated": "private/romstageAslot.png",
     "Character overwrite": "local/content/walk5/801ccf8_12_1.png",
     "Character delete prompt": "local/content/walk5/801cde0_17_0.png",
-    "Character files": "local/content/walk5/801cfa0_13_2.png",
+    "Character files": "private/editread.png",
     "GBA credits": "local/content/e_roll_03.png",
     "Download Corner 1": "private/comparison/Download Corner 1.gba.png",
     "Download Corner 2": "private/comparison/Download Corner 2.gba.png",
@@ -180,7 +180,24 @@
     "Team ranking": "private/gb2-64.rom.png",
     "Battle ranking": "private/gb1-70.rom.png",
     "Challenge pause": "private/pause3.rom.png",
-    "Battle final seconds": "private/gb1-60.rom.png"
+    "Battle final seconds": "private/gb1-60.rom.png",
+    "Puzzle editor": "private/editlist3.png",
+    "Team editor": "private/editlist1.png",
+    "No stage files": "private/editload.png",
+    "Challenge editor 1": "private/editch0.png",
+    "Challenge editor 2": "private/editch1.png",
+    "Challenge editor 3": "private/editch2.png",
+    "Challenge editor 4": "private/editch3.png",
+    "Challenge editor 5": "private/editch4.png",
+    "Character colors": "private/editchar0.png",
+    "Character animation": "private/editchar1.png",
+    "Character copy": "private/editchar2.png",
+    "Character file": "private/editchar3.png",
+    "Character save": "local/content/walk5/801cfa0_13_2.png",
+    "Stage load": "private/romstageBslot.png",
+    "Stage trial": "private/romstageplay.png",
+    "Stage delete prompt": "private/romstagerask.png",
+    "Challenge clear": "private/catafter2.png"
   },
   "ipad": {
     "Startup": "private/comparison/Sega.ipad.png",
@@ -240,7 +257,14 @@
     "Team pause": "private/comparison/Team pause.ipad.png",
     "Split team": "private/comparison/Split team.ipad.png",
     "Puzzle clear": "private/rot/P-1980.ipad.png",
-    "Puzzle placed": "private/rot/P-placed.ipad.png"
+    "Puzzle placed": "private/rot/P-placed.ipad.png",
+    "Battle countdown": "private/endios/FourBattleGame-r192.ipad.png",
+    "Battle final seconds": "private/endios/FourBattleGame-r22.ipad.png",
+    "Battle ranking": "private/endios/FourBattleGame-r1020.ipad.png",
+    "Team ranking": "private/endios/TeamBattleGame-r1020.ipad.png",
+    "Puzzle failure": "private/rot/setPuzzleGame60.ipad.png",
+    "Challenge clear": "private/rot/win450.ipad.png",
+    "Tutorial pause": "private/endios/tutorial-hold.ipad.png"
   },
   "iphone": {
     "Startup": "private/comparison/Sega.iphone.png",
@@ -303,6 +327,12 @@
     "Team pause": "private/comparison/Team pause.iphone.png",
     "Split team": "private/comparison/Split team.iphone.png",
     "Puzzle clear": "private/rot/P-1980.iphone.png",
-    "Puzzle placed": "private/rot/P-placed.iphone.png"
+    "Puzzle placed": "private/rot/P-placed.iphone.png",
+    "Battle countdown": "private/endios/FourBattleGame-r192.iphone.png",
+    "Battle final seconds": "private/endios/FourBattleGame-r22.iphone.png",
+    "Battle ranking": "private/endios/FourBattleGame-r1020.iphone.png",
+    "Team ranking": "private/endios/TeamBattleGame-r1020.iphone.png",
+    "Puzzle failure": "private/rot/setPuzzleGame60.iphone.png",
+    "Challenge clear": "private/rot/win450.iphone.png"
   }
 }

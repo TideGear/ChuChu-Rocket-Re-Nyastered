@@ -1,6 +1,8 @@
 """Local, offline screen comparison. Run from repo root with the full asset cache.
 
 py -3.12 tools/screen_gallery.py capture --refresh
+py -3.12 tools/screen_gallery.py wide capture --refresh
+py -3.12 tools/screen_gallery.py wide build
 py -3.12 tools/screen_gallery.py build
 
 Capture reuses cached shots unless refreshed or selected by screen name.
@@ -9,6 +11,7 @@ Build requires local oracle outputs listed in screen_references.json.
 Keep all media and generated pages local.
 """
 from pathlib import Path
+from html import escape
 import shutil, os, sys, subprocess, json, concurrent.futures, tempfile
 from PIL import Image, ImageDraw, ImageFont
 
@@ -37,7 +40,8 @@ add('Team ranking','battle 0 1 3,3,3',5050,MINUTES=1,TEAM=1,NO_INTRO=0)
 add('Puzzle running', 'puzzle 0', 88, ' ', 30)
 add('Puzzle pause', 'puzzle 0', 120, 'p', 60)
 add('Puzzle clear', 'puzzle 0', 335, FORCE_CLEAR_TICK=20)
-add('Puzzle failure', 'puzzle 29', 647, ' ', 108)
+add('Puzzle failure', 'puzzle 29', 647, ' ', 108, ['dc'])
+add('Puzzle failure', 'puzzle 20', 90, ' ', 30, ['pad','phone'])
 add('Challenge select', 'CHALLENGE_SELECT', 90)
 add('Challenge start', 'challenge 0', 45, NO_INTRO=0)
 add('Challenge play', 'challenge 0', 500)
@@ -59,7 +63,7 @@ for n,k in [('Stage types',''),('Challenge types','DDE'),('Four player editor','
     add(n,'DC_EDIT',12,k)
 for i in range(5):
     add('Challenge editor '+str(i+1),'DC_EDIT',12,'DDE'+'D'*i+'E')
-for n,k in [('Character editor',''),('Character file','q'),('Character colors','T'),('Character animation','TT'),('Character copy','TTT'),('Paste character','TTTE'),('Character pause','p'),('Character files','qc'),('New character','qE'),('Character name','qvE'),('Editor downloads','qcc'),('Download destination','qccRE')]:
+for n,k in [('Character editor',''),('Character file','q'),('Character colors','T'),('Character animation','TT'),('Character copy','TTT'),('Paste character','TTTE'),('Character pause','p'),('Character files','qc'),('Character save','qv'),('New character','qE'),('Character name','qvE'),('Editor downloads','qcc'),('Download destination','qccRE')]:
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 add('Help','HELP')
 for i,(topic,dc,mob) in enumerate([
@@ -165,12 +169,25 @@ def capture(item):
         with Image.open(bmp) as im:
             im.convert('RGB').save(path)
 
+if 'wide' in sys.argv:
+    OUT = Path('private/wide')
+    OUT.mkdir(exist_ok=True)
+    for v,size in zip(looks,('1920x1080','1920x1200','2340x1080')):
+        looks[v]=(*looks[v][:2],size)
+    sample = ['Title','Main menu','Puzzle select','Puzzle planning','Puzzle pause','Challenge select',
+              'Challenge play','Players','Battle play','Split battle','Puzzle editor','Four player editor',
+              'Character editor','Stage types','Settings','Help','Help - Basics 1','Download Corner 2',
+              'Character files','Online','Tutorial','Options','Battle settings','Puzzle clear','Challenge start']
+    cases={k:c for k,c in cases.items() if k[0] in sample}
+
 if __name__=='__main__' and 'capture' in sys.argv:
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
         list(pool.map(capture,cases.items()))
 
 # Originals are intentionally local. The JSON lists paths only.
 GALLERY = Path('private/screens')
+if 'wide' in sys.argv:
+    GALLERY /= 'wide'
 labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'ipad':'iPad / draw replay',
           'iphone':'iPhone / draw replay', 'dc':'Port / Dreamcast',
           'pad':'Port / Tablet', 'phone':'Port / Phone'}
@@ -212,13 +229,19 @@ def note(name):
         return 'Original iOS receive routine stubbed offline.'
     if name.startswith('Online'):
         return 'Port lobby in offline test mode. Room and player lists can be empty.'
+    if name in ('Battle final seconds','Battle countdown','Battle ranking','Team ranking'):
+        return 'Mobile replay uses the original timer set to six seconds.'
     if name=='Editor tools':
         return 'Partial replay of the iPhone toolbar. The canvas is blank.'
     if name=='Sounds':
         return 'Partial replay. The iPhone labels are corrupt.'
     if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
         return 'ROM renderer has limited sprite blending.'
-    if name in ('Challenge clear','Puzzle clear'):
+    if name=='Tutorial pause':
+        return 'iPad replay uses the original pause controller directly.'
+    if name=='Challenge clear':
+        return 'Scripted results. ROM C1 uses catch flags, iOS uses its rocket transition, port uses the clear hook.'
+    if name=='Puzzle clear':
         return 'Port result triggered with the headless clear hook.'
     return ''
 
@@ -266,6 +289,8 @@ def sheet(job):
 
 def build():
     refs=json.loads(Path('tools/screen_references.json').read_text())
+    if 'wide' in sys.argv:
+        refs={v:{k:p for k,p in entries.items() if k in sample} for v,entries in refs.items()}
     for sub in ('sheets','frames','preview'):
         (GALLERY/sub).mkdir(parents=True,exist_ok=True)
     for name,v in cases:
@@ -288,12 +313,43 @@ def build():
     index(data)
     print(GALLERY/'index.html',len(data),'sheets',sum(len(d['sources']) for d in data),'frames')
 
+def review(data):
+    ids={item['name']:item['id'] for item in data}
+    wide=GALLERY/'wide/sources.json'
+    extra={item['name']:item['id'] for item in json.loads(wide.read_text(encoding='utf8'))} if wide.exists() else {}
+    page=['<!doctype html><html lang="en"><meta charset="utf-8">',
+          '<meta name="viewport" content="width=device-width,initial-scale=1">',
+          '<title>Layout review</title><style>body{margin:auto;padding:2em 5%;max-width:82ch;background:#101923;color:#ecf2fa;font:17px/1.6 system-ui}h2{color:#79dfc9;margin-top:2em}a{color:#90ccff}p{margin-bottom:1.3em}strong{color:white}</style>',
+          '<a href="index.html">All screens</a>']
+    for line in Path('docs/layout_review.md').read_text(encoding='utf8').splitlines():
+        if not line:
+            continue
+        tag='h1' if line.startswith('# ') else 'h2' if line.startswith('## ') else 'p'
+        msg=escape(line.lstrip('# -'))
+        if msg.startswith('**'):
+            _,name,rest=msg.split('**',2)
+            links=f'<a href="sheets/{ids[name]}.png">Source comparison</a>'
+            if name in extra:
+                links+=f' / <a href="wide/sheets/{extra[name]}.png">Wide</a>'
+            msg=f'<strong>{name}</strong>{rest}<br>{links}'
+        page.append(f'<{tag}>{msg}</{tag}>')
+    page.append('</html>')
+    (GALLERY/'review.html').write_text('\n'.join(page),encoding='utf8')
+
+
 def index(data):
     counts={v:sum(v in row['sources'] for row in data) for v in labels}
     matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
+    matrix=['<details><summary>Coverage by screen and version</summary><div style="overflow:auto"><table><thead><tr><th>Screen</th>']
+    matrix.extend(f'<th>{label}</th>' for label in labels.values())
+    matrix.append('</tr></thead><tbody>')
     cards=[]
     for row in data:
         k,g,n,src=(row[t] for t in ('id','group','name','sources'))
+        matrix.append(f'<tr><td><a href="sheets/{k}.png">{k} {n}</a></td>')
+        for v in labels:
+            matrix.append(f'<td><a href="frames/{k}-{v}.png" aria-label="{labels[v]} {n}">View</a></td>' if v in src else '<td>—</td>')
+        matrix.append('</tr>')
         state='paired' if row['capture'] and len(src)>len(row['capture']) else 'port' if row['capture'] else 'reference'
         links=''.join(f'<a href="frames/{k}-{v}.png" title="{p}">{labels[v]}</a>' for v,p in src.items())
         cards.append(f"""<article id="s{k}" data-group="{g}" data-state="{state}" data-versions="{' '.join(src)}">
@@ -306,7 +362,7 @@ def index(data):
     <style>
     *{box-sizing:border-box}body{margin:0;background:#0b1119;color:#ecf2fa;font:16px/1.5 system-ui}
     main{max-width:1320px;margin:auto;padding:0 4% 60px}h1{font-size:clamp(24px,4vw,42px);letter-spacing:-.04em;margin:32px 0 8px}
-    p,details{color:#c4d3e3;max-width:88ch}summary{cursor:pointer;color:#79dfc9}
+    p,details{color:#c4d3e3;max-width:88ch}details:first-of-type{max-width:none}table{width:100%;text-align:center;font-size:14px}td:first-child{text-align:left}tbody tr:nth-child(odd){background:#172636}th{position:sticky;top:0;background:#0b1119}details div{max-height:65vh}summary{cursor:pointer;color:#79dfc9}
     nav{position:sticky;top:0;z-index:1;background:#0b1119f7;padding:14px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
     select,input,footer a{font:inherit;background:#1b2939;color:#edf5ff;border:1px solid #36516c;border-radius:6px;padding:8px;max-width:100%}
     input{min-width:100px;flex:1}article{scroll-margin-top:110px;margin:14px 0 50px}
@@ -315,6 +371,15 @@ def index(data):
     footer{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}footer a{font-size:14px;color:#a7ceff}footer a:hover{background:#283c52}
     @media(max-width:700px){nav{position:static}article{scroll-margin-top:0}small{display:none}}
     </style><main id="top"><h1>ChuChu Rocket! · Screen comparison</h1>"""
+    if 'wide' in sys.argv:
+        page+='<p>Widescreen sample · PC 1920x1080, tablet 1920x1200, phone 2340x1080. <a href="../index.html">All screens</a></p>'
+    elif (GALLERY/'wide/index.html').exists():
+        page+='<p><a href="wide/index.html">Compare widescreen layouts</a></p>'
+    if 'wide' not in sys.argv:
+        review(data)
+        page+='<p><a href="review.html">Read the PC and mobile layout review and plan</a></p>'
+    matrix.append('</tbody></table></div></details>')
+    page+=''.join(matrix)
     page+=f"""<strong>{matched} comparisons · {len(data)-matched} single-sided sheets · {sum(counts.values())} local frames</strong>
     <p>Open a sheet for a larger view. The links below it open individual frames at capture size. Originals appear above port captures when both are available.</p>
     <details open><summary>Sources and gaps</summary>
@@ -322,7 +387,7 @@ def index(data):
     Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
-    Gaps include original network sessions, link outcomes, some results and dialogs, and mobile tutorial and battle states.
+    Gaps include original network sessions, link outcomes, and some original editor warnings and confirmations.
     Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
     <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
