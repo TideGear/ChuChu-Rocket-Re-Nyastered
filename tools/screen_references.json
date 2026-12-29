@@ -236,7 +236,22 @@
     "Character destination": "private/gba_link/Character destination.png",
     "Character received": "private/gba_link/Character received.png",
     "Send failure": "private/gba_link/Send failure.png",
-    "Receive failure": "private/gba_link/Receive failure.png"
+    "Receive failure": "private/gba_link/Receive failure.png",
+    "Linked download": "private/gba_link/Linked download.png",
+    "Linked players": "private/gba_link/Linked players.png",
+    "Linked CPU choice": "private/gba_link/Linked CPU choice.png",
+    "Linked stage": "private/gba_link/Linked stage.png",
+    "Linked round": "private/gba_link/Linked round.png",
+    "Linked team play": "private/gba_link/Linked team play.png",
+    "Linked pause": "private/gba_link/Linked pause.png",
+    "Linked team countdown": "private/gba_link/Linked team countdown.png",
+    "Linked team winner": "private/gba_link/Linked team winner.png",
+    "Linked team next round": "private/gba_link/Linked team next round.png",
+    "Linked quick start": "private/gba_link/Linked quick start.png",
+    "Linked four player": "private/gba_link/Linked four player.png",
+    "Linked countdown": "private/gba_link/Linked countdown.png",
+    "Linked winner": "private/gba_link/Linked winner.png",
+    "Linked next round": "private/gba_link/Linked next round.png"
   },
   "ipad": {
     "Startup": "private/comparison/Sega.ipad.png",
@@ -377,5 +392,22 @@
     "Challenge clear": "private/rot/win450.iphone.png",
     "Battle sign": "private/endios/sign.iphone.png",
     "Team sign": "private/twins/sign.iphone.png"
+  },
+  "guest": {
+    "Linked download": "private/gba_link/Linked download guest.png",
+    "Linked players": "private/gba_link/Linked players guest.png",
+    "Linked CPU choice": "private/gba_link/Linked CPU choice guest.png",
+    "Linked stage": "private/gba_link/Linked stage guest.png",
+    "Linked round": "private/gba_link/Linked round guest.png",
+    "Linked team play": "private/gba_link/Linked team play guest.png",
+    "Linked pause": "private/gba_link/Linked pause guest.png",
+    "Linked team countdown": "private/gba_link/Linked team countdown guest.png",
+    "Linked team winner": "private/gba_link/Linked team winner guest.png",
+    "Linked team next round": "private/gba_link/Linked team next round guest.png",
+    "Linked quick start": "private/gba_link/Linked quick start guest.png",
+    "Linked four player": "private/gba_link/Linked four player guest.png",
+    "Linked countdown": "private/gba_link/Linked countdown guest.png",
+    "Linked winner": "private/gba_link/Linked winner guest.png",
+    "Linked next round": "private/gba_link/Linked next round guest.png"
   }
 }

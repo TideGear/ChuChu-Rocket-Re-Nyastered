@@ -7,10 +7,10 @@ separate scripted discovery result. No emulator snapshots are written.
 from pathlib import Path
 import pickle
 
-from unicorn import UC_HOOK_CODE
-from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R6, UC_ARM_REG_SP
+from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ
+from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R6, UC_ARM_REG_SP
 
-from gba_session import SNAPDIR, boot_to_menu, render, run
+from gba_session import GBA, ROM, SNAPDIR, boot_to_menu, render, run
 
 OUT = Path('private/gba_link')
 
@@ -19,9 +19,7 @@ def save(g, name):
     render(g).save(OUT / (name + '.png'))
 
 
-def multiboot():
-    g = boot_to_menu()
-    run(g, 180, {0: 'D', 60: 'A'})
+def discovery_hooks(g, connected):
     start = g.frame
 
     def discovery(cpu, pc, size, data):
@@ -33,12 +31,23 @@ def multiboot():
             cpu.mem_write(sp, bytes(4))
             for i, status in enumerate((0, 2, 2)):
                 cpu.mem_write(sp + 11 + 4*i, bytes([status]))
-        elif g.frame - start < 165:
+        elif pc == 0x08020f3c:
+            cpu.reg_write(UC_ARM_REG_R0, int(g.frame - start >= 150))
+        elif connected or g.frame - start < 165:
             # Keep sending until the no-cable result reaches 08021094.
             cpu.reg_write(UC_ARM_REG_R0, 0)
 
-    for pc in (0x08020e02, 0x08020efa):
+    addresses = [0x08020e02, 0x08020efa]
+    if connected:
+        addresses.append(0x08020f3c)
+    for pc in addresses:
         g.uc.hook_add(UC_HOOK_CODE, discovery, begin=pc, end=pc)
+
+
+def multiboot():
+    g = boot_to_menu()
+    run(g, 180, {0: 'D', 60: 'A'})
+    discovery_hooks(g, False)
     run(g, 141, {0: 'A'})
     assert g.r32(0x030016a0) == 0x08020ecd
     save(g, 'Program transfer')
@@ -52,6 +61,97 @@ def menu(g, row):
     # at 0800cc70 so the receiver saves to the link destination.
     g.uc.mem_write(0x03002ee8, bytes([row]))
     run(g, 85, {0: 'A'})
+
+
+def linked_battle(team):
+    host = boot_to_menu()
+    menu(host, 2 if team else 1)
+    run(host, 40, {0: 'D'} if team else {})
+    discovery_hooks(host, True)
+
+    # 08020f2a supplies the BIOS payload after the 192-byte header.
+    # Enter the downloaded program after BIOS communication.
+    guest = GBA(ROM)
+    guest.uc.mem_write(0x02000000, bytes(host.uc.mem_read(0x083c8000, 0x3600)))
+    guest.pc = 0x0200018c
+    blocks = []
+    header = bytes(16)
+
+    def transfer(cpu, pc, size, child):
+        if pc in (0x080212fa, 0x020006ba):
+            cpu.mem_write(0x030000d8 if child else 0x03004bf0, header + bytes(48))
+            cpu.reg_write(UC_ARM_REG_R0, 0x133 if child else 0xf3)
+        elif pc == 0x02000706:
+            index = guest.r16(0x030000da)
+            dest = cpu.reg_read(UC_ARM_REG_R1)
+            assert index == len(blocks) < 14
+            assert dest == guest.r32(0x0200350c + 4*index)
+            src = host.r32(0x083bca4c + 4*index)
+            cpu.mem_write(dest, bytes(host.uc.mem_read(src, 0x4000)))
+            blocks.append(index)
+        else:
+            cpu.reg_write(UC_ARM_REG_R0, 1)
+
+    for g, addresses in ((host, (0x080212fa, 0x0802135a)),
+                         (guest, (0x020006ba, 0x02000706, 0x0200072a))):
+        for pc in addresses:
+            g.uc.hook_add(UC_HOOK_CODE, transfer, g is guest, begin=pc, end=pc)
+    for tick in range(300):
+        if tick > 150:
+            # The second program replaces the loader's IRQ handler.
+            guest.uc.ctl_remove_cache(0x03000000, 0x03008000)
+            guest.run_frames(1, 0)
+        host.run_frames(1, int(tick < 4))
+        header = bytes(host.uc.mem_read(0x03004ba0, 16))
+        if team and tick == 160:
+            pair(host, guest, 'Linked download')
+        if guest.r32(0x03001530) == 0x0200ee71:
+            break
+    assert len(blocks) == 14 and guest.r32(0x03001530) == 0x0200ee71
+
+    def player_id(cpu, access, addr, size, value, data):
+        # 0200f9f4 reads SIOCNT bits 4-5 independently of packet status.
+        # Restore ID 1 after the oracle's disconnected-cable read hook.
+        cpu.mem_write(addr, bytes([guest.r8(addr) | 0x10]))
+
+    guest.uc.hook_add(UC_HOOK_MEM_READ, player_id, begin=0x04000128, end=0x04000128)
+
+    def cable(cpu, pc, size, player):
+        cpu.mem_write(0x03003ec0 if player else 0x03004bf0, packets + bytes(32))
+        cpu.reg_write(UC_ARM_REG_R0, 0x103 if player else 0x83)
+
+    host.uc.hook_add(UC_HOOK_CODE, cable, 0, begin=0x0802191c, end=0x0802191c)
+    guest.uc.hook_add(UC_HOOK_CODE, cable, 1, begin=0x0200f1a0, end=0x0200f1a0)
+    shots = ({65: 'Linked players', 100: 'Linked CPU choice', 220: 'Linked stage',
+              400: 'Linked round', 580: 'Linked team play', 690: 'Linked pause',
+              8400: 'Linked team countdown', 8800: 'Linked team winner',
+              9200: 'Linked team next round'}
+             if team else {50: 'Linked quick start', 580: 'Linked four player',
+                           7900: 'Linked countdown', 8400: 'Linked winner',
+                           9200: 'Linked next round'})
+    for tick in range(9201):
+        packets = bytes(host.uc.mem_read(0x03004ba0, 16) + guest.uc.mem_read(0x03003ea0, 16))
+        start = team and (140 <= tick < 145 or 250 <= tick < 255 or 620 <= tick < 625)
+        toggle = team and (70 <= tick < 76 or 110 <= tick < 116)
+        host.run_frames(1, 8 if start else int((team and 710 <= tick < 715) or 9100 <= tick < 9105))
+        guest.run_frames(1, 16 if 535 <= tick < 550 else int(toggle or 555 <= tick < 561))
+        if tick == 100:
+            assert guest.r8(0x030037c8) == 1
+            if team:
+                assert packets[:6] == bytes.fromhex('098000002000')
+        if tick in shots:
+            pair(host, guest, shots[tick])
+        if tick == (8800 if team else 8400):
+            assert host.r32(0x030016a0) == 0x08005b59
+            assert guest.r32(0x03001530) == 0x02009349
+    assert host.r32(0x030016a0) == 0x080057b5
+    assert guest.r32(0x03001530) == 0x02008fe5
+    print('Team' if team else 'Four player', 'reached round two')
+
+
+def pair(host, guest, name):
+    save(host, name)
+    save(guest, name + ' guest')
 
 
 def exchange(character):
@@ -132,3 +232,5 @@ if __name__ == '__main__':
     multiboot()
     exchange(True)
     exchange(False)
+    linked_battle(True)
+    linked_battle(False)

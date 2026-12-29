@@ -1,5 +1,9 @@
 # Roadmap and evidence log
 
+## 2026-12-29
+
+- Partial GBA linked battle gallery. Simulated BIOS handoff at 08020f3c to 0200018c and 14 blocks from 083bca4c to destinations at 0200350c. The downloaded program reads player ID at 0200f9f4 and exchanges packets at 0200f1a0 with 0802191c. Guest toggled seat two. Team setup and immediate four-player rules both reached winners (08005b58 / 02009348) and round two. Inspected 30 host and guest frames. Physical cable timing and original modem play open. Gallery now has 253 sheets, 979 base and 72 wide frames.
+
 ## 2026-12-28
 
 - Partial GBA link gallery. tools/oracle/gba_link_gallery.py bridges two ROM loops after 080236c0 at 0802191c with previous-frame packets, a presence mask and player IDs. ROM task 08016324 reports success. Receiver saves match all 584 character and 256 stage bytes. Inspected 13 added frames including the 0801d718 and 0801e104 send lists, missing sender/receiver data and interrupted packets. Multiboot discovery at 08020e02 and progress at 08020efa scripted until cable error 08021094. Physical serial timing, boot completion and original modem sessions remain open. 238 sheets, 949 base plus 72 wide frames.

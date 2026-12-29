@@ -44,7 +44,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 949 frames from 238 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 238 sheets, 183 have both original and port captures. The other 55 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 979 frames from 253 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 253 sheets, 183 have both original and port captures. The other 70 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -77,3 +77,11 @@ Keep startup, credits and unlock artwork centered. Check the smaller phone studi
 2. Start with menu discovery and safe pause defaults. Then exercise editor tools, files and Help end to end. Keep one-click selection separate from overwrite or deletion confirmation. Use only isolated test data.
 3. Repeat at the original sizes and the three wide sizes, with both looks on PC and both mobile layouts. Check touch, mouse and controller focus, Back, resuming a saved profile and changing layouts in place. Verify that every installed feature remains reachable.
 4. Compare original loop frames and element crops under the project parity protocol. Retest GPU rendering and real touch targets separately. The headless mirrored-sprite issue was corrected before this review. It was a software capture issue and gives no evidence of an Android rendering defect.
+
+## Linked battle roles on PC and mobile
+
+- **Linked players**. The two consoles mark different rows with “You”. Keep the local seat visible through focus changes. Reserve space beside the existing player name and avoid covering the handicap value on narrow phones. A guest switching to CPU should change only that seat. Test switching back before Start.
+- **Linked stage**. Only the host picks a stage. On the guest screen, say who is choosing in the existing status area. Show the shared preview when available. Keep host controls off the guest screen and preserve the route back to the room.
+- **Linked team winner**. Two winning names appear below the banner. Keep their team colors and give each name a separate line on a narrow phone if needed. Verify with long names and high scores. On the next board reset the scores while keeping seat identity and round count.
+
+The GBA references show simulated multiboot and two emulated consoles through round two. They inform role and focus checks for the port's multiplayer screens. They do not establish physical link timing or original modem behavior.

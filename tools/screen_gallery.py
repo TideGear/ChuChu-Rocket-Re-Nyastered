@@ -244,9 +244,14 @@ if __name__=='__main__' and 'capture' in sys.argv:
 GALLERY = Path('private/screens')
 if 'wide' in sys.argv:
     GALLERY /= 'wide'
-labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'ipad':'iPad / draw replay',
+labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'guest':'GBA / downloaded client', 'ipad':'iPad / draw replay',
           'iphone':'iPhone / draw replay', 'dc':'Port / Dreamcast',
           'pad':'Port / Tablet', 'phone':'Port / Phone'}
+linked = ['Linked download', 'Linked players', 'Linked CPU choice',
+          'Linked stage', 'Linked round', 'Linked team play',
+          'Linked pause', 'Linked team countdown', 'Linked team winner',
+          'Linked team next round', 'Linked quick start',
+          'Linked four player', 'Linked countdown', 'Linked winner', 'Linked next round']
 sections = {
     'Start': 'Dreamcast BIOS|First language choice|Startup|Binary Hammer|Studio|Title|Memory card|Memory card setup|Main menu|Demo|Tutorial|Tutorial pause',
     'Puzzle': 'Puzzle select|Puzzle loading|Puzzle intro|Puzzle planning|Puzzle placed|Puzzle running|Puzzle pause|Puzzle failure|Puzzle clear',
@@ -263,6 +268,7 @@ sections = {
     'Endings': 'Staff roll|Staff roll alternate|Staff thanks|Credits|GBA credits|GBA unlock|GBA completion|Upsell',
     'Local sessions': '|'.join(live_names),
     'GBA link': 'Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
+    'GBA linked battle': '|'.join(linked),
 }
 
 def grouping(names):
@@ -283,9 +289,11 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in linked:
+        return 'Two GBA emulators. Simulated boot and cable. Host on the left, downloaded client on the right.'
     if name in sections['GBA link'].split('|'):
         if name.startswith('Program'):
-            return 'ROM multiboot with simulated discovery, followed by a cable error. No second console booted.'
+            return 'ROM multiboot with simulated discovery, followed by a cable error. No guest on this run.'
         if name=='Send failure':
             return 'ROM sender with the emulator cable disconnected.'
         if name=='Receive failure':
@@ -353,7 +361,7 @@ def sheet(job):
             d.text((x+w-22,y+25),f'{im.width} x {im.height}',font=font(17),fill='#bfcede',anchor='rm')
             scale=min((w-44)/im.width,376/im.height)
             im=im.resize((round(im.width*scale),round(im.height*scale)),
-                         Image.Resampling.NEAREST if v=='gba' else Image.Resampling.LANCZOS)
+                         Image.Resampling.NEAREST if v in ('gba','guest') else Image.Resampling.LANCZOS)
             canvas.paste(im,(x+(w-im.width)//2,y+47+(376-im.height)//2))
     canvas.save(GALLERY/'sheets'/f'{key}.png',compress_level=2)
     canvas.thumbnail((1200,720))
@@ -458,10 +466,25 @@ def index(data):
         manifest=GALLERY/'inspection.json'
         if manifest.exists() and (GALLERY/'inspection.html').exists():
             from hashlib import sha256
-            frames=json.loads(manifest.read_text(encoding='utf8'))
-            if frames and all((GALLERY/p).is_file() and sha256((GALLERY/p).read_bytes()).hexdigest()==digest
-                              for p,digest in frames):
-                page+=f'<p><a href="inspection.html">Native-resolution inspection notes · {len(frames)} frames</a></p>'
+            frames=dict(json.loads(manifest.read_text(encoding='utf8')))
+            reviewed_count=len(frames)
+            known={(row['name'],v):f"frames/{row['id']}-{v}.png"
+                   for row in data for v in row['sources']}
+            expected=set(known.values())
+            wide=GALLERY/'wide/sources.json'
+            if wide.exists():
+                for row in json.loads(wide.read_text(encoding='utf8')):
+                    for v in row['sources']:
+                        path=f"wide/frames/{row['id']}-{v}.png"
+                        expected.add(path)
+                        # Wide sheets reuse inspected originals. Verify the
+                        # copies too, in case only one gallery was rebuilt.
+                        if v not in looks and (row['name'],v) in known:
+                            frames.setdefault(path,frames.get(known[row['name'],v]))
+            if expected == frames.keys() and all(
+                    (GALLERY/p).is_file() and sha256((GALLERY/p).read_bytes()).hexdigest()==digest
+                    for p,digest in frames.items()):
+                page+=f'<p><a href="inspection.html">Native-resolution inspection notes · {reviewed_count} frames</a></p>'
     matrix.append('</tbody></table></div></details>')
     page+=''.join(matrix)
     page+='<p>Each column shows the frames available for that version. A dash means no capture in this set. Some features are exclusive.</p>'
