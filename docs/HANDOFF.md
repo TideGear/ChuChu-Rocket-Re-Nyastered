@@ -4,8 +4,10 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Open `private/screens/index.html` locally. Partial gallery with 213 sheets, 900 frames plus 25 widescreen sheets. See [layout_review.md](layout_review.md) or the linked review for the PC and mobile plan. Search or filter by section, version and pairing. Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build` with the same script. Original captures stay local (tools/screen_references.json).
-- Added Dreamcast solo/team victories and restored the second tablet teammate plate. Puzzle editor disk error is port-only. Open: linked consoles, online sessions, DC name strips. Mobile software draw replay is approximate (iPhone Sounds text, editor canvas). See roadmap for evidence. No parity sign-off.
+- Inspected 900 base and 72 extra wide frames at native size. See private/screens/inspection.html for notes. Prioritize pause focus, overwrite safety, fractional-scale seams and preview goals. Check GPU separately.
+
+- Open `private/screens/index.html` locally. Partial gallery with 213 sheets, 900 frames plus 25 widescreen sheets. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build` with the same script. Local refs in tools/screen_references.json.
+- Added Dreamcast solo/team victories and restored the second tablet teammate plate. Puzzle editor disk error is port-only. Open: linked consoles, online sessions, DC name strips. Mobile software draw replay is approximate (iPhone Sounds text, editor canvas). No parity sign-off.
 - Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Tested repeated selection and return from HELP_DOWNLOAD, no separate stale controller choice reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
 
 ## Current state

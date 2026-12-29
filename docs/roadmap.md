@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Partial layout review. Visually inspected all 900 gallery PNGs and 72 additional wide port PNGs at capture resolution, using unscaled sections for wide frames. Local inspection.html links each PNG with grouped notes. The main index checks inspection.json hashes before linking it. [Plan](layout_review.md) includes pause, preview, editor and tile boundary checks. 183 paired and 30 single-sided sheets. Original linked exchanges, modem sessions, full iOS loop and GPU validation remain open.
+
 - Partial victory review. Flycast round timer 0x8c016d70 (+8) and wins 0x8c027f96 (+20) set to four seconds and two wins apiece at frame 3000 on isolated copies. Solo 4280 and Team 4180 show the sign. Isolated HD 0x1f990 and phone 0x1f3b0 calls show both teammate labels, restored on tablet via layF. Checked port frame 5900 with CCR_WINS=2,2,2,2 and one minute. Pinned rebuild and 42 tests pass. Full mobile loop, hardware rendering and DC name strips remain open. Puzzle editor disk failure is port-only (drawMessage default).
 
 - Partial gallery follow-up. 212 sheets, 182 paired, 30 single-sided, 891 frames. Added GBA first language choice 0800c3d4 and link search 08020c9c. Flycast 8c031f0a from m_02290.state, seven tool strips, no-mice refusal, the populated Delete list with a private VMU copy, and limit messages reached through 101/21/31/13 actual placement attempts (private/fullcap.py). Matched the boards via CCR_EDIT_SCRIPT. Mobile congratulations isolates DispCongraDrawPriority HD 1f990 and phone 1f3b0. Viewed new frames and rechecked gallery links and images. Remaining evidence includes Dreamcast save failure, complete match victory sequences, multiplayer link and online sessions, and native mobile render validation.

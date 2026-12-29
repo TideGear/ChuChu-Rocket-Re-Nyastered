@@ -393,6 +393,14 @@ def index(data):
     if 'wide' not in sys.argv:
         review(data)
         page+='<p><a href="review.html">Read the PC and mobile layout review and plan</a></p>'
+        # The local inspection notes apply only to the reviewed PNGs.
+        manifest=GALLERY/'inspection.json'
+        if manifest.exists() and (GALLERY/'inspection.html').exists():
+            from hashlib import sha256
+            frames=json.loads(manifest.read_text(encoding='utf8'))
+            if frames and all((GALLERY/p).is_file() and sha256((GALLERY/p).read_bytes()).hexdigest()==digest
+                              for p,digest in frames):
+                page+=f'<p><a href="inspection.html">Native-resolution inspection notes · {len(frames)} frames</a></p>'
     matrix.append('</tbody></table></div></details>')
     page+=''.join(matrix)
     page+='<p>Each column shows the frames available for that version. A dash means no capture in this set. Some features are exclusive.</p>'
