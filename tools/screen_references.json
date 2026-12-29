@@ -86,7 +86,20 @@
     "Team stages": "private/flygallery/team_02110.bmp",
     "Phrase": "private/flygallery/phrase_02780.bmp",
     "Phrase prompt": "private/flygallery/phrase_03180.bmp",
-    "Team start": "private/flygallery/team_02350.bmp"
+    "Team start": "private/flygallery/team_02350.bmp",
+    "Puzzle editor - Play": "private/flygallery/fulltool_00366.bmp",
+    "Puzzle editor - Walls": "private/flygallery/fulltool_00416.bmp",
+    "Puzzle editor - Mice": "private/flygallery/fulltool_00466.bmp",
+    "Puzzle editor - Cats": "private/flygallery/fulltool_00516.bmp",
+    "Puzzle editor - Solution": "private/flygallery/fulltool_00566.bmp",
+    "Puzzle editor - Rockets": "private/flygallery/fulltool_00616.bmp",
+    "Puzzle editor - Holes": "private/flygallery/fulltool_00666.bmp",
+    "Puzzle editor mouse limit": "private/flygallery/fullmice_02370.bmp",
+    "Puzzle editor cat limit": "private/flygallery/fullcats_00780.bmp",
+    "Puzzle editor arrow limit": "private/flygallery/fullarrow_00630.bmp",
+    "Puzzle editor goal limit": "private/flygallery/fullgoal_01000.bmp",
+    "Puzzle editor no mice": "private/flygallery/nomice_00558.bmp",
+    "Puzzle editor delete": "private/flygallery/fulldelete_00480.bmp"
   },
   "gba": {
     "Startup": "local/content/walk5/800c58c_24_0.png",
@@ -181,7 +194,7 @@
     "Battle ranking": "private/gb1-70.rom.png",
     "Challenge pause": "private/pause3.rom.png",
     "Battle final seconds": "private/gb1-60.rom.png",
-    "Puzzle editor": "private/editlist3.png",
+    "Puzzle editor": "private/toolgba6.png",
     "Team editor": "private/editlist1.png",
     "No stage files": "private/editload.png",
     "Challenge editor 1": "private/editch0.png",
@@ -197,7 +210,16 @@
     "Stage load": "private/romstageBslot.png",
     "Stage trial": "private/romstageplay.png",
     "Stage delete prompt": "private/romstagerask.png",
-    "Challenge clear": "private/catafter2.png"
+    "Challenge clear": "private/catafter2.png",
+    "Puzzle editor - Play": "private/toolgba7.png",
+    "Puzzle editor - Walls": "private/toolgba0.png",
+    "Puzzle editor - Mice": "private/toolgba1.png",
+    "Puzzle editor - Cats": "private/toolgba2.png",
+    "Puzzle editor - Solution": "private/toolgba3.png",
+    "Puzzle editor - Rockets": "private/toolgba4.png",
+    "Puzzle editor - Holes": "private/toolgba5.png",
+    "First language choice": "private/early_240.png",
+    "Link search": "local/content/gba_walk/8020c9c_1_1.png"
   },
   "ipad": {
     "Startup": "private/comparison/Sega.ipad.png",
@@ -264,7 +286,8 @@
     "Team ranking": "private/endios/TeamBattleGame-r1020.ipad.png",
     "Puzzle failure": "private/rot/setPuzzleGame60.ipad.png",
     "Challenge clear": "private/rot/win450.ipad.png",
-    "Tutorial pause": "private/endios/tutorial-hold.ipad.png"
+    "Tutorial pause": "private/endios/tutorial-hold.ipad.png",
+    "Battle sign": "private/endios/sign.ipad.png"
   },
   "iphone": {
     "Startup": "private/comparison/Sega.iphone.png",
@@ -333,6 +356,7 @@
     "Battle ranking": "private/endios/FourBattleGame-r1020.iphone.png",
     "Team ranking": "private/endios/TeamBattleGame-r1020.iphone.png",
     "Puzzle failure": "private/rot/setPuzzleGame60.iphone.png",
-    "Challenge clear": "private/rot/win450.iphone.png"
+    "Challenge clear": "private/rot/win450.iphone.png",
+    "Battle sign": "private/endios/sign.iphone.png"
   }
 }

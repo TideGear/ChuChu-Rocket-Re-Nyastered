@@ -114,8 +114,16 @@ for i,(x,y,count) in enumerate([(30,33,2),(30,49,4),(30,65,5),(180,33,1),(180,49
             clicks=['158:'+pos(x,y)]+[str(160+k)+':'+pos(60,128) for k in range(j)]
             add('Download Corner 1' if i==7 else f'GBA help {i+1}.{j+1}','GBA_HELP',170,'E',154,[v],CLEAR_ALL=1,CLICKS=';'.join(clicks))
 
-for i,n in [(3,'play first'),(9,'mouse limit'),(10,'cat limit'),(11,'goal limit'),(12,'arrow limit'),(1,'load'),(2,'delete'),(4,'empty'),(5,'warning'),(6,'no mice'),(7,'save'),(8,'saving')]:
+for i,n in [(3,'play first'),(1,'load'),(2,'delete'),(4,'empty'),(5,'warning'),(6,'no mice'),(7,'save'),(8,'saving')]:
     add('Puzzle editor '+n,'DC_PUZZLE_EDIT',40,EDIT_FILES=i)
+for tool,title in enumerate('Play Walls Mice Cats Solution Rockets Holes'.split(),1):
+    add('Puzzle editor - '+title,'DC_PUZZLE_EDIT',8,EDIT_TOOL=tool)
+for tool,title,limit in [(3,'mouse',100),(4,'cat',20),(5,'arrow',12),(6,'goal',30)]:
+    moves=[]
+    for i in range(limit+1):
+        row,col=divmod(i,12)
+        moves.append(f'{tool},{11-col if row%2 else col},{row},A')
+    add('Puzzle editor '+title+' limit','DC_PUZZLE_EDIT',20,EDIT_SCRIPT=';'.join(moves))
 add('Puzzle editor comment','DC_PUZZLE_EDIT',40,EDIT_KEYBOARD='16,0,')
 add('Puzzle editor pause','DC_PUZZLE_EDIT',40,EDIT_PAUSE=1)
 add('Puzzle editor trial','DC_PUZZLE_EDIT',35,EDIT_SCRIPT='3,2,3,A;6,8,3,A;1,0,0,A')
@@ -192,7 +200,7 @@ labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'ipad':'iPad / draw re
           'iphone':'iPhone / draw replay', 'dc':'Port / Dreamcast',
           'pad':'Port / Tablet', 'phone':'Port / Phone'}
 sections = {
-    'Start': 'Dreamcast BIOS|Startup|Binary Hammer|Studio|Title|Memory card|Memory card setup|Main menu|Demo|Tutorial|Tutorial pause',
+    'Start': 'Dreamcast BIOS|First language choice|Startup|Binary Hammer|Studio|Title|Memory card|Memory card setup|Main menu|Demo|Tutorial|Tutorial pause',
     'Puzzle': 'Puzzle select|Puzzle loading|Puzzle intro|Puzzle planning|Puzzle placed|Puzzle running|Puzzle pause|Puzzle failure|Puzzle clear',
     'Challenge': 'Challenge select|Challenge loading|Challenge start|Challenge play|Challenge pause|Challenge timeout|Challenge clear|GBA 100 mice|GBA cat soccer',
     'Battle': 'Start method|Players|Battle settings|Battle stages|Battle start|Battle go|Battle play|Roulette|Battle pause|Battle final seconds|Battle countdown|Battle ranking|Battle parade|Battle sign|Team players|Team stages|Team start|Team battle|Team pause|Team ranking|Split start|Split battle|Split team start|Split team',
@@ -202,7 +210,7 @@ sections = {
     'Options': 'Options|General|Battle rules|Control method|Records|Language|Keyboard|Phrase|Phrase prompt|Sounds|Costumes|Settings',
     'Help': 'Help',
     'GBA Help': 'GBA connection|GBA connected|GBA home',
-    'Data exchange': 'Exchange data|Exchange contents|Waiting link',
+    'Data exchange': 'Exchange data|Exchange contents|Waiting link|Link search',
     'Online': 'Game Center',
     'Endings': 'Staff roll|Staff roll alternate|Staff thanks|Credits|GBA credits|GBA unlock|GBA completion|Upsell',
 }
@@ -237,6 +245,10 @@ def note(name):
         return 'Partial replay. The iPhone labels are corrupt.'
     if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
         return 'ROM renderer has limited sprite blending.'
+    if name=='Battle sign':
+        return 'Isolated congratulations draw calls. The full victory sequence is not shown.'
+    if name=='Link search':
+        return 'GBA link discovery animation. No linked second console.'
     if name=='Tutorial pause':
         return 'iPad replay uses the original pause controller directly.'
     if name=='Challenge clear':
@@ -380,6 +392,7 @@ def index(data):
         page+='<p><a href="review.html">Read the PC and mobile layout review and plan</a></p>'
     matrix.append('</tbody></table></div></details>')
     page+=''.join(matrix)
+    page+='<p>Each column shows the frames available for that version. A dash means no capture in this set. Some features are exclusive.</p>'
     page+=f"""<strong>{matched} comparisons · {len(data)-matched} single-sided sheets · {sum(counts.values())} local frames</strong>
     <p>Open a sheet for a larger view. The links below it open individual frames at capture size. Originals appear above port captures when both are available.</p>
     <details open><summary>Sources and gaps</summary>
@@ -387,7 +400,7 @@ def index(data):
     Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
-    Gaps include original network sessions, link outcomes, and some original editor warnings and confirmations.
+    Gaps include original network sessions, link outcomes, the Dreamcast save-error dialog and some victory sequences.
     Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
     <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
