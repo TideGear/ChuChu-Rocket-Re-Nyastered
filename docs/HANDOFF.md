@@ -4,10 +4,10 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 979 base (36 loopback, 43 GBA link) and 72 wide frames at native size. See private/screens/inspection.html for notes. Check pause focus, overwrites, seams and preview goals. GPU open.
+- Inspected 992 base (36 loopback, 43 GBA link) and 72 wide frames at native size. See private/screens/inspection.html for notes. Check pause focus, overwrites, seams and preview goals. GPU open.
 
-- Open `private/screens/index.html` locally. Partial gallery with 253 sheets, 979 frames plus 25 widescreen sheets. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build` with the same script. Local refs in tools/screen_references.json. Run tools/oracle/gba_link_gallery.py for GBA link frames.
-- DC solo/team signs captured. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. Open: physical cable, original online sessions, DC name strips. Mobile software draw replay is approximate (iPhone Sounds text, editor canvas). No parity sign-off.
+- Open `private/screens/index.html` locally. Partial gallery with 256 sheets, 992 frames plus 25 widescreen sheets. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build` with the same script. Local refs in tools/screen_references.json. Run tools/oracle/{gba_link,ios_phone}_gallery.py for extra refs.
+- DC solo/team signs captured. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. Open: physical cable, original online sessions, DC name strips. iPhone 480 shows Sounds and hidden editor. Retina replay has corrupt Sounds labels. No parity sign-off.
 - Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Tested repeated selection and return from HELP_DOWNLOAD, no separate stale controller choice reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
 
 ## Current state

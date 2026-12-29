@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Partial iPhone 1.1.2 gallery. tools/oracle/ios_phone_gallery.py uses device 5. EditorGameScreen 0x48278 calls 0x46d2c only on the standard phone. Direct entry, absent from retail menus. 0x47cd0 exercised all six tools and Test, observing +0xbdc values 0x20 empty, 0x40 pit, 0x80 rocket. Sounds 0x22dfc label replay readable at 480×320. Retina texture packing and real-device rendering open. Reviewed 13 more frames, 992 base plus 72 wide, 256 base sheets.
+
 - Partial GBA linked battle gallery. Simulated BIOS handoff at 08020f3c to 0200018c and 14 blocks from 083bca4c to destinations at 0200350c. The downloaded program reads player ID at 0200f9f4 and exchanges packets at 0200f1a0 with 0802191c. Guest toggled seat two. Team setup and immediate four-player rules both reached winners (08005b58 / 02009348) and round two. Inspected 30 host and guest frames. Physical cable timing and original modem play open. Gallery now has 253 sheets, 979 base and 72 wide frames.
 
 ## 2026-12-28

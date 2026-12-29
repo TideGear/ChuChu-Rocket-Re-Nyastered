@@ -1,6 +1,7 @@
 """Local, offline screen comparison. Run from repo root with the full asset cache.
 
 py -3.12 tools/oracle/gba_link_gallery.py
+py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/screen_gallery.py capture --refresh
 py -3.12 tools/screen_gallery.py wide capture --refresh
 py -3.12 tools/screen_gallery.py wide build
@@ -245,7 +246,7 @@ GALLERY = Path('private/screens')
 if 'wide' in sys.argv:
     GALLERY /= 'wide'
 labels = {'fly':'Dreamcast / Flycast', 'gba':'GBA / ROM', 'guest':'GBA / downloaded client', 'ipad':'iPad / draw replay',
-          'iphone':'iPhone / draw replay', 'dc':'Port / Dreamcast',
+          'iphone':'iPhone / draw replay', 'ph480':'iPhone 480 / draw replay', 'dc':'Port / Dreamcast',
           'pad':'Port / Tablet', 'phone':'Port / Phone'}
 linked = ['Linked download', 'Linked players', 'Linked CPU choice',
           'Linked stage', 'Linked round', 'Linked team play',
@@ -269,6 +270,7 @@ sections = {
     'Local sessions': '|'.join(live_names),
     'GBA link': 'Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
     'GBA linked battle': '|'.join(linked),
+    'iPhone editor trials': 'Editor pit|Editor failed|Editor solved',
 }
 
 def grouping(names):
@@ -308,9 +310,12 @@ def note(name):
     if name in ('Battle final seconds','Battle countdown','Battle ranking','Team ranking'):
         return 'Mobile replay uses the original timer set to six seconds.'
     if name=='Editor tools':
-        return 'Partial replay of the iPhone toolbar. The canvas is blank.'
+        return 'Unreachable iOS editor. Only the 480 x 320 branch draws the board.'
+    if name in sections['iPhone editor trials'].split('|') or name in ('Puzzle editor trial','Puzzle editor no mice') or (
+            name.startswith('Puzzle editor - ') and name != 'Puzzle editor - Play'):
+        return 'iPhone 480 runs an editor absent from the retail menus. Stages and selected tools may differ.'
     if name=='Sounds':
-        return 'Partial replay. The iPhone labels are corrupt.'
+        return 'The Retina replay has corrupt text. The 480 x 320 replay shows the labels.'
     if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
         return 'ROM renderer has limited sprite blending.'
     if name=='Puzzle editor warning':
@@ -492,7 +497,7 @@ def index(data):
     <p>Open a sheet for a larger view. The links below it open individual frames at capture size. Originals appear above port captures when both are available.</p>
     <details open><summary>Sources and gaps</summary>
     <p>Partial coverage. Dreamcast uses local Flycast snapshots. GBA uses ROM emulator renders, including scripted states.
-    Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
+    Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. iPhone 480 uses the standard phone branch. Its editor requires direct entry and is absent from retail menus. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
     Gaps include original network sessions, hardware link timing and some transitions. The editor disk error is exclusive to the port.

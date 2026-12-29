@@ -409,5 +409,20 @@
     "Linked countdown": "private/gba_link/Linked countdown guest.png",
     "Linked winner": "private/gba_link/Linked winner guest.png",
     "Linked next round": "private/gba_link/Linked next round guest.png"
+  },
+  "ph480": {
+    "Editor tools": "private/phone480/Editor tools.png",
+    "Puzzle editor trial": "private/phone480/Puzzle editor trial.png",
+    "Puzzle editor - Walls": "private/phone480/Puzzle editor - Walls.png",
+    "Puzzle editor - Mice": "private/phone480/Puzzle editor - Mice.png",
+    "Puzzle editor - Cats": "private/phone480/Puzzle editor - Cats.png",
+    "Puzzle editor - Solution": "private/phone480/Puzzle editor - Solution.png",
+    "Puzzle editor - Rockets": "private/phone480/Puzzle editor - Rockets.png",
+    "Puzzle editor - Holes": "private/phone480/Puzzle editor - Holes.png",
+    "Puzzle editor no mice": "private/phone480/Puzzle editor no mice.png",
+    "Sounds": "private/phone480/Sounds.png",
+    "Editor pit": "private/phone480/Editor pit.png",
+    "Editor failed": "private/phone480/Editor failed.png",
+    "Editor solved": "private/phone480/Editor solved.png"
   }
 }
