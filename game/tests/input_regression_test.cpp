@@ -1701,6 +1701,18 @@ int main(int argc, char** argv) {
                     PuzzleMode introGate; check(introGate.load(app.root, 0), "Puzzle intro gate load without result art");
                     introGate.introAge = 100;
                     const bool gatedWithoutArt = introGate.dcIntroTimerActive() && !introGate.dcIntroActive() && introGate.goBlocked();
+                    // The intro uses result frames 14..19. Newer atlases append Excellent!! at 20.
+                    auto resultSheet = std::move(app.dcPuzzleResult);
+                    auto introSheet = std::move(app.dcPuzzleIntro);
+                    app.dcPuzzleResult.tex = app.dcPuzzleIntro.tex = reinterpret_cast<SDL_Texture*>(uintptr_t{1});
+                    app.dcPuzzleIntro.fr.resize(11);
+                    for (size_t count : {19u, 20u, 21u}) {
+                        app.dcPuzzleResult.fr.resize(count);
+                        check(introGate.dcIntroActive() == (count >= 20), "Dreamcast intro accepts both complete result atlases");
+                    }
+                    app.dcPuzzleResult = std::move(resultSheet);
+                    app.dcPuzzleResult.tex = nullptr;
+                    app.dcPuzzleIntro = std::move(introSheet);
                     introGate.stock[3] = 1;
                     const bool placementBlocked = !introGate.putAtDreamcast(app, 4, 4, 3);
                     SDL_Event goDuringIntro{}; goDuringIntro.type = SDL_KEYDOWN; goDuringIntro.key.keysym.sym = SDLK_SPACE;

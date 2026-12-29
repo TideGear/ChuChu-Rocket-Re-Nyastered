@@ -2,6 +2,7 @@
 
 ## 2026-12-28
 
+- T8c02c9e0 partial. The Stage 02 comparison exposed a hidden Dreamcast banner because the Excellent!! sprite raised the result atlas from 20 to 21 frames. Accept both sizes and reject truncated data. Software tick 3 vs Flycast local/ta-cap/iB__02490.bmp went from 21.50 to 2.80 mean RGB error. Per-element GPU parity remains open. Rebuilt with pinned Ninja, 42/42 passed.
 - Download Corner and editor pointer fixes. GBA Help 0x0801874c and return 0x08019358 use the saved cursor. The port now switches offsets at the first navigation hit (119 + 4), after the last red row. Both editors set the selected index before activation for touch and mouse. A new character was previously only highlighted on mouse down. No separate stale file was found on the controller path. Headless input tests cover all six lower-left hits on each pointer device, repeated choices, cancel, save and return, stage kinds and slots. Pinned Ninja and 42/42 tests passed with local/cache/assets. Physical stylus input remains untested.
 
 ## 2026-12-27

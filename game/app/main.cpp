@@ -7743,7 +7743,7 @@ struct PuzzleMode : Screen {
     int introAge = 66;   // passes since the stage load; the headless captures start at tick 0 = pass 66 (see skyPasses)
     bool dcIntroTimerActive() const { static const bool off = getenv("CCR_NO_INTRO") != nullptr; return !off && introAge < 120 && gApp && gApp->dcLook; }
     bool skipDcIntro() { if (!dcIntroTimerActive() || introAge < 5) return false; introAge = 120; return true; }
-    bool dcIntroActive() const { return dcIntroTimerActive() && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() == 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
+    bool dcIntroActive() const { return dcIntroTimerActive() && gApp->dcPuzzleStart.tex && gApp->dcPuzzleCancel.tex && gApp->dcPuzzleResult.tex && gApp->dcPuzzleResult.fr.size() >= 20 && gApp->dcPuzzleIntro.tex && gApp->dcPuzzleIntro.fr.size() == 11; }
     bool goBlocked() const { return dcIntroTimerActive() || (tut.enabled && ((tut.mask & 1) != 0 || tutIntro())); }   // Dreamcast phase gate is timer-based even when intro art is unavailable
     bool startRun() { if (state != 0 || goBlocked()) return false; state = 1; running = true; tutGo(); return true; }
     bool launchSoundStarted = false;
