@@ -223,7 +223,20 @@
     "Puzzle editor - Rockets": "private/toolgba4.png",
     "Puzzle editor - Holes": "private/toolgba5.png",
     "First language choice": "private/early_240.png",
-    "Link search": "local/content/gba_walk/8020c9c_1_1.png"
+    "Link search": "local/content/gba_walk/8020c9c_1_1.png",
+    "Program transfer": "private/gba_link/Program transfer.png",
+    "Program transfer error": "private/gba_link/Program transfer error.png",
+    "Stage to send": "private/gba_link/Stage to send.png",
+    "Character to send": "private/gba_link/Character to send.png",
+    "Sending": "private/gba_link/Sending.png",
+    "Receiving": "private/gba_link/Receiving.png",
+    "Sent": "private/gba_link/Sent.png",
+    "Stage destination": "private/gba_link/Stage destination.png",
+    "Stage received": "private/gba_link/Stage received.png",
+    "Character destination": "private/gba_link/Character destination.png",
+    "Character received": "private/gba_link/Character received.png",
+    "Send failure": "private/gba_link/Send failure.png",
+    "Receive failure": "private/gba_link/Receive failure.png"
   },
   "ipad": {
     "Startup": "private/comparison/Sega.ipad.png",

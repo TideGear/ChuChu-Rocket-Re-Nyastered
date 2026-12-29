@@ -44,7 +44,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 936 frames from 225 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 225 sheets, 183 have both original and port captures. The other 42 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 949 frames from 238 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 238 sheets, 183 have both original and port captures. The other 55 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -65,7 +65,11 @@ First protect the player's work. Then correct shared rendering problems before r
 - **Password entry**. The phone keyboard almost touches Back at the letter o. Check both keyboard pages and verify which control owns that corner. Keep the field and prompt above the keys.
 - **Match guest**. The guest captures show the start sequence and the host captures show play at 2:59. Both use stage one. Check player identification after the opening plates leave, especially the blank human score headers. Compare states at the same tick before judging animation.
 
-Keep startup, credits and unlock artwork centered. Check the smaller phone studio marks, Dreamcast memory card symbol and tablet credit offset at matched animation times. Preserve the original GBA diagrams. Position the Download Corner pointer beside the selected row so it cannot mask a number. For the original link search and offline network pages the captures establish only the displayed states. They do not verify completed exchanges or modem sessions.
+Keep startup, credits and unlock artwork centered. Check the smaller phone studio marks, Dreamcast memory card symbol and tablet credit offset at matched animation times. Preserve the original GBA diagrams. Position the Download Corner pointer beside the selected row so it cannot mask a number. The GBA link gallery uses two ROM loops with a simulated packet transport. The cable and modem hardware remain unverified.
+
+- **Stage to send**. The GBA sender shows only populated files, with a preview beside the selection. In the port, separate the job of choosing an existing file from choosing a destination. Keep the preview visible during import and distinguish an empty slot from an unavailable file.
+- **Character received**. The receiver keeps focus on the first slot and shows the new name and four images there. Give file imports the same immediate feedback. Retain explicit Mouse and Cat labels and preview both the incoming character and the existing slot before overwrite.
+- **Receive failure**. The ROM distinguishes a failed send from an interrupted receive. Use the port's file terminology and identify which operation failed. Preserve the current work and the selected slot. Leave room for a recovery instruction without stacking messages as in the multiboot cable warning.
 
 ## Verification order
 

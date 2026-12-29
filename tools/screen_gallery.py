@@ -1,5 +1,6 @@
 """Local, offline screen comparison. Run from repo root with the full asset cache.
 
+py -3.12 tools/oracle/gba_link_gallery.py
 py -3.12 tools/screen_gallery.py capture --refresh
 py -3.12 tools/screen_gallery.py wide capture --refresh
 py -3.12 tools/screen_gallery.py wide build
@@ -261,6 +262,7 @@ sections = {
     'Online': 'Game Center',
     'Endings': 'Staff roll|Staff roll alternate|Staff thanks|Credits|GBA credits|GBA unlock|GBA completion|Upsell',
     'Local sessions': '|'.join(live_names),
+    'GBA link': 'Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
 }
 
 def grouping(names):
@@ -281,6 +283,14 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in sections['GBA link'].split('|'):
+        if name.startswith('Program'):
+            return 'ROM multiboot with simulated discovery, followed by a cable error. No second console booted.'
+        if name=='Send failure':
+            return 'ROM sender with the emulator cable disconnected.'
+        if name=='Receive failure':
+            return 'ROM receiver with packets interrupted mid-transfer.'
+        return 'Two ROM loops with a simulated packet transport. Stage and character data checked after saving.'
     if name in live_names:
         return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
@@ -462,7 +472,7 @@ def index(data):
     Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
-    Gaps include original network sessions, link outcomes and some transitions. The editor disk error is exclusive to the port.
+    Gaps include original network sessions, hardware link timing and some transitions. The editor disk error is exclusive to the port.
     Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
     <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>

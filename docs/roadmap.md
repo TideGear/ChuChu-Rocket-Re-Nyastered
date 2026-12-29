@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Partial GBA link gallery. tools/oracle/gba_link_gallery.py bridges two ROM loops after 080236c0 at 0802191c with previous-frame packets, a presence mask and player IDs. ROM task 08016324 reports success. Receiver saves match all 584 character and 256 stage bytes. Inspected 13 added frames including the 0801d718 and 0801e104 send lists, missing sender/receiver data and interrupted packets. Multiboot discovery at 08020e02 and progress at 08020efa scripted until cable error 08021094. Physical serial timing, boot completion and original modem sessions remain open. 238 sheets, 949 base plus 72 wide frames.
+
 - Partial multiplayer gallery. NetPages::begin/tick and main.cpp pumpOnline with isolated loopback hosts and guests, CCR_NET_PAGE, CCR_ONLINE and CCR_SHOT. Reviewed 36 new frames at native size including discovery, seat actions, team lobby, password, host shutdown and battle. 225 sheets, 936 base plus 72 wide frames. Original modem and GBA link sessions remain open. Port-only evidence, no parity claim.
 
 - Partial layout review. Visually inspected all 900 gallery PNGs and 72 additional wide port PNGs at capture resolution, using unscaled sections for wide frames. Local inspection.html links each PNG with grouped notes. The main index checks inspection.json hashes before linking it. [Plan](layout_review.md) includes pause, preview, editor and tile boundary checks. 183 paired and 30 single-sided sheets. Original linked exchanges, modem sessions, full iOS loop and GPU validation remain open.
