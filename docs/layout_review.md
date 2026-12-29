@@ -44,7 +44,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 900 frames from 213 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 213 sheets, 183 have both original and port captures. The other 30 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 936 frames from 225 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 225 sheets, 183 have both original and port captures. The other 42 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -57,7 +57,13 @@ First protect the player's work. Then correct shared rendering problems before r
 - **Team players**. On phone Host and Join nearly meet the bottom navigation. Separate their hit regions and check the gap with a touch overlay. In split play check the four Player 1 labels with four distinct seats. Verify whether crowns can cover Computer at the smallest supported scale.
 - **Battle parade**. A red rocket crosses the tablet Player 3 label and score in sampled result frames. Compare its path through the ranking and parade before changing layer order. Match the actual remaining seconds when comparing countdown digits.
 - **Settings row 17**. Check the phone list clip above Mobile Layout and Device Pack for fragments of the preceding row. On tablet compare the Auto explanation to the active value with and without forced look settings. On PC clarify the DN> page hint using the existing input legend.
-- **Online Room**. The offline room has no title or occupied seats. Verify room identity, host, long names and ready states with local peers before allocating space. Explain the target of Report and the effect of Join anyway. Distinguish historical cable, Bluetooth and homepage instructions from the port's working network and download routes.
+- **Online Room**. The offline room has no title or occupied seats. Use the populated local sessions below to judge layout. Still test full rooms, reconnects and maximum-length names. Explain the target of Report and the effect of Join anyway. Distinguish historical cable, Bluetooth and homepage instructions from the port's working network and download routes.
+
+- **Host room**. Three names fit, including Christopher 2. Preserve the mobile columns and PC list. Give Disconnect and Back separate hit areas on phone and check Start against Rules. A locked host looks like an ordinary host. Show the room name and privacy status using existing text.
+- **Guest room**. The PC list pairs seats 1 and 3 as A and 2 and 4 as B. Mobile highlights Team Battle but leaves the pairing implicit. Add the same team letters beside names. Check why the second local guest shows a ping while the first does not. The host frame on Team lobby was taken after the guest exited.
+- **Occupied seat**. Remove player is highlighted immediately. Start on a safe action, explain Remove, Keep out and Block beside the name, and verify that opening a seat cannot remove someone with a repeated tap. The open PC seat also says a computer plays here. Clarify when a CPU takes over.
+- **Password entry**. The phone keyboard almost touches Back at the letter o. Check both keyboard pages and verify which control owns that corner. Keep the field and prompt above the keys.
+- **Match guest**. The guest captures show the start sequence and the host captures show play at 2:59. Both use stage one. Check player identification after the opening plates leave, especially the blank human score headers. Compare states at the same tick before judging animation.
 
 Keep startup, credits and unlock artwork centered. Check the smaller phone studio marks, Dreamcast memory card symbol and tablet credit offset at matched animation times. Preserve the original GBA diagrams. Position the Download Corner pointer beside the selected row so it cannot mask a number. For the original link search and offline network pages the captures establish only the displayed states. They do not verify completed exchanges or modem sessions.
 

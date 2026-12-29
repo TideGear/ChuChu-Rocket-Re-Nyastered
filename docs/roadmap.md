@@ -2,6 +2,8 @@
 
 ## 2026-12-28
 
+- Partial multiplayer gallery. NetPages::begin/tick and main.cpp pumpOnline with isolated loopback hosts and guests, CCR_NET_PAGE, CCR_ONLINE and CCR_SHOT. Reviewed 36 new frames at native size including discovery, seat actions, team lobby, password, host shutdown and battle. 225 sheets, 936 base plus 72 wide frames. Original modem and GBA link sessions remain open. Port-only evidence, no parity claim.
+
 - Partial layout review. Visually inspected all 900 gallery PNGs and 72 additional wide port PNGs at capture resolution, using unscaled sections for wide frames. Local inspection.html links each PNG with grouped notes. The main index checks inspection.json hashes before linking it. [Plan](layout_review.md) includes pause, preview, editor and tile boundary checks. 183 paired and 30 single-sided sheets. Original linked exchanges, modem sessions, full iOS loop and GPU validation remain open.
 
 - Partial victory review. Flycast round timer 0x8c016d70 (+8) and wins 0x8c027f96 (+20) set to four seconds and two wins apiece at frame 3000 on isolated copies. Solo 4280 and Team 4180 show the sign. Isolated HD 0x1f990 and phone 0x1f3b0 calls show both teammate labels, restored on tablet via layF. Checked port frame 5900 with CCR_WINS=2,2,2,2 and one minute. Pinned rebuild and 42 tests pass. Full mobile loop, hardware rendering and DC name strips remain open. Puzzle editor disk failure is port-only (drawMessage default).

@@ -12,7 +12,7 @@ Keep all media and generated pages local.
 """
 from pathlib import Path
 from html import escape
-import shutil, os, sys, subprocess, json, concurrent.futures, tempfile
+import shutil, os, sys, subprocess, json, concurrent.futures, tempfile, time
 from PIL import Image, ImageDraw, ImageFont
 
 OUT = Path('private/comparison')
@@ -153,11 +153,11 @@ for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Ch
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 
 
-def capture(item):
+def capture(item, force=False):
     (name,v),(mode,ticks,opts)=item
     look,layout,size=looks[v]
     path=OUT/f'{name}.{v}.png'
-    if path.exists() and '--refresh' not in sys.argv and name not in sys.argv:
+    if path.exists() and not force and '--refresh' not in sys.argv and name not in sys.argv:
         return
     with tempfile.TemporaryDirectory(dir=OUT) as tmp:
         bmp=Path(tmp)/'shot.bmp'
@@ -178,6 +178,48 @@ def capture(item):
         with Image.open(bmp) as im:
             im.convert('RGB').save(path)
 
+# Each group shares one loopback port. Keep its host alive while the guest
+# joins, with isolated profiles for every process and no external address.
+sessions = [
+    ('Host room','Host closed','Discovered game'),
+    ('Open seat','Guest leave'),
+    ('Locked host','Password entry'),
+    ('Match host','Match guest'),
+    ('Occupied seat','Seat disconnected'),
+    ('Team lobby','Guest room'),
+]
+for i,group in enumerate(sessions):
+    for j,v in enumerate(looks):
+        port=29784+16*i+4*j
+        # CCR_SHOT exits the process after its final frame. Capture the
+        # occupied host first for disconnect cases and the guest first otherwise.
+        closing=group[1] in ('Host closed','Seat disconnected')
+        host={'Match host':'host,1,2','Team lobby':'host,1,0,team'}.get(group[0],'host,1,0')
+        # Enter via Servers to inherit the host's team and stage settings.
+        page=4 if group[0].endswith('seat') else 1 if group[0] in ('Match host','Team lobby') else 3
+        add(group[0],'DC_NET_LOBBY',155 if closing else 300,versions=[v],NET_PORT=port,
+            ONLINE=host,NET_NAME='Alexandria',NET_PAGE=page,
+            NET_PASSWORD='test' if group[0]=='Locked host' else '')
+        add(group[1],'DC_NET_LOBBY',210 if closing else 160,versions=[v],NET_PORT=port,
+            ONLINE='join,2',NET_NAME='Christopher',NET_PAGE=6 if group[1]=='Guest leave' else 1)
+        if len(group)>2:
+            add(group[2],'DC_NET_LOBBY',105,versions=[v],NET_PAGE=1,NET_PORT=port)
+# Both host-first sessions produce the same closed-game dialog.
+live_names=[name for group in sessions for name in group if name!='Seat disconnected']
+session_names={name for group in sessions for name in group}
+
+def capture_session(group,v):
+    if '--refresh' not in sys.argv and all((OUT/f'{n}.{v}.png').exists() and n not in sys.argv for n in group):
+        return
+    with concurrent.futures.ThreadPoolExecutor(len(group)) as pool:
+        jobs=[]
+        for i,n in enumerate(group):
+            if i==1:
+                time.sleep(.55)
+            jobs.append(pool.submit(capture,((n,v),cases[n,v]),True))
+        for job in jobs:
+            job.result()
+
 if 'wide' in sys.argv:
     OUT = Path('private/wide')
     OUT.mkdir(exist_ok=True)
@@ -191,7 +233,11 @@ if 'wide' in sys.argv:
 
 if __name__=='__main__' and 'capture' in sys.argv:
     with concurrent.futures.ThreadPoolExecutor(5) as pool:
-        list(pool.map(capture,cases.items()))
+        list(pool.map(capture,(item for item in cases.items() if item[0][0] not in session_names)))
+    if 'wide' not in sys.argv:
+        for group in sessions:
+            with concurrent.futures.ThreadPoolExecutor(3) as pool:
+                list(pool.map(lambda v:capture_session(group,v),looks))
 
 # Originals are intentionally local. The JSON lists paths only.
 GALLERY = Path('private/screens')
@@ -214,6 +260,7 @@ sections = {
     'Data exchange': 'Exchange data|Exchange contents|Waiting link|Link search',
     'Online': 'Game Center',
     'Endings': 'Staff roll|Staff roll alternate|Staff thanks|Credits|GBA credits|GBA unlock|GBA completion|Upsell',
+    'Local sessions': '|'.join(live_names),
 }
 
 def grouping(names):
@@ -234,6 +281,8 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in live_names:
+        return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
         return 'Original iOS receive routine stubbed offline.'
     if name.startswith('Online'):
@@ -309,6 +358,8 @@ def build():
     for sub in ('sheets','frames','preview'):
         (GALLERY/sub).mkdir(parents=True,exist_ok=True)
     for name,v in cases:
+        if name in session_names and name not in live_names:
+            continue
         refs.setdefault(v,{})[name]=str((OUT/f'{name}.{v}.png').as_posix())
     all_names=dict.fromkeys(n for data in refs.values() for n in data)
     jobs=[]
