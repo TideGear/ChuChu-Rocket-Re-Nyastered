@@ -486,6 +486,8 @@ def note(name):
         return 'Quit highlighted before confirmation. Compare focus with the default pause screen. Gameplay timing differs.'
     if name in sections['Mobile sessions'].split('|'):
         return 'Offline iOS replay with simulated service availability and player callbacks.'
+    if name in ('Match host', 'Match guest'):
+        return 'iOS network battle with simulated startup and no peer input. Port uses loopback. Three humans and one CPU.'
     if name in live_names:
         return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
@@ -742,7 +744,6 @@ def related_sheets(data):
           'Guest room', 'Host closed')
     group('Online History|Online Player|Online Report|Online Warning',
           'Port player management. Original live service screens remain untested.', 'Online', 'Full lobby')
-    group('Match host|Match guest', 'Loopback match. No original live match captured.', 'Full lobby', 'Battle play')
     group('Connecting|Before roster',
           'The port is still connecting. The iOS replay has connected but has no player data yet.',
           'Server search', 'Guest room', 'Online connection error', 'After timeout')

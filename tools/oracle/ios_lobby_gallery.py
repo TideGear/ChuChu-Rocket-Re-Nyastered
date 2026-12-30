@@ -136,6 +136,46 @@ class Tablet(Packed, Pad):
             self.o.write(self.ptr+self.name_offset, b'Alice\0')
 
 
+def network_match(device, host):
+    """Render an offline NetFourBattle opening, without a transport or remote inputs."""
+    d = device()
+    if device is Packed:
+        d.call('_Z11FI_LoadMapsv', n=50000000)
+        d.call('_Z18FI_loadPuzzleLevelibP11PzStageData', 0, 1, 0, n=50000000)
+    else:
+        d.call(next(k for k in d.syms if 'FI_LoadAllMap' in k), 0, n=50000000)
+    d.call('_Z16NGI_GameInfoInitv')
+    d.call('_Z9StarsConsv')
+    d.select(14)
+    d.wait(60)
+    d.render(d.ptr)
+    d.flush()
+    # Match the loopback roster of three humans and one CPU. Both mobile
+    # HUD routines (3002c and 2e800) read the CPU tag from sel[seat]+12.
+    for i in range(3):
+        d.o.write(d.sym('sel') + 16*i, struct.pack('<4I', i, 0, 0, 0))
+    d.o.write(d.sym('_ZN5Comms9device_idE'), struct.pack('<4I', 1, 2, 2, 0))
+    d.o.write(d.sym('_ZN5Comms12unique_hw_idE'), struct.pack('<I', 1 if host else 2))
+    d.o.write(d.sym('_ZN5Comms9is_masterE'), bytes([host]))
+    d.hook('_Z11udp_receivePh', lambda args: 0)
+    d.hook('_ZN5Comms14checkWatchdogsEv', lambda args: 0xffffffff)
+
+    # NetFourBattleLoop (27704 / 26d9c) waits for delay_checkend == 1.
+    # Simulate that response only. No timing or synchronization claim.
+    def ready(args):
+        d.o.write(d.sym('gametime_stop'), bytes(1))
+        d.o.write(d.sym('delay_checkend'), struct.pack('<I', 1))
+        return 0
+
+    d.hook('_Z14DelayCheckMainv', ready)
+    d.ptr = d.screen('NetFourBattleGameScreen', 0x20000)
+    d.init(d.ptr)
+    d.wait(290 if host else 224)
+    assert d.call('_Z20getNetFourBattleModev') == (4 if host else 3)
+    assert [d.o.u32(d.sym('sel') + 16*i + 12) for i in range(4)] == [0, 0, 0, 1]
+    d.shot('Match host' if host else 'Match guest')
+
+
 def connection_error(device):
     d = device()
     d.hook('_Z11udp_receivePh', lambda args: 0)
@@ -296,6 +336,9 @@ if __name__ == '__main__':
     sounds()
     local_setup(Packed)
     local_setup(Tablet)
+    for device in (Tablet, Packed):
+        network_match(device, True)
+        network_match(device, False)
     connection_error(Packed)
     connection_error(Tablet)
     lobby(Packed)
