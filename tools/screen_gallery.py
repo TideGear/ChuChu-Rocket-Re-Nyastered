@@ -602,6 +602,12 @@ def sheet(job):
             d.rounded_rectangle((x+7,y,x+w-7,y+435),10,'#1b2939')
             with Image.open(sources[v]) as src:
                 im=src.convert('RGB')
+            if v == 'pad' and name in ('GBA Final intro', 'Challenge Final intro'):
+                # Both round lengths start with all nine rockets lit (HD clock2D).
+                for k in range(9):
+                    red, green, _ = im.getpixel((80, 295 + 44*k))
+                    if max(red, green) < 180:
+                        raise ValueError(f'{name} starts with dim timer rocket {k}')
             if name == 'Challenge D1 play' and v in ('ipad','iphone','pad','phone'):
                 check_d1_goals(im, v)
             if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):

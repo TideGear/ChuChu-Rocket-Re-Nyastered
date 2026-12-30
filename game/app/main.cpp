@@ -9281,7 +9281,7 @@ struct ChallengeMode : Screen {
         const int rem = remainingTicks(), type = hudType();
         const int s0 = type == 5 ? bgame.finalScore(0) : battle ? bgame.ownTeam() : 0, s1 = type == 5 ? bgame.finalScore(1) : battle ? bgame.enemyTeam() : 0;
         a.hdChallengeHud(type, battle ? bgame.playerScore() : 0, s0, s1);
-        a.hdChallengeClock(bcd((rem + 59) / 60), bcd(rem / 60), type == 5 ? 60 : 30);   // TI_GetGameBCDTime rounds up to the next second, TI_GetBCDTime does not; render nodes in priority order: the HUD (-788) under the clock (-786)
+        a.hdChallengeClock(bcd((rem + 59) / 60), bcd(rem / 60), (battle ? bgame.limitTicks() : ChallengeGame::kLimitTicks) / 60);   // TI_GetGameBCDTime rounds up to the next second, TI_GetBCDTime does not; render nodes in priority order: the HUD (-788) under the clock (-786)
         const int ph = phase();
         if (ph == ChallengeGame::Intro) a.hdStartChallenge(cur);
         else if (ph == ChallengeGame::Result) a.hdChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, resultChoice, sparkle());
