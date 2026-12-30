@@ -17,6 +17,7 @@ OUT = Path('private/phone480')
 
 
 class Phone(Retina):
+    folder = OUT
     FRAMEBUFFER = (480, 320)
 
     def __init__(self, screen):
@@ -138,7 +139,7 @@ class Phone(Retina):
             if min(tint) < 255:
                 tile = ImageChops.multiply(tile, Image.new('RGBA', tile.size, tint))
             im.alpha_composite(tile, (x, y))
-        im.convert('RGB').save(OUT / (name + '.png'))
+        im.convert('RGB').save(self.folder / (name + '.png'))
 
     def wait(self, frames):
         for _ in range(frames):

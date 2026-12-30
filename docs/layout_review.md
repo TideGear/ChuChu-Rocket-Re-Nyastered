@@ -44,7 +44,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 992 frames from 256 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 256 sheets, 183 have both original and port captures. The other 73 include exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,007 frames from 261 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 261 sheets, 187 have both original and port captures. There are 25 port-only and 49 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -73,7 +73,7 @@ Keep startup, credits and unlock artwork centered. Check the smaller phone studi
 
 ## Verification order
 
-1. Capture the same stage, profile, selected row, locale and animation phase on each side. Use the standard phone for Sounds labels. The Retina replay still needs texture-space verification. Treat the offline network and forced result frames as limited evidence.
+1. Capture the same stage, profile, selected row, locale and animation phase on each side. Both phone replays now agree on Sounds labels. Treat the offline network and forced result frames as limited evidence.
 2. Start with menu discovery and safe pause defaults. Then exercise editor tools, files and Help end to end. Keep one-click selection separate from overwrite or deletion confirmation. Use only isolated test data.
 3. Repeat at the original sizes and the three wide sizes, with both looks on PC and both mobile layouts. Check touch, mouse and controller focus, Back, resuming a saved profile and changing layouts in place. Verify that every installed feature remains reachable.
 4. Compare original loop frames and element crops under the project parity protocol. Retest GPU rendering and real touch targets separately. The headless mirrored-sprite issue was corrected before this review. It was a software capture issue and gives no evidence of an Android rendering defect.
@@ -88,7 +88,16 @@ The GBA references show simulated multiboot and two emulated consoles through ro
 
 ## Standard iPhone evidence
 
-- **Sounds**. The 480×320 branch confirms the phone port's Music Vol, SFX Vol and Vibration order, aligned sliders and bottom-left Back. Keep that arrangement. At 0x22dfc the Retina replay uses font slot 0 with slot 2 bound in the one-texture-per-space oracle. Its broken labels are unreliable evidence for the original device.
+- **Sounds**. The 480×320 branch confirms the phone port's Music Vol, SFX Vol and Vibration order, aligned sliders and bottom-left Back. Keep that arrangement. The corrected Retina replay at 0x22dfc places the font and controls in the same texture space. Both resolutions agree on the label positions.
 - **Editor tools**. The iOS 1.1.2 editor requires direct entry. The retail menu never opens it. At 0x48278 only the standard phone calls 0x46d2c to draw the board. Its narrow column of six tools and Test leaves room for every cell. Use this as a touch reference while retaining the port's File, Play and Exit actions. Keep PC shortcuts and controller hints available with those inputs.
 - **Puzzle editor - Solution**. The original touch handler at 0x47cd0 accepts directional gestures. Support a drag from a cell as an alternative to interpreting A/B/X/Y. Highlight the actual resulting direction before release. Keep a tap alternative and cancel safely outside the grid. Test the first column beside the tool rail and walls shared by two cells. Preserve the port's Rocket and Solution terminology across Help and editing.
 - **Editor solved**. The hidden editor uses the same Continue label for missing pieces, failure and success. Only the solved board shows a yellow OK below the tools. Keep explicit feedback in the port. Say which piece is missing, return to the same board after trial and show when saving becomes available.
+
+## Original mobile rooms and local port sessions
+
+- **Host choices**. The iPhone shows Nearby, Lobby and Quick Play across the player cards. Host and Join differ only in a dim highlight behind the chooser. Keep the chosen action in the port title and name each available connection method. Historical service names would imply support the port does not provide.
+- **Waiting for host**. The HD overlay dims Disconnect along with the seats. The phone keeps it bright. Leave the active way out legible on both layouts and use the status line to explain who can change rules. Keep seat names visible.
+- **Full lobby**. Original names replace Human in the selected row. The port puts names beneath Computer, even for human seats. Test placing the name in the selected human row and reserving the line below for local player number, team and host status. Keep ping separate from player identity. Both players on the host machine currently say Host. Check long names and numbered suffixes before moving them into narrower buttons.
+- **Team lobby**. HD lets the host change mode after connecting. iPhone locks the tab. Preserve the port's ability to change the rules before launch and show which seats can do it. The connected guest should see the new tab and team assignments together.
+
+The original iOS captures use scripted peer callbacks. The host serializes its player list and a second instance decodes it. The port uses local loopback. No historical service was contacted.

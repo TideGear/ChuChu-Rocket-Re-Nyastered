@@ -320,7 +320,13 @@
     "Challenge clear": "private/rot/win450.ipad.png",
     "Tutorial pause": "private/endios/tutorial-hold.ipad.png",
     "Battle sign": "private/endios/sign.ipad.png",
-    "Team sign": "private/twins/sign.ipad.png"
+    "Team sign": "private/twins/sign.ipad.png",
+    "Server search": "private/ios_lobby/Server search.ipad.png",
+    "Waiting for host": "private/ios_lobby/Waiting for host.ipad.png",
+    "Host room": "private/ios_lobby/Host room.ipad.png",
+    "Full lobby": "private/ios_lobby/Full lobby.ipad.png",
+    "Team lobby": "private/ios_lobby/Team lobby.ipad.png",
+    "Guest room": "private/ios_lobby/Guest room.ipad.png"
   },
   "iphone": {
     "Startup": "private/comparison/Sega.iphone.png",
@@ -334,7 +340,7 @@
     "Battle settings": "private/comparison/Battle settings.iphone.png",
     "Help": "private/comparison/Help.iphone.png",
     "Options": "private/comparison/HelpOptions.iphone.png",
-    "Sounds": "private/comparison/HelpOptions-1.iphone.png",
+    "Sounds": "private/ios_lobby/Sounds.iphone.png",
     "Language": "private/comparison/HelpOptions-2.iphone.png",
     "Costumes": "private/comparison/HelpOptions-4.iphone.png",
     "Unlock 1": "private/comparison/End.iphone.png",
@@ -391,7 +397,13 @@
     "Puzzle failure": "private/rot/setPuzzleGame60.iphone.png",
     "Challenge clear": "private/rot/win450.iphone.png",
     "Battle sign": "private/endios/sign.iphone.png",
-    "Team sign": "private/twins/sign.iphone.png"
+    "Team sign": "private/twins/sign.iphone.png",
+    "Server search": "private/ios_lobby/Server search.iphone.png",
+    "Waiting for host": "private/ios_lobby/Waiting for host.iphone.png",
+    "Host room": "private/ios_lobby/Host room.iphone.png",
+    "Full lobby": "private/ios_lobby/Full lobby.iphone.png",
+    "Host choices": "private/ios_lobby/Host choices.iphone.png",
+    "Join choices": "private/ios_lobby/Join choices.iphone.png"
   },
   "guest": {
     "Linked download": "private/gba_link/Linked download guest.png",

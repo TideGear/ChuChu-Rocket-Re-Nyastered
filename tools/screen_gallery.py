@@ -2,6 +2,7 @@
 
 py -3.12 tools/oracle/gba_link_gallery.py
 py -3.12 tools/oracle/ios_phone_gallery.py
+py -3.12 tools/oracle/ios_lobby_gallery.py
 py -3.12 tools/screen_gallery.py capture --refresh
 py -3.12 tools/screen_gallery.py wide capture --refresh
 py -3.12 tools/screen_gallery.py wide build
@@ -189,10 +190,19 @@ sessions = [
     ('Match host','Match guest'),
     ('Occupied seat','Seat disconnected'),
     ('Team lobby','Guest room'),
+    ('Full lobby','Full guest'),
 ]
 for i,group in enumerate(sessions):
     for j,v in enumerate(looks):
         port=29784+16*i+4*j
+        if group[0]=='Full lobby':
+            # Two local players at each end. Keep the guest alive for the host shot.
+            for name,ticks,action,player,page in (
+                    ('Full lobby',210,'host,2,0','Alexandria',3),
+                    ('Full guest',320,'join,2','Christopher',1)):
+                add(name,'DC_NET_LOBBY',ticks,versions=[v],NET_PORT=port,
+                    ONLINE=action,NET_NAME=player,NET_PAGE=page)
+            continue
         # CCR_SHOT exits the process after its final frame. Capture the
         # occupied host first for disconnect cases and the guest first otherwise.
         closing=group[1] in ('Host closed','Seat disconnected')
@@ -207,7 +217,7 @@ for i,group in enumerate(sessions):
         if len(group)>2:
             add(group[2],'DC_NET_LOBBY',105,versions=[v],NET_PAGE=1,NET_PORT=port)
 # Both host-first sessions produce the same closed-game dialog.
-live_names=[name for group in sessions for name in group if name!='Seat disconnected']
+live_names=[name for group in sessions for name in group if name not in ('Seat disconnected','Full guest','Full lobby')]
 session_names={name for group in sessions for name in group}
 
 def capture_session(group,v):
@@ -271,6 +281,7 @@ sections = {
     'GBA link': 'Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
     'GBA linked battle': '|'.join(linked),
     'iPhone editor trials': 'Editor pit|Editor failed|Editor solved',
+    'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
 }
 
 def grouping(names):
@@ -301,6 +312,10 @@ def note(name):
         if name=='Receive failure':
             return 'ROM receiver with packets interrupted mid-transfer.'
         return 'Two ROM loops with a simulated packet transport. Stage and character data checked after saving.'
+    if name in ('Host room','Team lobby','Guest room','Full lobby'):
+        return 'iOS with simulated peers above, local port sessions below. Names, teams and occupancy can differ.'
+    if name in sections['Mobile sessions'].split('|'):
+        return 'Offline iOS replay with simulated service availability and player callbacks.'
     if name in live_names:
         return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
@@ -315,7 +330,7 @@ def note(name):
             name.startswith('Puzzle editor - ') and name != 'Puzzle editor - Play'):
         return 'iPhone 480 runs an editor absent from the retail menus. Stages and selected tools may differ.'
     if name=='Sounds':
-        return 'The Retina replay has corrupt text. The 480 x 320 replay shows the labels.'
+        return 'Retina uses the original texture packing routine. Compare the two phone scales.'
     if name.startswith('GBA ') and name in ('GBA completion','GBA unlock'):
         return 'ROM renderer has limited sprite blending.'
     if name=='Puzzle editor warning':
@@ -381,7 +396,7 @@ def build():
     for sub in ('sheets','frames','preview'):
         (GALLERY/sub).mkdir(parents=True,exist_ok=True)
     for name,v in cases:
-        if name in session_names and name not in live_names:
+        if name in ('Seat disconnected','Full guest'):
             continue
         refs.setdefault(v,{})[name]=str((OUT/f'{name}.{v}.png').as_posix())
     all_names=dict.fromkeys(n for data in refs.values() for n in data)
@@ -429,6 +444,7 @@ def review(data):
 def index(data):
     counts={v:sum(v in row['sources'] for row in data) for v in labels}
     matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
+    port_sheets=sum(bool(row['capture']) for row in data)
     matrix=['<details><summary>Coverage by screen and version</summary><div style="overflow:auto"><table><thead><tr><th>Screen</th>']
     matrix.extend(f'<th>{label}</th>' for label in labels.values())
     matrix.append('</tr></thead><tbody>')
@@ -493,14 +509,17 @@ def index(data):
     matrix.append('</tbody></table></div></details>')
     page+=''.join(matrix)
     page+='<p>Each column shows the frames available for that version. A dash means no capture in this set. Some features are exclusive.</p>'
-    page+=f"""<strong>{matched} comparisons · {len(data)-matched} single-sided sheets · {sum(counts.values())} local frames</strong>
+    page+=f"""<strong>{matched} comparisons &middot; {port_sheets-matched} port only &middot; {len(data)-port_sheets} original only &middot; {sum(counts.values())} local frames</strong>
+    <p>{matched/len(data):.1%} of these {len(data)} sheets show both an original and a port.
+    That covers {matched} of the {port_sheets} sheets with port captures. A comparison may use a different version or state.
+    Exclusive screens count on one side only. These figures measure the current gallery, not completion of the game audit.</p>
     <p>Open a sheet for a larger view. The links below it open individual frames at capture size. Originals appear above port captures when both are available.</p>
     <details open><summary>Sources and gaps</summary>
     <p>Partial coverage. Dreamcast uses local Flycast snapshots. GBA uses ROM emulator renders, including scripted states.
     Mobile uses iPad HD 1.0 and iPhone 1.1.2 screen routines replayed in software. iPhone 480 uses the standard phone branch. Its editor requires direct entry and is absent from retail menus. These are approximate, especially gameplay, split views, text and effects.
     Stage, unlock state, language and animation timing can differ. This is a visual inventory, without pixel parity scores.</p>
     <p>Missing versions are omitted. A missing frame can mean an exclusive screen or an open capture.
-    Gaps include original network sessions, hardware link timing and some transitions. The editor disk error is exclusive to the port.
+    Gaps include live original network sessions, hardware link timing and some transitions. The editor disk error is exclusive to the port.
     Port captures use a software renderer and isolated test data. <a href="sources.json">View sources and port recipes</a>.</p></details>
     <nav><input type="search" id="q" aria-label="Search" placeholder="Search screens or numbers">
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
