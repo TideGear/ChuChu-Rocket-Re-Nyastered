@@ -2487,9 +2487,25 @@ int main(int argc, char** argv) {
         click.button.button = SDL_BUTTON_LEFT;
         click.button.x = 200; click.button.y = 350;
         puzzle.hudButton(app, click);
-        check(puzzle.pconf && puzzle.paused, "mouse opens resume confirmation");
+        check(!puzzle.paused && !puzzle.pauseQuit && !puzzle.pauseState.freeze, "mouse resumes mobile Puzzle on the first press");
+        puzzle.openPause(app);
+        click.button.which = SDL_TOUCH_MOUSEID;
+        click.button.x = 700;
         puzzle.hudButton(app, click);
-        check(!puzzle.paused && !puzzle.pconf && !puzzle.pauseState.freeze, "mouse resume releases the mobile pause");
+        check(puzzle.pauseQuit && puzzle.paused && !puzzle.back, "tablet Puzzle selects Quit before acting");
+        click.button.x = 200;
+        puzzle.hudButton(app, click);
+        check(!puzzle.pauseQuit && puzzle.paused, "tablet Puzzle switches back to Resume");
+        SDL_Event resumeKey{}; resumeKey.type = SDL_KEYDOWN; resumeKey.key.keysym.sym = SDLK_RETURN;
+        puzzle.event(app, resumeKey);
+        check(!puzzle.paused && !puzzle.pauseState.freeze && !puzzle.back, "Enter accepts the visible choice after touch");
+        puzzle.openPause(app);
+        resumeKey.key.keysym.sym = SDLK_ESCAPE;
+        puzzle.event(app, resumeKey);
+        check(puzzle.paused && puzzle.pauseQuit && !puzzle.back, "tablet Puzzle Back selects Quit without losing the board");
+        resumeKey.key.keysym.sym = SDLK_p;
+        puzzle.event(app, resumeKey);
+        check(!puzzle.paused && !puzzle.pauseQuit && !puzzle.back, "tablet Puzzle pause key resumes and clears Quit");
         int before = puzzle.sim.now;
         puzzle.tick(app);
         check(puzzle.sim.now > before, "simulation advances after mouse resume");
@@ -4341,6 +4357,39 @@ int main(int argc, char** argv) {
                                 tap(edit, CE::originalRect(s, 4)); tap(edit, CE::rowRect(s, 6)); check(edit.page == CE::Download && app.gbaSlot(6) && app.gbaSlot(6)->name == "Snow", "Touch Character Edit: a tap on Mice, then on a file, saves the character"); tap(edit, CE::backRect(s)); tap(edit, CE::backRect(s)); check(edit.page == CE::Edit, "Touch Character Edit: the red arrow leaves the Download corner"); app.helpVisits = visits; app.settings.unlockAll = unlock; fs::remove(tmp / "gba_char_slot6.bin"); }
                             fs::remove(tmp / "gba_char_slot2.bin"); app.forgetGbaSlots(); app.testRun = run; tap(edit, CE::backRect(s)); check(edit.paused, "Touch Character Edit: the red arrow pauses"); tap(edit, s == CE::Tablet ? SDL_Rect{200, 230, 60, 60} : SDL_Rect{200, 330, 60, 60}); check(!edit.paused && !edit.leave, "Touch Character Edit: Resume"); tap(edit, CE::backRect(s)); tap(edit, s == CE::Tablet ? SDL_Rect{660, 230, 60, 60} : SDL_Rect{660, 330, 60, 60}); check(edit.leave, "Touch Character Edit: Quit leaves");
                         }
+                        app.settings.mobileLayout = "phone"; app.resolveLayout();
+                    }
+                    if (fs::exists(app.root + "/hd10_layout.bin")) {
+                        app.settings.mobileLayout = "tablet"; app.resolveLayout();
+                        if (!app.hdFont.tex) check(app.loadSheet(app.retDir + "hd_font0", app.hdFont), "Tablet Challenge font");
+                        if (!app.hdPause.tex) check(app.loadSheet(app.retDir + "loc_en/hd_pause79", app.hdPause), "Tablet Challenge banner");
+                        // The earlier bare layout fixture can cache a missing image.
+                        for (int id : {0x68, 0x9e, 0x80}) {
+                            if (auto it = app.imgCache.find(id); it != app.imgCache.end() && !it->second.tex)
+                                app.imgCache.erase(it);
+                            check(app.imgSheet(id) != nullptr, "Tablet Challenge HUD art");
+                        }
+                        const bool gba = gChallengeGba; gChallengeGba = false;
+                        ChallengeMode ch;
+                        const bool tabletReady = ch.load(app.root, 0) && ch.ipad(app);
+                        check(tabletReady, "Tablet Challenge loads for pause navigation");
+                        if (tabletReady) {
+                            ch.game.phase = ChallengeGame::Play;
+                            key(ch, SDLK_p); key(ch, SDLK_RETURN);
+                            check(!ch.paused && !ch.back, "Tablet Challenge confirms Resume immediately");
+                            key(ch, SDLK_p);
+                            auto [x, y] = logicalToWin(GW, GH, 700, 350);
+                            SDL_Event tap{}; tap.type = SDL_MOUSEBUTTONDOWN; tap.button.button = SDL_BUTTON_LEFT;
+                            tap.button.which = SDL_TOUCH_MOUSEID; tap.button.x = x; tap.button.y = y;
+                            ch.event(app, tap);
+                            check(ch.paused && ch.pauseQuit && !ch.back, "Tablet Challenge selects Quit on the first tap");
+                            SDL_Event pad{}; pad.type = SDL_CONTROLLERBUTTONDOWN; pad.cbutton.button = SDL_CONTROLLER_BUTTON_DPAD_LEFT;
+                            ch.event(app, pad); pad.cbutton.button = SDL_CONTROLLER_BUTTON_A; ch.event(app, pad);
+                            check(!ch.paused && !ch.back, "Tablet Challenge accepts Resume after switching from touch to controller");
+                            key(ch, SDLK_p); key(ch, SDLK_RIGHT); key(ch, SDLK_RETURN);
+                            check(ch.back, "Tablet Challenge accepts Quit with Right and Enter");
+                        }
+                        gChallengeGba = gba;
                         app.settings.mobileLayout = "phone"; app.resolveLayout();
                     }
                     if (app.retChallengeReady()) {

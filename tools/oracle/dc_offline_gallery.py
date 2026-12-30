@@ -116,6 +116,8 @@ def challenge_teams():
 
 
 if __name__ == '__main__':
+    # The saved A1 pause starts on Resume. 8c01a316 moves to Quit on Right.
+    capture('../dc_ref/cp1/p_02700.state', 'Challenge quit selected', 'RIGHT@15-19', 36)
     challenge_teams()
     capture_packs()
     start = 'START@1350-1360;START@1510-1520;'

@@ -1,5 +1,7 @@
 {
   "fly": {
+    "Puzzle quit selected": "local/quit/q_02340.bmp",
+    "Challenge quit selected": "private/dcnetwork/Challenge quit selected.bmp",
     "Puzzle placed": "private/dcnetwork/placed.bmp",
     "Battle start": "private/dcnetwork/round.bmp",
     "Battle countdown": "private/dcnetwork/countdown.bmp",
@@ -171,7 +173,8 @@
     "GBA 100 mice": "local/content/walk6/8007ebc_4_3.png",
     "GBA cat soccer": "local/content/walk5/8007ebc_11_1.png",
     "Puzzle intro": "local/gba_r_60.png",
-    "Puzzle pause": "local/content/walk6/800b094_8_2.png",
+    "Puzzle pause": "private/gba_pause/Puzzle pause.png",
+    "Puzzle quit selected": "private/gba_pause/Puzzle quit selected.png",
     "Puzzle planning": "private/pzplan.rom.png",
     "Puzzle failure": "local/content/walk5/800b210_22_2.png",
     "Puzzle running": "private/running.rom.png",
@@ -243,7 +246,8 @@
     "Team pause": "private/pause2.rom.png",
     "Team ranking": "private/gb2-64.rom.png",
     "Battle ranking": "private/gb1-70.rom.png",
-    "Challenge pause": "private/pause3.rom.png",
+    "Challenge pause": "private/gba_pause/Challenge pause.png",
+    "Challenge quit selected": "private/gba_pause/Challenge quit selected.png",
     "Battle final seconds": "private/gb1-60.rom.png",
     "Puzzle editor": "private/toolgba6.png",
     "Team editor": "private/editlist1.png",
@@ -307,6 +311,8 @@
     "GBA Final": "private/gba_link/GBA Final.png"
   },
   "ipad": {
+    "Puzzle quit selected": "private/ios_lobby/Puzzle quit selected.ipad.png",
+    "Challenge quit selected": "private/ios_lobby/Challenge quit selected.ipad.png",
     "Host closed": "private/ios_lobby/Host closed.ipad.png",
     "Full guest": "private/ios_lobby/Full guest.ipad.png",
     "Battle start": "private/ios_lobby/battle90.ipad.png",
@@ -399,6 +405,8 @@
     "After timeout": "private/ios_lobby/After timeout.ipad.png"
   },
   "iphone": {
+    "Puzzle quit selected": "private/ios_lobby/Puzzle quit selected.iphone.png",
+    "Challenge quit selected": "private/ios_lobby/Challenge quit selected.iphone.png",
     "Host closed": "private/ios_lobby/Host closed.iphone.png",
     "Full guest": "private/ios_lobby/Full guest.iphone.png",
     "Battle start": "private/ios_lobby/battle90.iphone.png",

@@ -2,8 +2,10 @@
 
 py -3.12 tools/oracle/dc_offline_gallery.py
 py -3.12 tools/oracle/gba_link_gallery.py
+py -3.12 tools/oracle/gba_pause_gallery.py
 py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/oracle/ios_lobby_gallery.py
+py -3.12 tools/oracle/ios_pause_gallery.py
 py -3.12 tools/screen_gallery.py capture --refresh
 py -3.12 tools/screen_gallery.py wide capture --refresh
 py -3.12 tools/screen_gallery.py wide build
@@ -43,6 +45,7 @@ for v,swipe in zip(looks,['30:342,75>342,12','30:543,115>543,20','30:500,105>500
 add('Team ranking','battle 0 1 3,3,3',5050,MINUTES=1,TEAM=1,NO_INTRO=0)
 add('Puzzle running', 'puzzle 0', 88, ' ', 30)
 add('Puzzle pause', 'puzzle 0', 120, 'p', 60)
+add('Puzzle quit selected', 'puzzle 0', 120, 'p', 60, KEYS2='R', KEY_TICK2=100)
 add('Puzzle clear', 'puzzle 0', 335, FORCE_CLEAR_TICK=20)
 add('Puzzle failure', 'puzzle 29', 647, ' ', 108, ['dc'])
 add('Puzzle failure', 'puzzle 20', 90, ' ', 30, ['pad','phone'])
@@ -56,6 +59,7 @@ for i in range(5):
 add('Challenge start', 'challenge 0', 45, NO_INTRO=0)
 add('Challenge play', 'challenge 0', 500)
 add('Challenge pause', 'challenge 0', 550, 'p', 480)
+add('Challenge quit selected', 'challenge 0', 550, 'p', 480, KEYS2='R', KEY_TICK2=530)
 add('Challenge clear', 'challenge 0', 880, FORCE_CLEAR_TICK=100)
 add('Challenge timeout', 'challenge 0', 2450)
 add('Players', 'BATTLE', 90)
@@ -380,6 +384,7 @@ sections = {
     'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning|PuzzleP 13|PuzzleP 25|DEPuzzle 13|DEPuzzle 25',
     'Challenge teams': 'Challenge E1|Challenge E2|Challenge E3|Challenge E4|Challenge Final|GBA E1|GBA E2|GBA E3|GBA E4|GBA Final',
     'Connection flow': 'Waiting for guests|Connecting|Before roster|After timeout',
+    'Pause selection': 'Puzzle quit selected|Challenge quit selected',
 }
 
 def grouping(names):
@@ -460,6 +465,8 @@ def note(name):
         return 'iOS after the connection callback, before any player data arrives.'
     if name=='After timeout':
         return 'iOS requests Player Select despite the Main Menu message. Port returns to Servers with the last address.'
+    if name.endswith(' quit selected'):
+        return 'Quit highlighted before confirmation. Compare focus with the default pause screen. Gameplay timing differs.'
     if name in sections['Mobile sessions'].split('|'):
         return 'Offline iOS replay with simulated service availability and player callbacks.'
     if name in live_names:
@@ -520,6 +527,29 @@ def check_pack_intro(frame):
         raise ValueError('Duplicate Dreamcast group plate below Cancel')
 
 
+def check_pause(frame, name, version):
+    # Sample the button backgrounds outside the labels. A valid pause
+    # capture has one orange selection and one purple alternative.
+    challenge = name.startswith('Challenge')
+    left, right, y = {
+        'dc': (143, 470, 250 if challenge else 220),
+        'pad': (160, 820, 360),
+        'phone': (120, 815, 365 if challenge else 320),
+    }[version]
+    if name.endswith('quit selected'):
+        left, right = right, left
+    r, g, b = frame.getpixel((left, y))
+    if not (r > 200 and g > 100 and b < 70):
+        raise ValueError(f'{name} missing selected button on {version}')
+    r, g, b = frame.getpixel((right, y))
+    if not (b > max(r, g) + 40):
+        raise ValueError(f'{name} missing inactive button on {version}')
+    if challenge and version == 'dc':
+        ink = frame.crop((204, 110, 445, 140)).convert('L').histogram()
+        if sum(ink[:85]) < 350:
+            raise ValueError('Dreamcast Challenge A1 pause objective missing')
+
+
 def sheet(job):
     number,group,name,sources=job
     key=f'{number:03}'
@@ -543,6 +573,10 @@ def sheet(job):
                 im=src.convert('RGB')
             if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):
                 check_pack_intro(im)
+            if v in looks and 'wide' not in sys.argv and name in (
+                    'Puzzle pause', 'Tutorial pause', 'Challenge pause',
+                    'Puzzle quit selected', 'Challenge quit selected'):
+                check_pause(im, name, v)
             if v in ('pad','phone') and 'wide' not in sys.argv and name in ('Puzzle select','Challenge select'):
                 # First rocket in Where to go? and the A1 goal, distinct from the black pit.
                 goal = ((600,386),(603,307)) if name=='Puzzle select' else ((636,442),(660,391))

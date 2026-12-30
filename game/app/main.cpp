@@ -1464,7 +1464,7 @@ struct App {
     }
     // The pieces of dc_pause: the board (its two textures are neighbours in the sheet; the transparent bottom row is left out, it would tint the HUD underneath), the RESUME and QUIT boxes in orange and
     // blue with their end caps, the balloon's tip, the two words and the player plate.
-    enum DcPausePiece { DpBoard, DpBoxA, DpCapA, DpBoxB, DpCapB, DpTip, DpResume, DpQuit, DpPlate };
+    enum DcPausePiece { DpBoard, DpBoxA, DpCapA, DpBoxB, DpCapB, DpTip, DpResume, DpQuit, DpPlate, DpFirstTitle };
     static constexpr SDL_Rect kDcPausePieces[] = {{0, 0, 384, 255}, {0, 256, 128, 64}, {384, 128, 32, 64}, {128, 256, 128, 64}, {416, 128, 32, 64}, {384, 0, 64, 128}, {256, 256, 128, 32}, {384, 256, 128, 32}, {0, 320, 256, 64}};
     static bool readSheet(const std::string& base, SheetData& data, bool anchorRect) {
         data.name = base;   // anchorRect: HD 1.0 BHLib_SetTextureAnchor (0xb194) - the float UVs are ignored; each frame samples its integer pixel rect inset one texel per side and its quad shrinks by 2 (image 0x73's floats assume a 198-wide sheet and would open a seam between nine-slice tiles)
@@ -1493,7 +1493,13 @@ struct App {
         // The Dreamcast pause sheets are stored as one frame each; their pieces are listed here so that they get the same treatment (lines beside the RESUME tip and the player plate at 1920x1200, 2026-12-24).
         {
             const std::string name = base.substr(base.find_last_of('/') + 1);
-            if (name == "dc_pause") s.fr.assign(std::begin(kDcPausePieces), std::end(kDcPausePieces));
+            if (name == "dc_pause") {
+                s.fr.assign(std::begin(kDcPausePieces), std::end(kDcPausePieces));
+                // export_dc_ui packs challengesetumei0..5 beside the player plate.
+                // Include them before padding rewrites the source rectangles.
+                for (int i = 0; i < 6 && 320 + 32 * (i + 1) <= s.h; ++i)
+                    s.fr.push_back({256, 320 + 32 * i, 256, 32});
+            }
             else if (name == "dc_pause_boxes") { s.fr.clear(); for (int p = 0; p < 4; ++p) s.fr.push_back({160 * p, 0, 160, 128}); }
             else if (name == "dc_pause_team") s.fr = {{0, 0, 320, 128}, {320, 0, 320, 128}};
             else if (name == "dc_pause_marks") { s.fr.clear(); for (int x = 0; x + 64 <= s.w; x += 64) s.fr.push_back({x, 0, 64, 64}); }
@@ -7820,6 +7826,18 @@ struct MobileLevelIntro {
     }
 };
 
+// HD Puzzle 0x12e68 (+0xa21) and Challenge 0x384d4 (+0xa20) start
+// on Resume. A press on the opposite half changes focus before it acts.
+static bool confirmPauseChoice(App& a, bool& quit, bool requestedQuit) {
+    if (quit != requestedQuit) {
+        quit = requestedQuit;
+        a.playSfx(0);
+        return false;
+    }
+    a.playSfx(2);
+    return true;
+}
+
 struct PuzzleMode : Screen {
     MobileLevelIntro loading;
     static constexpr int kFailureHoldFrames = 120;
@@ -7970,13 +7988,13 @@ struct PuzzleMode : Screen {
     // Both originals pause on the press and skip the game loop from that frame: Dreamcast pause controller 0x8c01a174 (cue 4 through 0x8c01203a), Android and HD 1.0
     // PA_PauseController (0x36238, 0x1f45c), whose result gates PuzzleLoop. Start never starts the run.
     void openPause(App& a) {
-        drag.on = false; pauseState.pressNow(); paused = true; dcPauseAge = 0; pconf = false; pauseQuit = false; a.playSfx(4);
+        drag.on = false; pauseState.pressNow(); paused = true; dcPauseAge = 0; pauseQuit = false; a.playSfx(4);
     }
     bool lTrigDown = false, rTrigDown = false;
     int music() override { return loading.active() ? -1 : 9; }   // PuzzleInit: BGM_Play(0xd) = song 9
     bool load(const std::string& root, int stage) { if (basics ? !loadStages(tutorialFile(root).c_str(), stages, kMobilePuzzleSource) || stages.list.size() != 3 : !loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) return false; for (int i = 0; i < SDL_NumJoysticks(); ++i) if (!pad && SDL_IsGameController(i)) pad = SDL_GameControllerOpen(i); phoneArt = gApp && gApp->retPuzzleReady(); cardArt = gApp ? findCardArt(*gApp) : 0; cur = stage % (int)stages.list.size(); reset(); return true; }
     bool dcPanelDrawn = false;   // the Dreamcast bottom panel replaces the iPad arrow strip
-    bool dash = false; bool paused = false, pconf = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
+    bool dash = false; bool paused = false; bool pauseQuit = false; float domePulse = 1.0f, domePulsePrev = 1.0f;   // pauseQuit: the Dreamcast pause dialog's QUIT is highlighted (RIGHT moves there, A takes it: Flycast local/quit, Stage Select 10 frames later)   // PA_IsPaused and PuzzleGameScreen[0xa21] (the pause dialog's second state)
     ccr::PuzzlePauseState pauseState;
     void restartRun() { std::vector<Arrow> keep; for (auto& ar : sim.arrows) if (ar.live) keep.push_back(ar); reset(false); for (auto& ar : keep) sim.placeArrow(ar.x, ar.y, ar.dir); }
     void reset(bool newStage = true) {
@@ -7984,7 +8002,7 @@ struct PuzzleMode : Screen {
         launchLids = {}; clearSaved = false; launchSoundStarted = false;
         if (newStage) { introAge = (gApp && gApp->headless) ? 66 : 0; skyPasses = introAge; cursorTaskPasses = 0; }   // the sky, intro and cursor tasks are recreated with the stage; a run restart keeps them
         sim.load(stages.list[cur].st); prev.clear(); dash = false; failureFrames = 0; clearFrames = 0; if (gApp) gApp->resetEntityAnim(); running = false; state = 0; totalMice = 0;
-        paused = false; pconf = false; pauseQuit = false; domePulse = domePulsePrev = 1.0f; pauseState.resume(); mousePose = 0;
+        paused = false; pauseQuit = false; domePulse = domePulsePrev = 1.0f; pauseState.resume(); mousePose = 0;
         for (auto& e : sim.ents) if (e.mouse) totalMice++;
         for (int d = 0; d < 4; d++) stock[d] = stages.list[cur].stock[d];
     }
@@ -8007,7 +8025,7 @@ struct PuzzleMode : Screen {
         if (state == 3) return true;
         if (paused) {
             if (dreamcastPuzzleControls(a)) a.playSfx(2);
-            paused = false; pconf = false; pauseQuit = false; pauseState.resume();
+            paused = false; pauseQuit = false; pauseState.resume();
             return true;
         }
         openPause(a);
@@ -8076,10 +8094,12 @@ struct PuzzleMode : Screen {
         if (e.type == SDL_KEYDOWN) { SDL_Keycode k = e.key.keysym.sym;
             if (dreamcastPuzzleControls(a) && e.key.repeat && (k == SDLK_p || k == SDLK_SPACE || paused)) return;   // Dreamcast Start/Go/Dash and pause handlers consume newly pressed bits
             if (paused) {
-                if ((phoneArt || dreamcastPuzzleControls(a)) && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
-                if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit && (phoneArt || dreamcastPuzzleControls(a))) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
-                if (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE) { if (phoneArt || dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }   // Dreamcast: A / Start on RESUME request cue 2 (0x8c01a36a)
-                else if (!dreamcastPuzzleControls(a) && (k == SDLK_ESCAPE || k == SDLK_b)) back = true; // DC 0x8c01a35e accepts only A/Start
+                if (e.key.repeat) return;
+                if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316: Left (+1) and Right (-1) both wrap over the two items and request cue 0 on every press
+                if ((k == SDLK_RETURN || k == SDLK_SPACE) && pauseQuit) { a.playSfx(2); back = true; return; }   // A / Start: cue 2
+                if (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE) { a.playSfx(2); paused = false; pauseQuit = false; pauseState.resume(); }   // Dreamcast: A / Start on RESUME request cue 2 (0x8c01a36a)
+                else if (!dreamcastPuzzleControls(a) && (k == SDLK_ESCAPE || k == SDLK_b))
+                    back = phoneArt || phonePauseAvailable(a) || confirmPauseChoice(a, pauseQuit, true);
                 return;
             }
             if (k == SDLK_RETURN && !tutIntro() && tut.pressNext()) { a.playSfx(2); return; }
@@ -8118,10 +8138,11 @@ struct PuzzleMode : Screen {
                 if (b == SDL_CONTROLLER_BUTTON_A) return; // 0x8c02c9f4..ca1c: A ends the banner; Start also continues to its pause handler
             }
             if (paused) {
-                if ((phoneArt || dreamcastPuzzleControls(a)) && (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
-                if ((b == SDL_CONTROLLER_BUTTON_A || b == (gApp ? gApp->padMap.pause : 6)) && pauseQuit && (phoneArt || dreamcastPuzzleControls(a))) { a.playSfx(2); back = true; return; }
-                if (b == (gApp ? gApp->padMap.pause : 6) || b == SDL_CONTROLLER_BUTTON_A) { if (phoneArt || dreamcastPuzzleControls(a)) a.playSfx(2); paused = false; pconf = false; pauseQuit = false; pauseState.resume(); }
-                else if (b == SDL_CONTROLLER_BUTTON_B && !dreamcastPuzzleControls(a)) back = true; // DC pause ignores B (mask 0x0c at 0x8c01a364)
+                if (b == SDL_CONTROLLER_BUTTON_DPAD_LEFT || b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); return; }   // 0x8c01a316 (see the key path)
+                if (pauseQuit && (b == SDL_CONTROLLER_BUTTON_A || ((phoneArt || dreamcastPuzzleControls(a)) && b == (gApp ? gApp->padMap.pause : 6)))) { a.playSfx(2); back = true; return; }
+                if (b == (gApp ? gApp->padMap.pause : 6) || b == SDL_CONTROLLER_BUTTON_A) { a.playSfx(2); paused = false; pauseQuit = false; pauseState.resume(); }
+                else if (b == SDL_CONTROLLER_BUTTON_B && !dreamcastPuzzleControls(a))
+                    back = phoneArt || phonePauseAvailable(a) || confirmPauseChoice(a, pauseQuit, true);
                 return;
             }
             touchInput = false;
@@ -8226,7 +8247,7 @@ struct PuzzleMode : Screen {
     bool dreamcastPuzzleControls(const App& a) const {
         return a.dcLook && a.dcPuzzleStart.tex && a.dcPuzzleCancel.tex;
     }
-    void drawPhonePause(App& a) const { a.phPauseBanner(pconf); }
+    void drawPhonePause(App& a) const { a.phPauseBanner(!pauseQuit); }
     bool hudButton(App& a, const SDL_Event& e) {
         float lx, ly; App::playCanvas(a.ren, pf(a)); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly);
         auto in = [&](float x0, float y0, float x1, float y1) { return lx >= x0 && lx < x1 && ly >= y0 && ly < y1; };
@@ -8250,14 +8271,18 @@ struct PuzzleMode : Screen {
         if (paused) {
             if (dreamcastPuzzleControls(a)) {
                 if (lx >= 195.0f && lx < 475.0f && ly >= 305.0f && ly < 435.0f) {
-                    paused = false; pconf = false; pauseQuit = false; pauseState.resume(); a.playSfx(2); }
+                    paused = false; pauseQuit = false; pauseState.resume(); a.playSfx(2); }
                 else if (lx >= 550.0f && lx < 855.0f && ly >= 305.0f && ly < 435.0f) {
                     a.playSfx(2); paused = false; pauseQuit = false; back = true; }
                 return true;
             }
-            const bool directTap = ccrIsTouchMouse(e);
-            if (phone ? handset(33, 148, 204, 215) : in(128, 313, 403, 413)) { if (!pconf && !directTap) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; pauseState.resume(); } }
-            if (phone ? handset(265, 148, 440, 215) : in(590, 314, 881, 414)) { if (!pconf || directTap) { a.playSfx(2); paused = false; back = true; } else { pconf = false; a.playSfx(0); } }
+            const bool resume = phone ? handset(33, 148, 204, 215) : in(128, 313, 403, 413);
+            const bool quit = phone ? handset(265, 148, 440, 215) : in(590, 314, 881, 414);
+            if ((resume || quit) && confirmPauseChoice(a, pauseQuit, quit)) {
+                paused = false;
+                if (quit) back = true;
+                else pauseState.resume();
+            }
             return true; }
         if (state == 3) return true;   // Failure ignores HUD actions; controller Start pause is handled by the event path.
         const bool dcControls = dreamcastPuzzleControls(a);
@@ -8269,7 +8294,7 @@ struct PuzzleMode : Screen {
             paused = true;
             pauseState.freeze = true;
             drag.on = false;
-            if (phone) pconf = false;
+            pauseQuit = false;
             a.playSfx(4);
             return true;
         }
@@ -8367,7 +8392,7 @@ struct PuzzleMode : Screen {
         // Run phase 0x8c02bd28: all mice home is tested first (0x8c019d88), then a lost mouse (0x8c019d8e) or a cat in a rocket (0x8c011998). The cat task 0x8c0113f0 keeps its rocket
         // and hole flags apart (0x8c1864e0 +0 and +4) and only Challenge reads the hole one (0x8c0119e0, table 0x8c02aa10): the disc's own solutions to stages 79, 89, 93 and 96 drop cats in holes.
         const bool allHome = alive == 0 && sim.saved == totalMice;
-        if (!allHome && (sim.killed > 0 || sim.catsInRocket > 0)) { a.playSfx(27); a.requestVibration(-1, 4); state = 3; running = false; paused = false; pconf = false; pauseState.resume(); } else if (allHome) { state = 2; running = false; paused = false; pconf = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
+        if (!allHome && (sim.killed > 0 || sim.catsInRocket > 0)) { a.playSfx(27); a.requestVibration(-1, 4); state = 3; running = false; paused = false; pauseQuit = false; pauseState.resume(); } else if (allHome) { state = 2; running = false; paused = false; pauseQuit = false; pauseState.resume(); clearFrames = 0; a.playSfx(21); a.playSfx(28); recordClear(a);
             if (a.headless && getenv("CCR_PUZZLE_CLEAR_TRACE")) printf("puzzle clear stage %d tick %d saved %d\n", cur, cticks, sim.saved);
         }
     }
@@ -8672,10 +8697,12 @@ struct PuzzleMode : Screen {
                 else a.drawTitle(name, 480.0f, 100.0f, 580.0f, 1.0f, 0, 0, {0, 0, 0, 255});
                 return;
             }
-            a.drawIpadPauseBanner(pconf);
+            a.drawIpadPauseBanner(!pauseQuit);
             a.drawFrame5(512, 50, 320);
-            if (otherSet) a.drawTitle(stageTitle(stages.list[cur]), 512.0f, 50.0f, 290.0f, 0.8f, 0, 0, {0, 0, 0, 255});
-            if (!(gApp && gApp->stageSet != 0) && cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, a.hdJa ? 62.0f : 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
+            // HD 0x13620 uses getPuzzleType (0x18248) for a lesson, not the stage comment.
+            if (basics && lessonName) a.printString(*lessonName, 512.0f, a.hdJa ? 62.0f : 50.0f, 0, 0, 0, 255, 0.8f, 0, true);
+            else if (otherSet) a.drawTitle(stageTitle(stages.list[cur]), 512.0f, 50.0f, 290.0f, 0.8f, 0, 0, {0, 0, 0, 255});
+            else if (cur < 100) { const std::string* nm = a.hdString(0x1e8 + cur); if (nm) a.printString(*nm, 512.0f, a.hdJa ? 62.0f : 50.0f, 0, 0, 0, 255, 0.8f, 0, true); }
         }
         ccrResetLogicalViewport(a.ren);
     }
@@ -8727,7 +8754,7 @@ struct ChallengeMode : Screen {
     bool fromStageSelect = false;
     MobileLevelIntro loading;
     // iPad (HD 1.0) presentation of the Mobile look: ChallengeGameScreen::render / handleInput (0x38794 / 0x384d4) and the ChallengeLoop render nodes (App::hdStartChallenge ...)
-    int resultChoice = 0; bool pconf = false;   // getData(0) on the clear and failure panels; ChallengeGameScreen +0xa20 (the pause banner's confirm state)
+    int resultChoice = 0;   // getData(0) on the clear and failure panels
     bool ipad(App& a) const { return !(a.phoneLayout() && phone(a)) && !a.dcLook && !dcLayout(a) && a.imgSheet(0x68) && a.imgSheet(0x9e) && a.imgSheet(0x80) && a.hdPause.tex && a.hdFont.tex; }
     // Android phone layout (480 x 320 drawn at 2x, centred like the Puzzle phone HUD): render node 0x2fe58 and DrawTimeWatch's node 0x1c934, traced with tools/oracle/android_challenge_hud_calls.py
     static constexpr int kPhoneX = App::kPhX, kPhoneY = App::kPhY;
@@ -8763,7 +8790,7 @@ struct ChallengeMode : Screen {
         else if (ph == ChallengeGame::Failure && failurePanelShown()) a.phChallengeFailed(cur, failureChoice, sparkle());
         if (paused) {   // ChallengeGameScreen::render (0x2f95c), paused: shade, pause banner, name plate drawFrame(5, 240, 50, 320) and the stage type's title, black at 0.8
             static const int title[6] = {769, 772, 775, 777, 780, 783};
-            a.phShade(); a.phPauseBanner(pconf); a.phFrame(5, 240, 50, 320, 0, 255);
+            a.phShade(); a.phPauseBanner(!pauseQuit); a.phFrame(5, 240, 50, 320, 0, 255);
             a.phRec(title[challengeFinal(cur) ? 5 : cur % 5], 240, 50, 0, 0, 0, 255, 0.8f);
         }
     }
@@ -8810,13 +8837,17 @@ struct ChallengeMode : Screen {
         }
         if (paused && (click || key)) {   // pause rects 1 (124, 314)-(392, 412) and 2 (614, 320)-(878, 414) (layout +0x63c..+0x658), as Puzzle's
             auto in = [&](int o) { return lx >= a.layF(o) && lx < a.layF(o + 8) && ly >= a.layF(o + 4) && ly < a.layF(o + 12); };
-            const bool first = (click && in(0x63c)) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = (click && in(0x64c)) || (key && k == SDLK_ESCAPE);
-            if (first) { if (!pconf && !direct) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
-            else if (second) { if (!pconf || direct) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
+            if (k == SDLK_LEFT || k == SDLK_RIGHT) { pauseQuit = !pauseQuit; a.playSfx(0); return true; }
+            const bool quit = (click && in(0x64c)) || k == SDLK_ESCAPE || (ok && pauseQuit);
+            if (k == SDLK_p) { paused = pauseQuit = false; a.playSfx(2); }
+            else if ((quit || ok || (click && in(0x63c))) && confirmPauseChoice(a, pauseQuit, quit)) {
+                paused = false;
+                if (quit) { if (fromStageSelect) a.nextStage = cur; back = true; }
+            }
             return true;
         }
         if (click && ph == ChallengeGame::Play && lx >= a.layF(0x62c) && lx < a.layF(0x634) && ly >= a.layF(0x630) && ly < a.layF(0x638)) {   // rect 0: the pause button (image 0x68 frame 5); setData(0xb) and sound 4
-            drag.on = false; paused = true; pconf = false; a.playSfx(4); return true; }
+            drag.on = false; paused = true; pauseQuit = false; a.playSfx(4); return true; }
         return false;
     }
     bool phoneEvent(App& a, const SDL_Event& e) {   // ChallengeGameScreen::handleInput (Android 0x2f5cc) with the rects process 0x302e8 registers from dataPhone (inclusive): 0 pause (0,275)-(60,320), 1 Resume (33,148)-(204,215), 2 Quit (265,148)-(440,215); buttons 200 x 40 centred: 0xe/0xf failure (240,200)/(240,245), 0x10/0x11 clear (240,246)/(240,291)
@@ -8844,19 +8875,13 @@ struct ChallengeMode : Screen {
             else if (key && k == SDLK_ESCAPE) { failureChoice = 1; finishFailure(a); }
             return click || key;
         }
-        if (paused && art && (click || key)) {
+        if (paused && (click || key)) {
             if (key && (k == SDLK_LEFT || k == SDLK_RIGHT)) { pauseQuit = !pauseQuit; a.playSfx(0); return true; }
             const bool resume = rect(33, 148, 204, 215) || (key && k == SDLK_p) || (ok && !pauseQuit), quit = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE) || (ok && pauseQuit);
             if (resume || quit) { a.playSfx(2); paused = pauseQuit = false; if (quit) { if (fromStageSelect) a.nextStage = cur; back = true; } }
             return true;
         }
-        if (paused && (click || key)) {
-            const bool first = rect(33, 148, 204, 215) || (key && (k == SDLK_p || k == SDLK_RETURN || k == SDLK_SPACE)), second = rect(265, 148, 440, 215) || (key && k == SDLK_ESCAPE);
-            if (first) { if (!pconf && !direct) { pconf = true; a.playSfx(0); } else { a.playSfx(2); paused = false; pconf = false; } }
-            else if (second) { if (!pconf || direct) { a.playSfx(2); paused = false; if (fromStageSelect) a.nextStage = cur; back = true; } else { pconf = false; a.playSfx(0); } }
-            return true;
-        }
-        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { drag.on = false; paused = true; pconf = pauseQuit = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
+        if (ph == ChallengeGame::Play && rect(0, 275, 60, 320)) { drag.on = false; paused = true; pauseQuit = false; a.playSfx(4); return true; }   // setData(0xb), sound 4
         return false;
     }
     int failureChoice = 0, failureFocusAge = 0, mousePose = 0;
@@ -8902,7 +8927,7 @@ struct ChallengeMode : Screen {
         begin(stage); return true; }
     int filled(int stage) const { for (int k = 0; k < 25; ++k) if (stages.list[(size_t)((stage + k) % 25)].src >= 0) return (stage + k) % 25; return -1; }   // made stages: this place or the next with a stage
     int coreStage() const { return cur == 24 && gMadePage ? 4 : cur; }   // to the rules a made E5 is any Cat soccer stage
-    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); cursorTrail = {}; domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; after = {}; paused = false; pconf = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = gbaEnd = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(coreStage());
+    void begin(int stage) { if (gApp) gApp->resetEntityAnim(); cursorTrail = {}; domePulse = domePulsePrev = 1.0f; launchLids = {}; launchAge_ = -1; after = {}; paused = false; pauseQuit = false; resultChoice = 0; introCuePending_ = false; finalChallengeComplete = false; chaoRollQueued = mobileUnlock = gbaEnd = false; rollNext = false; padAim = PadAim{5.5f * kCell, 3.5f * kCell}; { float hx, hy; if (const char* pc = getenv("CCR_PAD_AIM"); pc && sscanf(pc, "%f,%f", &hx, &hy) == 2) padAim = PadAim{hx, hy}; }   /* headless test hook (port-only): start the pad cursor on a cell, e.g. to match a Flycast frame taken after pad moves */ mouseCursor = false; failureChoice = failureFocusAge = 0; saved_ = false; cur = ((stage % (int)stages.list.size()) + (int)stages.list.size()) % (int)stages.list.size(); battle = ChallengeBattleGame::supports(coreStage());
         bgame.gba = game.gba = gChallengeGba || gMadePage;
         if (battle) bgame.start(stages.list[cur].st, coreStage(), (uint32_t)SDL_GetTicks() * 2654435761u + (uint32_t)cur); else game.start(stages.list[cur].st, cur);   // types 3 and 4 run on the battle engine (core/challenge_battle.hpp)
         if (gApp && gApp->dcLook) { if (sfx) sfx(22); else gApp->playSfx(22); } else if (gApp && !sfx) gApp->playGba(0x3b);   // Challenge intro setup (SH-4 0x8c02a640..a6c0, missed by the decompile) requests cue 22 once, then sets phase 1; its callback 0x8c02a6c2 requests cue 16 when the intro ends
@@ -8949,12 +8974,12 @@ struct ChallengeMode : Screen {
             return true;
         }
         if (paused) {
-            paused = false; pconf = false; pauseQuit = false;
+            paused = false; pauseQuit = false;
             if (a.dcLook) playCue(a, 2); else a.playSfx(2);
             return true;
         }
         if (ph == ChallengeGame::Play) {
-            drag.on = false; paused = true; pconf = false; pauseQuit = false;
+            drag.on = false; paused = true; pauseQuit = false;
             if (a.dcLook) playCue(a, 4); else a.playSfx(4);
             return true;
         }
@@ -8971,7 +8996,7 @@ struct ChallengeMode : Screen {
         }
         if (e.type == SDL_CONTROLLERAXISMOTION) mouseCursor = false;
         if (loading.active()) return;   // handleInput acts only in state 0x3a
-        if (e.type == SDL_CONTROLLERBUTTONDOWN && supportedNow() && !a.dcLook && (phoneRet(a) || (ipad(a) && !a.dcChallengeResult.tex)) && (phase() == ChallengeGame::Result || phase() == ChallengeGame::Failure || (paused && phoneRet(a)))) {   // the panels by controller: the keys' own path
+        if (e.type == SDL_CONTROLLERBUTTONDOWN && supportedNow() && !a.dcLook && ((paused && (phone(a) || ipad(a))) || ((phoneRet(a) || (ipad(a) && !a.dcChallengeResult.tex)) && (phase() == ChallengeGame::Result || phase() == ChallengeGame::Failure)))) {   // the panels by controller: the keys' own path
             const int b = e.cbutton.button; SDL_Event as{}; as.type = SDL_KEYDOWN; SDL_Keycode& k = as.key.keysym.sym; touchInput = false;
             k = b == SDL_CONTROLLER_BUTTON_DPAD_UP ? SDLK_UP : b == SDL_CONTROLLER_BUTTON_DPAD_DOWN ? SDLK_DOWN : b == SDL_CONTROLLER_BUTTON_DPAD_LEFT ? SDLK_LEFT : b == SDL_CONTROLLER_BUTTON_DPAD_RIGHT ? SDLK_RIGHT : b == SDL_CONTROLLER_BUTTON_A ? SDLK_RETURN : b == a.padMap.pause ? (paused ? SDLK_p : SDLK_RETURN) : b == SDL_CONTROLLER_BUTTON_B ? SDLK_ESCAPE : 0;
             if (k) { if (ipad(a)) ipadEvent(a, as); else phoneEvent(a, as); } return;
@@ -9262,7 +9287,7 @@ struct ChallengeMode : Screen {
         else if (ph == ChallengeGame::Result) a.hdChallengeClear(cur, battle ? bgame.clearSeconds() : game.clearSeconds(), (int)resultTotal - bestSeconds, resultChoice, sparkle());
         else if (ph == ChallengeGame::Failure && failurePanelShown()) a.hdChallengeFailed(cur, failureChoice, sparkle());
         if (paused) {   // render 0x38adc: shade, pause banner, name frame drawFrame(5, +0x65c, +0x664, +0x668) and the stage type's title (table 0xe7a50), black, scale +0x66c
-            a.hdShade(); a.drawIpadPauseBanner(pconf);
+            a.hdShade(); a.drawIpadPauseBanner(!pauseQuit);
             a.hdFrame(5, (int)a.layF(0x65c), (int)a.layF(0x664), (int)a.layF(0x668), 0, 255);
             static const int title[6] = {0x191, 0x194, 0x197, 0x199, 0x19c, 0x19f};
             a.hdPrint(a.hdString(title[std::clamp(challengeFinal(cur) ? 5 : cur % 5, 0, 5)]), a.layF(0x65c), (a.hdJa ? 17.0f : 0.0f) + a.layF(0x664), 0, 0, 0, 0xff, a.layF(0x66c), -1);
@@ -9431,9 +9456,14 @@ struct ChallengeMode : Screen {
             a.drawDcPause(32.0f, 400.0f, pauseQuit);
             static const int titleOfType[6] = {1, 2, 0, 3, 4, 5};   // type 0 Get mice (verified on A1); the rest follow the rules: 2 cats eat mice = Lunch time, 3 = 100 mice, 4 = Cat soccer, 5 = Final battle, 1 = Run away (by elimination)
             const int title = titleOfType[std::clamp(battle ? bgame.type : game.type, 0, 5)];
-            if (title >= 0 && a.dcPuzzlePlate.tex) {
-                const SDL_Rect plateDst{294, 166, 819, 70}, textSrc{256, 320 + 32 * title, 256, 32}, textDst{328, 173, 410, 51};
-                a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, SDL_FRect{(float)plateDst.x, (float)plateDst.y, (float)plateDst.w, (float)plateDst.h}); SDL_RenderCopy(a.ren, a.dcPause.tex, &textSrc, &textDst);
+            const size_t piece = App::DpFirstTitle + title;
+            if (piece < a.dcPause.fr.size() && a.dcPuzzlePlate.tex) {
+                // Keep all 32 rows at 640x480. Rounding to 51 logical pixels loses one.
+                constexpr float scale = GW / 640.0f;
+                const SDL_FRect textDst{205 * scale, 108 * scale, 256 * scale, 32 * scale};
+                a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f,
+                             {184 * scale, 104 * scale, 512 * scale, 44 * scale});
+                SDL_RenderCopyF(a.ren, a.dcPause.tex, &a.dcPause.fr[piece], &textDst);
             }
             return;
         }
