@@ -241,8 +241,31 @@ def sounds():
     d.shot('Sounds')
 
 
+def challenge_gallery(device):
+    d = device('ChallengeSelect')
+    if device is Packed:
+        d.call('_Z11FI_LoadMapsv', n=50000000)
+    for row, name in enumerate(['Challenge E1', 'Challenge E2', 'Challenge E3', 'Challenge E4', 'Challenge Final']):
+        stage = row * 5 + 4
+        if stage == 24:
+            # Zero elapsed time, matching the isolated Flycast and port profiles.
+            for previous in range(24):
+                d.call('_ZN3VMU14clearChallengeEii', previous, 0x3000)
+        if device is Tablet:
+            d.select(stage)
+        else:
+            distance = (stage - d.o.u32(d.ptr + 0xa24)) * 48
+            for kind, y in enumerate((300, 300-distance, 300-distance)):
+                d.touch(d.ptr, 200, y, kind)
+            d.wait(55)
+        assert d.o.u32(d.ptr + 0xa24) == stage, d.o.u32(d.ptr + 0xa24)
+        d.shot(name)
+
+
 if __name__ == '__main__':
     Packed.folder.mkdir(parents=True, exist_ok=True)
+    challenge_gallery(Packed)
+    challenge_gallery(Tablet)
     round_start(Packed)
     round_start(Tablet)
     collections_gallery(Packed)

@@ -47,6 +47,12 @@ add('Puzzle clear', 'puzzle 0', 335, FORCE_CLEAR_TICK=20)
 add('Puzzle failure', 'puzzle 29', 647, ' ', 108, ['dc'])
 add('Puzzle failure', 'puzzle 20', 90, ' ', 30, ['pad','phone'])
 add('Challenge select', 'CHALLENGE_SELECT', 90)
+for i in range(5):
+    for v in looks:
+        moves = 'D'*(i*5+4) if v=='phone' else 'RRRR'+'D'*i
+        name = 'Challenge Final' if i==4 else f'Challenge E{i+1}'
+        add(name,'CHALLENGE_SELECT',170,moves,90,[v])
+        add('GBA Final' if i==4 else f'GBA E{i+1}','CHALLENGE_SELECT',170,moves,90,[v],CHALLENGE_BOARDS='gba')
 add('Challenge start', 'challenge 0', 45, NO_INTRO=0)
 add('Challenge play', 'challenge 0', 500)
 add('Challenge pause', 'challenge 0', 550, 'p', 480)
@@ -233,6 +239,9 @@ def capture(item, force=False):
         env.update(opts)
         if not env['NO_INTRO']:
             del env['NO_INTRO']
+        if name in ('Challenge Final','GBA Final'):
+            profile = 'challenge_gba.bin' if name=='GBA Final' else 'challenge.bin'
+            (Path(tmp)/profile).write_bytes((0xffffff).to_bytes(4,'little') + bytes(100))
         if name in ('Character overwrite','Character delete prompt','Character loaded'):
             data=Path('local/cache/assets/gba/characters.bin').read_bytes()
             (Path(tmp)/'gba_char_slot0.bin').write_bytes(data[:len(data)//6])
@@ -360,6 +369,7 @@ sections = {
     'Full room': 'Full guest',
     'GBA bonuses': 'Sign cat up|Sign cat right|Sign cat down|Sign cat left',
     'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning|PuzzleP 13|PuzzleP 25|DEPuzzle 13|DEPuzzle 25',
+    'Challenge teams': 'Challenge E1|Challenge E2|Challenge E3|Challenge E4|Challenge Final|GBA E1|GBA E2|GBA E3|GBA E4|GBA Final',
 }
 
 def grouping(names):
@@ -380,6 +390,10 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in ('Challenge Final','GBA Final'):
+        return 'First 24 clears set in memory or a temporary profile. Zero elapsed time.'
+    if name.startswith('GBA E') and name[-1].isdigit():
+        return 'GBA Challenge boards selected in all three port layouts.'
     if name=='Control method':
         return 'GBA separates Puzzle controls from other modes. The port shares one controller setting.'
     if name.startswith('Sign cat '):

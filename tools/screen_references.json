@@ -130,7 +130,12 @@
     "Editor failed": "local/edit-failure-probe/g__03400.bmp",
     "Editor solved": "local/modecap/play/m__03225.bmp",
     "Editor wraparound": "private/dcnetwork/open_edges.bmp",
-    "Editor launch": "local/modecap/play/m__03135.bmp"
+    "Editor launch": "local/modecap/play/m__03135.bmp",
+    "Challenge E1": "private/dcnetwork/Challenge E1.bmp",
+    "Challenge E2": "private/dcnetwork/Challenge E2.bmp",
+    "Challenge E3": "private/dcnetwork/Challenge E3.bmp",
+    "Challenge E4": "private/dcnetwork/Challenge E4.bmp",
+    "Challenge Final": "private/dcnetwork/Challenge Final.bmp"
   },
   "gba": {
     "Battle sign": "private/gba_link/Battle sign.png",
@@ -294,7 +299,12 @@
     "Linked countdown": "private/gba_link/Linked countdown.png",
     "Linked winner": "private/gba_link/Linked winner.png",
     "Linked next round": "private/gba_link/Linked next round.png",
-    "Editor downloads": "private/comparison/Download Corner 2.gba.png"
+    "Editor downloads": "private/comparison/Download Corner 2.gba.png",
+    "GBA E1": "private/gba_link/GBA E1.png",
+    "GBA E2": "private/gba_link/GBA E2.png",
+    "GBA E3": "private/gba_link/GBA E3.png",
+    "GBA E4": "private/gba_link/GBA E4.png",
+    "GBA Final": "private/gba_link/GBA Final.png"
   },
   "ipad": {
     "Host closed": "private/ios_lobby/Host closed.ipad.png",
@@ -378,7 +388,12 @@
     "Host room": "private/ios_lobby/Host room.ipad.png",
     "Full lobby": "private/ios_lobby/Full lobby.ipad.png",
     "Team lobby": "private/ios_lobby/Team lobby.ipad.png",
-    "Guest room": "private/ios_lobby/Guest room.ipad.png"
+    "Guest room": "private/ios_lobby/Guest room.ipad.png",
+    "Challenge E1": "private/ios_lobby/Challenge E1.ipad.png",
+    "Challenge E2": "private/ios_lobby/Challenge E2.ipad.png",
+    "Challenge E3": "private/ios_lobby/Challenge E3.ipad.png",
+    "Challenge E4": "private/ios_lobby/Challenge E4.ipad.png",
+    "Challenge Final": "private/ios_lobby/Challenge Final.ipad.png"
   },
   "iphone": {
     "Host closed": "private/ios_lobby/Host closed.iphone.png",
@@ -465,7 +480,12 @@
     "Host room": "private/ios_lobby/Host room.iphone.png",
     "Full lobby": "private/ios_lobby/Full lobby.iphone.png",
     "Host choices": "private/ios_lobby/Host choices.iphone.png",
-    "Join choices": "private/ios_lobby/Join choices.iphone.png"
+    "Join choices": "private/ios_lobby/Join choices.iphone.png",
+    "Challenge E1": "private/ios_lobby/Challenge E1.iphone.png",
+    "Challenge E2": "private/ios_lobby/Challenge E2.iphone.png",
+    "Challenge E3": "private/ios_lobby/Challenge E3.iphone.png",
+    "Challenge E4": "private/ios_lobby/Challenge E4.iphone.png",
+    "Challenge Final": "private/ios_lobby/Challenge Final.iphone.png"
   },
   "guest": {
     "Linked download": "private/gba_link/Linked download guest.png",

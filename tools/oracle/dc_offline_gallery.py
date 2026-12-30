@@ -34,7 +34,7 @@ def install_pack(work, pack):
     card.write_bytes(data)
 
 
-def capture(state, name, buttons, frame, *, shorten=False, pack=None):
+def capture(state, name, buttons, frame, *, shorten=False, pack=None, unlock_final=False):
     root = Path('private/dcnetwork')
     root.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(dir=root))
@@ -46,6 +46,9 @@ def capture(state, name, buttons, frame, *, shorten=False, pack=None):
     if shorten:
         # Shorten the battle clock in this isolated Flycast run only.
         env['FLY_POKE_ONCE'] = '3000:1ae8e0=400'
+    if unlock_final:
+        # 8c02b508 reads the low 24 clear bits. Only change isolated RAM after E4.
+        env['FLY_POKE_ONCE'] = '2770:22d824=ffffff'
     if state:
         env['FLYHOST_STATE'] = str(Path('local/modecap', state).resolve())
     shots = {frame: name} if isinstance(frame, int) else frame
@@ -105,7 +108,15 @@ def capture_pack_titles(selector):
         capture(None, pack, selector+';'+keys, {3995: pack+' 13', 4160: pack+' 25'}, pack=pack)
 
 
+def challenge_teams():
+    buttons = ('START@1350-1360;START@1510-1520;DOWN@1800-1804;DOWN@1840-1844;START@1950-1960;'
+               'RIGHT@2200-2204;RIGHT@2240-2244;RIGHT@2280-2284;RIGHT@2320-2324;'
+               'DOWN@2440-2444;DOWN@2560-2564;DOWN@2680-2684;DOWN@2800-2804')
+    capture(None, 'teams', buttons, {**{2400+120*i: f'Challenge E{i+1}' for i in range(4)}, 2880: 'Challenge Final'}, unlock_final=True)
+
+
 if __name__ == '__main__':
+    challenge_teams()
     capture_packs()
     start = 'START@1350-1360;START@1510-1520;'
     battle = start + 'B@1820-1824;START@2020-2024;START@2170-2174'

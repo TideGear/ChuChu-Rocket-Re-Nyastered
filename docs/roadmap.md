@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Challenge teams, gallery 299 to 308. Inspected all 50 new frames at native size. Flycast at 2400/2520/2640/2760, GBA ROM menu loop, iOS screen replays and three port layouts. GBA boards differ so each gets a separate comparison. For Final only, set 24 clears in isolated RAM (Flycast 22d824 at 2770 before frame 2880, GBA 030042a8 before Down), iOS VMU clearChallenge with 30 seconds left and temporary port profiles. No earned progress claimed. Mobile split colors agree with iOS. Phone board position and GBA team color differences remain. No GPU parity verdict.
+
 - Mobile Puzzle and Challenge previews. iPad createPlayfield 0x19634 and iPhone 1.1.2 overlay atlas frames 20/23/22/21 on pad 6, or 24/25 by side in Challenge column E. Reused the Battle mapping for both selectors and keyed the phone cache by lid style. Inspected 26 changed base and four wide frames at native size. A1 and PuzzleP 25 now distinguish blue goals from square pits. Gallery checks the first Normal and A1 goals. E and Final visual parity and wide tablet panel joins remain open.
 
 - Restored VMU titles in both retail puzzle packs. Export slot bytes 491-511 through the first zero, trim space padding and include PuzzleP 13 glyph 90ed in both font paths. Existing installs need setup again for updated stage and font files. Compared all 50 native records, checked glyphs and confirmed board, stock and wall bytes unchanged. Flycast slots 01, 13 and 25 per pack, including both shortened slots. Reviewed 16 new and 18 refreshed port/original frames at native size. Other stage renders and exact alignment remain open. Pinned Ninja and 42 tests passed.

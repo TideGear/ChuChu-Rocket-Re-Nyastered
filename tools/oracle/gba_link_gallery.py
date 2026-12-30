@@ -289,8 +289,30 @@ def exchange(character):
         save(receiver, 'Receive failure')
 
 
+def challenge_teams():
+    g = boot_to_menu()
+    run(g, 240, {10: 'D', 30: 'D', 60: 'A'})
+    run(g, 108, {10 + 16*i: 'R' for i in range(4)})
+    for i in range(1, 6):
+        # Wait for the orange phase of the blinking selection.
+        for _ in range(36):
+            im = render(g)
+            if im.getpixel((95, 34+13*(i-1)))[0] > 220 and im.getpixel((95, 34+13*(i-1)))[2] < 80:
+                save(g, 'GBA Final' if i == 5 else f'GBA E{i}')
+                break
+            run(g, 1, {})
+        else:
+            raise RuntimeError(f'No selection highlight for E{i}')
+        if i == 4:
+            # ROM 0800f22c tests the first 24 clears before moving down to Final.
+            g.w32(0x030042a8, 0xffffff)
+        if i < 5:
+            run(g, 60, {10: 'D'})
+
+
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    challenge_teams()
     battle_countdown()
     sign_cats()
     selectors()
