@@ -1931,7 +1931,8 @@ struct App {
         h.add(ow); h.add(oh); h.add(lw); h.add(lh); h.add(models3d.effectiveScale(ren)); h.add(models3d.sceneWidth); h.add(models3d.sceneHeight);
         return h.value;
     }
-    void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}) {
+    enum class PreviewLids { None, Solo, Team };
+    void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}, PreviewLids lids = PreviewLids::None) {
         wallArt = wallColor;
         // Not cached: render targets and clipped draws, and a depth scene that something else has already drawn into (its depth is not the board's alone).
         const bool cacheable = useModels3d() && !models3d.camera3d.on && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
@@ -1974,7 +1975,11 @@ struct App {
                     SDL_RenderCopy(ren, atlas.tex, &src, &dst);
                 } else blit(atlas, tile, ax, ay, 1.0f, 0.0, 1);
             }
-            if (t >= 1 && t <= 4) { if (!(three && dcLook)) blit(atlas, 6, ax, ay, field.scale()); }   // mobile rocket pad; the Dreamcast look draws only the 3D dome
+            if (t >= 1 && t <= 4) {
+                if (!(three && dcLook)) blit(atlas, 6, ax, ay, field.scale());
+                if (lids != PreviewLids::None)
+                    blit(atlas, BattlePreviewAtlas::rocketFrames[lids == PreviewLids::Team][t - 1], ax, ay, field.scale());
+            }
             else if (isGenerator) blit(atlas, ring[(c >> 2) + 3 * (r / 3)], ax, ay, field.scale());
         }
         if (three) {
@@ -3361,14 +3366,14 @@ struct App {
     }
     // The board preview of the select screens (slot 0xa1, 910 x 700: a 70-pixel cell with 35 to spare on each side), shown at 0.41.
     SDL_Texture* retPreview = nullptr; uint64_t retPreviewKey = 0;
-    void drawRetPreview(const Stage& st, int floorColor, int wallColor) {
+    void drawRetPreview(const Stage& st, int floorColor, int wallColor, PreviewLids lids) {
         const SDL_FRect d{546, 278, 908 * 0.41f, 698 * 0.41f};
         if (uiLog) { uiLog->push_back("preview"); return; }
-        const FieldLayout field{35, 35, 70, 1.0f, {455, 350}}; const uint64_t key = boardKey(st, floorColor, wallColor, field) | 1;
+        const FieldLayout field{35, 35, 70, 1.0f, {455, 350}}; const uint64_t key = (boardKey(st, floorColor, wallColor, field) << 2) | static_cast<uint64_t>(lids);
         if (!retPreview) { retPreview = SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 910, 700); if (!retPreview) return; SDL_SetTextureBlendMode(retPreview, SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(retPreview, SDL_ScaleModeLinear); retPreviewKey = 0; }
         if (key != retPreviewKey) {
             retPreviewKey = key; SDL_SetRenderTarget(ren, retPreview); SDL_SetRenderDrawColor(ren, 0, 0, 0, 0); SDL_RenderClear(ren);
-            board(st, floorColor, wallColor, field); SDL_RenderSetViewport(ren, nullptr); SDL_SetRenderTarget(ren, nullptr); SDL_RenderSetLogicalSize(ren, kPhW, kPhH);
+            board(st, floorColor, wallColor, field, lids); SDL_RenderSetViewport(ren, nullptr); SDL_SetRenderTarget(ren, nullptr); SDL_RenderSetLogicalSize(ren, kPhW, kPhH);
         }
         const SDL_Rect inside{1, 1, 908, 698}; SDL_RenderCopyF(ren, retPreview, &inside, &d);
     }
@@ -9676,11 +9681,15 @@ struct HdChallengeSelectMode : Screen {
     bool empty() const { return stages.list[(size_t)sel].src < 0; }
     std::string comment() const { return gMadePage && !empty() ? stageTitle(stages.list[(size_t)sel]) : std::string(); }
     static int titleKey(int stage) { static const int k[5] = {0x191, 0x194, 0x197, 0x199, 0x19c}; return challengeFinal(stage) ? 0x19f : k[stage % 5]; }   // constructor: per stage type, 0x19f for the last
+    App::PreviewLids previewLids() const {
+        // iOS createPlayfieldPreview(2) sets bit 0x10 for the E column, including Final.
+        return sel % 5 == 4 ? App::PreviewLids::Team : App::PreviewLids::Solo;
+    }
     void preview(App& a) {   // Render::createPlayfieldPreview(2, stage, 0x94): Challenge colours, floor 1 and wall 1, at (32, 32) in the 832 x 640 preview texture
         if (sel == prevKey && a.ssPrev) return; prevKey = sel; a.ssPrevKey = -1;
         if (!a.ssPrev) { a.ssPrev = SDL_CreateTexture(a.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 832, 640); SDL_SetTextureBlendMode(a.ssPrev, SDL_BLENDMODE_BLEND); }
         SDL_SetRenderTarget(a.ren, a.ssPrev); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0); SDL_RenderClear(a.ren);
-        a.board(stages.list[sel].st, 1, 1, {32, 32}); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
+        a.board(stages.list[sel].st, 1, 1, {32, 32}, previewLids()); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
     }
     void render(App& a) {
         static const int tm[48] = {0,1,2,3,4,4,4,4,5,6,7,8,9,10,4,4,11,12,4,4,13,14,4,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,4,4,4,33,34,35,36};   // tile map resource 0x126: 8 x 6 tiles of 128 px
@@ -9753,7 +9762,7 @@ struct HdChallengeSelectMode : Screen {
         clock((int)progress.best[sel], ja ? 432.0f : 428.0f); clock(total(progress), ja ? 500.0f : 496.0f);
         a.retQuad(0x26, 0, 534, 178);
         if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 734, 188 + 22.4f, 370, 0.7f, 4, 0, black); else a.retPrint(font, phoneName(a, sel, false), 556, ja ? 196.0f : 188.0f, black, size, 1);
-        if (empty()) a.drawNone(4, a.own(sNone), {560, 292, 344, 258}); else a.drawRetPreview(stages.list[sel].st, 1, 1);
+        if (empty()) a.drawNone(4, a.own(sNone), {560, 292, 344, 258}); else a.drawRetPreview(stages.list[sel].st, 1, 1, previewLids());
         if (a.madeOffered()) { a.retQuad(0x29, 0, kPhonePageX, kPhonePageY); a.drawTitle(a.madePageName(), kPhonePageX + 225, kPhonePageY + 29, 330, 0.7f, 4, 0, black); }
         a.retQuad(0x18, 0, 0, 556); a.retQuad(0x18, 1, 876, 556); a.retFade(timer);
     }
@@ -10228,7 +10237,7 @@ struct StageSelectMode : Screen {
         a.retQuad(0x26, 0, 534, 178);
         if (mainSet()) a.retPrint(ja ? 0 : 2, name(sel), 734, ja ? 196.0f : 188.0f, black, ja ? 1.5f : 0.7f, 0);
         else a.drawTitle(stageTitle(stages.list[selPage * 25 + sel]), 734, 188 + 22.4f, 370, 0.7f, 4, 0, black);
-        a.drawRetPreview(stages.list[selPage * 25 + sel].st, (selPage & 3) + 2, 2);
+        a.drawRetPreview(stages.list[selPage * 25 + sel].st, (selPage & 3) + 2, 2, App::PreviewLids::Solo);
         a.retQuad(0x18, 0, 0, 556); a.retQuad(0x18, 1, 876, 556);
         a.retFade(timer);
     }
@@ -10246,7 +10255,7 @@ struct StageSelectMode : Screen {
         sel = std::min(sel, here() - 1); int s = selPage * 25 + sel; if (s == prevKey && a.ssPrev) return; prevKey = s;
         if (!a.ssPrev) { a.ssPrev = SDL_CreateTexture(a.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, 832, 640); SDL_SetTextureBlendMode(a.ssPrev, SDL_BLENDMODE_BLEND); }
         SDL_SetRenderTarget(a.ren, a.ssPrev); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 0); SDL_RenderClear(a.ren);
-        a.board(stages.list[s].st, ((s / 25) & 3) + 2, 2, {32, 32}); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
+        a.board(stages.list[s].st, ((s / 25) & 3) + 2, 2, {32, 32}, App::PreviewLids::Solo); SDL_RenderSetViewport(a.ren, nullptr); SDL_SetRenderTarget(a.ren, nullptr);
     }
     void origEvent(App& a, const SDL_Event& e) {
         if (phase != 0x21) return;   // handleInput works only in state 0x21

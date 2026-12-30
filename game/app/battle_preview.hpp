@@ -29,6 +29,8 @@ class BattlePreviewAtlas {
     }
 
 public:
+    // Render::createPlayfield in both iOS builds, indexed by team and FieldInfo tile minus one.
+    static constexpr int rocketFrames[2][4] = {{20, 23, 22, 21}, {24, 25, 24, 25}};
     static constexpr int width = 832, height = 640;
     bool ready() const { return !pixels_.empty(); }
 
@@ -81,7 +83,6 @@ public:
 
         constexpr int pitch = 64, origin = 32;
         constexpr int floorColors[] = {1, 3, 4, 5};
-        constexpr int rocketFrames[2][4] = {{20, 23, 22, 21}, {24, 25, 24, 25}};
         constexpr int generators[] = {27, 28, 29, 34, 26, 30, 33, 32, 31};
         for (int y = 0; y < ccr::kRows; ++y)
             for (int x = 0; x < ccr::kCols; ++x)

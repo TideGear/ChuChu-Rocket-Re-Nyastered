@@ -509,6 +509,12 @@ def sheet(job):
                 im=src.convert('RGB')
             if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):
                 check_pack_intro(im)
+            if v in ('pad','phone') and 'wide' not in sys.argv and name in ('Puzzle select','Challenge select'):
+                # First rocket in Where to go? and the A1 goal, distinct from the black pit.
+                goal = ((600,386),(603,307)) if name=='Puzzle select' else ((636,442),(660,391))
+                red,green,blue=im.getpixel(goal[v=='phone'])
+                if blue < 90 or blue < max(red,green)+40:
+                    raise ValueError(f'{name} missing blue preview lid on {v}')
             im.save(GALLERY/'frames'/f'{key}-{v}.png',compress_level=2)
             d.text((x+22,y+12),labels[v],font=font(21,True),fill='#90ccff' if v in looks else '#79dfc9')
             d.text((x+w-22,y+25),f'{im.width} x {im.height}',font=font(17),fill='#bfcede',anchor='rm')
