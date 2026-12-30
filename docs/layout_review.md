@@ -46,7 +46,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,121 frames from 280 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 280 sheets, 214 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 27 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,134 frames from 282 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 282 sheets, 217 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 26 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -121,4 +121,7 @@ The original iOS captures use scripted peer callbacks. The host serializes its p
 - **User regions**. Offer the GBA region and A-Y block grid as a shortcut to the 100 groups. Keep sequential browsing and restore the selected block on Back.
 - **User intro**. Carry the original code 1A01 and Japan Server credit from selection into the intro. Show the group once. Keep the short code beside the stage number on phone so the board retains its width.
 - **Mobile Extra**. Go around also appears in the GBA collection. Show the pack beside the title and verify that clearing one entry preserves progress in the other pack.
-- **PuzzleP**. The two phone arrow rows have identical labels here and in DEPuzzle. Hide a redundant selector when only one group exists. Otherwise label the group by number and keep the pack name on the second row. Check that Forward clears the preview border.
+- **PuzzleP**. The two phone arrow rows have identical labels here and in DEPuzzle. Hide a redundant selector when only one group exists. Otherwise label the group by number and keep the pack name on the second row. The phone source also touches the preview border. Keep Forward in place. Its tap area starts at y=556, below the preview hit area ending at y=548. Both actions start the puzzle.
+
+- **Mobile Extra**. iPhone moves from Mania to Extra 1 in one row. The port needs a second row for extra collections. Make its left arrow go back one pack. Verify wrapping with three or more packs, since two hide the error.
+- **Special puzzles**. Keep the tablet grid and phone list. Both iOS builds show a blue rocket between the right-hand walls on Chicken race. Use the existing blue lid over the black base and check against Entrance on Mania and The battlefield on Hard. Keep pits distinct.

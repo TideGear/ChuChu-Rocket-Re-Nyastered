@@ -202,7 +202,8 @@ add('User puzzles','STAGES',170,'TT',110)
 for v in looks:
     add('User intro','STAGES',190 if v=='dc' else 266,'TT',110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
 add('User planning','STAGES',360,'TT',110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
-add('Hard puzzles','STAGES',165,'N',110,CLEAR_GROUPS=1)
+for page,name in enumerate(('Hard puzzles','Special puzzles','Mania puzzles'),1):
+    add(name,'STAGES',165,'N'*page,110,CLEAR_GROUPS=(1<<page)-1)
 for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
     add(name,'STAGES',170,'T'*taps,110)
 
@@ -334,7 +335,7 @@ sections = {
     'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
     'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
     'Editor outcomes and walls': 'Editor launch|Editor wraparound',
-    'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle',
+    'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle|Special puzzles|Mania puzzles',
 }
 
 def grouping(names):
@@ -363,8 +364,10 @@ def note(name):
         return 'GBA User selection. The port combines these two menus into a single group number.'
     if name in ('User puzzles','User intro','User planning'):
         return 'GBA User 1A01 maps to GBA 2500, group 1, stage 01.'
-    if name=='Hard puzzles':
-        return 'The port uses a temporary profile with the first group marked clear.'
+    if name in ('Hard puzzles','Special puzzles','Mania puzzles'):
+        return 'iOS replay unlocks the page selector. The port marks earlier groups clear on a temporary profile.'
+    if name=='Mobile Extra':
+        return 'iPhone Extra 1 opens Go around. The earlier iPad build has four standard groups.'
     if name=='Editor downloads':
         return 'GBA Help reference reused here. The port adds a shortcut from Character Edit and character previews.'
     if name=='Network confirmation':

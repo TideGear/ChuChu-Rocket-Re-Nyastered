@@ -275,6 +275,9 @@
     "Editor downloads": "private/comparison/Download Corner 2.gba.png"
   },
   "ipad": {
+    "Hard puzzles": "private/ios_lobby/Hard puzzles.ipad.png",
+    "Special puzzles": "private/ios_lobby/Special puzzles.ipad.png",
+    "Mania puzzles": "private/ios_lobby/Mania puzzles.ipad.png",
     "Startup": "private/comparison/Sega.ipad.png",
     "Binary Hammer": "private/comparison/BH.ipad.png",
     "Studio": "private/comparison/SonicTeam.ipad.png",
@@ -353,6 +356,10 @@
     "Guest room": "private/ios_lobby/Guest room.ipad.png"
   },
   "iphone": {
+    "Hard puzzles": "private/ios_lobby/Hard puzzles.iphone.png",
+    "Special puzzles": "private/ios_lobby/Special puzzles.iphone.png",
+    "Mania puzzles": "private/ios_lobby/Mania puzzles.iphone.png",
+    "Mobile Extra": "private/ios_lobby/Mobile Extra.iphone.png",
     "Startup": "private/comparison/Sega.iphone.png",
     "Binary Hammer": "private/comparison/BH.iphone.png",
     "Studio": "private/comparison/SonicTeam.iphone.png",

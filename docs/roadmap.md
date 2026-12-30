@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Replayed iOS puzzle group navigation with an in-memory VMU page limit of three. Added Hard on both devices, iPhone Extra 1 and five-way Special and Mania comparisons. All 13 new frames reviewed at native size. Two phone pack arrows share a forward-only action. Missing blue domes on mobile previews confirmed on both original device layouts by comparison with the port.
+
 - Added sheets 267-280 and reviewed 43 native frames. Flycast shoulder navigation separates Original and Download. Traced GBA User 1A01 through region, block, preview, intro and planning to the same Go around board in all three port layouts. Mobile Extra, PuzzleP and DEPuzzle show port captures only. Original mobile pack references and populated custom collections remain open.
 
 - Partial battle setup. iOS 1.1.2 FI_LoadMaps (13b10) populates preview objects after loadTileMaps. Replayed the stage list scissor and both 074cc alpha ramps. Used touch items 12, 3 and 14 on phone and HD, and local port menus alongside simulated GBA link. Reviewed 17 additions and the replaced phone 4P settings at native size. On sheets 033 and 046 the 422x256 list at (38,126) differs by 0.553 mean per channel. Sheet 241 phone skill list at (296,302) 156x258 differs by under 0.002 per channel. Sheet 046 preview (562,294) 344x260 differs by 26.18/19.33/9.10. Check preview geometry, GPU and hit areas. These are draw replays. No game code changes.

@@ -188,6 +188,22 @@ def local_setup(device):
         d.shot('Battle settings')
 
 
+def collections_gallery(device):
+    d = device('StageSelect')
+    # Only override the unlocked page limit in the in-memory VMU. Leave
+    # individual clear flags unset so the selected page is unplayed.
+    d.hook('_ZN3VMU17getPuzzleMaxStageEv', lambda args: 3)
+    if device is Packed:
+        d.call('_Z18FI_loadPuzzleLevelibP11PzStageData', 0, 1, 0, n=50000000)
+    pages = ['Hard puzzles', 'Special puzzles', 'Mania puzzles']
+    if device is Packed:
+        pages.append('Mobile Extra')
+    for page, name in enumerate(pages, 1):
+        d.select(1 if device is Packed else 26)
+        assert d.o.u32(d.ptr + 0xa24) == page
+        d.shot(name)
+
+
 def sounds():
     d = Packed('HelpOptions')
     d.select(1)
@@ -198,6 +214,8 @@ def sounds():
 
 if __name__ == '__main__':
     Packed.folder.mkdir(parents=True, exist_ok=True)
+    collections_gallery(Packed)
+    collections_gallery(Tablet)
     sounds()
     local_setup(Packed)
     local_setup(Tablet)
