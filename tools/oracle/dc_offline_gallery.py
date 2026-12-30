@@ -34,7 +34,7 @@ def install_pack(work, pack):
     card.write_bytes(data)
 
 
-def capture(state, name, buttons, frame, *, shorten=False, pack=None, unlock_final=False):
+def capture(state, name, buttons, frame, *, shorten=False, pack=None, unlock_at=None):
     root = Path('private/dcnetwork')
     root.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(dir=root))
@@ -46,9 +46,9 @@ def capture(state, name, buttons, frame, *, shorten=False, pack=None, unlock_fin
     if shorten:
         # Shorten the battle clock in this isolated Flycast run only.
         env['FLY_POKE_ONCE'] = '3000:1ae8e0=400'
-    if unlock_final:
+    if unlock_at is not None:
         # 8c02b508 reads the low 24 clear bits. Only change isolated RAM after E4.
-        env['FLY_POKE_ONCE'] = '2770:22d824=ffffff'
+        env['FLY_POKE_ONCE'] = f'{unlock_at}:22d824=ffffff'
     if state:
         env['FLYHOST_STATE'] = str(Path('local/modecap', state).resolve())
     shots = {frame: name} if isinstance(frame, int) else frame
@@ -112,10 +112,22 @@ def challenge_teams():
     buttons = ('START@1350-1360;START@1510-1520;DOWN@1800-1804;DOWN@1840-1844;START@1950-1960;'
                'RIGHT@2200-2204;RIGHT@2240-2244;RIGHT@2280-2284;RIGHT@2320-2324;'
                'DOWN@2440-2444;DOWN@2560-2564;DOWN@2680-2684;DOWN@2800-2804')
-    capture(None, 'teams', buttons, {**{2400+120*i: f'Challenge E{i+1}' for i in range(4)}, 2880: 'Challenge Final'}, unlock_final=True)
+    capture(None, 'teams', buttons, {**{2400+120*i: f'Challenge E{i+1}' for i in range(4)}, 2880: 'Challenge Final'}, unlock_at=2770)
+
+
+def challenge_objectives():
+    # 8c02b508 gates the last cell, 8c01a174 handles Start during play.
+    for stage, label in [(1, 'B1'), (2, 'C1'), (3, 'D1'), (4, 'E1'), (24, 'Final')]:
+        route = ['RIGHT'] * (stage % 5) + ['DOWN'] * (stage // 5)
+        keys = ''.join(f'{key}@{20+40*i}-{24+40*i};' for i, key in enumerate(route))
+        keys += 'B@360-364;B@600-604;START@760-764'
+        capture('../dc_ref/cs1/p_02100.state', 'objective' + label, keys,
+                {510: label+' intro', 750: label+' play', 800: label+' pause'},
+                unlock_at=280 if stage == 24 else None)
 
 
 if __name__ == '__main__':
+    challenge_objectives()
     # The saved A1 pause starts on Resume. 8c01a316 moves to Quit on Right.
     capture('../dc_ref/cp1/p_02700.state', 'Challenge quit selected', 'RIGHT@15-19', 36)
     challenge_teams()

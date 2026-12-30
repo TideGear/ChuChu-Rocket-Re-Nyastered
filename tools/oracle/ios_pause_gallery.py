@@ -1,13 +1,10 @@
 """Replay iPad and Retina pause selection with the original screen routines, offline."""
+from pathlib import Path
+
 from ios_lobby_gallery import Packed, Tablet
 
 
-def pause(device, name, offset):
-    # HD handleInput at 12e68 and 384d4. The screen owns the selection
-    # byte, the shared pause controller owns the simulation freeze.
-    # Retina 109f4 and 3c72c use the same flags 16 bytes later.
-    if device is Packed:
-        offset += 16
+def game(device, name):
     d = device()
     if device is Packed:
         d.call('_Z11FI_LoadMapsv', n=50000000)
@@ -18,6 +15,50 @@ def pause(device, name, offset):
     d.call('_Z9StarsConsv')
     d.ptr = d.screen(name + 'GameScreen', 0x20000)
     d.init(d.ptr)
+    return d
+
+
+def objectives(device):
+    for stage, label in [(1, 'B1'), (2, 'C1'), (3, 'D1'), (4, 'E1'), (24, 'Final')]:
+        d = game(device, 'Challenge')
+        d.folder = Path('private/ios_objectives')
+        d.folder.mkdir(parents=True, exist_ok=True)
+        # ChallengeInit resets the active stage. Pass the selector's value to
+        # LevelSelect at HD 383ae / Retina 3c592. No earned unlock.
+        field, getter = (('current_level', '_Z17GA_GetStageNumberv') if device is Tablet
+                         else ('_ZN4Core13current_stageE', '_Z14GA_GetStageNumv'))
+        d.o.write(d.sym(field), stage.to_bytes(4, 'little'))
+        # The render pass normally clears the list (HD 19de0, Retina 18c1c).
+        # Do that on skipped frames so the intro cannot persist under pause.
+        clear = next(k for k in d.syms if 'clearRendernodeList' in k)
+        paused = next(k for k in d.syms if 'PA_IsPaused' in k)
+        # Take Final just after the 108-frame countdown, before the
+        # 3D effects that the software renderer cannot reproduce.
+        stop = 470 if stage == 24 else 600
+        for frame in range(stop + 51):
+            if frame in (340, 342):
+                d.touch(d.ptr, 450, 350, frame-340)
+            if frame in (stop, stop+2):
+                d.touch(d.ptr, 30, 610 if device is Packed else 708, frame-stop)
+            d.process(d.ptr)
+            if frame == stop+50:
+                assert d.call(getter) == stage, (device.version, label)
+                assert d.call(paused) == 1, (device.version, label)
+                d.shot(label + ' pause')
+            elif frame in (300, stop-10):
+                d.shot(label + (' intro' if frame == 300 else ' play'))
+            else:
+                d.call(clear)
+        print(device.version, label, flush=True)
+
+
+def pause(device, name, offset):
+    # HD handleInput at 12e68 and 384d4. The screen owns the selection
+    # byte, the shared pause controller owns the simulation freeze.
+    # Retina 109f4 and 3c72c use the same flags 16 bytes later.
+    if device is Packed:
+        offset += 16
+    d = game(device, name)
     d.wait(140)
     paused = next(k for k in d.syms if 'PA_IsPaused' in k)
 
@@ -68,5 +109,6 @@ def pause(device, name, offset):
 if __name__ == '__main__':
     Tablet.folder.mkdir(parents=True, exist_ok=True)
     for device in (Packed, Tablet):
+        objectives(device)
         pause(device, 'Puzzle', 0xa21)
         pause(device, 'Challenge', 0xa20)

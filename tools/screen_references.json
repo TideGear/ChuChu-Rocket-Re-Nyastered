@@ -1,5 +1,10 @@
 {
   "fly": {
+    "Challenge B1 pause": "private/dcnetwork/B1 pause.bmp",
+    "Challenge C1 pause": "private/dcnetwork/C1 pause.bmp",
+    "Challenge D1 pause": "private/dcnetwork/D1 pause.bmp",
+    "Challenge E1 pause": "private/dcnetwork/E1 pause.bmp",
+    "Challenge Final pause": "private/dcnetwork/Final pause.bmp",
     "Puzzle quit selected": "local/quit/q_02340.bmp",
     "Challenge quit selected": "private/dcnetwork/Challenge quit selected.bmp",
     "Puzzle placed": "private/dcnetwork/placed.bmp",
@@ -140,6 +145,11 @@
     "Challenge Final": "private/dcnetwork/Challenge Final.bmp"
   },
   "gba": {
+    "GBA B1 pause": "private/gba_pause/B1 pause.png",
+    "GBA C1 pause": "private/gba_pause/C1 pause.png",
+    "GBA D1 pause": "private/gba_pause/D1 pause.png",
+    "GBA E1 pause": "private/gba_pause/E1 pause.png",
+    "GBA Final pause": "private/gba_pause/Final pause.png",
     "Battle sign": "private/gba_link/Battle sign.png",
     "Sign cat up": "private/gba_link/Sign cat up.png",
     "Sign cat right": "private/gba_link/Sign cat right.png",
@@ -311,6 +321,11 @@
     "GBA Final": "private/gba_link/GBA Final.png"
   },
   "ipad": {
+    "Challenge B1 pause": "private/ios_objectives/B1 pause.ipad.png",
+    "Challenge C1 pause": "private/ios_objectives/C1 pause.ipad.png",
+    "Challenge D1 pause": "private/ios_objectives/D1 pause.ipad.png",
+    "Challenge E1 pause": "private/ios_objectives/E1 pause.ipad.png",
+    "Challenge Final pause": "private/ios_objectives/Final pause.ipad.png",
     "Puzzle quit selected": "private/ios_lobby/Puzzle quit selected.ipad.png",
     "Challenge quit selected": "private/ios_lobby/Challenge quit selected.ipad.png",
     "Host closed": "private/ios_lobby/Host closed.ipad.png",
@@ -405,6 +420,11 @@
     "After timeout": "private/ios_lobby/After timeout.ipad.png"
   },
   "iphone": {
+    "Challenge B1 pause": "private/ios_objectives/B1 pause.iphone.png",
+    "Challenge C1 pause": "private/ios_objectives/C1 pause.iphone.png",
+    "Challenge D1 pause": "private/ios_objectives/D1 pause.iphone.png",
+    "Challenge E1 pause": "private/ios_objectives/E1 pause.iphone.png",
+    "Challenge Final pause": "private/ios_objectives/Final pause.iphone.png",
     "Puzzle quit selected": "private/ios_lobby/Puzzle quit selected.iphone.png",
     "Challenge quit selected": "private/ios_lobby/Challenge quit selected.iphone.png",
     "Host closed": "private/ios_lobby/Host closed.iphone.png",

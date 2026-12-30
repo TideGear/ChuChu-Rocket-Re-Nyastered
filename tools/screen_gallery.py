@@ -60,6 +60,10 @@ add('Challenge start', 'challenge 0', 45, NO_INTRO=0)
 add('Challenge play', 'challenge 0', 500)
 add('Challenge pause', 'challenge 0', 550, 'p', 480)
 add('Challenge quit selected', 'challenge 0', 550, 'p', 480, KEYS2='R', KEY_TICK2=530)
+objectives = {1:'B1', 2:'C1', 3:'D1', 4:'E1', 24:'Final'}
+for stage,label in objectives.items():
+    for prefix,boards in [('Challenge','dreamcast'),('GBA','gba')]:
+        add(f'{prefix} {label} pause', f'challenge {stage}', 550, 'p', 480, CHALLENGE_BOARDS=boards)
 add('Challenge clear', 'challenge 0', 880, FORCE_CLEAR_TICK=100)
 add('Challenge timeout', 'challenge 0', 2450)
 add('Players', 'BATTLE', 90)
@@ -385,6 +389,8 @@ sections = {
     'Challenge teams': 'Challenge E1|Challenge E2|Challenge E3|Challenge E4|Challenge Final|GBA E1|GBA E2|GBA E3|GBA E4|GBA Final',
     'Connection flow': 'Waiting for guests|Connecting|Before roster|After timeout',
     'Pause selection': 'Puzzle quit selected|Challenge quit selected',
+    'Challenge objectives': '|'.join(f'{p} {label} pause' for label in objectives.values()
+                                     for p in ('Challenge','GBA')),
 }
 
 def grouping(names):
@@ -405,6 +411,10 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in sections['Challenge objectives'].split('|'):
+        if name.startswith('GBA'):
+            return 'ROM and GBA boards in the port. Temporary clear mask for Final. Timers and positions differ.'
+        return 'Flycast and iOS screen replays. Direct iOS stage entry and temporary Flycast clears for Final.'
     if name in ('Challenge Final','GBA Final'):
         return 'First 24 clears set in memory or a temporary profile. Zero elapsed time.'
     if name.startswith('GBA E') and name[-1].isdigit():
@@ -530,7 +540,7 @@ def check_pack_intro(frame):
 def check_pause(frame, name, version):
     # Sample the button backgrounds outside the labels. A valid pause
     # capture has one orange selection and one purple alternative.
-    challenge = name.startswith('Challenge')
+    challenge = name.startswith('Challenge') or name in sections['Challenge objectives'].split('|')
     left, right, y = {
         'dc': (143, 470, 250 if challenge else 220),
         'pad': (160, 820, 360),
@@ -547,7 +557,12 @@ def check_pause(frame, name, version):
     if challenge and version == 'dc':
         ink = frame.crop((204, 110, 445, 140)).convert('L').histogram()
         if sum(ink[:85]) < 350:
-            raise ValueError('Dreamcast Challenge A1 pause objective missing')
+            raise ValueError(f'Dreamcast pause objective missing for {name}')
+        # Older caches can lack dc_challenge_score. Sample the panel above
+        # the Player 1 overlay at y=400 (0x8c0bd010 / 0x8c0bd060).
+        if name.endswith(('D1 pause', 'E1 pause', 'Final pause')):
+            if not frame.crop((380, 380, 475, 400)).getbbox():
+                raise ValueError(f'{name} missing score panel. Rerun setup.')
 
 
 def sheet(job):
@@ -573,9 +588,10 @@ def sheet(job):
                 im=src.convert('RGB')
             if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):
                 check_pack_intro(im)
-            if v in looks and 'wide' not in sys.argv and name in (
+            if v in looks and 'wide' not in sys.argv and (
+                    name in sections['Challenge objectives'].split('|') or name in (
                     'Puzzle pause', 'Tutorial pause', 'Challenge pause',
-                    'Puzzle quit selected', 'Challenge quit selected'):
+                    'Puzzle quit selected', 'Challenge quit selected')):
                 check_pause(im, name, v)
             if v in ('pad','phone') and 'wide' not in sys.argv and name in ('Puzzle select','Challenge select'):
                 # First rocket in Where to go? and the A1 goal, distinct from the black pit.
