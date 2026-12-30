@@ -1,5 +1,6 @@
 """Local, offline screen comparison. Run from repo root with the full asset cache.
 
+py -3.12 tools/oracle/dc_offline_gallery.py
 py -3.12 tools/oracle/gba_link_gallery.py
 py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/oracle/ios_lobby_gallery.py
@@ -282,6 +283,7 @@ sections = {
     'GBA linked battle': '|'.join(linked),
     'iPhone editor trials': 'Editor pit|Editor failed|Editor solved',
     'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
+    'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
 }
 
 def grouping(names):
@@ -302,6 +304,12 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name=='Editor downloads':
+        return 'GBA Help reference reused here. The port adds a shortcut from Character Edit and character previews.'
+    if name=='Network confirmation':
+        return 'Dreamcast after player count selection. No dial attempt. The port uses its own room browser.'
+    if name in ('Homepage memory card','Disc homepage'):
+        return 'Dream Passport on the original disc. Offline only. Homepage is intentionally absent from the port.'
     if name in linked:
         return 'Two GBA emulators. Simulated boot and cable. Host on the left, downloaded client on the right.'
     if name in sections['GBA link'].split('|'):

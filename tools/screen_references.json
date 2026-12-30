@@ -103,7 +103,10 @@
     "Battle sign": "private/flygallery/prize_04280.bmp",
     "Team sign": "private/flygallery/twoprize_04180.bmp",
     "Team ranking": "private/flygallery/twoprize_03480.bmp",
-    "Battle final seconds": "private/flygallery/last_03050.bmp"
+    "Battle final seconds": "private/flygallery/last_03050.bmp",
+    "Network confirmation": "private/dcnetwork/connect.bmp",
+    "Homepage memory card": "private/dcnetwork/vm.bmp",
+    "Disc homepage": "private/dcnetwork/homepage.bmp"
   },
   "gba": {
     "Startup": "local/content/walk5/800c58c_24_0.png",
@@ -251,7 +254,8 @@
     "Linked four player": "private/gba_link/Linked four player.png",
     "Linked countdown": "private/gba_link/Linked countdown.png",
     "Linked winner": "private/gba_link/Linked winner.png",
-    "Linked next round": "private/gba_link/Linked next round.png"
+    "Linked next round": "private/gba_link/Linked next round.png",
+    "Editor downloads": "private/comparison/Download Corner 2.gba.png"
   },
   "ipad": {
     "Startup": "private/comparison/Sega.ipad.png",

@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Partial offline comparison. tools/oracle/dc_offline_gallery.py resumes mode 9 (8c034ffe) to confirm player count and mode 10 (8c04ffc0) in Dream Passport (8c074ab2 option file status) to exit the VM prompt into DPWWW/INDEX.HTM. No dial or Enter. Three Flycast frames inspected at 640x480. Editor downloads uses the GBA Help reference again because drawDiscDownload adapts that page for a port shortcut. 264 sheets, 1,011 base entries plus 72 wide. Live network play and DC name strips remain open.
+
 - Partial mobile lobby gallery. tools/oracle/ios_lobby_gallery.py runs iOS atlas allocation and uploads (phone 084c4, 0a40c), including unsigned remainder for final strips. Retina Sounds 22dfc now legible. Phone chooser 4a42c and HD direct entry 31d24 use simulated callbacks. Original 3151c to 3551c and HD 2f980 to 329bc exchanged 41/45 byte player lists, names and mode matched. Team switch accepted only on HD while connected. Full port rooms via two people per loopback peer. Inspected 15 additional frames and replacement Sounds. 261 sheets, 1,007 base plus 72 wide. Live services and modem open.
 
 - Partial iPhone 1.1.2 gallery. tools/oracle/ios_phone_gallery.py uses device 5. EditorGameScreen 0x48278 calls 0x46d2c only on the standard phone. Direct entry, absent from retail menus. 0x47cd0 exercised all six tools and Test, observing +0xbdc values 0x20 empty, 0x40 pit, 0x80 rocket. Sounds 0x22dfc label replay readable at 480×320. Retina texture packing and real-device rendering open. Reviewed 13 more frames, 992 base plus 72 wide, 256 base sheets.
