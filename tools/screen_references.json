@@ -110,6 +110,7 @@
     "Editor pit": "local/edit-failure-probe/g__03150.bmp",
     "Editor failed": "local/edit-failure-probe/g__03400.bmp",
     "Editor solved": "local/modecap/play/m__03225.bmp",
+    "Editor wraparound": "private/dcnetwork/open_edges.bmp",
     "Editor launch": "local/modecap/play/m__03135.bmp"
   },
   "gba": {

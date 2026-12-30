@@ -128,6 +128,7 @@ for tool,title,limit in [(3,'mouse',100),(4,'cat',20),(5,'arrow',12),(6,'goal',3
         row,col=divmod(i,12)
         moves.append(f'{tool},{11-col if row%2 else col},{row},A')
     add('Puzzle editor '+title+' limit','DC_PUZZLE_EDIT',20,EDIT_SCRIPT=';'.join(moves))
+add('Editor wraparound','DC_PUZZLE_EDIT',10,EDIT_SCRIPT='2,11,8,A;2,11,8,B')
 add('Puzzle editor comment','DC_PUZZLE_EDIT',40,EDIT_KEYBOARD='16,0,')
 add('Puzzle editor pause','DC_PUZZLE_EDIT',40,EDIT_PAUSE=1)
 # local/modecap/play/keys.txt places a right-facing mouse five cells from the rocket.
@@ -288,7 +289,7 @@ sections = {
     'Editor trials': 'Editor pit|Editor failed|Editor solved',
     'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
     'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
-    'Editor rocket': 'Editor launch',
+    'Editor outcomes and walls': 'Editor launch|Editor wraparound',
 }
 
 def grouping(names):
@@ -339,6 +340,8 @@ def note(name):
         return 'Mobile replay uses the original timer set to six seconds.'
     if name=='Editor tools':
         return 'Unreachable iOS editor. Only the 480 x 320 branch draws the board.'
+    if name=='Editor wraparound':
+        return 'Opening the bottom and right edges also opens the matching top and left edges.'
     if name=='Editor launch':
         return 'Rocket launch after the mouse reaches home. Animation times may differ.'
     if name in sections['Editor trials'].split('|') or name=='Puzzle editor trial':

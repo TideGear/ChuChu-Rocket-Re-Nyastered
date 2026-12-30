@@ -138,6 +138,7 @@ struct FieldLayout {
     float wallMagnification = 1.0f;
     SDL_FPoint camera{GW / 2.0f, GH / 2.0f};
     float cameraDistance = 218.0f;
+    bool editableBorder = false;   // Puzzle Edit can open paired edges for wraparound.
 
     float x(float cells) const { return left + cells * cell; }
     float y(float cells) const { return top + cells * cell; }
@@ -1906,9 +1907,9 @@ struct App {
         // The game submits the pieces in this order (top row of horizontal pieces, then that row's vertical pieces, then the next row) and they share one depth buffer: render them together.
         std::vector<ModelPack::SoftTri> all;
         for (int r = 0; r <= kRows; ++r) {
-            for (int c = 0; c < kCols; ++c) if (st.hw[r * kCols + c] || r == 0 || r == kRows) models3d.appendDcPiece(*wallM, mat, {field.x(c + 0.5f), field.y(r)}, field.camera, k, 0.0f, all, field.cameraDistance);
+            for (int c = 0; c < kCols; ++c) if (st.hw[r * kCols + c] || (!field.editableBorder && (r == 0 || r == kRows))) models3d.appendDcPiece(*wallM, mat, {field.x(c + 0.5f), field.y(r)}, field.camera, k, 0.0f, all, field.cameraDistance);
             if (r == kRows) break;
-            for (int c = 0; c <= kCols; ++c) if (st.vw[r * (kCols + 1) + c] || c == 0 || c == kCols) models3d.appendDcPiece(*wallM, mat, {field.x(c), field.y(r + 0.5f)}, field.camera, k, -90.0f, all, field.cameraDistance);
+            for (int c = 0; c <= kCols; ++c) if (st.vw[r * (kCols + 1) + c] || (!field.editableBorder && (c == 0 || c == kCols))) models3d.appendDcPiece(*wallM, mat, {field.x(c), field.y(r + 0.5f)}, field.camera, k, -90.0f, all, field.cameraDistance);
         }
         models3d.softRender(ren, all, capture);
     }
@@ -1916,7 +1917,8 @@ struct App {
     uint64_t boardKey(const Stage& st, int floorColor, int wallColor, const FieldLayout& field) {
         ModelPack::Hash h;
         int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
-        h.add(st.tiles); h.add(st.hw); h.add(st.vw); h.add(field); h.add(floorColor); h.add(wallColor);
+        h.add(st.tiles); h.add(st.hw); h.add(st.vw); h.add(field.left); h.add(field.top); h.add(field.cell); h.add(field.wallMagnification);
+        h.add(field.camera); h.add(field.cameraDistance); h.add(field.editableBorder); h.add(floorColor); h.add(wallColor);
         h.add(ow); h.add(oh); h.add(lw); h.add(lh); h.add(models3d.effectiveScale(ren)); h.add(models3d.sceneWidth); h.add(models3d.sceneHeight);
         return h.value;
     }
@@ -4409,7 +4411,14 @@ struct TitleMode : Screen {
 // (EDITOR1_pzedit02, windows u 0.0664..0.4414 above y 247.2 and 0.5664..0.9414 below, v 0..1 over 226 px); bottom strips (EDITOR1_pzedit01a) x 113.2..372.5 and
 // 372.5..631.9, y 401.5..466.5. Cursor, tools, Play and local file dialogs are implemented; VMU/title parity remains partial. Wall plane scale: 218/215.
 struct DcEditMode : Screen {
-    Stage st{}; Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, savingAge = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
+    // The fresh mode-8 lattice at 8c22e738 has a closed perimeter and no inner walls.
+    static Stage blankStage() {
+        Stage s{};
+        for (int x = 0; x < kCols; ++x) s.hw[x] = s.hw[kRows * kCols + x] = 1;
+        for (int y = 0; y < kRows; ++y) s.vw[y * (kCols + 1)] = s.vw[y * (kCols + 1) + kCols] = 1;
+        return s;
+    }
+    Stage st = blankStage(); Sim sim; std::vector<std::array<int, 3>> arrows; std::vector<VmsPuzzle> savedPuzzles; std::vector<std::string> puzzlePaths; std::vector<int> puzzleSlots; std::vector<std::pair<float, float>> prev; bool leave = false, scripted = false, scripting = false, playing = false, dialog = false, saved = false, ff = false, paused = false, pauseQuit = false, fileConfirm = false; int ticks = 0, playTicks = 0, endAge = -1, failureAge = -1, fileScreen = 0, savingAge = 0, fileIndex = 0, emptyFileAction = 1; std::array<DcRocketLid, kCols * kRows> lids{};
     // Puzzle Edit's own files (one VMU file per slot, CHU_CHU__E01..E25; the port keeps each as <save>/puzzle_edit/CCREnn.VMS + .VMI). The save list's cursor
     // 0x8c240d79 and top 0x8c23f912 reset only on editor entry and Create (0x8c03291c, 0x8c0330de); 0x8c22f0c2 is the current file's slot (0xff none) and
     // 0x8c22f0c3 its 20-character comment, which the keyboard starts from (copy at 0x8c02fc9c).
@@ -4418,7 +4427,7 @@ struct DcEditMode : Screen {
     int cx = 0, cy = 0, titleKey = 16, titleCursor = 0, titlePage = 0; std::string titleInput; bool titleEntry = false, titleConfirmed = false; int titleMax = 20, titleX = 200, titleWide = 241; bool titleDone = false; std::function<void(App&)> titleHeader;   // the comment keyboard: key = row * 16 + column (opens on '`', row 1), the field's cursor, the L/R page; comments are capped at 20 bytes
     int tool = getenv("CCR_EDIT_TOOL") ? atoi(getenv("CCR_EDIT_TOOL")) & 7 : 0;   // 0 File, 1 Play, 2 Walls, 3 Mice, 4 Cats, 5 Solution, 6 Rockets, 7 Holes (the order of the list; R steps it, Flycast local/modecap/pr)
     PuzzleAudioRequests puzzleAudioRequests; std::function<void(int)> sfx;
-    static constexpr FieldLayout field{120.5f * 1.6f, 25.2f * 1.6f, (498.8f / 12) * 1.6f, 218.0f / 215.0f};
+    static constexpr FieldLayout field{120.5f * 1.6f, 25.2f * 1.6f, (498.8f / 12) * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f, true};
     // The original English comment keyboard (Save > slot, Flycast local/kbcap, 2026-12-17): 1ST_READ 0x8c0cc0a4 holds 6 pages of 6 rows (row 0 blank: the
     // phrase/arrow/Back Space strip is the moji0 label art); pages 0-1 are the Shift-JIS glyphs shown, pages 3-4 the bytes typed; L/R toggle pages 0 and 1.
     // Keys 14-15 of rows 0, 1, 4, 5 are one wide key (Back Space, Delete, Space, Enter). The phrase keys type the strings at 0x8c0cc134.
@@ -4920,7 +4929,7 @@ struct DcEditMode : Screen {
     static constexpr int kLimitMice = 9, kLimitCats = 10, kLimitGoals = 11, kLimitArrows = 12;
     void edit(int button) {
         if (dialog) {   // File > Create: 'The current puzzle will be lost. Are you sure?' A = Yes clears the board, B = No
-            if (button == 0) { st = Stage{}; arrows.clear(); saved = false; sim.load(st); prev.clear(); dialog = false; slotCursor = slotTop = 0; if (gApp && !scripting) gApp->playSfx(2); } else if (button == 1) { dialog = false; if (gApp && !scripting) gApp->playSfx(3); }   // Yes 2, No 3 (Flycast local/modecap/snd2)
+            if (button == 0) { st = blankStage(); arrows.clear(); saved = false; sim.load(st); prev.clear(); dialog = false; slotCursor = slotTop = 0; if (gApp && !scripting) gApp->playSfx(2); } else if (button == 1) { dialog = false; if (gApp && !scripting) gApp->playSfx(3); }   // Yes 2, No 3 (Flycast local/modecap/snd2)
             return; }
         if (tool == 0) {
             if (button == 0) { dialog = true; if (gApp && !scripting) gApp->playSfx(4); }
@@ -4952,8 +4961,19 @@ struct DcEditMode : Screen {
                 arrows.push_back({cx, cy, dir[button]});
             } else limitError = true; }   // cap branch requests cue 4 (0x8c02eca0); success requests cue 1.
         else if (tool == 2) {
-            uint8_t& w = button == 0 ? st.hw[(cy + 1) * kCols + cx] : button == 1 ? st.vw[cy * 13 + cx + 1] : button == 2 ? st.vw[cy * 13 + cx] : st.hw[cy * kCols + cx];
-            w ^= 1; }
+            // FUN_8c031f0a mirrors a perimeter edit onto the opposite edge.
+            if (button == 0 || button == 3) {
+                const int y = cy + (button == 0);
+                auto& edge = st.hw[y * kCols + cx];
+                edge ^= 1;
+                if (y == 0 || y == kRows) st.hw[(kRows - y) * kCols + cx] = edge;
+            } else {
+                const int x = cx + (button == 1);
+                auto& edge = st.vw[cy * (kCols + 1) + x];
+                edge ^= 1;
+                if (x == 0 || x == kCols) st.vw[cy * (kCols + 1) + kCols - x] = edge;
+            }
+        }
         if (limitError) fileScreen = tool == 3 ? kLimitMice : tool == 4 ? kLimitCats : tool == 6 ? kLimitGoals : kLimitArrows;   // 'You can only set up to ...'
         if (gApp && !scripting) { const int cue = editCue(tool, limitError); if (cue >= 0) gApp->playSfx(cue); }   // accepted edits: Walls 1, Mice 6, Cats 27, Solution 1, Rockets / Holes 11 (Flycast SE ring local/modecap/snd). Solution cap: cue 4 (FUN_8c02eca0).
         sim.load(st); for (auto& ar : arrows) sim.placeArrow(ar[0], ar[1], ar[2]); prev.clear();
@@ -5074,7 +5094,7 @@ struct DcEditMode : Screen {
     }
     // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
     void drawPreviewBoard(App& a, const VmsPuzzle& p) {
-        static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f};
+        static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f, true};
         const Stage s = puzzleStage(p);
         Sim pieces;
         pieces.load(s);
@@ -5200,9 +5220,20 @@ struct DcEditMode : Screen {
         SDL_RenderSetLogicalSize(a.ren, 640, 480);
         const Sheet& sh = a.dcEditor; if (!sh.tex || sh.fr.size() < 5) { if (fileScreen) drawFileOverlay(a); drawTitleEntry(a); return; }
         SDL_SetTextureColorMod(sh.tex, 203, 203, 203);   // the HUD quads carry vertex intensity 0.8 = 203/255 in the PowerVR rule (stream base 0.800)
+        SDL_RendererInfo info{};
+        const bool alignPanels = !a.dcLook && SDL_GetRendererInfo(a.ren, &info) == 0 && (info.flags & SDL_RENDERER_SOFTWARE);
         auto quad = [&](int sheet, float u0, float v0, float u1, float v1, float x0, float y0, float x1, float y1) {
             const SDL_Rect src{sh.fr[sheet].x + (int)(u0 * 256.0f + 0.5f), sh.fr[sheet].y + (int)(v0 * 256.0f + 0.5f), (int)((u1 - u0) * 256.0f + 0.5f), (int)((v1 - v0) * 256.0f + 0.5f)};
-            const SDL_FRect d{x0, y0, x1 - x0, y1 - y0}; SDL_RenderCopyF(a.ren, sh.tex, &src, &d); };
+            SDL_FRect d{x0, y0, x1 - x0, y1 - y0};
+            // SDL software truncates position and extent separately. End both halves
+            // on the same output pixel while retaining the disc's UVs and coordinates.
+            if (alignPanels) {
+                float sx, sy;
+                SDL_RenderGetScale(a.ren, &sx, &sy);
+                d.w = (std::floor(x1 * sx) - std::floor(x0 * sx) + 0.01f) / sx;
+                d.h = (std::floor(y1 * sy) - std::floor(y0 * sy) + 0.01f) / sy;
+            }
+            SDL_RenderCopyF(a.ren, sh.tex, &src, &d); };
         quad(4, 0.0664f, 0.0f, 0.4414f, 0.9961f, 29.3f, 21.2f, 114.2f, 247.2f);      // left panel, top half
         quad(4, 0.5664f, 0.0039f, 0.9414f, 0.9961f, 29.3f, 247.2f, 114.2f, 473.3f);  // left panel, bottom half
         const int strip = tool == 0 ? 0 : tool == 1 ? 1 : tool <= 5 ? 2 : 3;   // pzedit01a / b / d / e: the same two quads, one sheet per tool class (Flycast pr frames)

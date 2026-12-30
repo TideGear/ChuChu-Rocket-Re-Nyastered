@@ -930,6 +930,26 @@ int main(int argc, char** argv) {
               DcEditMode::editCue(3, true) == 4 && DcEditMode::editCue(4, true) == 4 &&
               DcEditMode::editCue(6, true) == 4 && DcEditMode::editCue(2, false) == 1,
               "Puzzle Edit object and arrow caps use the original error cue");
+        {
+            DcEditMode edges;
+            edges.tool = 2; edges.cx = 11; edges.cy = 8;
+            auto closed = [&] {
+                return std::count(std::begin(edges.st.hw), std::end(edges.st.hw), 1) == 24 &&
+                       std::count(std::begin(edges.st.vw), std::end(edges.st.vw), 1) == 18;
+            };
+            check(closed(), "Puzzle Edit starts with the 42 perimeter walls");
+            edges.edit(0); edges.edit(1);
+            check(!edges.st.hw[11] && !edges.st.hw[119] && !edges.st.vw[104] && !edges.st.vw[116] &&
+                  !(edges.sim.coll[8][11] & (kWallS | kWallE)) && !(edges.sim.coll[0][11] & kWallN) &&
+                  !(edges.sim.coll[8][0] & kWallW), "Puzzle Edit opens both ends of each wraparound path");
+            edges.cy = 0; edges.edit(3);
+            edges.cy = 8; edges.cx = 0; edges.edit(2);
+            check(closed(), "Puzzle Edit closes both paths from the opposite edges");
+            edges.cx = 3; edges.cy = 3; edges.edit(0);
+            check(edges.st.hw[4 * kCols + 3] && !edges.st.hw[3 * kCols + 3], "Interior edge stays local");
+            edges.tool = 0; edges.edit(0); edges.edit(0);
+            check(closed() && !edges.st.hw[4 * kCols + 3], "Create resets editor border and inner walls");
+        }
         DcEditMode cappedMice; cappedMice.tool = 3; cappedMice.cx = 11; cappedMice.cy = 8;
         for (int i = 0; i < 100; ++i) cappedMice.st.tiles[i] = T_MouseS;
         const auto fullMouseBoard = cappedMice.st.tiles;
