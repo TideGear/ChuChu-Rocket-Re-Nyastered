@@ -19,7 +19,9 @@ def main(out, dlc_dir=None):
         data = open(os.path.join(dlc_dir or R.DLC_DIR, filename), 'rb').read()[640:]
         slots = (data[offset:offset + 1536] for offset in range(0, len(data) - 474, 1536))
         for k, s in enumerate(slots):
-            t, w = R.dlc_to_board(s); title = (name + ' ' + str(k + 1).zfill(2)).encode('ascii')
+            t, w = R.dlc_to_board(s)
+            # The VMU comment is the actual Download stage name, even on the US disc.
+            title = s[491:512].split(b'\0', 1)[0].rstrip(b' ')
             arrows = E.solution(s) if name == 'DEPuzzle' else stock(s)
             recs.append((src, k, t, w, arrows, title))   # PuzzleP has no saved arrow cells; its count/directions encode stock only
     with open(out, 'wb') as f:

@@ -90,6 +90,8 @@ def sheet_codes(assets):
     # Every character the GBA's puzzle titles can use (gba_stages.py), for those titles and imported packs.
     from gba_stages import KANA
     codes |= {int.from_bytes(c.encode('cp932'), 'big') for c in KANA.values()} | {0x83ca}
+    # PuzzleP slot 13 uses this kanji in addition to the existing kana.
+    codes.add(0x90ed)
     def known(code):   # a title can end in half a character
         try: return len(code.to_bytes(2, 'big').decode('cp932')) == 1
         except UnicodeDecodeError: return False

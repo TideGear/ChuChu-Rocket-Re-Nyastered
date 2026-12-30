@@ -49,7 +49,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,191 frames from 294 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 294 sheets, 231 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 23 port-only and 40 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,207 frames from 298 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 298 sheets, 235 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 23 port-only and 40 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -127,7 +127,10 @@ The original iOS captures use scripted peer callbacks. The host serializes its p
 - **User intro**. Carry the original code 1A01 and Japan Server credit from selection into the intro. Show the group once. Keep the short code beside the stage number on phone so the board retains its width.
 - **Mobile Extra**. Go around also appears in the GBA collection. Show the pack beside the title and verify that clearing one entry preserves progress in the other pack.
 - **Pack prompt**. Both Dreamcast packs use the same VMU slot. Keep the port's separate entries so players can switch without replacing anything. Skip the extraction warning on installed packs. Reserve confirmation for an actual conflict during import.
-- **PuzzleP intro**. Keep the pack name centered once above Stage 01. The Dreamcast layout now does this. Recover the original title from the 21-byte Shift-JIS field at slot offset 491 for the lower plate and stage selector. Use the numbered fallback only when the title or its glyphs are unavailable. Check all 50 titles across both packs.
+- **PuzzleP intro**. Keep the pack name centered once above Stage 01. The Dreamcast layout now does this. Setup now reads all 50 VMU titles at slot offset 491. A number stands in for a missing title or glyph. Keep the pack label separate from the stage title in selection, intro and planning.
+- **PuzzleP 13**. The missing kanji now appears in both the phone list and its selected title. Test nearby rows with longer labels and mixed scripts. Keep the selected row centered as the list scrolls.
+- **PuzzleP 25**. Compare the four round rocket bases with the square pits. Mobile shows dark circles here. Check the blue lid on the DLC preview path alongside the main puzzle selectors before changing the board renderer.
+- **DEPuzzle 25**. Both punctuation marks fit in the phone row and the preview bubble. Keep this as a test for the right margin and for reading the short final VMU slot.
 - **DEPuzzle planning**. Keep the arrow stock below the board on PC and tablet and beside it on phone. Flycast shows one left arrow here and up plus right in PuzzleP. Hide the extra tablet title behind the intro only if the mobile source supports it.
 - **PuzzleP**. The two phone arrow rows have identical labels here and in DEPuzzle. Hide a redundant selector when only one group exists. Otherwise label the group by number and keep the pack name on the second row. The phone source also touches the preview border. Keep Forward in place. Its tap area starts at y=556, below the preview hit area ending at y=548. Both actions start the puzzle.
 

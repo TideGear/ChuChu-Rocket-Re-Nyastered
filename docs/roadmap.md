@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Restored VMU titles in both retail puzzle packs. Export slot bytes 491-511 through the first zero, trim space padding and include PuzzleP 13 glyph 90ed in both font paths. Existing installs need setup again for updated stage and font files. Compared all 50 native records, checked glyphs and confirmed board, stock and wall bytes unchanged. Flycast slots 01, 13 and 25 per pack, including both shortened slots. Reviewed 16 new and 18 refreshed port/original frames at native size. Other stage renders and exact alignment remain open. Pinned Ninja and 42 tests passed.
+
 - Dreamcast Download packs (279-280, 288-294). Each VMI names CHU_CHU__D00 (8c0219ac). Used free blocks in separate private A1 copies. Flycast prompt 8c07feb8, extraction 8c07ff8c, Original VMU read, Download selection at 3840, intro at 3940, planning at 4180. First stages show up/right and left respectively. Port retained per-pack labels. Fixed group text centered on the padded quad instead of the visible plate (white interior x265-440 at y77 in both Flycast intros) and suppressed the duplicate below Cancel. Gallery checks centering and duplication for both packs and GBA User. Stock Puzzle intro and both planning frames unchanged pixel for pixel. Reviewed 21 new frames and refreshed User intro. Original stage titles, other slots and full parity open.
 
 - Compared the GBA result and all four Select bonus poses (284-287). Scripted ROM entry at 08005D34, then Select and OAM tile aa5a at 38 frames. Port CCR_CONGRA forces each side. Natural match transition, custom cats and random selection remain open. Sheet 123 compares the GBA split control choices with the shared port method. Reviewed 20 additional native frames. No new parity claims.

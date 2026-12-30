@@ -209,6 +209,10 @@ for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
     if name in ('PuzzleP','DEPuzzle'):
         for v in looks:
             add(name+' intro','STAGES',190 if v=='dc' else 266,'T'*taps,110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+        for step in (1,2):
+            for v in looks:
+                move = 'D'*12 if v=='phone' else 'DDRR'
+                add(name+' '+str(1+12*step),'STAGES',220,'T'*taps,110,[v],KEYS2=move*step,KEY_TICK2=145)
         add(name+' planning','STAGES',360,'T'*taps,110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
 
 # DC opens OPTIONS_SUB at draw time, after the headless key sequence.
@@ -355,7 +359,7 @@ sections = {
     'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle|Special puzzles|Mania puzzles',
     'Full room': 'Full guest',
     'GBA bonuses': 'Sign cat up|Sign cat right|Sign cat down|Sign cat left',
-    'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning',
+    'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning|PuzzleP 13|PuzzleP 25|DEPuzzle 13|DEPuzzle 25',
 }
 
 def grouping(names):
@@ -385,7 +389,7 @@ def note(name):
     if name in ('Pack prompt','Pack extraction','VMU read'):
         return 'Flycast with a private VMU. The port installs both packs at setup and skips card access.'
     if name.startswith(('PuzzleP','DEPuzzle')):
-        return 'Download slot 01 on a separate VMU for each pack. The port substitutes numbered titles.'
+        return 'Dreamcast Download on separate VMUs. The port keeps both packs installed and uses the VMU titles.'
     if name=='Download puzzles':
         return 'Empty Dreamcast Download page. The port lists installed packs separately.'
     if name in ('User regions','User blocks'):

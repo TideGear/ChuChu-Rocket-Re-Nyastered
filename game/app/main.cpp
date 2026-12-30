@@ -266,8 +266,17 @@ static bool (*gMadePuzzles)(Stages&) = nullptr;   // App::madePuzzles
 static bool loadStageSet(const std::string& root, int set, Stages& out, bool gbaMain = false) {   // gbaMain: settings puzzle_boards = gba (set 0 from the GBA ROM's own 100)
     if (set == 3) return loadImportedPacks(out);
     if (set == 6) return gMadePuzzles && gMadePuzzles(out);
-    if (set == 2) return loadStages((root + "/gba/dlc_stages.bin").c_str(), out, 3);
-    if (set == 4) return loadStages((root + "/gba/dlc_stages.bin").c_str(), out, 2);
+    if (set == 2 || set == 4) {
+        const int source = set == 2 ? 3 : 2;
+        if (!loadStages((root + "/gba/dlc_stages.bin").c_str(), out, source)) return false;
+        for (auto& e : out.list) {
+            if (e.src != source) continue;
+            const std::string title = stageTitle(e);
+            if (title.empty() || !titleReady(title))
+                std::snprintf(e.title, sizeof e.title, "%s %02d", stageSetName(set), e.idx + 1);
+        }
+        return true;
+    }
     if (set == 5) return loadStages((root + "/mobile_extra.bin").c_str(), out, kMobilePuzzleSource);
     if (set == 1) {   // the cartridge's own titles; "GBA #1234" where no installed font can draw one. A Japanese title gives way to the English one the mobile games gave the same board.
         if (!loadStages((root + "/gba/gba_stages.bin").c_str(), out, 1)) return false;

@@ -610,7 +610,18 @@ int main(int argc, char** argv) {
                 check(loaded && puzzleP.list.size() == 25 && std::string(puzzleP.list[0].title) == "PuzzleP 01" &&
                       puzzleP.list[0].stock == std::array<uint8_t, 4>{0, 0, 1, 1} &&
                       puzzleP.list[4].stock == std::array<uint8_t, 4>{0, 9, 0, 0},
-                      "PuzzleP retail slots export all 25 boards with stock decoded from count/direction fields");
+                      "PuzzleP without glyphs uses a numbered title and keeps its arrow stock");
+                const auto previous = gTitleReady;
+                gTitleReady = [](const std::string&) { return true; };
+                Stages named;
+                const bool available = loadStageSet(app.root, 4, named);
+                gTitleReady = previous;
+                Stages exported;
+                check(available && loadStages(dlcStagesPath.c_str(), exported, 2) &&
+                      named.list.size() == 25 && exported.list.size() == 25 &&
+                      stageTitle(named.list[0]) == stageTitle(exported.list[0]) &&
+                      stageKey(named.list[0]) == stageKey(puzzleP.list[0]),
+                      "PuzzleP with glyphs keeps the exported title and the same progress key");
             }
             if (std::filesystem::exists(app.root + "/dlc/PuzzleP.VMS") && std::filesystem::exists(app.root + "/dlc/DEPuzzle.VMS")) {   // solving a whole pack: the staff roll, with the message PuzzleP hides in its slots
                 Stages pack; loadStageSet(app.root, 4, pack); const App::PackEnd end = app.dcPackEnd(4, pack.list[7]); check(end.found && end.place == 7 && end.count == 25 && end.password.size() == 30 && (unsigned char)end.password[0] == 0x82, "PuzzleP hides a message for the player who solves it all");

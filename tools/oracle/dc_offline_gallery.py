@@ -94,6 +94,15 @@ def capture_packs():
                'R2@3120-3124;R2@3170-3174;R2@3500-3504;B@3880-3884')
     for pack in ('PuzzleP', 'DEPuzzle'):
         capture(None, pack, buttons, pack_frames(pack), pack=pack)
+    capture_pack_titles(buttons.rsplit(';', 1)[0])
+
+
+def capture_pack_titles(selector):
+    # The 5-column grid moves twelve positions with Down, Down, Right, Right.
+    moves = ['DOWN', 'DOWN', 'RIGHT', 'RIGHT'] * 2
+    keys = ';'.join(f'{key}@{3880+30*i}-{3884+30*i}' for i,key in enumerate(moves))
+    for pack in ('PuzzleP', 'DEPuzzle'):
+        capture(None, pack, selector+';'+keys, {3995: pack+' 13', 4160: pack+' 25'}, pack=pack)
 
 
 if __name__ == '__main__':
