@@ -2461,14 +2461,14 @@ struct App {
         }
         for (int p = 0; p < sides; ++p) if (reach >> p & 1) { const float x = team ? 168.0f + 152.0f * p : 16.0f + 152.0f * p, y = team ? 277.0f : 238.0f; at(DcrReach, x, y); at(DcrReach + 1, x + 128, y); }
     }
-    void drawDcCongratulations(bool team, int winner, bool cpu, int age) {   // 0x8c0133e0 / 0x8c013410 / 0x8c0134a4: grows from 0.01 in seven ticks, overshooting once
+    void drawDcCongratulations(bool team, int winner, int age) {   // 0x8c0133e0 / 0x8c013410 / 0x8c0134a4: grows from 0.01 in seven ticks, overshooting once
         static const float grow[7] = {0.05f, 0.13f, 0.29f, 0.61f, 1.25f, 1.0f, 1.0f}; const float s = age < 7 ? grow[std::max(0, age)] : 1.0f;
         static const float cx[3] = {292, 36, -220};
         for (int i = 0; i < 3; ++i) dcResultSprite(dcBattleResult, DcrCongra + i, 320 - cx[i] * s, 184 - 92 * s, s);
         auto at = [&](int frame, float x, float y) { dcResultSprite(dcBattleResult, frame, x, y); };
         if (team) { at(DcrPlayer + winner, 320 - 108 - 94, 298); at(DcrPlayer + winner + 2, 320 + 108 - 94, 298); } else at(DcrPlayer + winner, 320 - 94, 298);   // 0x8c0139ee
-        if (cpu) at(DcrNameCpu, 320 - 102, 360);   // 0x8c013a7c: one Computer plate, or a name plate per player (the VMU name itself has no source here)
-        else if (team) { at(DcrNamePlate, 320 - 108 - 102, 360); at(DcrNamePlate, 320 + 108 - 102, 360); } else at(DcrNamePlate, 320 - 102, 360);
+        // 0x8c0134f4..0x8c013520 skips the name/Computer draw in modes 12 and 13.
+        // This renderer handles local Battle and Team Battle. NET_MATCH draws separately.
     }
 
     void dcBattleSprite(int frame, float x, float y, float width, float height) {
@@ -11238,7 +11238,7 @@ game.sfx = [this](int id) {
                 for (auto& f : flashes_) a.dcResultSprite(a.dcBattleResult, App::DcrBurst, f.x - 128.0f * f.scale, f.y - 64.0f * f.scale, f.scale, {204, 204, 204, 178}, SDL_BLENDMODE_ADD);
                 for (auto& rk : rockets_) a.dcWinMark(rk.player + 1, rk.x + 14.0f - 14.0f * rk.scale, rk.y + 19.0f - 19.0f * rk.scale, rk.scale);
                 }
-                if (congra) { signCat.draw(a, {117, 248, 792, 104}); a.drawDcCongratulations(game.teamMode, roundWinner, lv[roundWinner] >= 0, cnt5 - 0xf0); }
+                if (congra) { signCat.draw(a, {117, 248, 792, 104}); a.drawDcCongratulations(game.teamMode, roundWinner, cnt5 - 0xf0); }
             } else {
             const bool panels = mode == 4 || sub5 < 3;   // FourBattleLoop, iPad 0x1c664 and iPhone 1.1.2 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
             if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, !phoneArt); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, !phoneArt);   // 1.1.2 lights the new win only from the next round on

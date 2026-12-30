@@ -7,7 +7,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 - Inspected 1,011 base (one reused GBA Help reference) and 72 wide frames at native size. See private/screens/inspection.html for notes. Check pause focus, overwrites, seams and preview goals. GPU open.
 
 - Open `private/screens/index.html` locally. Partial gallery with 264 sheets, 1,011 frames plus 25 widescreen sheets. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build` with the same script. Local refs in tools/screen_references.json. Extra oracles listed atop the script.
-- DC solo/team signs captured. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. Open: physical cable, original online sessions, DC name strips. Retina Sounds fixed in replay. iOS simulated rosters matched. No parity sign-off.
+- DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. Open: physical cable, original online sessions, DC solo winner match. Retina Sounds fixed in replay. iOS simulated rosters matched. No parity sign-off.
 - Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Tested repeated selection and return from HELP_DOWNLOAD, no separate stale controller choice reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
 
 ## Current state
