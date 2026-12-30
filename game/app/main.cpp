@@ -8587,14 +8587,15 @@ struct PuzzleMode : Screen {
             }
         }
         const bool plates = !phonePuzzleHudAvailable(a);   // the phone layout names the stage on its pause screen only
-        if (labelRow < 0 && plates) a.drawFrame5(90, 410, 180);
+        const bool fallbackGroup = labelRow < 0 && plates && !intro;
+        if (fallbackGroup) a.drawFrame5(90, 410, 180);
         const bool dcBubble = dcLeft && a.dcPuzzlePlate.tex;   // the hint bubble reuses the plate texture at x 316-828, y 365.2-416.4 of 640 x 480 (the full 512 x 64 texture, so rows 0-43 span 35 px); the text is a separate 512 x 256 sprite at (336, 370)
         const float bubbleX = intro ? 249.0f : 336.0f, bubbleY = intro ? 338.0f : 370.0f;   // intro: plate at (229, 329) 512 x 64 1:1, text at (249, 338)
         if (dcBubble && intro) { const SDL_FRect bubble{229.0f * 1.6f, 329.0f * 1.6f, 512.0f * 1.6f, 44.0f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }
         else if (dcBubble) { const SDL_FRect bubble{316.0f * 1.6f, 365.2f * 1.6f, 512.0f * 1.6f, 35.2f * 1.6f}; a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, bubble); }   // Flycast frame 2390: the 512 x 64 plate is a 512 x 51.2 quad at (316, 365.2) of 640 x 480; the exported sheet keeps its 44 visible rows, 44 x 0.8 = 35.2
         else if (plates) a.drawFrame5(720, 650, 440);   // name frames (renderPuzzleHudiPad: drawFrame(5, 90, 410, 180) for the level name, drawFrame(5, 720, 650, 440) for the stage name); the text itself (printString, original font) is not drawn yet
         if (otherSet && plates) {
-            if (labelRow < 0) a.printString(groupName, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
+            if (fallbackGroup) a.printString(groupName, 90.0f, 410.0f, 0, 0, 0, 255, 0.8f, 0, true);
             const std::string title = lessonPlates ? groupName : stageTitle(stages.list[cur]);
             if (dcBubble) a.drawTitle(title, bubbleX * 1.6f, (bubbleY + 12.0f) * 1.6f, (intro ? 380.0f : 296.0f) * 1.6f, 24.0f * 1.6f, 2, 1, {32, 32, 64, 255}); else a.drawTitle(title, 720.0f, 650.0f, 410.0f, 1.0f, 0, 0, {0, 0, 0, 255});
         }
@@ -8628,7 +8629,8 @@ struct PuzzleMode : Screen {
             const SDL_Rect* fr = a.dcPuzzleResult.fr.data(); const Sheet& rs = a.dcPuzzleResult; const int number = cur % 25 + 1;
             auto quad = [&](int frame, float u0, float v0, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(rs.tex, rs.w, rs.h, fr[frame].x + u0, fr[frame].y + v0, fr[frame].x + u1, fr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
             quad(19, 0, 0, 512.0f * 255 / 256, 64.0f * 255 / 256, 255.3f, 69.0f, 358.4f, 64.0f);
-            if (otherSet) dcPlateText(groupName, 410.0f - 6.0f * (float)groupName.size(), 79.0f, 24.0f, {0, 0, 0, 255});
+            // Only x 255..449 of the padded plate is visible (Flycast Download intro).
+            if (otherSet) dcPlateText(groupName, 352.0f - 6.0f * (float)groupName.size(), 79.0f, 24.0f, {0, 0, 0, 255});
             else quad(14 + std::min(3, cur / 25), 0, 0, 256.0f * 255 / 256, 32.0f * 255 / 256, 282.0f, 75.0f, 256.0f, 32.0f);
             const Sheet& is = a.dcPuzzleIntro; const SDL_Rect* ifr = is.fr.data();   // raw tiles, sampled over UV 0..255/256 (banner 0..0.4961) like the PowerVR
             auto iquad = [&](int frame, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(is.tex, is.w, is.h, (float)ifr[frame].x, (float)ifr[frame].y, ifr[frame].x + u1, ifr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };

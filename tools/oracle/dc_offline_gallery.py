@@ -1,16 +1,46 @@
-"""Capture offline Network, Homepage and Puzzle Edit from repo root."""
+"""Capture offline Network, Homepage and VMU puzzles from repo root."""
 import os
 from pathlib import Path
 import shutil
+import struct
 import subprocess
 import tempfile
 
 
-def capture(state, name, buttons, frame, *, shorten=False):
+def install_pack(work, pack):
+    # Both retail packs occupy CHU_CHU__D00 (8c0219ac). Only edit the
+    # fresh system copy made by capture. Leave all allocated blocks alone.
+    src = Path('Original Game Files/Dreamcast/DLC') / pack
+    payload = src.with_suffix('.VMS').read_bytes()
+    name = src.with_suffix('.VMI').read_bytes()[88:100]
+    if name != b'CHU_CHU__D00' or len(payload) != 75 * 512:
+        raise ValueError(f'Unexpected VMU pack: {pack}')
+    card = work / 'sys/dc/vmu_save_A1.bin'
+    data = bytearray(card.read_bytes())
+    if len(data) != 256 * 512 or struct.unpack_from('<6H', data, 255*512+70) != (254, 1, 253, 13, 5, 200):
+        raise ValueError('Expected a standard 200-block VMU')
+    entries = [block*512+i for block in range(253, 240, -1) for i in range(0, 512, 32)]
+    if any(data[i] and data[i+4:i+16] == name for i in entries):
+        raise ValueError('Download slot already occupied')
+    slot = next(i for i in entries if not data[i])
+    fat = 254 * 512
+    free = [i for i in range(199, -1, -1) if struct.unpack_from('<H', data, fat+2*i)[0] == 0xfffc]
+    if len(free) < 75:
+        raise ValueError('Insufficient free VMU blocks')
+    for index, block in enumerate(free[:75]):
+        data[block*512:(block+1)*512] = payload[index*512:(index+1)*512]
+        struct.pack_into('<H', data, fat+2*block, free[index+1] if index < 74 else 0xfffa)
+    struct.pack_into('<BBH12s8sHHI', data, slot, 0x33, 0, free[0], name, data[-464:-456], 75, 0, 0)
+    card.write_bytes(data)
+
+
+def capture(state, name, buttons, frame, *, shorten=False, pack=None):
     root = Path('private/dcnetwork')
     root.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(dir=root))
     shutil.copytree('local/dcsys', work / 'sys')
+    if pack:
+        install_pack(work, pack)
     (work / 'save').mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('FLY_', 'FLYHOST_', 'FLYCAST_'))}
     if shorten:
@@ -18,17 +48,56 @@ def capture(state, name, buttons, frame, *, shorten=False):
         env['FLY_POKE_ONCE'] = '3000:1ae8e0=400'
     if state:
         env['FLYHOST_STATE'] = str(Path('local/modecap', state).resolve())
+    shots = {frame: name} if isinstance(frame, int) else frame
+    if 'VMU read' in shots.values():
+        shots = {t: output for t, output in shots.items() if output != 'VMU read'}
+        shots.update({t: 'VMU read' for t in range(3171, 3331, 4)})
     args = ['build/game/flyhost.exe',
             str(Path('local/handoff-check/flycast-reference/flycast_libretro.dll').resolve()),
             work / 'sys', work / 'save', 'local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue',
-            str(frame + 3), work / name, str(frame), buttons]
+            str(max(shots) + 3), work / name, ','.join(map(str, sorted(shots))), buttons]
     print(name, work)
     with (work / 'log').open('w') as log:
         subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, env=env, check=True, timeout=180)
-    (work / f'{name}_{frame:05}.bmp').replace(root / f'{name}.bmp')
+    waiting = 'VMU read' in shots.values()
+    for tick, output in shots.items():
+        image = work / f'{name}_{tick:05}.bmp'
+        if output == 'VMU read':
+            # Card timing varies. Require the orange loading dialog over the grid.
+            if not waiting:
+                continue
+            from PIL import Image
+            with Image.open(image) as frame_image:
+                r, g, b = frame_image.getpixel((52, 220))[:3]
+            if not (r > 230 and 140 < g < 220 and b < 40):
+                continue
+            waiting = False
+        prefix = 'pack_' if pack else ''
+        shutil.copyfile(image, root / f'{prefix}{output}.bmp')
+    if waiting:
+        raise RuntimeError('Missed VMU read dialog')
+
+
+def pack_frames(pack):
+    shots = {3840: pack, 3940: pack+' intro', 4180: pack+' planning'}
+    if pack == 'PuzzleP':
+        shots = {1770: 'Pack prompt', 1990: 'Pack extraction', 3210: 'VMU read', **shots}
+    return shots
+
+
+def capture_packs():
+    # Prompt 8c07feb8 and extraction 8c07ff8c delay the menu. Allow the
+    # Original page to finish reading the card before advancing to Download.
+    buttons = ('START@1350-1360;START@1510-1520;DOWN@1800-1804;DOWN@1840-1844;DOWN@1880-1884;'
+               'START@1950-1960;R2@2210-2214;R2@2260-2264;R2@2310-2314;R2@2360-2364;DOWN@2660-2664;'
+               'DOWN@2700-2704;DOWN@2740-2744;START@2790-2794;R2@3070-3074;'
+               'R2@3120-3124;R2@3170-3174;R2@3500-3504;B@3880-3884')
+    for pack in ('PuzzleP', 'DEPuzzle'):
+        capture(None, pack, buttons, pack_frames(pack), pack=pack)
 
 
 if __name__ == '__main__':
+    capture_packs()
     start = 'START@1350-1360;START@1510-1520;'
     battle = start + 'B@1820-1824;START@2020-2024;START@2170-2174'
     capture(None, 'round', battle, 2250)

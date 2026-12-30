@@ -206,6 +206,10 @@ for page,name in enumerate(('Hard puzzles','Special puzzles','Mania puzzles'),1)
     add(name,'STAGES',165,'N'*page,110,CLEAR_GROUPS=(1<<page)-1)
 for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
     add(name,'STAGES',170,'T'*taps,110)
+    if name in ('PuzzleP','DEPuzzle'):
+        for v in looks:
+            add(name+' intro','STAGES',190 if v=='dc' else 266,'T'*taps,110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+        add(name+' planning','STAGES',360,'T'*taps,110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
 
 # DC opens OPTIONS_SUB at draw time, after the headless key sequence.
 add('Control method','OPTIONS',150,'UUE'+'D'*16+'L',110,versions=['dc'])
@@ -351,6 +355,7 @@ sections = {
     'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle|Special puzzles|Mania puzzles',
     'Full room': 'Full guest',
     'GBA bonuses': 'Sign cat up|Sign cat right|Sign cat down|Sign cat left',
+    'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning',
 }
 
 def grouping(names):
@@ -377,6 +382,10 @@ def note(name):
         return 'GBA Select bonus at full reach. Scripted ROM result entry and forced port direction.'
     if name=='Custom puzzle':
         return 'Empty Original page. The mobile layouts offer My Puzzles only when puzzles have been saved.'
+    if name in ('Pack prompt','Pack extraction','VMU read'):
+        return 'Flycast with a private VMU. The port installs both packs at setup and skips card access.'
+    if name.startswith(('PuzzleP','DEPuzzle')):
+        return 'Download slot 01 on a separate VMU for each pack. The port substitutes numbered titles.'
     if name=='Download puzzles':
         return 'Empty Dreamcast Download page. The port lists installed packs separately.'
     if name in ('User regions','User blocks'):
@@ -462,6 +471,17 @@ def font(px,bold=False):
             pass
     return ImageFont.load_default(size=px)
 
+def check_pack_intro(frame):
+    # Flycast frames 3940, plate interior x=265..440. The DC port uses
+    # the pack name in place of Download. No second plate below Cancel.
+    ink = [x for x in range(265,440) for y in range(79,102)
+           if max(frame.getpixel((x,y))) < 80]
+    if not ink or abs((min(ink)+max(ink))/2 - 352) > 2:
+        raise ValueError('Dreamcast pack name is missing or off center')
+    if sum(frame.crop((8,241,104,271)).convert('L').histogram()[230:]) > 1000:
+        raise ValueError('Duplicate Dreamcast group plate below Cancel')
+
+
 def sheet(job):
     number,group,name,sources=job
     key=f'{number:03}'
@@ -483,6 +503,8 @@ def sheet(job):
             d.rounded_rectangle((x+7,y,x+w-7,y+435),10,'#1b2939')
             with Image.open(sources[v]) as src:
                 im=src.convert('RGB')
+            if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):
+                check_pack_intro(im)
             im.save(GALLERY/'frames'/f'{key}-{v}.png',compress_level=2)
             d.text((x+22,y+12),labels[v],font=font(21,True),fill='#90ccff' if v in looks else '#79dfc9')
             d.text((x+w-22,y+25),f'{im.width} x {im.height}',font=font(17),fill='#bfcede',anchor='rm')

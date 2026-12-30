@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Dreamcast Download packs (279-280, 288-294). Each VMI names CHU_CHU__D00 (8c0219ac). Used free blocks in separate private A1 copies. Flycast prompt 8c07feb8, extraction 8c07ff8c, Original VMU read, Download selection at 3840, intro at 3940, planning at 4180. First stages show up/right and left respectively. Port retained per-pack labels. Fixed group text centered on the padded quad instead of the visible plate (white interior x265-440 at y77 in both Flycast intros) and suppressed the duplicate below Cancel. Gallery checks centering and duplication for both packs and GBA User. Stock Puzzle intro and both planning frames unchanged pixel for pixel. Reviewed 21 new frames and refreshed User intro. Original stage titles, other slots and full parity open.
+
 - Compared the GBA result and all four Select bonus poses (284-287). Scripted ROM entry at 08005D34, then Select and OAM tile aa5a at 38 frames. Port CCR_CONGRA forces each side. Natural match transition, custom cats and random selection remain open. Sheet 123 compares the GBA split control choices with the shared port method. Reviewed 20 additional native frames. No new parity claims.
 
 - Compared three-seat and full 4P guest views plus the disconnect response (215, 260, 283). Capture host and guest separately so the supporting peer stays connected. Team host and guest now both have three humans (224-225). HD toggles back to 4P before the full roster. iOS guest decodes the 45-byte roster and returns to local selection on CALLBACK_disconnected. Peer callbacks are scripted, with no live platform service. Port loopback uses two processes. Reviewed ten additions and six replacements at native size. Mobile ping labels and team identities remain open.
