@@ -750,6 +750,23 @@ int main(int argc, char** argv) {
               "preview preserves the working puzzle");
         editor.drawPreviewBoard(app, VmsPuzzle{});
         check(app.fieldObjects.empty(), "changing preview clears the previous slot's objects");
+        if (!app.useModels3d()) {
+            DcEditMode launch;
+            launch.st.tiles[0] = T_MouseS + 3;
+            launch.st.tiles[1] = T_Rocket;
+            launch.startPlay();
+            for (int t = 0; t < 20 && launch.endAge < 0; ++t) launch.tickPass(app);
+            check(launch.endAge == 0, "Puzzle Edit reaches clear with the adjacent rocket");
+            launch.lids[1].tick(8, 1);
+            launch.lids[1].tick(9, 1);
+            launch.endAge = 2;
+            launch.draw(app, 0.0f);
+            auto submitted = [&](int lift) {
+                return std::any_of(app.fieldObjects.begin(), app.fieldObjects.end(),
+                                   [=](const auto& o) { return o.lift == lift; });
+            };
+            check(submitted(1) && submitted(2), "2D Puzzle Edit submits the rising rocket and smoke");
+        }
         SDL_RenderSetLogicalSize(app.ren, logicalW, logicalH);
         app.freeSheet(app.dcEditor); app.dcEditor = std::move(oldEditor); app.dcBiosAnsi = std::move(oldBios);
     }
@@ -850,6 +867,16 @@ int main(int argc, char** argv) {
               failedPlay.sim.ents[0].rocketCounter < deathScale && failedPlay.sim.ents[0].rocketCounter > 0.0f &&
               failedPlay.sim.ents[0].x == deathX && app.angs[0] == ((deathAngle + 10 * 0x1000) & 0xffff),
               "Puzzle Edit failure freezes movement but continues the original shrinking and spinning mouse death animation");
+        std::vector<std::pair<float, int>> layers;
+        auto collect = [&](float scale, int alpha) { layers.emplace_back(scale, alpha); };
+        App::mobileFocusLayers(failedPlay.failureAge, 1, collect);
+        check(layers.size() == 3 && layers[0].second == 200 && layers[1].second == 120 && layers[2].second == 60 &&
+              layers[0].first < layers[1].first && layers[1].first < layers[2].first,
+              "Mobile editor failure draws the contracting ring and two fading positions");
+        layers.clear();
+        App::mobileFocusLayers(40, 2, collect);
+        check(layers.size() == 1 && layers[0].first == 0.8f && layers[0].second == 200,
+              "Mobile failure draws the settled ring once even when fast forwarding");
         for (int i = 10; i < 119; ++i) failedPlay.tickPass(app);
         check(failedPlay.playing && failedPlay.failureAge == 119 && failedPlay.sim.now == failureTick + 119 &&
               failedPlay.sim.ents[0].rocketCounter > 0.0f && failedPlay.sim.ents[0].rocketCounter < 0.3f,

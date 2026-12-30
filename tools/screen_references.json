@@ -106,7 +106,11 @@
     "Battle final seconds": "private/flygallery/last_03050.bmp",
     "Network confirmation": "private/dcnetwork/connect.bmp",
     "Homepage memory card": "private/dcnetwork/vm.bmp",
-    "Disc homepage": "private/dcnetwork/homepage.bmp"
+    "Disc homepage": "private/dcnetwork/homepage.bmp",
+    "Editor pit": "local/edit-failure-probe/g__03150.bmp",
+    "Editor failed": "local/edit-failure-probe/g__03400.bmp",
+    "Editor solved": "local/modecap/play/m__03225.bmp",
+    "Editor launch": "local/modecap/play/m__03135.bmp"
   },
   "gba": {
     "Startup": "local/content/walk5/800c58c_24_0.png",

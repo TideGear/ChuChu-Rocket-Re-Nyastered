@@ -130,7 +130,11 @@ for tool,title,limit in [(3,'mouse',100),(4,'cat',20),(5,'arrow',12),(6,'goal',3
     add('Puzzle editor '+title+' limit','DC_PUZZLE_EDIT',20,EDIT_SCRIPT=';'.join(moves))
 add('Puzzle editor comment','DC_PUZZLE_EDIT',40,EDIT_KEYBOARD='16,0,')
 add('Puzzle editor pause','DC_PUZZLE_EDIT',40,EDIT_PAUSE=1)
-add('Puzzle editor trial','DC_PUZZLE_EDIT',35,EDIT_SCRIPT='3,2,3,A;6,8,3,A;1,0,0,A')
+# local/modecap/play/keys.txt places a right-facing mouse five cells from the rocket.
+# The pit fixture uses the same cells. Port failure starts on tick 51, clear on 52.
+for title,tool,tick in [('Puzzle editor trial',6,45),('Editor pit',7,91),('Editor launch',6,105),
+                        ('Editor failed',7,200),('Editor solved',6,195)]:
+    add(title,'DC_PUZZLE_EDIT',tick,EDIT_SCRIPT=f'3,2,3,B;{tool},7,3,A;1,7,3,A')
 add('Roulette','battle 0 1 3,3,3',322,ROULETTE_FORCE=1)
 add('Battle go','battle 0 1 3,3,3',108)
 add('GBA 100 mice','challenge 23',45,NO_INTRO=0,CHALLENGE_BOARDS='gba')
@@ -281,9 +285,10 @@ sections = {
     'Local sessions': '|'.join(live_names),
     'GBA link': 'Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
     'GBA linked battle': '|'.join(linked),
-    'iPhone editor trials': 'Editor pit|Editor failed|Editor solved',
+    'Editor trials': 'Editor pit|Editor failed|Editor solved',
     'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
     'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
+    'Editor rocket': 'Editor launch',
 }
 
 def grouping(names):
@@ -334,7 +339,11 @@ def note(name):
         return 'Mobile replay uses the original timer set to six seconds.'
     if name=='Editor tools':
         return 'Unreachable iOS editor. Only the 480 x 320 branch draws the board.'
-    if name in sections['iPhone editor trials'].split('|') or name in ('Puzzle editor trial','Puzzle editor no mice') or (
+    if name=='Editor launch':
+        return 'Rocket launch after the mouse reaches home. Animation times may differ.'
+    if name in sections['Editor trials'].split('|') or name=='Puzzle editor trial':
+        return 'Same board in Flycast and port. Hidden iPhone editor uses another board and a Continue prompt after play.'
+    if name=='Puzzle editor no mice' or (
             name.startswith('Puzzle editor - ') and name != 'Puzzle editor - Play'):
         return 'iPhone 480 runs an editor absent from the retail menus. Stages and selected tools may differ.'
     if name=='Sounds':

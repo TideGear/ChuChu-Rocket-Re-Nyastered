@@ -2326,6 +2326,19 @@ struct App {
         const SDL_Point& sz = sh->sz[frame]; SDL_Rect dst{(int)std::lround(x + of.x * scale), (int)std::lround(y + of.y * scale), (int)std::lround(sz.x * scale), (int)std::lround(sz.y * scale)};   // Render::drawImage: the quad is the frame's size shorts (after SetTextureAnchor), the UVs its inset rect
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha); copySprite(sh->tex, &fr, dst, (SDL_RendererFlip)((flags & 2 ? SDL_FLIP_HORIZONTAL : 0) | (flags & 4 ? SDL_FLIP_VERTICAL : 0))); SDL_SetTextureAlphaMod(sh->tex, 255); }
 
+    // FocusDrawPriority (HD 0x18ef4, iPhone 0x17c60) draws the current circle
+    // and up to two distinct earlier scales. The editor counts simulation passes.
+    template<class Draw>
+    static void mobileFocusLayers(int age, int passes, Draw draw) {
+        constexpr int opacity[] = {200, 120, 60};
+        float previous = 0.0f;
+        for (int i = 0; i < 3 && age > 0; ++i, age -= passes) {
+            const float scale = age < 30 ? dcFailureFocusScale(age) * 0.8f * 0.8f : 0.8f;
+            if (scale != previous) draw(scale, opacity[i]);
+            previous = scale;
+        }
+    }
+
     // Pictures on the board by their iPad number. The phone layout has the iPhone's own (the same list, 11 to 13 places further on); without either file set-up has the plain records.
     std::map<int, Sheet> recordCache;
     Sheet* fieldSheet(int id) {
@@ -5161,14 +5174,23 @@ struct DcEditMode : Screen {
         a.board(st, 2, 2, field);
         { static const float cp = getenv("CCR_EDIT_CATPHASE") ? (float)atof(getenv("CCR_EDIT_CATPHASE")) : -1.0f; if (cp >= 0.0f) { a.cphase.assign(sim.ents.size(), cp); a.cphasePrev = a.cphase; } else if (!playing && endAge < 0) { a.cphase.assign(sim.ents.size(), 0.0f); a.cphasePrev = a.cphase; } }   // the editor's cats stand still
         for (auto& ar : sim.arrows) if (ar.live) a.arrow(ar.x, ar.y, ar.dir, 0, ar.hits, -1, field);   // solution arrows (Puzzle draws them before the objects)
-        a.drawFieldObjects(sim, prev, 1.0f, nullptr, field, true, 0, endAge >= 0 ? &lids : nullptr, endAge >= 0 ? endAge : -1, nullptr, 1.0f);   // rocket domes from the edited stage; the launch after a clear
+        // The 2D board submits the rising rocket and smoke separately (HD 0x1765c,
+        // 0x17c08). Only the model renderer includes them in the dome draw.
+        a.drawFieldObjects(sim, prev, 1.0f, nullptr, field, a.useModels3d(), 0, endAge >= 0 ? &lids : nullptr, endAge >= 0 ? endAge : -1, nullptr, 1.0f);   // rocket domes from the edited stage; the launch after a clear
         a.drawFieldSigns(sim, field, true);
         if (failureAge >= 0 && failureAge < kFailureEndAge()) {
             const int target = failureFocusTarget();
             if (target >= 0 && target < (int)sim.ents.size()) {
                 const Entity& entity = sim.ents[target];
-                if (a.dcLook && a.useModels3d()) if (const Model3D* ring = a.models3d.find("focus_ring")) {
-                    const float scale = failureAge < 30 ? 16.0f - 0.5f * (float)failureAge : 1.0f;
+                if (!a.dcLook) {
+                    a.models3d.flushBatch(a.ren);
+                    App::mobileFocusLayers(failureAge, ff ? 2 : 1, [&](float scale, int alpha) {
+                        // fieldImage maps HD drawCircle 0x95 to phone 0xa2.
+                        a.fieldImage(0x95, 0, field.x(entity.x / kCell), field.y(entity.z / kCell),
+                                     0, scale * field.scale(), alpha);
+                    });
+                } else if (a.useModels3d()) if (const Model3D* ring = a.models3d.find("focus_ring")) {
+                    const float scale = dcFailureFocusScale(failureAge);
                     static const float colour[3] = {0.8f, 0.24f, 0.24f}, noLight[3] = {0.0f, 0.0f, 0.0f};
                     a.models3d.drawDcCharacter(a.ren, *ring, {field.x(entity.x / kCell), field.y(entity.z / kCell)}, {GW / 2.0f, GH / 2.0f}, field.cell / 15.0f, 0.0f, 0.0f, noLight, -1, 0.0f, 0, 0u, nullptr, 1.0f, 8.0f, scale, colour, 0.0f);
                 }
@@ -8366,17 +8388,11 @@ struct PuzzleMode : Screen {
         a.models3d.flushBatch(a.ren);
         const FieldLayout field = pf(a);
         const float x = field.x(entity.x / kCell), y = field.y(entity.z / kCell);
-        const int opacity[] = {200, 120, 60};
-        float previous = 0.0f;
-        for (int age = 0; age < 3 && age < failureFrames; ++age) {
-            const int updates = dcFailureFocusAge(failureFrames - age, dash);
-            const float scale = updates < 30 ? dcFailureFocusScale(updates) * 0.8f * 0.8f : 0.8f;
-            if (scale == previous) continue;
-            a.drawImage(149, 0, x, y, 0, scale, opacity[age]);
+        App::mobileFocusLayers(age, passes, [&](float scale, int alpha) {
+            a.drawImage(149, 0, x, y, 0, scale, alpha);
             if (a.headless && getenv("CCR_PUZZLE_FOCUS_TRACE"))
-                printf("puzzle focus %a %a %a %d\n", x, y, scale, opacity[age]);
-            previous = scale;
-        }
+                printf("puzzle focus %a %a %a %d\n", x, y, scale, alpha);
+        });
     }
     // Input rect 12 (0x12c36: addButtonRect(12, AppData[0] * 0.5 = 512, layout +0x498 = 460), size = layout +8 / +0xc (200 x 40) x layout +0x10 (1.7)): (342, 426)-(682, 494); a press on it calls Tutorial::pressNext (sound 2 on accept).
     bool tutorialNextHit(App& a, const SDL_Event& e) {
