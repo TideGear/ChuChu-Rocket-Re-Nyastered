@@ -63,6 +63,8 @@ add('Challenge quit selected', 'challenge 0', 550, 'p', 480, KEYS2='R', KEY_TICK
 objectives = {1:'B1', 2:'C1', 3:'D1', 4:'E1', 24:'Final'}
 for stage,label in objectives.items():
     for prefix,boards in [('Challenge','dreamcast'),('GBA','gba')]:
+        add(f'{prefix} {label} intro', f'challenge {stage}', 45, NO_INTRO=0, CHALLENGE_BOARDS=boards)
+        add(f'{prefix} {label} play', f'challenge {stage}', 500, CHALLENGE_BOARDS=boards)
         add(f'{prefix} {label} pause', f'challenge {stage}', 550, 'p', 480, CHALLENGE_BOARDS=boards)
 add('Challenge clear', 'challenge 0', 880, FORCE_CLEAR_TICK=100)
 add('Challenge timeout', 'challenge 0', 2450)
@@ -392,6 +394,8 @@ sections = {
     'Challenge objectives': '|'.join(f'{p} {label} pause' for label in objectives.values()
                                      for p in ('Challenge','GBA')),
 }
+for phase in ('intro', 'play'):
+    sections['Challenge ' + phase + ' boards'] = sections['Challenge objectives'].replace(' pause', ' ' + phase)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -411,7 +415,8 @@ def grouping(names):
     return groups
 
 def note(name):
-    if name in sections['Challenge objectives'].split('|'):
+    if any(name in sections[key].split('|') for key in (
+            'Challenge objectives', 'Challenge intro boards', 'Challenge play boards')):
         if name.startswith('GBA'):
             return 'ROM and GBA boards in the port. Temporary clear mask for Final. Timers and positions differ.'
         return 'Flycast and iOS screen replays. Direct iOS stage entry and temporary Flycast clears for Final.'
@@ -537,6 +542,17 @@ def check_pack_intro(frame):
         raise ValueError('Duplicate Dreamcast group plate below Cancel')
 
 
+def check_d1_goals(frame, version):
+    # FI_GetFieldCollision in both iOS builds gives owner 0 for all four
+    # cells (10,7)..(11,8). Look for the blue upper lid inside each cell.
+    step, top = (64, 513) if version in ('pad', 'ipad') else (70, 532)
+    for x in (856, 856 + step):
+        for y in (top, top + step):
+            lid = frame.crop((x-14, y-16, x+14, y-2))
+            if not any(b > r + 60 and b > g + 30 for r,g,b in lid.getdata()):
+                raise ValueError(f'D1 missing goal at {x},{y} on {version}')
+
+
 def check_pause(frame, name, version):
     # Sample the button backgrounds outside the labels. A valid pause
     # capture has one orange selection and one purple alternative.
@@ -586,6 +602,8 @@ def sheet(job):
             d.rounded_rectangle((x+7,y,x+w-7,y+435),10,'#1b2939')
             with Image.open(sources[v]) as src:
                 im=src.convert('RGB')
+            if name == 'Challenge D1 play' and v in ('ipad','iphone','pad','phone'):
+                check_d1_goals(im, v)
             if v=='dc' and name in ('PuzzleP intro','DEPuzzle intro','User intro') and im.size==(640,480):
                 check_pack_intro(im)
             if v in looks and 'wide' not in sys.argv and (

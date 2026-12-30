@@ -923,7 +923,7 @@ struct App {
         const Sheet& sh = dcModeSelect; if (!madeOffered() || !sh.tex || sh.fr.size() <= 2) return; const SDL_Rect& bar = sh.fr[1]; const SDL_Rect dst{376, 440, bar.w, bar.h}; SDL_RenderCopy(ren, sh.tex, &bar, &dst);
         drawTitle("X:" + madePageName(), 480, 457, 190, 24, 2, 0, {255, 255, 255, 255});
     }
-    bool everyRocket = false;   // draw every rocket cell: the versus boards of the mobile games show one a player, the GBA's and the Dreamcast's all of them
+    bool everyRocket = false;   // draw every goal cell even when several share a single owner
     void drawNone(int font, const std::string& word, const SDL_FRect& r) {   // an empty place, as on the GBA: black with a light blue word
         SDL_SetRenderDrawBlendMode(ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(ren, 0, 0, 0, 255); SDL_RenderFillRectF(ren, &r); const float px = r.h * 0.3f; float size = px; if (font == 4 && ret(2)) size = px / (float)ret(2)->box[91].y; else if (font == 1 && hdFont1.box.size() > 91) size = px / (float)hdFont1.box[91].y; else if (font == 1) font = 3;
         const float x = r.x + r.w * 0.5f, y = r.y + r.h * 0.5f, d = px * 0.05f; for (const auto& [u, v] : {std::pair{-d, -d}, {d, -d}, {-d, d}, {d, d}}) drawTitle(word, x + u, y + v, r.w * 0.9f, size, font, 0, {255, 255, 255, 255}); drawTitle(word, x, y, r.w * 0.9f, size, font, 0, {74, 164, 238, 255});
@@ -9395,7 +9395,9 @@ struct ChallengeMode : Screen {
         a.mousePoseOverride = dc ? mousePose : -1;
         {   // Challenge is game type 2: its domes and rockets are two-coloured in every stage. Solo Challenge A1 pairs its blue goal dome with red; the versus stages pair both players of a side (docs/layers.md)
             const int* partners = rocketPartnerLids(battle); const bool launching = !battle && launchAge_ >= 0; const float moving = !paused && (after.on || phase() == ChallengeGame::Play) ? alpha : 1.0f;
-            a.everyRocket = bgame.gba || dc;   // the GBA and the Dreamcast draw all rockets of their versus boards (100 mice has four of the player's), the mobile games one a player (RO_StartRocket4Manager)
+            // 100 mice uses battle scoring but starts RO_StartRocketPzManager
+            // (HD 0x3600a), which creates one dome per goal even for the same owner.
+            a.everyRocket = bgame.gba || dc || (battle && bgame.type == 3);
             a.drawFieldObjects(after.on ? after.sim : simRef(), after.on ? after.prev : prev, moving, !battle ? nullptr : after.on ? after.puku : bgame.game.puku, field, dc, 0,
                                launching ? &launchLids : battle && after.on ? &after.lids : nullptr, launching ? launchAge_ : battle && after.on ? 1 : -1, partners, launching ? 1.0f : domePulsePrev + (domePulse - domePulsePrev) * moving);
             a.everyRocket = false;
