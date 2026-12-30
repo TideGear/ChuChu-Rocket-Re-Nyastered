@@ -49,7 +49,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,257 frames from 308 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 308 sheets, 245 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 23 port-only and 40 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,278 frames from 312 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 312 sheets, 249 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -110,6 +110,9 @@ The GBA references show simulated multiboot and two emulated consoles through ro
 ## Original mobile rooms and local port sessions
 
 - **Network confirmation**. The disc separates retry counts from two identical Yes buttons. On PC and mobile, put the action and destination together, show progress while joining and offer Retry and Back after failure. Preserve the selected server and player count when backing out. The Homepage memory card screen and Disc homepage belong to Dream Passport and should stay outside the port.
+- **Online connection error**. Both iOS replays request Player Select after Continue despite promising the Main Menu. The port keeps the last address in Servers but highlights Host a game. Keep the address and focus it for a retry. Label the return action Back to servers and keep a separate Cancel during connection.
+- **Server search**. Preserve the port's nonblocking discovery and manual address entry. Keep the search status in the right panel and distinguish a saved address from a discovered room.
+- **Waiting for guests**. Alice appears under Computer on both mobile ports. Put a human name in the Human row as in iOS and keep Host visible. Leave empty slots marked Open so guests can tell they can join. Separate Disconnect from Back on phone.
 - **Host choices**. The iPhone shows Nearby, Lobby and Quick Play across the player cards. Host and Join differ only in a dim highlight behind the chooser. Keep the chosen action in the port title and name each available connection method. Historical service names would imply support the port does not provide.
 - **Host closed**. The original iOS disconnect callback returns to player selection with Host and Join restored. Keep the port's notice explaining why play stopped. On dismissal, place focus on a usable action in the server browser and check that reconnecting clears the previous roster.
 - **Full guest**. The mobile room renderer in `mobile_net_mode.hpp` hides ping for the first local guest only. Apply the same rule to every seat on this device. Use the space for a local player number. Keep remote latency associated with the connection and distinguish the host from a second player on the host device. Test a two-player guest against both a solo and a two-player host.

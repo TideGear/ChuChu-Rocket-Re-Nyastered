@@ -362,7 +362,7 @@
     "Puzzle running": "private/rot/P-live.ipad.png",
     "Tutorial": "private/comparison/Tutorial.ipad.png",
     "Challenge pause": "private/comparison/Challenge pause.ipad.png",
-    "Online connection error": "private/comparison/Online connection error.ipad.png",
+    "Online connection error": "private/ios_lobby/Online connection error.ipad.png",
     "Puzzle loading": "private/comparison/Puzzle loading.ipad.png",
     "Challenge loading": "private/comparison/Challenge loading.ipad.png",
     "Challenge timeout": "private/comparison/Challenge timeout.ipad.png",
@@ -393,7 +393,10 @@
     "Challenge E2": "private/ios_lobby/Challenge E2.ipad.png",
     "Challenge E3": "private/ios_lobby/Challenge E3.ipad.png",
     "Challenge E4": "private/ios_lobby/Challenge E4.ipad.png",
-    "Challenge Final": "private/ios_lobby/Challenge Final.ipad.png"
+    "Challenge Final": "private/ios_lobby/Challenge Final.ipad.png",
+    "Waiting for guests": "private/ios_lobby/Waiting for guests.ipad.png",
+    "Before roster": "private/ios_lobby/Before roster.ipad.png",
+    "After timeout": "private/ios_lobby/After timeout.ipad.png"
   },
   "iphone": {
     "Host closed": "private/ios_lobby/Host closed.iphone.png",
@@ -453,7 +456,7 @@
     "Challenge play": "private/comparison/Challenge play.iphone.png",
     "Tutorial": "private/comparison/Tutorial.iphone.png",
     "Challenge pause": "private/comparison/Challenge pause.iphone.png",
-    "Online connection error": "private/comparison/Online connection error.iphone.png",
+    "Online connection error": "private/ios_lobby/Online connection error.iphone.png",
     "Puzzle loading": "private/comparison/Puzzle loading.iphone.png",
     "Challenge loading": "private/comparison/Challenge loading.iphone.png",
     "Tutorial pause": "private/comparison/Tutorial pause.iphone.png",
@@ -485,7 +488,10 @@
     "Challenge E2": "private/ios_lobby/Challenge E2.iphone.png",
     "Challenge E3": "private/ios_lobby/Challenge E3.iphone.png",
     "Challenge E4": "private/ios_lobby/Challenge E4.iphone.png",
-    "Challenge Final": "private/ios_lobby/Challenge Final.iphone.png"
+    "Challenge Final": "private/ios_lobby/Challenge Final.iphone.png",
+    "Waiting for guests": "private/ios_lobby/Waiting for guests.iphone.png",
+    "Before roster": "private/ios_lobby/Before roster.iphone.png",
+    "After timeout": "private/ios_lobby/After timeout.iphone.png"
   },
   "guest": {
     "Linked download": "private/gba_link/Linked download guest.png",

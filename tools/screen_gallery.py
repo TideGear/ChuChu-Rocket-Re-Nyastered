@@ -105,6 +105,15 @@ for i in range(5):
     add('Unlock '+str(i+1),'DC_STAFFROLL_CHAO' if i==4 else 'DC_STAFFROLL',4900,versions=['dc'],CLEAR_GROUPS=(1<<(i+1))-1)
     add('Unlock '+str(i+1),'UNLOCK_'+str(i),35,versions=['pad','phone'])
 add('Online','DC_NET_LOBBY')
+for i,v in enumerate(looks):
+    # Test mode binds to loopback. Leave each port without a host to exercise
+    # discovery, the cancellable wait and the client's eight-second timeout.
+    port = 30180+i
+    add('Server search','DC_NET_LOBBY',64,'D',25,[v],NET_PAGE=1,ONLINE='find,1',NET_PORT=port)
+    add('Connecting','DC_NET_LOBBY',64,versions=[v],NET_PAGE=1,ONLINE='join,1',NET_PORT=port+4)
+    add('Online connection error','DC_NET_LOBBY',540,versions=[v],NET_PAGE=1,ONLINE='join,1',NET_PORT=port+8)
+    add('After timeout','DC_NET_LOBBY',565,'E',530,[v],NET_PAGE=1,ONLINE='join,1',NET_PORT=port+12)
+    add('Waiting for guests','DC_NET_LOBBY',90,versions=[v],NET_PAGE=3,ONLINE='host,1,0',NET_PORT=port+16,NET_NAME='Alice')
 for i,n in enumerate('Servers Rooms Room Seat Rules Leave History Player Report Warning'.split(),1):
     add('Online '+n,'DC_NET_LOBBY',12,NET_PAGE=i)
 add('Credits','CREDITS',300,versions=['pad','phone'])
@@ -370,6 +379,7 @@ sections = {
     'GBA bonuses': 'Sign cat up|Sign cat right|Sign cat down|Sign cat left',
     'Dreamcast packs': 'Pack prompt|Pack extraction|VMU read|PuzzleP intro|PuzzleP planning|DEPuzzle intro|DEPuzzle planning|PuzzleP 13|PuzzleP 25|DEPuzzle 13|DEPuzzle 25',
     'Challenge teams': 'Challenge E1|Challenge E2|Challenge E3|Challenge E4|Challenge Final|GBA E1|GBA E2|GBA E3|GBA E4|GBA Final',
+    'Connection flow': 'Waiting for guests|Connecting|Before roster|After timeout',
 }
 
 def grouping(names):
@@ -440,12 +450,22 @@ def note(name):
         return 'After disconnect, iOS resets player selection. The port shows a notice in the server browser.'
     if name in ('Host room','Team lobby','Guest room','Full lobby','Full guest','Waiting for host'):
         return 'iOS with simulated peers above, local port sessions below. Names, teams and occupancy can differ.'
+    if name=='Server search':
+        return 'iOS searches with a Cancel button. The port keeps address entry available while looking for games.'
+    if name=='Waiting for guests':
+        return 'One host and no guests. iOS uses simulated service availability. The port hosts on loopback.'
+    if name=='Connecting':
+        return 'Port connecting to a loopback address with no host, before timeout.'
+    if name=='Before roster':
+        return 'iOS after the connection callback, before any player data arrives.'
+    if name=='After timeout':
+        return 'iOS requests Player Select despite the Main Menu message. Port returns to Servers with the last address.'
     if name in sections['Mobile sessions'].split('|'):
         return 'Offline iOS replay with simulated service availability and player callbacks.'
     if name in live_names:
         return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
-        return 'Original iOS receive routine stubbed offline.'
+        return 'iOS battle entry with receive stubbed offline. Port join with no loopback host after eight seconds.'
     if name.startswith('Online'):
         return 'Port lobby in offline test mode. Room and player lists can be empty.'
     if name=='Battle countdown':

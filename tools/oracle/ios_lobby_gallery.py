@@ -136,12 +136,35 @@ class Tablet(Packed, Pad):
             self.o.write(self.ptr+self.name_offset, b'Alice\0')
 
 
+def connection_error(device):
+    d = device()
+    d.hook('_Z11udp_receivePh', lambda args: 0)
+    d.call('_Z16NGI_GameInfoInitv')
+    d.call('_Z9StarsConsv')
+    d.ptr = d.screen('NetFourBattleGameScreen', 0x20000)
+    d.init(d.ptr)
+    d.wait(140)
+    d.shot('Online connection error')
+    d.tap(*((512, 576) if device is Tablet else (480, 500)))
+    d.wait(85)
+    # Continue says Main Menu. The screen dispatch tables actually construct
+    # PlayerSelectScreen for HD case 10 and Retina case 11. Replay that target.
+    offset, expected = (0x658, 10) if device is Tablet else (0x6d48, 11)
+    assert d.o.u32(d.app + offset) == expected
+    d.ptr = d.screen('PlayerSelectScreen', 0x20000)
+    d.init(d.ptr)
+    d.wait(140)
+    d.shot('After timeout')
+
+
 def lobby(device):
     host, guest = device(), device()
     host.connect(True)
     guest.connect(False)
+    host.shot('Waiting for guests')
     guest.shot('Server search')
     guest.call(guest.method('CALLBACK_clientConnectedToServer'), guest.ptr, 1)
+    guest.shot('Before roster')
     # 31280 and 2f6a4 insert the name, seat type and identifier.
     for seat, name in enumerate((b'Bob', b'Cleo', b'Dave'), 1):
         p = host.alloc(128)
@@ -273,5 +296,7 @@ if __name__ == '__main__':
     sounds()
     local_setup(Packed)
     local_setup(Tablet)
+    connection_error(Packed)
+    connection_error(Tablet)
     lobby(Packed)
     lobby(Tablet)
