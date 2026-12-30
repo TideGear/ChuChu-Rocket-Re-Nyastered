@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Pause review 019 and 026, static trace only. HD 0x12e68 and 0x384d4 use +0xa21 and +0xa20 respectively. Rect 1 selects 1 or resumes, rect 2 selects 0 or requests input 10. Banner 0x1b63c swaps frames 2 and 3. Port tablet Puzzle sets pconf false on entry, uses it for drawing and mouse selection, bypasses selection for touch and resumes on Enter. Challenge keyboard navigation at main.cpp 9034 is gated by dcLayout. Original entry state and mixed-input runtime tests remain open.
+
 - Gallery navigation. Added context and 154 links across all 63 one-sided sheets. Checked the set against sources.json and resolved all local index paths. No change to capture coverage or parity status.
 
 - Connection flow, sheets 190, 259 and 309 to 312. Replayed iOS PlayerSelect with simulated availability and callbacks. NetFourBattleGame with no receive reproduces both original error frames pixel for pixel. After Continue, HD process state 0x37 requests 10 at AppData+0x658 and Retina 0x3a requests 11 at +0x6d48. Both dispatch tables construct PlayerSelect despite the Main Menu message. Replayed that target directly. Port uses loopback only, no host at ticks 64 and 540, confirm at 530 in a separate run to tick 565. Last address remains but Host has focus. Inspected 21 added frames at native resolution. Original live services and full app transitions remain open.
