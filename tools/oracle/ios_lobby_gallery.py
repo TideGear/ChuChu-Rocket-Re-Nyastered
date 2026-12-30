@@ -161,8 +161,17 @@ def lobby(device):
                 host.shot('Team lobby')
                 guest.receive(host)
                 guest.shot('Guest room')
+                host.select(12)
+                assert host.o.u32(host.ptr+0xa40) == 0
     host.shot('Full lobby')
     guest.receive(host)
+    guest.shot('Full guest')
+    # Simulate the platform disconnect notification only. The game
+    # restores local seats without showing the port's closed-room alert.
+    guest.call(guest.method('CALLBACK_disconnected'), guest.ptr)
+    guest.wait(50)
+    assert guest.o.u32(guest.ptr+guest.count) == 0
+    guest.shot('Host closed')
 
 
 def local_setup(device):

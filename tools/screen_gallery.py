@@ -240,26 +240,32 @@ sessions = [
     ('Locked host','Password entry'),
     ('Match host','Match guest'),
     ('Occupied seat','Seat disconnected'),
-    ('Team lobby','Guest room'),
-    ('Full lobby','Full guest'),
+    ('Team lobby','_team guest'),
+    ('Full lobby','_full guest'),
+    ('_team host','Guest room'),
+    ('_full host','Full guest'),
+    ('_three host','Waiting for host'),
 ]
 for i,group in enumerate(sessions):
     for j,v in enumerate(looks):
         port=29784+16*i+4*j
-        if group[0]=='Full lobby':
-            # Two local players at each end. Keep the guest alive for the host shot.
-            for name,ticks,action,player,page in (
-                    ('Full lobby',210,'host,2,0','Alexandria',3),
-                    ('Full guest',320,'join,2','Christopher',1)):
-                add(name,'DC_NET_LOBBY',ticks,versions=[v],NET_PORT=port,
-                    ONLINE=action,NET_NAME=player,NET_PAGE=page)
+        if group[0].startswith('_') or group[1].startswith('_'):
+            # CCR_SHOT closes its peer on capture. Run each perspective
+            # separately and leave the supporting peer up for another second.
+            team = group[0] in ('Team lobby','_team host')
+            people = 2 if group[0] in ('Full lobby','_full host') else 1
+            host = f'host,{people},0' + (',team' if team else '')
+            add(group[0],'DC_NET_LOBBY',300 if group[0].startswith('_') else 175,
+                versions=[v],NET_PORT=port,ONLINE=host,NET_NAME='Alexandria',NET_PAGE=1 if team else 3)
+            add(group[1],'DC_NET_LOBBY',270 if group[1].startswith('_') else 160,
+                versions=[v],NET_PORT=port,ONLINE='join,2',NET_NAME='Christopher',NET_PAGE=1)
             continue
         # CCR_SHOT exits the process after its final frame. Capture the
         # occupied host first for disconnect cases and the guest first otherwise.
         closing=group[1] in ('Host closed','Seat disconnected')
-        host={'Match host':'host,1,2','Team lobby':'host,1,0,team'}.get(group[0],'host,1,0')
+        host='host,1,2' if group[0]=='Match host' else 'host,1,0'
         # Enter via Servers to inherit the host's team and stage settings.
-        page=4 if group[0].endswith('seat') else 1 if group[0] in ('Match host','Team lobby') else 3
+        page=4 if group[0].endswith('seat') else 1 if group[0]=='Match host' else 3
         add(group[0],'DC_NET_LOBBY',155 if closing else 300,versions=[v],NET_PORT=port,
             ONLINE=host,NET_NAME='Alexandria',NET_PAGE=page,
             NET_PASSWORD='test' if group[0]=='Locked host' else '')
@@ -268,7 +274,8 @@ for i,group in enumerate(sessions):
         if len(group)>2:
             add(group[2],'DC_NET_LOBBY',105,versions=[v],NET_PAGE=1,NET_PORT=port)
 # Both host-first sessions produce the same closed-game dialog.
-live_names=[name for group in sessions for name in group if name not in ('Seat disconnected','Full guest','Full lobby')]
+live_names=[name for group in sessions for name in group if not name.startswith('_')
+            and name not in ('Seat disconnected','Full guest','Full lobby','Waiting for host')]
 session_names={name for group in sessions for name in group}
 
 def capture_session(group,v):
@@ -336,6 +343,7 @@ sections = {
     'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
     'Editor outcomes and walls': 'Editor launch|Editor wraparound',
     'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle|Special puzzles|Mania puzzles',
+    'Full room': 'Full guest',
 }
 
 def grouping(names):
@@ -390,7 +398,9 @@ def note(name):
         if name=='Receive failure':
             return 'ROM receiver with packets interrupted mid-transfer.'
         return 'Two ROM loops with a simulated packet transport. Stage and character data checked after saving.'
-    if name in ('Host room','Team lobby','Guest room','Full lobby'):
+    if name=='Host closed':
+        return 'After disconnect, iOS resets player selection. The port shows a notice in the server browser.'
+    if name in ('Host room','Team lobby','Guest room','Full lobby','Full guest','Waiting for host'):
         return 'iOS with simulated peers above, local port sessions below. Names, teams and occupancy can differ.'
     if name in sections['Mobile sessions'].split('|'):
         return 'Offline iOS replay with simulated service availability and player callbacks.'
@@ -482,7 +492,7 @@ def build():
     for sub in ('sheets','frames','preview'):
         (GALLERY/sub).mkdir(parents=True,exist_ok=True)
     for name,v in cases:
-        if name in ('Seat disconnected','Full guest'):
+        if name=='Seat disconnected' or name.startswith('_'):
             continue
         refs.setdefault(v,{})[name]=str((OUT/f'{name}.{v}.png').as_posix())
     all_names=dict.fromkeys(n for data in refs.values() for n in data)

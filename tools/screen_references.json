@@ -279,6 +279,8 @@
     "Editor downloads": "private/comparison/Download Corner 2.gba.png"
   },
   "ipad": {
+    "Host closed": "private/ios_lobby/Host closed.ipad.png",
+    "Full guest": "private/ios_lobby/Full guest.ipad.png",
     "Battle start": "private/ios_lobby/battle90.ipad.png",
     "Hard puzzles": "private/ios_lobby/Hard puzzles.ipad.png",
     "Special puzzles": "private/ios_lobby/Special puzzles.ipad.png",
@@ -361,6 +363,8 @@
     "Guest room": "private/ios_lobby/Guest room.ipad.png"
   },
   "iphone": {
+    "Host closed": "private/ios_lobby/Host closed.iphone.png",
+    "Full guest": "private/ios_lobby/Full guest.iphone.png",
     "Battle start": "private/ios_lobby/battle90.iphone.png",
     "Hard puzzles": "private/ios_lobby/Hard puzzles.iphone.png",
     "Special puzzles": "private/ios_lobby/Special puzzles.iphone.png",

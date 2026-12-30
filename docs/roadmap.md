@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Compared three-seat and full 4P guest views plus the disconnect response (215, 260, 283). Capture host and guest separately so the supporting peer stays connected. Team host and guest now both have three humans (224-225). HD toggles back to 4P before the full roster. iOS guest decodes the 45-byte roster and returns to local selection on CALLBACK_disconnected. Peer callbacks are scripted, with no live platform service. Port loopback uses two processes. Reviewed ten additions and six replacements at native size. Mobile ping labels and team identities remain open.
+
 - Added six original frames and recaptured three port frames for sheets 017, 035 and 041. All seven versions show the 0:03 digit. Flycast changes the clock in memory, GBA runs through the match and iOS starts with a shorter clock. Round 01 requires rendering Player Select's first stage preview to initialize the iOS wall map. Check the four generators before accepting a replay. Added filters for seven-way and same-platform comparisons.
 
 - Phone Puzzle pack selection now follows the two visible arrow directions. The label, Tab and controller X retain forward cycling. Added wrap checks for both arrows to the existing phone input regression.
