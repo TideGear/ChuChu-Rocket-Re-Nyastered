@@ -3851,6 +3851,13 @@ int main(int argc, char** argv) {
                 app.settings.unlockAll = true; puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(puzzle.selPage == 1, "Mobile Puzzle select turns the page"); app.settings.unlockAll = false;
                 puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_B); check(puzzle.phase == 0x22 && puzzle.leaveBack, "Mobile Puzzle select goes back");
             }
+            if (app.loadBattlePreview() && app.phoneBattleAtlas.ready()) {
+                const auto solo = app.battlePreviewPixels(0, false, true);
+                const auto team = app.battlePreviewPixels(0, true, true);
+                check(team.size() == 910 * 700 && solo.size() == team.size() &&
+                      team[40 * 910 + 40] != 0x8080 && team[10 * 910 + 10] == 0x8080 && team != solo,
+                      "Retina Battle uses the inset phone field and changes the lids for teams");
+            }
             BattleSetupMode setup; setup.frame.state = 0x25;
             key(setup, SDLK_RIGHT); check(setup.frame.team == 1, "Mobile battle set-up switches to Team Battle");
             key(setup, SDLK_LEFT); check(setup.frame.team == 0, "Mobile battle set-up switches back to 4P Battle");

@@ -1008,6 +1008,7 @@ struct App {
     int nextStage = -1;   // stage chosen on the stage-select screen (consumed when the puzzle starts)
     Sheet atlas, cat, mouse, gold, digits, crowns, timefont, font;
     BattlePreviewAtlas battlePreviewAtlas;
+    RetinaBattlePreviewAtlas phoneBattleAtlas;
     RouletteDraw rouletteDraw;
     mutable RouletteLabels rouletteLabels;
     std::string rouletteKey, drumKey, drumShown; RouletteLabels::Faces drumNames{}; LabelImage drumBase; std::map<int, LabelImage> drumFaces; int drumSource = 0; bool drumJapanese = false; std::vector<uint8_t> dcDrum; SDL_Point dcDrumSize{0, 0}; int drumWidth = 0, drumWarm = 0;
@@ -1122,6 +1123,7 @@ struct App {
         if (!battlePreviewLoaded) {
             battlePreviewLoaded = true;
             loadBattleBoards(root, battlePreviewStages, gbaBattleBoards());
+            phoneBattleAtlas.load(root + "/ret_all");
             std::error_code error;
             for (const auto& entry : std::filesystem::directory_iterator(root + "/ios", error))
                 if (battlePreviewAtlas.load(entry.path() / "ccrpad")) break;
@@ -1129,36 +1131,44 @@ struct App {
         return !battlePreviewStages.list.empty() && battlePreviewAtlas.ready();
     }
 
-    std::vector<uint16_t> battlePreviewPixels(int stage, bool team) {
+    std::vector<uint16_t> battlePreviewPixels(int stage, bool team, bool retina = false) {
         loadBattlePreview();
-        if (gMadePage) { const Made* g = made(team, stage); return g ? battlePreviewAtlas.compose(g->stage(team), stage, team) : std::vector<uint16_t>{}; }
-        if (stage < 0 || stage >= static_cast<int>(battlePreviewStages.list.size())) return {};
-        return battlePreviewAtlas.compose(battlePreviewStages.list[stage].st, stage, team);
+        const Made* custom = gMadePage ? made(team, stage) : nullptr;
+        if (gMadePage ? !custom : (stage < 0 || stage >= static_cast<int>(battlePreviewStages.list.size()))) return {};
+        const Stage& board = custom ? custom->stage(team) : battlePreviewStages.list[stage].st;
+        return retina ? phoneBattleAtlas.compose(board, stage, team) : battlePreviewAtlas.compose(board, stage, team);
     }
 
-    void drawBattlePreview(int stage, bool team, const SDL_Rect& dst) {
+    void drawBattlePreview(int stage, bool team, const SDL_Rect& dst, bool phone = false) {
         if (gMadePage && !made(team, stage)) { drawNone(retReady() ? 4 : 1, own(sNone), {(float)dst.x + 9, (float)dst.y + 9, (float)dst.w - 18, (float)dst.h - 18}); return; }
-        int key = stage * 2 + team + (gMadePage ? 64 * (madeVersion + 1) : 0);
+        loadBattlePreview();
+        const bool retina = phone && phoneBattleAtlas.ready();
+        const int width = retina ? RetinaBattlePreviewAtlas::width : BattlePreviewAtlas::width;
+        const int height = retina ? RetinaBattlePreviewAtlas::height : BattlePreviewAtlas::height;
+        int key = 2 * (stage * 2 + team + (gMadePage ? 64 * (madeVersion + 1) : 0)) + retina;
         if (battlePreviewKey != key) {
             battlePreviewKey = key;
             battlePreviewTexture.reset();
-            const auto pixels = battlePreviewPixels(stage, team);
+            const auto pixels = battlePreviewPixels(stage, team, retina);
             if (pixels.empty()) return;
             SDL_RendererInfo info{}; const bool native = SDL_GetRendererInfo(ren, &info) == 0 && std::count(info.texture_formats, info.texture_formats + info.num_texture_formats, (Uint32)SDL_PIXELFORMAT_RGBA4444);
             std::vector<uint32_t> wide;   // GPUs do not take this format, and SDL's own conversion took 20 ms on a phone
             if (!native) { wide.reserve(pixels.size()); for (const uint32_t p : pixels) wide.push_back(((p >> 12) | (p & 0xf00) | (p & 0xf0) << 12 | (p & 0xf) << 24) * 17u); }
             const void* const data = native ? static_cast<const void*>(pixels.data()) : wide.data();
             battlePreviewTexture.reset(SDL_CreateTexture(ren, native ? SDL_PIXELFORMAT_RGBA4444 : SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC,
-                                                         BattlePreviewAtlas::width, BattlePreviewAtlas::height));
+                                                         width, height));
             if (!battlePreviewTexture) return;
             if (SDL_UpdateTexture(battlePreviewTexture.get(), nullptr, data,
-                                  BattlePreviewAtlas::width * static_cast<int>(native ? sizeof(uint16_t) : sizeof(uint32_t))) != 0) {
+                                  width * static_cast<int>(native ? sizeof(uint16_t) : sizeof(uint32_t))) != 0) {
                 battlePreviewTexture.reset();
                 return;
             }
             SDL_SetTextureBlendMode(battlePreviewTexture.get(), SDL_BLENDMODE_BLEND);
         }
-        if (battlePreviewTexture) SDL_RenderCopy(ren, battlePreviewTexture.get(), nullptr, &dst);
+        if (!battlePreviewTexture) return;
+        // PlayerSelectScreen texture 0xa1 skips the outer texel on each edge.
+        const SDL_Rect inside{1, 1, width - 2, height - 2};
+        SDL_RenderCopy(ren, battlePreviewTexture.get(), retina ? &inside : nullptr, &dst);
     }
     Sheet arw, cur, rk[4], hdTime, hdHud65, hdHud68, hdPhud, hdStageNum, hdFrame78, hdFrame73, hdButton, hdFont, hdFont1, hdFontJa, hdPause, ssBg, ssBubble, ssCells, ssTab, ssPanel, ssArrows, ssHdr, hdBub9, hdBubTail, mnBg, mnBars, mnMasc, mnDeco, opBg, opHdr, langJa, opSnd, opSld, hlHdr, hlTab, hlFrm, hlDia, plPanels, plLabels, plBottom, plTiles; std::vector<std::string>* bubbleLog = nullptr; SDL_Texture* ssPrev = nullptr; int ssPrevKey = -1; std::vector<uint8_t> hdFontW, hdFontW1, hdFontWJa; std::map<int, std::string> hdText; std::map<int, int> hdTextMap; bool gameArtOk = false;   // original in-play art: arrows (r0645, frame = owner), cursors (r0732: frames 0..3 = players, 4 = square bracket), closed rocket sphere = frame 0 of r0651/r0663/r0675/r0687
     Sheet catV[3], mouseV[3], goldV[3]; bool walkOk = false;   // walk cycles per view (0 side, 1 back, 2 front): cat r0420/r0429/r0438 (20 frames), mouse r0491/r0495/r0499 and gold mouse r0472/r0476/r0480 (11 frames)
@@ -6175,7 +6185,7 @@ struct BattleSetupMode : Screen {
         auto row = [&](float x, float y, const App::Wide& text) { a.retQuad(0x29, 0, x, y); a.retPrint(0, text, x + 224, y + dy, ink, 1, 0, 270); };
         row(24, 410, a.retFormat(0x1c4, r.pointIndex + 1)); row(24, 480, a.retFormat(0x1c5, 0, a.retText(kSpeed[r.speedIndex])));
         row(496, 104, a.retFormat(0x1ca, r.timeIndex + 1, a.retText(r.timeIndex == 0 ? 0x1cb : 0x1cc))); row(496, 182, a.retFormat(0x1cd, 0, a.retText(r.highMice ? 0x1cf : 0x1ce)));
-        if (a.uiLog) a.uiLog->push_back("quad 0xa1 0 546 278 908 698 255 255 255 255 0.0 0.41 0.41"); else a.drawBattlePreview(settings.stage, frame.team != 0, {546, 278, 372, 286});
+        if (a.uiLog) a.uiLog->push_back("quad 0xa1 0 546 278 908 698 255 255 255 255 0.0 0.41 0.41"); else a.drawBattlePreview(settings.stage, frame.team != 0, {546, 278, 372, 286}, true);
         if (settings.stage == 24 && !gMadePage) a.retQuad(0x28, 1, 615, 353);
         if (a.madeOffered()) { a.retQuad(0x29, 0, kPhonePageX, kPhonePageY); a.drawTitle(a.madePageName(), kPhonePageX + 225, kPhonePageY + 29, 330, 0.7f, 4, 0, ink); }   // ours, as the set plate of Stage Select
         App::RetStyle small; small.scale = (float)kSplitW / 118.0f;

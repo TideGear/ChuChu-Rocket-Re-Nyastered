@@ -4,7 +4,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 1,442 base (one reused GBA Help reference) and 72 wide frames at native size. See private/screens/inspection.html for notes. Fixed D1, tablet Final gauge and result rockets. Rerun setup for VMU titles and DC score panels. GPU samples in private/gpu-review.
+- Inspected 1,442 base (one reused GBA Help reference) and 72 wide frames at native size. See private/screens/inspection.html for notes. Fixed D1, tablet Final gauge, result rockets and phone Battle preview. Rerun setup for VMU titles and DC score panels. GPU samples in private/gpu-review.
 
 - Partial `private/screens/index.html` with 344 sheets plus 25 wide. 63 one-sided sheets link related steps. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
 - DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: cable and original online sessions. Retina Sounds fixed in replay. iOS rosters and timeout compared. No parity sign-off.
@@ -36,7 +36,7 @@ Verified: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input
 
 **Standing facts**
 
-- Fire HD setup 5, Mobile Battle, roulette and four seats tested. Recheck `c96555f` on the next import (`next_steps.md`).
+- Fire HD previously tested. ADB now shows no renyastered package. Recheck `c96555f` on the next import (`next_steps.md`).
 - Owner clarification (2026-12-27): GBA ROM adds content to Dreamcast or Mobile installs; standalone GBA play is outside scope.
 - Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
 - Owner does all Android file pickers. Ask before removing originals/packs from the tablet's Download folder. Never delete saves.
