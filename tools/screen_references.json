@@ -1,5 +1,8 @@
 {
   "fly": {
+    "Puzzle placed": "private/dcnetwork/placed.bmp",
+    "Battle start": "private/dcnetwork/round.bmp",
+    "Battle countdown": "private/dcnetwork/countdown.bmp",
     "Hard puzzles": "private/dcnetwork/hard.bmp",
     "Custom puzzle": "private/dcnetwork/original.bmp",
     "Download puzzles": "private/dcnetwork/download.bmp",
@@ -208,6 +211,7 @@
     "Puzzle clear": "private/result2.rom.png",
     "Puzzle placed": "private/placed.rom.png",
     "Battle start": "private/battle1.rom.png",
+    "Battle countdown": "private/gba_link/Battle countdown.png",
     "Roulette": "private/battle_t35.rom.png",
     "Demo": "local/gba_f2000.png",
     "Character loaded": "private/one1.rom.png",
@@ -275,6 +279,7 @@
     "Editor downloads": "private/comparison/Download Corner 2.gba.png"
   },
   "ipad": {
+    "Battle start": "private/ios_lobby/battle90.ipad.png",
     "Hard puzzles": "private/ios_lobby/Hard puzzles.ipad.png",
     "Special puzzles": "private/ios_lobby/Special puzzles.ipad.png",
     "Mania puzzles": "private/ios_lobby/Mania puzzles.ipad.png",
@@ -356,6 +361,7 @@
     "Guest room": "private/ios_lobby/Guest room.ipad.png"
   },
   "iphone": {
+    "Battle start": "private/ios_lobby/battle90.iphone.png",
     "Hard puzzles": "private/ios_lobby/Hard puzzles.iphone.png",
     "Special puzzles": "private/ios_lobby/Special puzzles.iphone.png",
     "Mania puzzles": "private/ios_lobby/Mania puzzles.iphone.png",

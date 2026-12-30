@@ -188,6 +188,26 @@ def local_setup(device):
         d.shot('Battle settings')
 
 
+def round_start(device):
+    d = device('PlayerSelect')
+    if device is Packed:
+        d.call('_Z11FI_LoadMapsv', n=50000000)
+        d.call('_Z18FI_loadPuzzleLevelibP11PzStageData', 0, 1, 0, n=50000000)
+    else:
+        d.call(next(k for k in d.syms if 'FI_LoadAllMap' in k), 0, n=50000000)
+    d.call('_Z16NGI_GameInfoInitv')
+    d.call('_Z9StarsConsv')
+    # Render the first stage preview to initialize Render::wall_map.
+    d.select(14)
+    d.wait(60)
+    d.render(d.ptr)
+    d.flush()
+    d.ptr = d.screen('FourBattleGameScreen', 0x20000)
+    d.init(d.ptr)
+    d.wait(90)
+    d.shot('battle90')
+
+
 def collections_gallery(device):
     d = device('StageSelect')
     # Only override the unlocked page limit in the in-memory VMU. Leave
@@ -214,6 +234,8 @@ def sounds():
 
 if __name__ == '__main__':
     Packed.folder.mkdir(parents=True, exist_ok=True)
+    round_start(Packed)
+    round_start(Tablet)
     collections_gallery(Packed)
     collections_gallery(Tablet)
     sounds()

@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Added six original frames and recaptured three port frames for sheets 017, 035 and 041. All seven versions show the 0:03 digit. Flycast changes the clock in memory, GBA runs through the match and iOS starts with a shorter clock. Round 01 requires rendering Player Select's first stage preview to initialize the iOS wall map. Check the four generators before accepting a replay. Added filters for seven-way and same-platform comparisons.
+
 - Phone Puzzle pack selection now follows the two visible arrow directions. The label, Tab and controller X retain forward cycling. Added wrap checks for both arrows to the existing phone input regression.
 
 - Replayed iOS puzzle group navigation with an in-memory VMU page limit of three. Added Hard on both devices, iPhone Extra 1 and five-way Special and Mania comparisons. All 13 new frames reviewed at native size. Two phone pack arrows share a forward-only action. Missing blue domes on mobile previews confirmed on both original device layouts by comparison with the port.

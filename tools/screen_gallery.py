@@ -55,7 +55,7 @@ add('Challenge timeout', 'challenge 0', 2450)
 add('Players', 'BATTLE', 90)
 add('Battle settings', 'BATTLE', 155, 'E', 90, ['pad','phone'])
 add('Team players', 'TEAM_BATTLE', 90, versions=['dc'])
-for n,t in [('Battle start',60),('Battle play',900),('Battle final seconds',3900),('Battle countdown',4300),('Battle ranking',5050)]:
+for n,t in [('Battle start',60),('Battle play',900),('Battle final seconds',3900),('Battle countdown',4348),('Battle ranking',5050)]:
     add(n,'battle 0 1 3,3,3',t,MINUTES=1,NO_INTRO=0)
 add('Battle pause','battle 0 1 3,3,3',750,' ',690)
 for n,flags in [('Team start',dict(TEAM=1)),('Split start',dict(SPLIT=1)),('Split team start',dict(SPLIT=1,TEAM=1))]:
@@ -400,7 +400,9 @@ def note(name):
         return 'Original iOS receive routine stubbed offline.'
     if name.startswith('Online'):
         return 'Port lobby in offline test mode. Room and player lists can be empty.'
-    if name in ('Battle final seconds','Battle countdown','Battle ranking','Team ranking'):
+    if name=='Battle countdown':
+        return 'Flycast and iOS timers shortened. All clocks show three seconds. Scores and animation timing vary.'
+    if name in ('Battle final seconds','Battle ranking','Team ranking'):
         return 'Mobile replay uses the original timer set to six seconds.'
     if name=='Editor tools':
         return 'Unreachable iOS editor. Only the 480 x 320 branch draws the board.'
@@ -529,6 +531,17 @@ def index(data):
     counts={v:sum(v in row['sources'] for row in data) for v in labels}
     matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
     port_sheets=sum(bool(row['capture']) for row in data)
+    pairs = {
+        'all7': ('All seven versions', {'fly','gba','ipad','iphone','dc','pad','phone'}),
+        'dreamcast': ('Flycast and Dreamcast look', {'fly','dc'}),
+        'tablet': ('iPad and tablet look', {'ipad','pad'}),
+        'mobile': ('iPhone and phone look', {'iphone','phone'}),
+        'handheld': ('GBA and three port looks', {'gba','dc','pad','phone'}),
+    }
+    comparisons = {key:[row['id'] for row in data if required.issubset(row['sources'])]
+                   for key,(_,required) in pairs.items()}
+    pair_options = ''.join(f'<option value="{key}">{label} ({len(comparisons[key])})</option>'
+                           for key,(label,_) in pairs.items() if comparisons[key])
     matrix=['<details><summary>Coverage by screen and version</summary><div style="overflow:auto"><table><thead><tr><th>Screen</th>']
     matrix.extend(f'<th>{label}</th>' for label in labels.values())
     matrix.append('</tr></thead><tbody>')
@@ -541,7 +554,8 @@ def index(data):
         matrix.append('</tr>')
         state='paired' if row['capture'] and len(src)>len(row['capture']) else 'port' if row['capture'] else 'reference'
         links=''.join(f'<a href="frames/{k}-{v}.png" title="{p}">{labels[v]}</a>' for v,p in src.items())
-        cards.append(f"""<article id="s{k}" data-group="{g}" data-state="{state}" data-versions="{' '.join(src)}">
+        matches=' '.join(key for key,ids in comparisons.items() if k in ids)
+        cards.append(f"""<article id="s{k}" data-group="{g}" data-state="{state}" data-versions="{' '.join(src)}" data-pairs="{matches}">
         <h2><a href="#s{k}">{k}</a> {n} <small>{g}</small></h2>
         <a href="sheets/{k}.png"><img loading="lazy" alt="{n}" width="1920" height="{1016 if state=='paired' else 562}" src="preview/{k}.jpg"></a>
         <footer>{links}</footer></article>""")
@@ -609,6 +623,7 @@ def index(data):
     <select id="group" aria-label="Section"><option value="">All sections</option>{''.join(f'<option>{s}</option>' for s in sections)}</select>
     <select id="version" aria-label="Version"><option value="">All versions</option>{''.join(f'<option value="{v}">{labels[v]} ({c})</option>' for v,c in counts.items())}</select>
     <select id="state" aria-label="Coverage"><option value="">All sheets</option><option value="paired">Comparisons</option><option value="reference">Original only</option><option value="port">Port only</option></select>
+    <select id="pairs" aria-label="Compare versions"><option value="">Any combination</option>{pair_options}</select>
     <output></output> <a href="#top">Top</a></nav>"""
     page+=''.join(cards)+"""</main><script>
     const el=id=>document.getElementById(id)
@@ -617,7 +632,8 @@ def index(data):
       for(const a of document.querySelectorAll('article')){
         a.hidden=!a.querySelector('h2').textContent.toLowerCase().includes(el('q').value.trim().toLowerCase())||
           ['group','state'].some(id=>el(id).value&&a.dataset[id]!==el(id).value)||
-          (el('version').value&&!a.dataset.versions.split(' ').includes(el('version').value))
+          (el('version').value&&!a.dataset.versions.split(' ').includes(el('version').value))||
+          (el('pairs').value&&!a.dataset.pairs.split(' ').includes(el('pairs').value))
         if(!a.hidden)count++
       }
       document.querySelector('output').textContent=count+' sheets'

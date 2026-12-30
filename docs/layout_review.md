@@ -46,7 +46,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,134 frames from 282 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 282 sheets, 217 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 26 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,140 frames from 282 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 282 sheets, 217 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 26 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -58,7 +58,7 @@ First protect the player's work. Then correct shared rendering problems before r
 - **Challenge select**. In A1 the mobile goal looks like a second pit. Puzzle previews also show black circles, while battle previews have colored rockets. Compare the same goal in the map data, preview draw and first playable frame. Check for a lid animation or a missing draw before changing the icon.
 - **Team stages**. Keep the tablet grid and phone list. The replay confirms the phone fades and clipping. The port preview stretches the rockets toward the edges. Compare the inner field rectangle to the iPhone preview before moving the frame. The forward button already overlaps the preview border in the source. Keep its tap area separate from the added board selector and split controls.
 - **Team players**. On phone Host and Join nearly meet the bottom navigation. Separate their hit regions and check the gap with a touch overlay. In split play check the four Player 1 labels with four distinct seats. Verify whether crowns can cover Computer at the smallest supported scale.
-- **Battle parade**. A red rocket crosses the tablet Player 3 label and score in sampled result frames. Compare its path through the ranking and parade before changing layer order. Match the actual remaining seconds when comparing countdown digits.
+- **Battle parade**. A red rocket crosses the tablet Player 3 label and score in sampled result frames. Compare its path through the ranking and parade before changing layer order. Use sheet 041 for a matched countdown at three seconds.
 - **Settings row 17**. Check the phone list clip above Mobile Layout and Device Pack for fragments of the preceding row. On tablet compare the Auto explanation to the active value with and without forced look settings. On PC clarify the DN> page hint using the existing input legend.
 - **Online Room**. The offline room has no title or occupied seats. Use the populated local sessions below to judge layout. Still test full rooms, reconnects and maximum-length names. Explain the target of Report and the effect of Join anyway. Distinguish historical cable, Bluetooth and homepage instructions from the port's working network and download routes.
 
@@ -125,3 +125,9 @@ The original iOS captures use scripted peer callbacks. The host serializes its p
 
 - **Mobile Extra**. iPhone moves from Mania to Extra 1 in one row. The port needs a second row for extra collections. The left arrow now goes back one pack. Keep the center label cycling forward. Check wrapping with at least three packs since two hide direction errors.
 - **Special puzzles**. Keep the tablet grid and phone list. Both iOS builds show a blue rocket between the right-hand walls on Chicken race. Use the existing blue lid over the black base and check against Entrance on Mania and The battlefield on Hard. Keep pits distinct.
+
+## Matched gameplay frames
+
+- **Puzzle placed**. Flycast and the Dreamcast look agree on the upward arrow in column 6, row 2. Preserve the controller cursor on the placed cell. Hide a stale cursor after a phone swipe so it does not obscure the rocket above the arrow. The GBA sample uses a different cell.
+- **Battle start**. The Dreamcast player tag covers the clock in both versions. Leave the board geometry intact. Test moving the tag inward only when it intersects the clock. On tablet the white round number loses contrast against light tiles in the original too. Check whether the existing phone outline improves readability at tablet scale.
+- **Battle countdown**. All seven clocks show 0:03. The large translucent 3 extends outside the frame on both tablet layouts. Keep the tablet scale pending a check at the same animation age. Prioritize the phone crown covering Computer and the tablet rank markers crossing score labels.

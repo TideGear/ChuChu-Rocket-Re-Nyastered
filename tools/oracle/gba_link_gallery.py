@@ -63,6 +63,15 @@ def menu(g, row):
     run(g, 85, {0: 'A'})
 
 
+def battle_countdown():
+    # Use the unlinked US game clock. Capture the 3 before roulette covers it.
+    g = boot_to_menu()
+    g.uc.mem_write(0x03002ee8, bytes([1]))
+    run(g, 250, {10: 'A', 100: 'A'})
+    g.run_frames(7930, 0)
+    save(g, 'Battle countdown')
+
+
 def selectors():
     for row, name, state in [(1, 'Custom battle', 0x800e2d1),
                              (2, 'Custom team', 0x800e9f5),
@@ -249,6 +258,7 @@ def exchange(character):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    battle_countdown()
     selectors()
     multiboot()
     exchange(True)

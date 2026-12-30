@@ -6,13 +6,16 @@ import subprocess
 import tempfile
 
 
-def capture(state, name, buttons, frame):
+def capture(state, name, buttons, frame, *, shorten=False):
     root = Path('private/dcnetwork')
     root.mkdir(exist_ok=True)
     work = Path(tempfile.mkdtemp(dir=root))
     shutil.copytree('local/dcsys', work / 'sys')
     (work / 'save').mkdir()
     env = {k: v for k, v in os.environ.items() if not k.startswith(('FLY_', 'FLYHOST_', 'FLYCAST_'))}
+    if shorten:
+        # Shorten the battle clock in this isolated Flycast run only.
+        env['FLY_POKE_ONCE'] = '3000:1ae8e0=400'
     if state:
         env['FLYHOST_STATE'] = str(Path('local/modecap', state).resolve())
     args = ['build/game/flyhost.exe',
@@ -26,8 +29,14 @@ def capture(state, name, buttons, frame):
 
 
 if __name__ == '__main__':
-    puzzle = ('START@1350-1360;START@1510-1520;DOWN@1800-1804;DOWN@1840-1844;'
-              'DOWN@1880-1884;START@1950-1960;R2@2210-2214')
+    start = 'START@1350-1360;START@1510-1520;'
+    battle = start + 'B@1820-1824;START@2020-2024;START@2170-2174'
+    capture(None, 'round', battle, 2250)
+    capture(None, 'countdown', battle, 3080, shorten=True)
+    select = start + 'DOWN@1800-1804;DOWN@1840-1844;DOWN@1880-1884;START@1950-1960'
+    puzzle = select + ';R2@2210-2214'
+    route = select + ';B@2210-2214;UP@2570-2574;UP@2600-2604;UP@2630-2634;LEFT@2650-2654;X@2680-2684'
+    capture(None, 'placed', route, 2720)
     capture(None, 'hard', puzzle, 2450)
     capture(None, 'original', puzzle + ';R2@2260-2264', 2610)
     capture(None, 'download', puzzle + ';R2@2260-2264;R2@2310-2314;R2@2360-2364', 2610)
