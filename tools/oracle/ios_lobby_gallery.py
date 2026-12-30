@@ -165,6 +165,29 @@ def lobby(device):
     guest.receive(host)
 
 
+def local_setup(device):
+    d = device()
+    if device is Packed:
+        # iOS 1.1.2 startup calls FI_LoadMaps after AppData::loadTileMaps.
+        # Otherwise the stage preview has a floor but no walls or rockets.
+        d.call(0x13b10)
+    d.select(12)
+    assert d.o.u32(d.ptr+0xa40) == 1
+    d.shot('Team players')
+    d.select(3)
+    d.shot('Team CPU')
+    d.select(3)
+    d.select(14)
+    d.wait(60)
+    d.shot('Team stages')
+    if device is Packed:
+        d = device()
+        d.call(0x13b10)
+        d.select(14)
+        d.wait(60)
+        d.shot('Battle settings')
+
+
 def sounds():
     d = Packed('HelpOptions')
     d.select(1)
@@ -176,5 +199,7 @@ def sounds():
 if __name__ == '__main__':
     Packed.folder.mkdir(parents=True, exist_ok=True)
     sounds()
+    local_setup(Packed)
+    local_setup(Tablet)
     lobby(Packed)
     lobby(Tablet)

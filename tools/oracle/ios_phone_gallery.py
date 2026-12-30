@@ -11,6 +11,7 @@ from PIL import Image, ImageChops, ImageOps
 from unicorn.arm_const import UC_ARM_REG_SP
 
 from ios_screens import Retina
+from ios_oracle import u2f
 from textures import to_image
 
 OUT = Path('private/phone480')
@@ -43,7 +44,11 @@ class Phone(Retina):
 
     def h_afill(self, args):
         self.flush()
-        return super().h_afill(args)
+        # BHLib_RenderAlphaFilledRect (1.1.2, 074cc) takes RGB and
+        # separate alpha values at the top and bottom of the list fade.
+        self.log.append(('fade', *(u2f(args(i)) for i in range(4)),
+                         *(args(i) & 255 for i in range(4, 9))))
+        return 0
 
     def pending(self, slot):
         # The oracle uses one space per texture. Apply the same one-pixel
@@ -112,7 +117,33 @@ class Phone(Retina):
         self.flush()
         im = Image.new('RGBA', self.FRAMEBUFFER, 'black')
         cache = {}
+        clip = None
+        depth = 0
         for op in self.log:
+            # Stage picker brackets its list with push/pop. Actual matrix
+            # transformations still fall through to the unsupported-op check.
+            if op[0] in ('glPushMatrix', 'glPopMatrix'):
+                depth += 1 if op[0] == 'glPushMatrix' else -1
+                assert depth >= 0
+                continue
+            if op[0] == 'scissor':
+                x, y, w, h = op[1:]
+                scissor = x, im.height-y-h, x+w, im.height-y
+                continue
+            if op == ('glEnable', '0xc11'):
+                clip = scissor
+                continue
+            if op == ('glDisable', '0xc11'):
+                clip = None
+                continue
+            if op[0] == 'fade':
+                x, y, w, h = map(round, op[1:5])
+                top, bottom = op[8:]
+                fade = Image.new('RGBA', (w, h), op[5:8])
+                fade.putalpha(Image.frombytes('L', (1, h), bytes(
+                    round(top + (bottom-top)*(i+0.5)/h) for i in range(h))).resize((w, h)))
+                im.alpha_composite(fade, (x, y))
+                continue
             if op[0] == 'fill':
                 x, y, w, h = map(round, op[1:5])
                 if w > 0 and h > 0:
@@ -138,7 +169,15 @@ class Phone(Retina):
             tint = vertices[0][-4:]
             if min(tint) < 255:
                 tile = ImageChops.multiply(tile, Image.new('RGBA', tile.size, tint))
+            if clip is not None:
+                left, upper = max(x, clip[0]), max(y, clip[1])
+                right, bottom = min(right, clip[2]), min(bottom, clip[3])
+                if left >= right or upper >= bottom:
+                    continue
+                tile = tile.crop((left-x, upper-y, right-x, bottom-y))
+                x, y = left, upper
             im.alpha_composite(tile, (x, y))
+        assert depth == 0 and clip is None
         im.convert('RGB').save(self.folder / (name + '.png'))
 
     def wait(self, frames):

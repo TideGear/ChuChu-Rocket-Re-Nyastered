@@ -154,6 +154,7 @@ add('Challenge loading','CHALLENGE_SELECT',130,'EE',90,['pad','phone'])
 add('Tutorial pause','BASICS',210,'p',165,['pad','phone'])
 add('Staff thanks','DC_STAFFROLL_PLAIN',4900,versions=['dc'])
 add('Team stages','TEAM_BATTLE',125,'T',90,['dc'])
+add('Team stages','BATTLE',200,'R',85,['pad','phone'],KEYS2='E',KEY_TICK2=130)
 add('Battle sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2')
 add('Team sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2',TEAM=1)
 for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete prompt','vE'),('Stage load','x')]:
@@ -161,6 +162,19 @@ for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete
 for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Character loaded','qcE')]:
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 
+
+# GBA team setup. Switch seat two to Human, then back to Computer to show skill.
+for name,key in [('Linked players','RE'),('Linked CPU choice','REDE'),('Linked stage','RET')]:
+    add(name,'TEAM_BATTLE',140,key,90,['dc'],BATTLE_BOARDS='gba')
+    for v,human,cpu in [('pad','437,232','437,293'),('phone','360,185','360,272')]:
+        clicks='100:'+human
+        if name=='Linked CPU choice':
+            clicks+=';115:'+cpu
+        start={}
+        if name=='Linked stage':
+            start=dict(KEYS2='E',KEY_TICK2=130)
+            clicks+=';185:'+('553,270' if v=='pad' else '526,134')
+        add(name,'BATTLE',200,'R',85,[v],BATTLE_BOARDS='gba',CLICKS=clicks,**start)
 
 # GBA board indices 0 and 8 match the two ROM opening layouts. Seeds select
 # indices 1 and 2 on the next draw using BattleMode::nextBoard.
@@ -334,6 +348,10 @@ def note(name):
     if name in ('Homepage memory card','Disc homepage'):
         return 'Dream Passport on the original disc. Offline only. Homepage is intentionally absent from the port.'
     if name in linked:
+        if name=='Linked CPU choice':
+            return 'Seat two switches to Computer. GBA uses simulated cable, iOS and port use local menus.'
+        if name in ('Linked players','Linked stage'):
+            return 'GBA host and client via simulated cable. Port uses local team setup with GBA boards.'
         if (name,'dc') in cases:
             return 'GBA host and client via simulated cable. Port uses two local players and GBA rules. Scores and events vary.'
         return 'Two GBA emulators. Simulated boot and cable. Host on the left, downloaded client on the right.'
