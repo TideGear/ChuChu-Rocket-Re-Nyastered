@@ -10016,11 +10016,12 @@ struct StageSelectMode : Screen {
     int chosenEntry() const { if (!onOriginal()) return cur; int n = 0; for (int i = 0; i < cur; ++i) n += stages.list[(size_t)i].src >= 0; return n; }   // Puzzle counts only the filled places
     void findSets() { sets.clear(); for (const int set : kStageSetOrder) { if (set == 6 && originalPage()) continue; Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
     std::string setLabel() const { return stageSetName(gApp && !onOriginal() ? gApp->stageSet : 0); }
-    void cycleSet(App& a) {
+    void cycleSet(App& a, bool previous = false) {
         if (!gApp || sets.size() < 2 || (!dc() && (phone() || orig()) && phase != 0x21)) return;
         const size_t at = (size_t)(std::find(sets.begin(), sets.end(), onOriginal() ? 0 : gApp->stageSet) - sets.begin());
         for (size_t k = 1; k < sets.size(); ++k) {
-            const int set = sets[(at + k) % sets.size()]; Stages candidate;
+            const size_t offset = previous ? sets.size() - k : k;
+            const int set = sets[(at + offset) % sets.size()]; Stages candidate;
             if (!loadStageSet(rootDir, set, candidate, gApp->gbaPuzzleMain())) continue;
             gApp->stageSet = set; stages = std::move(candidate);
             page = cur = sel = selPage = lastItem = 0; prevKey = -1; phase = 0x21; timer = 0;
@@ -10181,7 +10182,7 @@ struct StageSelectMode : Screen {
         selPage = to; sel = std::min(sel, here() - 1); list.show(sel, pitch(a)); a.playSfx(1);
     }
     void phoneLeave(App& a, bool toMenu) { a.playSfx(toMenu ? 3 : 2); chosen = toMenu ? 27 : sel; leaveBack = toMenu; timer = 0; phase = 0x22; list.dragging = false; }
-    void phoneSet(App& a) { cycleSet(a); list.show(sel, pitch(a)); }
+    void phoneSet(App& a, bool previous = false) { cycleSet(a, previous); list.show(sel, pitch(a)); }
     void phoneEvent(App& a, const SDL_Event& e) {
         if (phase != 0x21) return;
         const MenuPress press(e);
@@ -10197,7 +10198,7 @@ struct StageSelectMode : Screen {
         auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
         if (in(24, 410, 60, 60)) phoneGroup(a, -1); else if (in(414, 410, 60, 60)) phoneGroup(a, 1);
         else if (in(0, 556, 84, 84)) phoneLeave(a, true); else if (in(876, 556, 84, 84) || in(546, 278, 360, 270)) phoneLeave(a, false);
-        else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) phoneSet(a);
+        else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) phoneSet(a, px <= 84);
         else if (App::RetList::inside(px, py)) list.press(py);
     }
     void phoneDraw(App& a) {

@@ -4365,6 +4365,8 @@ int main(int argc, char** argv) {
                             StageSelectMode select; check(select.load(app.root, 0) && select.phone(), "Phone Puzzle select loads"); select.phase = 0x21;
                             if (select.sets.size() > 1) {
                                 const int first = select.sets[1], count = (int)select.sets.size();
+                                touch(select, 54, 505); lift(select); check(app.stageSet == select.sets.back(), "Phone Puzzle select: left wraps to the last pack");
+                                touch(select, 444, 505); lift(select); check(app.stageSet == 0, "Phone Puzzle select: right wraps back to the first pack");
                                 touch(select, 249, 505); lift(select); check(app.stageSet == first, "Phone Puzzle select: a tap on the set button changes the set");
                                 key(select, SDLK_TAB); check(app.stageSet == select.sets[2 % count], "Phone Puzzle select: Tab changes the set");
                                 button(select, SDL_CONTROLLER_BUTTON_X); check(app.stageSet == select.sets[3 % count], "Phone Puzzle select: the controller's X changes the set");
