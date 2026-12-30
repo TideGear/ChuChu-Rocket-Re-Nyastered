@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Battle sign 044. Flycast prize_04280 displays Player 4. DC port, stage 0, CPUs 3,3,3, two wins each, 5900 ticks. Seeds 1 through 3 gave Player 3, seed 4 gave Player 4 through normal play. Selected seed 4 only for the DC port. Software RGB mean 0.7543 full, 0.4384 for [226,298,414,338) at 8c0139ee and 0.5386 for [28,92,612,284). Both best offsets zero over +/-2. Inspected at native size. Starfield alignment, game sequence, GPU and mode 13 open.
+
 - GBA Final with tablet layout. ROM 03002db8 starts at 30 seconds. HD DrawTimeWatch 20c40 supplies clock2D 20e54 with the total seconds for the gauge. The port used 60 for both Finals, dimming four of nine rockets immediately. Use the same round limit as the clock digits. Sheet 334 fails the new initial gauge check before the fix, passes after. Reviewed both Finals on tablet in intro, play and pause (323/324, 333/334, 343/344). The 60 second intro stayed byte identical. Mixed layout has no native counterpart. Exact gauge transition timing open.
 
 - Challenge intro and play 325 through 344. Reviewed 100 native frames and two refreshed D1 pauses. Flycast 510/750 from cs1, GBA ROM after A+160 and A+270, iOS screen replay 300/590 (Final 460), port ticks 45/500. Timing and GPU open. HD and Retina code hooks on RO_StartRocketPzManager (17364/15b74) returned to 3600e/3a026 on D1. E1 and Final used RO_StartRocket4Manager returning to 3601c/3a034. FI_GetFieldCollision gave 100,80100,10100,90100 hex at (10,7)..(11,8) on both. All owner zero. Fixed mobile 100 mice drawing just the last goal. Sheet 339 check failed both old ports, passes both originals and corrected ports. Launch animation remains open.

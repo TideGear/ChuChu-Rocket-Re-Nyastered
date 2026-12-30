@@ -180,7 +180,9 @@ add('Tutorial pause','BASICS',210,'p',165,['pad','phone'])
 add('Staff thanks','DC_STAFFROLL_PLAIN',4900,versions=['dc'])
 add('Team stages','TEAM_BATTLE',125,'T',90,['dc'])
 add('Team stages','BATTLE',200,'R',85,['pad','phone'],KEYS2='E',KEY_TICK2=130)
-add('Battle sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2')
+# Seed 4 produces the same solo winner as prize_04280 without forcing the result.
+add('Battle sign','battle 0 4 3,3,3',5900,versions=['dc'],MINUTES=1,WINS='2,2,2,2')
+add('Battle sign','battle 0 1 3,3,3',5900,versions=['pad','phone'],MINUTES=1,WINS='2,2,2,2')
 add('Team sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2',TEAM=1)
 for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete prompt','vE'),('Stage load','x')]:
     add(n,'DC_EDIT',12,'ETERxRcRvRTEqqqqEE'+k)
@@ -511,8 +513,10 @@ def note(name):
         return 'ROM renderer has limited sprite blending.'
     if name=='Puzzle editor warning':
         return 'Port only. The puzzle file could not be written to disk.'
-    if name in ('Battle sign','Team sign'):
-        return 'Flycast and port start with two wins per side. Mobile originals show isolated banner draws.' + (' GBA enters the result routine directly.' if name=='Battle sign' else '')
+    if name == 'Battle sign':
+        return 'Two wins each. DC port seed 4 matches Player 4. Isolated iOS banners and direct GBA result entry.'
+    if name == 'Team sign':
+        return 'Flycast and port start with two wins per side. Mobile originals show isolated banner draws.'
     if name=='Link search':
         return 'GBA link discovery animation. No linked second console.'
     if name=='Tutorial pause':

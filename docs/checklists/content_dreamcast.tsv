@@ -112,7 +112,7 @@ task/8c0113f0-0	task	made at 8c011290 8c011828	8c0113f0	port	The cat walking, an
 task/8c0125a4-0	task	made at 8c012486	8c0125a4	port	Keeps the music going: game/app/main.cpp#playSong, docs/audio.md
 task/8c0126a0-0	task	made at 8c0124fa	8c0126a0	port	Keeps the music going: game/app/main.cpp#playSong, docs/audio.md
 task/8c01322e-0	task	made at 8c0132fa	8c01322e	port	Computer players: game/core/battle.hpp#CpuPlayer, docs/cpu_ai.md
-task/8c013410-8c0134a4	task	made at 8c013534	8c013410	port	Congratulations: game/app/main.cpp#drawDcCongratulations
+task/8c013410-8c0134a4	task	made at 8c013534	8c013410	port	Congratulations: game/app/main.cpp#drawDcCongratulations; tools/screen_gallery.py Battle sign, Flycast prize_04280 and port seed 4 both Player 4. Software banner and plate aligned, GPU open.
 task/8c01368a-8c013780	task	made at 8c01384e	8c01368a	port	The winner's parade: game/app/main.cpp#drawParade
 task/8c013e5e-8c013f50	task	made at 8c014a94	8c013e5e	port	A player's pointer and its trail of 24 ticks: game/app/main.cpp#cursorTrail, docs/roadmap.md
 task/8c014054-8c01406a	task	made at 8c014112	8c014054	port	A player's pointer and its trail of 24 ticks: game/app/main.cpp#cursorTrail, docs/roadmap.md
