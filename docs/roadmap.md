@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Gallery navigation. Added context and 154 links across all 63 one-sided sheets. Checked the set against sources.json and resolved all local index paths. No change to capture coverage or parity status.
+
 - Connection flow, sheets 190, 259 and 309 to 312. Replayed iOS PlayerSelect with simulated availability and callbacks. NetFourBattleGame with no receive reproduces both original error frames pixel for pixel. After Continue, HD process state 0x37 requests 10 at AppData+0x658 and Retina 0x3a requests 11 at +0x6d48. Both dispatch tables construct PlayerSelect despite the Main Menu message. Replayed that target directly. Port uses loopback only, no host at ticks 64 and 540, confirm at 530 in a separate run to tick 565. Last address remains but Host has focus. Inspected 21 added frames at native resolution. Original live services and full app transitions remain open.
 
 - Challenge teams, gallery 299 to 308. Inspected all 50 new frames at native size. Flycast at 2400/2520/2640/2760, GBA ROM menu loop, iOS screen replays and three port layouts. GBA boards differ so each gets a separate comparison. For Final only, set 24 clears in isolated RAM (Flycast 22d824 at 2770 before frame 2880, GBA 030042a8 before Down), iOS VMU clearChallenge with 30 seconds left and temporary port profiles. No earned progress claimed. Mobile split colors agree with iOS. Phone board position and GBA team color differences remain. No GPU parity verdict.

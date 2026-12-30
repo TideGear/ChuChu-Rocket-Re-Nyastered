@@ -614,6 +614,63 @@ def review(data):
     (GALLERY/'review.html').write_text('\n'.join(page),encoding='utf8')
 
 
+def related_sheets(data):
+    """Connect different steps in the same workflow without counting them as pairs."""
+    ids={row['name']:row['id'] for row in data}
+    result={}
+
+    def group(names, reason, *targets):
+        links=' · '.join(f'<a href="sheets/{ids[t]}.png">{ids[t]} {escape(t)}</a>'
+                         for t in targets if t in ids)
+        for name in names.split('|'):
+            if name in result:
+                raise ValueError(f'Duplicate comparison note for {name}')
+            result[name]=f'<p>{escape(reason)} Related sheets · {links}</p>'
+
+    group('Dreamcast BIOS', 'Console startup precedes the game.', 'Startup', 'Title')
+    group('First language choice', 'Compare the language menu separately from first boot.', 'Language')
+    group('Memory card setup', 'The shared comparison covers the card prompt only.', 'Memory card')
+    group('Start method', 'Follow the player setup path for local and linked games.', 'Players', 'Linked players')
+    group('Editor tools', 'Direct entry to an iOS editor outside the retail menus.', 'Puzzle editor', 'Editor pit')
+    group('Puzzle editor check|Puzzle editor warning',
+          'The Dreamcast data check and a port disk write failure are different events.',
+          'Puzzle editor saving', 'Puzzle editor load')
+    group('Settings|Settings row 9|Settings row 17|Settings row 24',
+          'The port combines settings from several menus and adds layout choices.',
+          'Options', 'General', 'Control method', 'Battle rules')
+    group('Exchange data|Exchange contents|Waiting link|Stage to send|Character to send|Sending|Receiving|Sent|'
+          'Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure',
+          'GBA cable exchange. The editor slots show where data is stored. File handling is a separate workflow.',
+          'Stage save populated', 'Character save')
+    group('Link search|Program transfer|Program transfer error|Linked download|Linked quick start',
+          'GBA connection and boot steps. The port comparisons start with local players. Physical link timing remains open.',
+          'Linked players', 'Linked stage', 'Linked round')
+    group('Game Center|Upsell', 'Original mobile service or store prompt.', 'Main menu', 'Options')
+    group('Host choices|Join choices|Network confirmation',
+          'Connection methods differ. Compare the entry point and the port server list.',
+          'Online', 'Online Servers', 'Server search')
+    group('Homepage memory card|Disc homepage', 'The port omits the Dream Passport browser.', 'Main menu')
+    group('Download puzzles|Pack prompt|Pack extraction|VMU read',
+          'The port installs the packs during setup. Compare the stages after loading.',
+          'Puzzle select', 'PuzzleP intro', 'DEPuzzle intro')
+    group('User regions|User blocks', 'The port combines region and block in one group number.', 'User puzzles')
+    group('Online Servers|Online Rooms|Discovered game|Locked host|Password entry',
+          'Port server and room browser. The iOS chooser and search show different steps.',
+          'Join choices', 'Server search', 'Guest room')
+    group('Online Room|Online Seat|Online Rules|Open seat|Occupied seat',
+          'Port room controls. Compare the player cards with a populated roster.',
+          'Host room', 'Guest room', 'Full lobby')
+    group('Online Leave|Guest leave', 'Leaving a room and losing the host have different triggers.',
+          'Guest room', 'Host closed')
+    group('Online History|Online Player|Online Report|Online Warning',
+          'Port player management. Original live service screens remain untested.', 'Online', 'Full lobby')
+    group('Match host|Match guest', 'Loopback match. No original live match captured.', 'Full lobby', 'Battle play')
+    group('Connecting|Before roster',
+          'The port is still connecting. The iOS replay has connected but has no player data yet.',
+          'Server search', 'Guest room', 'Online connection error', 'After timeout')
+    return result
+
+
 def index(data):
     counts={v:sum(v in row['sources'] for row in data) for v in labels}
     matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
@@ -633,6 +690,7 @@ def index(data):
     matrix.extend(f'<th>{label}</th>' for label in labels.values())
     matrix.append('</tr></thead><tbody>')
     cards=[]
+    related=related_sheets(data) if 'wide' not in sys.argv else {}
     for row in data:
         k,g,n,src=(row[t] for t in ('id','group','name','sources'))
         matrix.append(f'<tr><td><a href="sheets/{k}.png">{k} {n}</a></td>')
@@ -642,10 +700,11 @@ def index(data):
         state='paired' if row['capture'] and len(src)>len(row['capture']) else 'port' if row['capture'] else 'reference'
         links=''.join(f'<a href="frames/{k}-{v}.png" title="{p}">{labels[v]}</a>' for v,p in src.items())
         matches=' '.join(key for key,ids in comparisons.items() if k in ids)
+        context=related.get(n,'') if state!='paired' else ''
         cards.append(f"""<article id="s{k}" data-group="{g}" data-state="{state}" data-versions="{' '.join(src)}" data-pairs="{matches}">
         <h2><a href="#s{k}">{k}</a> {n} <small>{g}</small></h2>
         <a href="sheets/{k}.png"><img loading="lazy" alt="{n}" width="1920" height="{1016 if state=='paired' else 562}" src="preview/{k}.jpg"></a>
-        <footer>{links}</footer></article>""")
+        <footer>{links}</footer>{context}</article>""")
     page="""<!doctype html><html lang="en"><meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>ChuChu Rocket! · Screen comparison</title>

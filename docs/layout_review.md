@@ -49,7 +49,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,278 frames from 312 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 312 sheets, 249 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,278 frames from 312 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 312 sheets, 249 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Each one-sided sheet links to related steps below the frame links. For example, follow User regions and User blocks to User puzzles to see how the port combines the two choices. These links do not count as matches. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
