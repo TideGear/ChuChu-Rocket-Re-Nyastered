@@ -46,7 +46,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,031 frames from 266 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 266 sheets, 193 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 49 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,061 frames from 266 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 266 sheets, 203 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -84,9 +84,12 @@ Keep startup, credits and unlock artwork centered. Check the smaller phone studi
 
 - **Linked players**. The two consoles mark different rows with “You”. Keep the local seat visible through focus changes. Reserve space beside the existing player name and avoid covering the handicap value on narrow phones. A guest switching to CPU should change only that seat. Test switching back before Start.
 - **Linked stage**. Only the host picks a stage. On the guest screen, say who is choosing in the existing status area. Show the shared preview when available. Keep host controls off the guest screen and preserve the route back to the room.
+- **Linked round**. The blue player tag covers the Dreamcast clock. Test an inward position when a starting rocket is close to the timer. Check all four edges on every board. Retain the tablet clock position and check the white round digits against light cells.
+- **Linked countdown**. On phone, a wrapping mouse covers the second score at two seconds left. Keep the score rail readable by checking the order of field and interface drawing against the original. Check each edge with cats and mice. Reserve space for the rank crown above Computer on both mobile layouts. The tablet CPU label is already small.
+- **Linked winner**. The tablet win marker crosses the player label. Compare its path through the scoring animation before moving the final position. Keep a clear gap between the earned win and the score. The GBA winner is Player 1 and the port winner is Player 3.
 - **Linked team winner**. Two winning names appear below the banner. Keep their team colors and give each name a separate line on a narrow phone if needed. Verify with long names and high scores. On the next board reset the scores while keeping seat identity and round count.
 
-The GBA references show simulated multiboot and two emulated consoles through round two. They inform role and focus checks for the port's multiplayer screens. They do not establish physical link timing or original modem behavior.
+The GBA references show simulated multiboot and two emulated consoles through round two. The port uses two local players on the same GBA boards with GBA rules selected. The seeds match the second boards. Scores and individual events vary. They do not establish physical link timing or original modem behavior.
 
 ## Standard iPhone evidence
 

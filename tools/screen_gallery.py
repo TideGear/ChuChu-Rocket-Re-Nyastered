@@ -162,6 +162,23 @@ for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Ch
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 
 
+# GBA board indices 0 and 8 match the two ROM opening layouts. Seeds select
+# indices 1 and 2 on the next draw using BattleMode::nextBoard.
+for name,board,ticks in [
+    ('Linked round',0,45), ('Linked team play',0,240), ('Linked pause',0,350),
+    ('Linked team countdown',0,8100), ('Linked team winner',0,8390),
+    ('Linked team next round',0,8545), ('Linked four player',8,470),
+    ('Linked countdown',8,7804), ('Linked winner',8,8170), ('Linked next round',8,8545)]:
+    opts = dict(BATTLE_BOARDS='gba', BATTLE_FIELD='gba', CPU='gba', GBA_ROULETTE=1,
+                BATTLE_CATS='gba', NEXT_BOARD='random', HUMANS=2, MINUTES=2)
+    if board == 0:
+        opts['TEAM']=1
+    if name=='Linked pause':
+        opts.update(KEYS=' ', KEY_TICK=290)
+    if name.endswith('next round'):
+        opts.update(KEYS='E', KEY_TICK=8500)
+    add(name, f'battle {board} {37 if board==0 else 27} 0,0,0', ticks, **opts)
+
 def capture(item, force=False):
     (name,v),(mode,ticks,opts)=item
     look,layout,size=looks[v]
@@ -317,6 +334,8 @@ def note(name):
     if name in ('Homepage memory card','Disc homepage'):
         return 'Dream Passport on the original disc. Offline only. Homepage is intentionally absent from the port.'
     if name in linked:
+        if (name,'dc') in cases:
+            return 'GBA host and client via simulated cable. Port uses two local players and GBA rules. Scores and events vary.'
         return 'Two GBA emulators. Simulated boot and cable. Host on the left, downloaded client on the right.'
     if name in sections['GBA link'].split('|'):
         if name.startswith('Program'):
