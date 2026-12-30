@@ -26,6 +26,12 @@ def capture(state, name, buttons, frame):
 
 
 if __name__ == '__main__':
+    puzzle = ('START@1350-1360;START@1510-1520;DOWN@1800-1804;DOWN@1840-1844;'
+              'DOWN@1880-1884;START@1950-1960;R2@2210-2214')
+    capture(None, 'hard', puzzle, 2450)
+    capture(None, 'original', puzzle + ';R2@2260-2264', 2610)
+    capture(None, 'download', puzzle + ';R2@2260-2264;R2@2310-2314;R2@2360-2364', 2610)
+
     # Mode 9 (8c034ffe). Confirm the player count only. Never confirm a dial attempt.
     capture('d5/m_02250.state', 'connect', 'B@15-19', 65)
     # Mode 10 (8c04ffc0) hands off to Dream Passport. Exit the VM prompt

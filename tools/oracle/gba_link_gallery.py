@@ -63,6 +63,26 @@ def menu(g, row):
     run(g, 85, {0: 'A'})
 
 
+def selectors():
+    for row, name, state in [(1, 'Custom battle', 0x800e2d1),
+                             (2, 'Custom team', 0x800e9f5),
+                             (3, 'Custom challenge', 0x800f11d),
+                             (4, 'Custom puzzle', 0x800fc89)]:
+        g = boot_to_menu()
+        menu(g, row)
+        if row <= 2:
+            for key in 'DATT':
+                run(g, 90, {0:key})
+        run(g, 90, {0:'r'})
+        assert g.r32(0x030016a0) == state
+        save(g, name)
+    # Puzzle's second shoulder press opens the 4 x 25 x 25 user levels.
+    for key, name in zip('rAAAA', ('User regions', 'User blocks', 'User puzzles',
+                                   'User intro', 'User planning')):
+        run(g, 90, {0:key})
+        save(g, name)
+
+
 def linked_battle(team):
     host = boot_to_menu()
     menu(host, 2 if team else 1)
@@ -229,6 +249,7 @@ def exchange(character):
 
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
+    selectors()
     multiboot()
     exchange(True)
     exchange(False)

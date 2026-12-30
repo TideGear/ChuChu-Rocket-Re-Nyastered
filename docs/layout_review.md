@@ -46,7 +46,7 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,078 frames from 266 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 266 sheets, 206 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 36 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
+Inspected 1,121 frames from 280 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 280 sheets, 214 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 27 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Even a paired sheet can compare different versions or states.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -112,3 +112,13 @@ The GBA references show simulated multiboot and two emulated consoles through ro
 - **Team lobby**. HD lets the host change mode after connecting. iPhone locks the tab. Preserve the port's ability to change the rules before launch and show which seats can do it. The connected guest should see the new tab and team assignments together.
 
 The original iOS captures use scripted peer callbacks. The host serializes its player list and a second instance decodes it. The port uses local loopback. No historical service was contacted.
+
+## Stage collections
+
+- **Custom puzzle**. Separate the player's Original slots from the built-in Original 100 pack. Use My Puzzles consistently in the pack picker and show how to create the first stage when empty. Keep the Dreamcast slot grid.
+- **Download puzzles**. Flycast has a separate Download page. Point users to available offline packs there and explain how to import content without promising a live server.
+- **Custom challenge**. Clear the objective when the preview reads None. Show a stage name and objective together once populated. Check the same transition in custom battle and team.
+- **User regions**. Offer the GBA region and A-Y block grid as a shortcut to the 100 groups. Keep sequential browsing and restore the selected block on Back.
+- **User intro**. Carry the original code 1A01 and Japan Server credit from selection into the intro. Show the group once. Keep the short code beside the stage number on phone so the board retains its width.
+- **Mobile Extra**. Go around also appears in the GBA collection. Show the pack beside the title and verify that clearing one entry preserves progress in the other pack.
+- **PuzzleP**. The two phone arrow rows have identical labels here and in DEPuzzle. Hide a redundant selector when only one group exists. Otherwise label the group by number and keep the pack name on the second row. Check that Forward clears the preview border.

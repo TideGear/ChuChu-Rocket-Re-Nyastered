@@ -1,5 +1,8 @@
 {
   "fly": {
+    "Hard puzzles": "private/dcnetwork/hard.bmp",
+    "Custom puzzle": "private/dcnetwork/original.bmp",
+    "Download puzzles": "private/dcnetwork/download.bmp",
     "Startup": "local/recomp/fly/t__00600.bmp",
     "Studio": "local/recomp/fly/t__00900.bmp",
     "Dreamcast BIOS": "local/recomp/fly/t__00400.bmp",
@@ -114,6 +117,15 @@
     "Editor launch": "local/modecap/play/m__03135.bmp"
   },
   "gba": {
+    "Custom battle": "private/gba_link/Custom battle.png",
+    "Custom team": "private/gba_link/Custom team.png",
+    "Custom challenge": "private/gba_link/Custom challenge.png",
+    "Custom puzzle": "private/gba_link/Custom puzzle.png",
+    "User regions": "private/gba_link/User regions.png",
+    "User blocks": "private/gba_link/User blocks.png",
+    "User puzzles": "private/gba_link/User puzzles.png",
+    "User intro": "private/gba_link/User intro.png",
+    "User planning": "private/gba_link/User planning.png",
     "Startup": "local/content/walk5/800c58c_24_0.png",
     "Studio": "local/content/walk5/800c68c_24_0.png",
     "Title": "local/content/walk5/801e8f0_24_0.png",

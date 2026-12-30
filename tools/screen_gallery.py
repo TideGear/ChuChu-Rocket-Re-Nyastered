@@ -193,6 +193,19 @@ for name,board,ticks in [
         opts.update(KEYS='E', KEY_TICK=8500)
     add(name, f'battle {board} {37 if board==0 else 27} 0,0,0', ticks, **opts)
 
+for name,mode in [('Custom battle','BATTLE'),('Custom team','TEAM_BATTLE')]:
+    add(name,mode,155,'TT',90,['dc'])
+    add(name,'BATTLE',205,'RE' if mode=='TEAM_BATTLE' else 'E',90,['pad','phone'],KEYS2='T',KEY_TICK2=180)
+add('Custom challenge','CHALLENGE_SELECT',160,'T',105)
+add('Custom puzzle','STAGES',160,'NNNNN',105,['dc'])
+add('User puzzles','STAGES',170,'TT',110)
+for v in looks:
+    add('User intro','STAGES',190 if v=='dc' else 266,'TT',110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+add('User planning','STAGES',360,'TT',110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+add('Hard puzzles','STAGES',165,'N',110,CLEAR_GROUPS=1)
+for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
+    add(name,'STAGES',170,'T'*taps,110)
+
 def capture(item, force=False):
     (name,v),(mode,ticks,opts)=item
     look,layout,size=looks[v]
@@ -212,7 +225,7 @@ def capture(item, force=False):
             folder = Path(tmp)/'puzzle_edit'
             folder.mkdir()
             shutil.copyfile('local/kbcap/E01_AB.bin',folder/'CCRE01.VMS')
-        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CHALLENGE_BOARDS' in opts or name=='Puzzle intro' or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
+        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
         if run.returncode or not bmp.exists():
             raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
         with Image.open(bmp) as im:
@@ -321,6 +334,7 @@ sections = {
     'Mobile sessions': 'Host choices|Join choices|Server search|Waiting for host|Full lobby',
     'Dreamcast network': 'Network confirmation|Homepage memory card|Disc homepage',
     'Editor outcomes and walls': 'Editor launch|Editor wraparound',
+    'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle',
 }
 
 def grouping(names):
@@ -341,6 +355,16 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name=='Custom puzzle':
+        return 'Empty Original page. The mobile layouts offer My Puzzles only when puzzles have been saved.'
+    if name=='Download puzzles':
+        return 'Empty Dreamcast Download page. The port lists installed packs separately.'
+    if name in ('User regions','User blocks'):
+        return 'GBA User selection. The port combines these two menus into a single group number.'
+    if name in ('User puzzles','User intro','User planning'):
+        return 'GBA User 1A01 maps to GBA 2500, group 1, stage 01.'
+    if name=='Hard puzzles':
+        return 'The port uses a temporary profile with the first group marked clear.'
     if name=='Editor downloads':
         return 'GBA Help reference reused here. The port adds a shortcut from Character Edit and character previews.'
     if name=='Network confirmation':
