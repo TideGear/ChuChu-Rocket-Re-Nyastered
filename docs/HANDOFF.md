@@ -4,7 +4,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 1,442 base (one reused GBA Help reference) and 72 wide frames at native size. See private/screens/inspection.html for notes. Fixed D1 goals and tablet Final gauge. Rerun setup for VMU titles and DC score panels. Check GPU, 046 preview scale and 251 score overlap.
+- Inspected 1,442 base (one reused GBA Help reference) and 72 wide frames at native size. See private/screens/inspection.html for notes. Fixed D1, tablet Final gauge and result rockets. Rerun setup for VMU titles and DC score panels. GPU samples in private/gpu-review.
 
 - Partial `private/screens/index.html` with 344 sheets plus 25 wide. 63 one-sided sheets link related steps. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
 - DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: cable and original online sessions. Retina Sounds fixed in replay. iOS rosters and timeout compared. No parity sign-off.

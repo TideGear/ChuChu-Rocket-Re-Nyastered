@@ -2821,7 +2821,7 @@ struct App {
     float layF(int off) { if (phoneBattle) return retLayF(retLayOffset(off)); if (!layLoaded) { layLoaded = true; if (FILE* f = fopen((root + "/hd10_layout.bin").c_str(), "rb")) { lay.resize(0x790); size_t n = fread(lay.data(), 1, lay.size(), f); lay.resize(n); fclose(f); } } float v = 0; if (off + 4 <= (int)lay.size()) memcpy(&v, &lay[off], 4); return v; }
     // JudgeWinPriority (HD 1.0 0x1c99c): the round / match result screen; scores, dense ranks (0 = best), wins shown (already minus the win of this round while it is being awarded), win point target, reach mask
     // checked against the original with tools/oracle/hd_judge_probe.py (tools/judge_diff.py)
-    void judgeWin(const int score[4], const int rank[4], const int wins[4], int roundWinner, int drawFlag, int wp, int reach, bool gameFlag = false) {   // gameFlag = GA_GetGameFlag (set by GA_OnGameFlag for the whole battle)
+    void judgeWin(const int score[4], const int rank[4], const int wins[4], int roundWinner, int drawFlag, int wp, int reach) {
         int cnt = (1 - rank[0] < 0 ? 0 : 1 - rank[0]) + (rank[1] == 0) + (rank[2] == 0) + (rank[3] == 0); int w = rank[3] == 0 ? 3 : rank[2] == 0 ? 2 : rank[1] == 0 ? 1 : 0;   // the (last) player with rank 0
         if (cnt == 1) { drawImage(0x87, 4, layF(0x148), layF(0x14c), 0, layF(0x144), 255); drawImage(0x87, w, layF(0x150), layF(0x154), 0, layF(0x144), 255); drawImage(0x88, 0, layF(0x158), layF(0x15c), 0, 1.0f, 255); drawImage(0x62, w, layF(0x160), layF(0x164), 0, 2.0f, 0xde); }
         else drawImage(0x89, 0, layF(0x10c), layF(0x110), 0, 1.0f, 255);
@@ -2832,12 +2832,12 @@ struct App {
         for (int p = 0; p < 4; p++) { float x = layF(0x104) + (float)p * layF(0x108), y = layF(0xfc);
             drawImage(0x6a, p * 2, x, y, 0, 1.0f, 255);
             int shown = wins[p];
-            if (!gameFlag && p == roundWinner && drawFlag != 1) shown--;   // [0x2596c4 + 0x28] != 1: the round's win is not counted yet (flag [0x28] set when the round was a draw)
+            if (p == roundWinner && drawFlag != 1) shown--;   // [0x2596c4 + 0x28] != 1: the round's win is not counted yet (flag [0x28] set when the round was a draw)
             int lit = shown < 0 ? 0 : shown;
             for (int k = 0; k <= wp; k++) drawImage(0x5d, p, x + layF(0x19c + wp * 0x14 + 4 * k), y + layF(0x198), 0, 1.0f, lit <= k ? 0x22 : 0xff);
             if ((reach >> p) & 1) drawImage(0x91, 0, x + layF(0x200), y + layF(0x204), 0, 1.0f, 255); } }
     // JudgeWinTeamPriority (HD 1.0 0x1ce64): the result screen of team battles (two teams: players 0 / 2 and 1 / 3); checked with tools/oracle/hd_judge_probe.py (tools/judge_team_diff.py)
-    void judgeWinTeam(const int tscore[2], const int trank[2], const int wins[2], int roundWinner, int drawFlag, int wp, int reach, bool gameFlag = false) {
+    void judgeWinTeam(const int tscore[2], const int trank[2], const int wins[2], int roundWinner, int drawFlag, int wp, int reach) {
         int cnt = (trank[0] == 0) + (trank[1] == 0); int sl = trank[1] == 0 ? 1 : 0;
         if (cnt == 1) { drawImage(0x87, 4, layF(0x148), layF(0x14c), 0, layF(0x144), 255); drawImage(0x87, sl, layF(0x150), layF(0x154), 0, layF(0x144), 255); drawImage(0x88, 0, layF(0x158), layF(0x15c), 0, 1.0f, 255);
             drawImage(0x62, sl, layF(0x3d4), layF(0x3dc), 0, 2.0f, 0xde); drawImage(0x62, sl + 2, layF(0x3d8), layF(0x3dc), 0, 2.0f, 0xde); }
@@ -2846,7 +2846,7 @@ struct App {
         float yd = (float)(int)layF(0x400);
         for (int t = 0; t < 2; t++) { int sc = tscore[t]; float x = (float)(int)(t == 0 ? layF(0x3f4) : layF(0x3f8)); drawImage(0x5f, (sc / 100) % 10, x, yd, 0, layF(0x3f0), 255); x = (float)(int)(x + layF(0x3fc)); drawImage(0x5f, (sc / 10) % 10, x, yd, 0, layF(0x3f0), 255); x = (float)(int)(x + layF(0x3fc)); drawImage(0x5f, sc % 10, x, yd, 0, layF(0x3f0), 255); }
         for (int t = 0; t < 2; t++) { float tx = (float)t * layF(0x3e8) + layF(0x3e4), iy = layF(0x404) + layF(0x408);
-            int shown = wins[t]; if (!gameFlag && drawFlag != 1 && t == roundWinner) shown--; int lit = shown < 0 ? 0 : shown;
+            int shown = wins[t]; if (drawFlag != 1 && t == roundWinner) shown--; int lit = shown < 0 ? 0 : shown;
             for (int k = 0; k <= wp; k++) drawImage(0x5d, 4 + t, tx + layF(0x30c + wp * 0x14 + t * 0x64 + 4 * k), iy + layF(0x308), 0, 1.0f, k >= lit ? 0x22 : 0xff);
             if ((reach >> t) & 1) drawImage(0x91, 0, tx + (t == 0 ? layF(0x2fc) : layF(0x300)), iy + layF(0x304), 0, 1.0f, 255); } }
     // ---- iPad Stage Challenge screens (HD 1.0 ChallengeGameScreen::render and the ChallengeLoop render nodes), drawn with the original's layout offsets;
@@ -11120,11 +11120,13 @@ game.sfx = [this](int id) {
         if (mode == 2 && game.clock != previousClock) clockCues(a, left);
         if (!after.on) a.stepAngles(game.sim, game.sim.now == simNow);   // the entity tasks do not run while the roulette freezes them (Flycast: the cat's phase advanced 15 times over 56 frames of the spin, then every frame)
     }
+    // HD FB_Exe_GAME clears GA_GetGameFlag at timeout (1c278), before CreateResultRocket (1c4f6).
+    // ResultRocketCons (1fe24) selects 297/340. The moving rocket supplies the newest mark.
     void endRound() {   // FourBattleLoop mode 3 after 60 ticks: the only player (team battle: team) with dense rank 0 wins the round
         if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}; int tr[2] = {ts[0] >= ts[1] ? 0 : 1, ts[1] >= ts[0] ? 0 : 1}; for (int p = 0; p < 4; p++) rank[p] = tr[p & 1]; modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear();
-            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); if (gApp->hasDcResult()) rockets_.push_back({4 + w, 0, App::dcWinMarkX(true, w, winPoint, k), 620.0f, 340.0f, 1.0f, 0.4f}); else rockets_.push_back({4 + w, 0, x, 620.0f, phoneArt ? 340.0f : 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
+            if (tr[0] != tr[1]) { int w = tr[0] == 0 ? 0 : 1; roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x3e8) + gApp->layF(0x3e4) + gApp->layF(0x30c + winPoint * 0x14 + w * 0x64 + 4 * k); if (gApp->hasDcResult()) rockets_.push_back({4 + w, 0, App::dcWinMarkX(true, w, winPoint, k), 620.0f, 340.0f, 1.0f, 0.4f}); else rockets_.push_back({4 + w, 0, x, 620.0f, 340.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; } mode = matchOver ? 5 : 4; return; }
         int sc[4]; for (int p = 0; p < 4; p++) sc[p] = game.score.player[p]; int cnt = 0, w = 0; for (int p = 0; p < 4; p++) { int r = 0; for (int q = 0; q < 4; q++) if (sc[q] > sc[p]) { bool dup = false; for (int k = 0; k < q; k++) if (sc[k] == sc[q]) dup = true; if (!dup) r++; } rank[p] = r; if (r == 0) { cnt++; w = p; } }
-        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, phoneArt ? 297.0f : 361.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
+        modeTick = 0; rockets_.clear(); smokes_.clear(); flashes_.clear(); if (cnt == 1) { roundWinner = w; drawFlag = 0; int old = wins[w]++; matchOver = old == winPoint; if (gApp) { const int k = wins[w] - 1; const float x = (float)w * gApp->layF(0x108) + gApp->layF(0x104) + gApp->layF(0x19c + winPoint * 0x14 + 4 * k); if (gApp->hasDcResult()) rockets_.push_back({w, 0, App::dcWinMarkX(false, w, winPoint, k), 620.0f, 297.0f, 1.0f, 0.4f}); else rockets_.push_back({w, 0, x, 620.0f, 297.0f, 1.0f, 0.4f}); } } else { drawFlag = 1; matchOver = false; }
         mode = matchOver ? 5 : 4; }
     int place() const { const Stages::E& e = stages.list[(size_t)cur]; return e.src == App::kMadeSource ? e.idx : cur; }   // the number in its own select page
     void nextRound() { roundNo++; cur = nextBoard(); restart(); mode = 2; }
@@ -11341,7 +11343,7 @@ game.sfx = [this](int id) {
                 if (congra) { signCat.draw(a, {117, 248, 792, 104}); a.drawDcCongratulations(game.teamMode, roundWinner, cnt5 - 0xf0); }
             } else {
             const bool panels = mode == 4 || sub5 < 3;   // FourBattleLoop, iPad 0x1c664 and iPhone 1.1.2 0x1bbd8: the scene after the match no longer calls JudgeWin, and the win rocket is gone
-            if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3, !phoneArt); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach, !phoneArt);   // 1.1.2 lights the new win only from the next round on
+            if (!panels) {} else if (game.teamMode) { int ts[2] = {game.score.team[0], game.score.team[1]}, tr[2] = {rank[0], rank[1]}; a.judgeWinTeam(ts, tr, wins, roundWinner, drawFlag, winPoint, reach & 3); } else a.judgeWin(sc, rank, wins, roundWinner, drawFlag, winPoint, reach);
             if (panels) for (auto& s : smokes_) a.drawImage(0x92, s.n, s.x, s.y - a.layF(game.teamMode ? 0x410 : 0x230), 0, 1.0f, 255);
             if (panels) for (auto& rk : rockets_) a.drawImage(0x5d, rk.player, rk.x, rk.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, rk.scale, 255);
             if (mode == 5 && sub5 == 3 && cnt5 <= 0xf0 + 30) drawCongraRockets(a);

@@ -2963,6 +2963,8 @@ int main(int argc, char** argv) {
         check(app.vibrationPending, "Four Battle winner departure requests rumble");
         app.flushVibration();
         four.endRound();
+        check(four.rockets_.size() == 1 && four.rockets_[0].tx == 297.0f,
+              "Four Battle rocket targets the result strip after timeout, clear of the score");
         check(!app.vibrationPending, "the result panels do not rumble again");
         four.intro = 120; four.mode = 5; four.sub5 = 3; four.cnt5 = 238;
         four.tickBattle(app);
@@ -3032,7 +3034,7 @@ int main(int argc, char** argv) {
             app.layF(0x30c + battle.winPoint * 0x14 + 0x64);
         check(battle.mode == 4 && battle.roundWinner == 1 && battle.rockets_.size() == 1 &&
               battle.rockets_[0].player == 5 && std::fabs(battle.rockets_[0].x - expectedX) < 0.001f &&
-              battle.rockets_[0].y == 620.0f && battle.rockets_[0].tx == 361.0f,
+              battle.rockets_[0].y == 620.0f && battle.rockets_[0].tx == 340.0f,
               "Team Battle winner gets a result rocket in its team-colored icon lane");
         battle.intro = 120;
         for (int i = 0; i < 180; ++i) battle.tickBattle(app);

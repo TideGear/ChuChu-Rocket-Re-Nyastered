@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Tablet Battle results, partial. HD FourBattleLoop calls FB_Exe_GAME at 1c3bc. Timeout clears GA_GetGameFlag at 1c278 before CreateResultRocket at 1c4f6. Ran the original 1fe24 constructor with the flag cleared under Unicorn. Task +30 targets 297 solo and 340 team, not the in-play 361 used for both. Draw 1fcf8 subtracts -259/-254. Leave the newest slot dim under the moving mark as in JudgeWinPriority 1c99c and 1ce64. Pinned rebuild and 42/42 passed. Rechecked changed tablet frames 042-044, 050, 247 and 252 at native size. Hidden Windows CCR_GPU=1 captures in private/gpu-review include 042, 050, 247 and 252 with clear scores. Original task timing and device graphics open.
+
 - Battle sign 044. Flycast prize_04280 displays Player 4. DC port, stage 0, CPUs 3,3,3, two wins each, 5900 ticks. Seeds 1 through 3 gave Player 3, seed 4 gave Player 4 through normal play. Selected seed 4 only for the DC port. Software RGB mean 0.7543 full, 0.4384 for [226,298,414,338) at 8c0139ee and 0.5386 for [28,92,612,284). Both best offsets zero over +/-2. Inspected at native size. Starfield alignment, game sequence, GPU and mode 13 open.
 
 - GBA Final with tablet layout. ROM 03002db8 starts at 30 seconds. HD DrawTimeWatch 20c40 supplies clock2D 20e54 with the total seconds for the gauge. The port used 60 for both Finals, dimming four of nine rockets immediately. Use the same round limit as the clock digits. Sheet 334 fails the new initial gauge check before the fix, passes after. Reviewed both Finals on tablet in intro, play and pause (323/324, 333/334, 343/344). The 60 second intro stayed byte identical. Mixed layout has no native counterpart. Exact gauge transition timing open.
