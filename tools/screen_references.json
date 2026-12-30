@@ -120,6 +120,11 @@
     "Editor launch": "local/modecap/play/m__03135.bmp"
   },
   "gba": {
+    "Battle sign": "private/gba_link/Battle sign.png",
+    "Sign cat up": "private/gba_link/Sign cat up.png",
+    "Sign cat right": "private/gba_link/Sign cat right.png",
+    "Sign cat down": "private/gba_link/Sign cat down.png",
+    "Sign cat left": "private/gba_link/Sign cat left.png",
     "Custom battle": "private/gba_link/Custom battle.png",
     "Custom team": "private/gba_link/Custom team.png",
     "Custom challenge": "private/gba_link/Custom challenge.png",

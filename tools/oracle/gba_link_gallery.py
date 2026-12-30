@@ -6,6 +6,7 @@ separate scripted discovery result. No emulator snapshots are written.
 """
 from pathlib import Path
 import pickle
+import struct
 
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R6, UC_ARM_REG_SP
@@ -17,6 +18,38 @@ OUT = Path('private/gba_link')
 
 def save(g, name):
     render(g).save(OUT / (name + '.png'))
+
+
+def sign_cats():
+    # Enter the ROM's result screen directly, then use Select in its loop.
+    g = boot_to_menu()
+    g.w32(0x030016a0, 0x08005515)
+    g.run_frames(200, 0)
+    g.uc.mem_write(0x03002dc8, bytes([0]))
+    g.w32(0x030016a0, 0x08005d35)
+    for _ in range(400):
+        g.run_frames(1, 0)
+        if g.r8(0x03002cd4) >= 3:
+            break
+    assert g.r8(0x03002cd4) >= 3
+    save(g, 'Battle sign')
+    # At full extension the affine sprite has one of four OAM origins (Y, X).
+    sides = {(6, 104): 'up', (36, 215): 'right', (65, 104): 'down', (36, 504): 'left'}
+    for t in range(14):
+        g.run_frames(1 + t % 3, 0)
+        g.run_frames(1, 4)
+        g.run_frames(38, 0)
+        oam = g.uc.mem_read(0x07000000, 0x400)
+        for a, b, c, _ in struct.iter_unpack('<4H', oam):
+            if a & 0x100 and c == 0xaa5a:
+                side = sides.pop((a & 255, b & 511), None)
+                if side:
+                    save(g, 'Sign cat ' + side)
+                break
+        if not sides:
+            return
+        g.run_frames(60, 0)
+    raise RuntimeError(f'Missing sign poses: {sides}')
 
 
 def discovery_hooks(g, connected):
@@ -259,6 +292,7 @@ def exchange(character):
 if __name__ == '__main__':
     OUT.mkdir(parents=True, exist_ok=True)
     battle_countdown()
+    sign_cats()
     selectors()
     multiboot()
     exchange(True)

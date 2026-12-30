@@ -207,6 +207,12 @@ for page,name in enumerate(('Hard puzzles','Special puzzles','Mania puzzles'),1)
 for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
     add(name,'STAGES',170,'T'*taps,110)
 
+# DC opens OPTIONS_SUB at draw time, after the headless key sequence.
+add('Control method','OPTIONS',150,'UUE'+'D'*16+'L',110,versions=['dc'])
+add('Control method','OPTIONS',150,'EE',110,versions=['pad','phone'],OPTIONS_SUB='3,16')
+for side, direction in enumerate(('up','right','down','left')):
+    add('Sign cat '+direction,'battle 0 1 3,3,3',55,CONGRA=side)
+
 def capture(item, force=False):
     (name,v),(mode,ticks,opts)=item
     look,layout,size=looks[v]
@@ -226,7 +232,7 @@ def capture(item, force=False):
             folder = Path(tmp)/'puzzle_edit'
             folder.mkdir()
             shutil.copyfile('local/kbcap/E01_AB.bin',folder/'CCRE01.VMS')
-        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
+        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CONGRA' in opts or 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
         if run.returncode or not bmp.exists():
             raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
         with Image.open(bmp) as im:
@@ -344,6 +350,7 @@ sections = {
     'Editor outcomes and walls': 'Editor launch|Editor wraparound',
     'Stage collections': 'Custom battle|Custom team|Custom challenge|Custom puzzle|Download puzzles|User regions|User blocks|User puzzles|User intro|User planning|Hard puzzles|Mobile Extra|PuzzleP|DEPuzzle|Special puzzles|Mania puzzles',
     'Full room': 'Full guest',
+    'GBA bonuses': 'Sign cat up|Sign cat right|Sign cat down|Sign cat left',
 }
 
 def grouping(names):
@@ -364,6 +371,10 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name=='Control method':
+        return 'GBA separates Puzzle controls from other modes. The port shares one controller setting.'
+    if name.startswith('Sign cat '):
+        return 'GBA Select bonus at full reach. Scripted ROM result entry and forced port direction.'
     if name=='Custom puzzle':
         return 'Empty Original page. The mobile layouts offer My Puzzles only when puzzles have been saved.'
     if name=='Download puzzles':
@@ -432,7 +443,7 @@ def note(name):
     if name=='Puzzle editor warning':
         return 'Port only. The puzzle file could not be written to disk.'
     if name in ('Battle sign','Team sign'):
-        return 'Flycast and port start with two wins per side. Mobile originals show isolated banner draws.'
+        return 'Flycast and port start with two wins per side. Mobile originals show isolated banner draws.' + (' GBA enters the result routine directly.' if name=='Battle sign' else '')
     if name=='Link search':
         return 'GBA link discovery animation. No linked second console.'
     if name=='Tutorial pause':
