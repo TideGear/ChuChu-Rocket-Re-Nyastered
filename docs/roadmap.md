@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Stage message loop 080114c8. ROM tool handlers 08013b48 through 08014128, File 08013308 and Play 0801343c. tools/oracle/gba_stage_gallery.py checks the loop after each refusal. Sheets 367 to 378 cover all non-Puzzle placement limits in three looks. Added GBA to 071 and 079 to 083 for the full installation Puzzle route through the disc editor. All 54 additions inspected. Counts agree. Cat Soccer colors, hatch direction and top row clipping remain open.
+
 - GBA stage editor 08010ff8. tools/oracle/gba_stage_gallery.py exercises File 0801343c and trial 0800c2ec through return 0800c31e. Sheets 355 to 366 compare comment, save, load, both speeds and four validation prompts. Android buildPlayfield 00037c50 crops tiles before drawing. Share scaled floor edges in software for phone stage edits. Preview interior black pixels dropped from 786 to zero. Inspected all 48 additions plus 17 changed phone frames including wide. Pinned Ninja and 42 tests passed. Trial startup timing still differs.
 
 - GBA Help 0801874c. tools/oracle/gba_help_gallery.py drives the ROM through section 9 and file list 0801cfa0. Save Snow, return, save Fire, revisit. Verified both names in emulated memory. Port clicks at logical y 115 select each third-row button and return to the correct list. B + Select + Start at 0801900c with pair one selected shows five sprites every eight ticks. SDL software truncated scaled bounds. Snapping both edges fixes DC left sprite mean RGB 7.736 to 0 on pose one. All 60 sprite crops now match at GBA pixel centers, independent of page filtering. Sheets 348 to 354, 28 new frames inspected, 1,488 base and 72 wide. Hardware still open.

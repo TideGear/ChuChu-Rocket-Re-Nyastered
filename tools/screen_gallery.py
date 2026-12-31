@@ -25,6 +25,11 @@ from html import escape
 import shutil, os, sys, subprocess, json, concurrent.futures, tempfile, time
 from PIL import Image, ImageDraw, ImageFont
 
+if __package__:
+    from .oracle.gba_stage_gallery import limits
+else:
+    from oracle.gba_stage_gallery import limits
+
 OUT = Path('private/comparison')
 OUT.mkdir(parents=True, exist_ok=True)
 looks = {'dc': ('dreamcast', 'pad', '640x480'), 'pad': ('mobile', 'pad', '1024x768'), 'phone': ('mobile', 'phone', '960x640')}
@@ -226,6 +231,10 @@ for n,k,t in zip(stage_route[5:],('Tv','TE','TE'),(12,12,192)):
     add(n,'DC_EDIT',t,stage_ready+k,0,KEYS_UP='R',KEYUP_TICK=1)
 stage_errors = {'Four rockets needed':'ETTETTE','Team rockets needed':'DETTETTE',
                 'Soccer rockets needed':'DDEDDDDETTETTE','Stage trial needs mice':'DDEETTTTTE'}
+# Full cache routes Puzzle through DC_PUZZLE_EDIT, already captured above.
+stage_limits = [n for n in limits if not n.startswith('Puzzle editor ')]
+for n in stage_limits:
+    add(n,'DC_EDIT',12,limits[n].translate(str.maketrans('ABSlr','ExTcv')))
 for n,k in stage_errors.items():
     add(n,'DC_EDIT',12,k)
 
@@ -463,6 +472,7 @@ sections['Help downloads and parade'] = '|'.join(help_route + parade)
 
 sections['Challenge stage files and trials'] = '|'.join(stage_route)
 sections['Stage requirements'] = '|'.join(stage_errors)
+sections['Stage placement limits'] = '|'.join(stage_limits)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -484,6 +494,8 @@ def grouping(names):
 def note(name):
     if name in stage_route:
         return 'Create a Stage, first Challenge type. One mouse faces a goal three cells away. The trial returns without input.'
+    if name in stage_limits:
+        return 'Create a Stage. Fill the allowed slots, then try one more placement on an empty cell.'
     if name in stage_errors:
         return 'Save with a hatch but no rockets, or start a Challenge trial without a mouse.'
     if name in parade:

@@ -1,9 +1,37 @@
 """Capture Create a Stage from the ROM's Mode Select snapshot. No save files."""
 from pathlib import Path
-from gba_session import boot_to_menu, render, run
+
+# Tool handlers 08013b48 through 08014128. Walk alternate rows in
+# opposite directions, then try one more placement on the next free cell.
+def placements(count, button='A'):
+    return button + ''.join(('D' if i % 12 == 0 else 'L' if i//12 % 2 else 'R') + button
+                            for i in range(1, count+1))
+
+
+limits = {
+    'Blue rocket limit': 'AS' + placements(1),
+    'Red rocket limit': 'AS' + placements(1,'B'),
+    'Yellow rocket limit': 'AS' + placements(1,'l'),
+    'Green rocket limit': 'AS' + placements(1,'r'),
+    'Team first pair limit': 'DAS' + placements(2),
+    'Team second pair limit': 'DAS' + placements(2,'B'),
+    'Soccer first pair limit': 'DDADDDDAS' + placements(2),
+    'Soccer second pair limit': 'DDADDDDAS' + placements(2,'B'),
+    'Stage hatch limit': 'ASS' + placements(4),
+    'Stage cat limit': 'DDADASS' + placements(20),
+    'Stage goal limit': 'DDAASS' + placements(30),
+    'Stage mouse limit': 'DDAAS' + placements(100),
+    'Puzzle editor play first': 'DDDASSSSSSA',
+    'Puzzle editor no mice': 'DDDASSSSSSSA',
+    'Puzzle editor mouse limit': 'DDDAS' + placements(100),
+    'Puzzle editor cat limit': 'DDDASS' + placements(20),
+    'Puzzle editor goal limit': 'DDDASSSS' + placements(30),
+    'Puzzle editor arrow limit': 'DDDASSS' + placements(12),
+}
 
 
 def capture():
+    from gba_session import boot_to_menu, render, run
     out = Path('private/gba_stage')
     out.mkdir(parents=True, exist_ok=True)
     g = boot_to_menu()
@@ -53,6 +81,11 @@ def capture():
     # File 08013308 and Play 0801343c raise 080126ac messages.
     for name, script in [('Four rockets needed','ASSASSA'),('Team rockets needed','DASSASSA'),
                          ('Soccer rockets needed','DDADDDDASSASSA'),('Stage trial needs mice','DDAASSSSSA')]:
+        g.load_state(start)
+        keys(script)
+        shot(name,0x080114c8)
+
+    for name, script in limits.items():
         g.load_state(start)
         keys(script)
         shot(name,0x080114c8)
