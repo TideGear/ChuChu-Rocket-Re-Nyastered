@@ -306,7 +306,7 @@ for name,mode in [('Custom battle','BATTLE'),('Custom team','TEAM_BATTLE')]:
     add(name,mode,155,'TT',90,['dc'])
     add(name,'BATTLE',205,'RE' if mode=='TEAM_BATTLE' else 'E',90,['pad','phone'],KEYS2='T',KEY_TICK2=180)
 add('Custom challenge','CHALLENGE_SELECT',160,'T',105)
-add('Custom puzzle','STAGES',160,'NNNNN',105,['dc'])
+add('Custom puzzle','STAGES',160,'N',105,['dc'])
 add('Custom puzzle','STAGES',170,'TTTTT',110,['pad','phone'],EDIT_FILES=1)
 # X (T) goes from set to set: the Dreamcast look has the GBA's boards last, the others second.
 def set_taps(v, taps): return {2: 4, 3: 2, 4: 3}.get(taps, taps) if v=='dc' else taps
