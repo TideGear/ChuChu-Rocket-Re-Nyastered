@@ -10,6 +10,7 @@ enum NetText {
     tAskRoom, tAskNewPassword, tAskPassword, tAskName, tAskAddress, tSymbols, tCancel, tOk, tWaiting, tLineLost, tHasLeft, tIsBack,
     tNoAnswer, tLostConnection, tRoomFull, tWrongPassword, tServerFull, tTooManyHere, tBadVersion, tNoSuchRoom, tPlaying, tNeedsRom, tOtherBoards, tKicked, tNotReady, tTooManyRooms, tServerClosed, tBadAddress, tNoNetwork, tSeatTaken, tOutOfStep, tNotNow, tNoStages,
     tMyAddress, tShown, tHidden, tAddressHelp, tPlayersMet, tNobodyMet, tBlock, tUnblock, tBlocked, tBlockHelp, tReport, tReported, tWhyName, tWhySpoil, tWhyElse, tKeepOut, tJoinAnyway, tBlockedThere, tBanned, tTooFast, tOtherName,
+    tNumbers, tJoining, tYou, tKickHelp, tKeepOutHelp, tUnblockHelp, tReportHelp,
     NetTexts };
 inline const char* const kNetText[NetTexts][6] = {
     {"Host a game", "Héberger une partie", "Ospita una partita", "Spiel hosten", "Crear una partida", "ゲームを ひらく"},
@@ -128,6 +129,13 @@ inline const char* const kNetText[NetTexts][6] = {
     {"You cannot join. The host or\nthe server has kept you out.", "Accès refusé par l'hôte\nou par le serveur.", "Accesso negato dall'host\no dal server.", "Kein Zutritt: Der Host oder\nder Server hat dich ausgesperrt.", "Acceso denegado por el anfitrión\no por el servidor.", "ホストか サーバーが\nあなたの さんかを ことわりました。"},
     {"Too many tries.\nPlease wait a moment.", "Trop de tentatives.\nPatientez un instant.", "Troppi tentativi.\nAttendi un momento.", "Zu viele Versuche.\nBitte kurz warten.", "Demasiados intentos.\nEspera un momento.", "なんども ためしすぎです。\nすこし まってください。"},
     {"Please choose another name.", "Choisissez un autre nom.", "Scegli un altro nome.", "Bitte einen anderen Namen wählen.", "Elige otro nombre.", "べつの なまえに してください。"},
+    {"Numbers", "Chiffres", "Numeri", "Zahlen", "Números", "すうじ"},
+    {"Joining the room...\nPlease wait...", "Entrée dans le salon...\nVeuillez patienter...", "Ingresso nella stanza...\nAttendere...", "Raum wird betreten...\nBitte warten...", "Entrando en la sala...\nEspera...", "へやに はいって います。\nしばらく おまちください。"},
+    {"You", "Vous", "Tu", "Du", "Tú", "あなた"},
+    {"Sends this player out.\nThey can come back.", "Ce joueur quitte le salon.\nIl peut revenir.", "Fa uscire il giocatore.\nPuò rientrare.", "Der Spieler muss gehen,\ndarf aber wiederkommen.", "El jugador sale de la sala.\nPuede volver a entrar.", "プレイヤーを へやから だします。\nまた はいることは できます。"},
+    {"Sends this player out.\nThey cannot come back\ninto this room.", "Ce joueur quitte le salon\net ne peut plus y revenir.", "Fa uscire il giocatore, che\nnon può più rientrare\nin questa stanza.", "Der Spieler muss gehen und\nkann diesen Raum nicht\nmehr betreten.", "El jugador sale de la sala\ny no puede volver a entrar.", "プレイヤーを へやから だします。\nこの へやには もう はいれません。"},
+    {"The player can join\nyour games again, and\nyou see the name.", "Le joueur pourra rejoindre\nvos parties, et vous\nverrez son nom.", "Il giocatore può rientrare\nnelle tue partite e\nne vedi il nome.", "Der Spieler kann wieder\nbeitreten, und du siehst\nseinen Namen.", "El jugador podrá entrar en\ntus partidas y verás\nsu nombre.", "プレイヤーは また ゲームに\nはいれます。なまえも みえます。"},
+    {"Tells the owner of this\nserver about the player.", "Signale le joueur au\nresponsable du serveur.", "Segnala il giocatore al\ngestore del server.", "Meldet den Spieler dem\nBetreiber des Servers.", "Avisa sobre el jugador al\nresponsable del servidor.", "この プレイヤーの ことを\nサーバーの かんりしゃに しらせます。"},
 };
 // UTF-8 to what drawTitle() draws: Latin-1, and Shift-JIS for kana and full-width marks.
 inline std::string netLetters(const char* s) {

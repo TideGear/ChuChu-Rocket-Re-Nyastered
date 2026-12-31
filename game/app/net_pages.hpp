@@ -5,7 +5,7 @@ struct NetPages : Screen {
     enum Act { None, HostGame, Found, Return, Last, TypeAddress, MyName, NewRoom, Enter, Refresh, Start, Side, OpenRules, Quit, Sit, Cpu, OpenSeat, Kick, Rule, Stay, Out, Rejoin, People, HideMine, OpenMet, OpenPerson, Block, Report, Why, KeepOut, Anyway };
     struct Row { std::string left, right; Act act = None; int arg = 0; std::string about; bool on = true; };
     Page page = Players; int sel = 0, top = 0, ticks = 0, seat = 0, people = 1; const char* destination = nullptr; std::string message; bool failed = false;
-    enum Ask { NoAsk, AskGame, AskGamePassword, AskRoom, AskRoomPassword, AskJoin, AskAddress, AskName } ask = NoAsk; std::string gameName; uint16_t joinId = 0; bool sentRules = false; net::Who who = 0; Page metFrom = Servers, whyFrom = Seat; bool reporting = false;   // who: the person of the pages Person and Reasons
+    enum Ask { NoAsk, AskGame, AskGamePassword, AskRoom, AskRoomPassword, AskJoin, AskAddress, AskName } ask = NoAsk; std::string gameName; uint16_t joinId = 0; bool sentRules = false; net::Who who = 0; Page metFrom = Servers, whyFrom = Seat; bool reporting = false; Act tried = None; int openedAt = -1000, sitter = -1;   // who: the person of the pages Person and Reasons; tried: the row that started the connection; openedAt, sitter: when the seat page opened, and whose seat it shows (-1: nobody's)
     virtual int words(App&) const { return 0; }          // the language of the words
     virtual void openKeyboard(const std::string& text, int most) = 0;
     virtual bool typing() const = 0;
@@ -71,28 +71,32 @@ struct NetPages : Screen {
             const MatchRules& r = shownRules(a); for (int i = 0; i < kRules; ++i) if (o.rom || !ruleIsGba(i) || ruleOn(r, i)) v.push_back({ruleName(a, i), ruleValue(a, r, i), Rule, i, "Rules\n" + ruleHelp(i), o.isHost() || !c});
             v.push_back({t(a, tBack), "", Quit, 0, "Exit\nReturn to the room.\n\n\nPress A to exit"});
         } else if (page == Met) {
-            for (const auto& k : o.met) v.push_back({fit(k.name, o.blocked(k.who) ? 14 : 16), o.blocked(k.who) ? t(a, tBlocked) : "", OpenPerson, (int)(&k - o.met.data()), kMetHelp});
-            for (const auto& k : o.blocks) if (std::none_of(o.met.begin(), o.met.end(), [&](const auto& m) { return m.who == k.who; })) v.push_back({fit(k.name, 14), t(a, tBlocked), OpenPerson, 1000 + (int)(&k - o.blocks.data()), kMetHelp});
+            for (const auto& k : o.met) v.push_back({fit(k.name, o.blocked(k.who) ? 14 : 16), o.blocked(k.who) ? t(a, tBlocked) : "", OpenPerson, (int)(&k - o.met.data()), metHelp(a)});
+            for (const auto& k : o.blocks) if (std::none_of(o.met.begin(), o.met.end(), [&](const auto& m) { return m.who == k.who; })) v.push_back({fit(k.name, 14), t(a, tBlocked), OpenPerson, 1000 + (int)(&k - o.blocks.data()), metHelp(a)});
             if (v.empty()) v.push_back({t(a, tNobodyMet), "", None, 0, "Players met\nPeople you share a room\nwith are listed here.", false}); v.push_back({t(a, tBack), "", Quit, 0, "Exit\nReturn to the menu.\n\n\nPress A to exit"});
         } else if (page == Person) { personRows(a, v, who); v.push_back({t(a, tBack), "", Quit, 0, "Exit\nReturn to the list.\n\n\nPress A to exit"});
         } else if (page == Reasons) {
             for (int i = 0; i < 3; ++i) v.push_back({t(a, tWhyName + i), "", Why, i, "Report\nThe owner of the server\ngets your report.\n\nPress A to send"}); v.push_back({t(a, tBack), "", Quit, 0, "Exit\nSend no report.\n\n\nPress A to exit"});
         } else if (page == Warn) {
             v.push_back({t(a, tJoinAnyway), "", Anyway, 0, "Rooms\nA player you blocked is\nin this room.\n\nPress A to enter"}); v.push_back({t(a, tBack), "", Quit, 0, "Exit\nDo not enter this room.\n\n\nPress A to exit"});
-        } else if (page == Leave) { v.push_back({t(a, tContinue), "", Stay, 0, "Menu\n\n\n\nPress A to enter"}); v.push_back({t(a, tPlayersMet), "", OpenMet, 0, "Players met\nBlock or report people\nfrom your last rooms.\n\nPress A to enter"}); v.push_back({t(a, tDisconnect), "", Out, 0, o.hosting() ? "Disconnect\nYou are the host: this\ncloses it for everyone.\n\nPress A to exit" : "Disconnect\nLeave your current\nlocation.\n\nPress A to exit"}); }
+        } else if (page == Leave) { v.push_back({t(a, tContinue), "", Stay, 0, "Menu\n\n\n\nPress A to enter"}); v.push_back({t(a, tPlayersMet), "", OpenMet, 0, std::string("Players met\nBlock or ") + (reports(a) ? "report" : "unblock") + " people\nfrom your last rooms.\n\nPress A to enter"}); v.push_back({t(a, tDisconnect), "", Out, 0, o.hosting() ? "Disconnect\nYou are the host: this\ncloses it for everyone.\n\nPress A to exit" : "Disconnect\nLeave your current\nlocation.\n\nPress A to exit"}); }
         return v;
     }
-    static constexpr const char* kMetHelp = "Players met\nBlock or report this\nplayer.\n\nPress A to enter";
+    std::string metHelp(App& a) const { return std::string("Players met\nBlock or ") + (reports(a) ? "report" : "unblock") + " this\nplayer.\n\nPress A to enter"; }
     void personRows(App& a, std::vector<Row>& v, net::Who w) const {
         const net::Online& o = a.online; const bool is = o.blocked(w); v.push_back({t(a, is ? tUnblock : tBlock), "", Block, 0, is ? "Unblock\nThis player may join\nyour games again.\n\nPress A to change" : "Block\nKeep this player out of\nyour games and hide the\nname.\nPress A to change"});
-        if (o.line && o.line->client.takesReports) v.push_back({t(a, tReport), "", Report, 0, "Report\nTell the owner of the\nserver about them.\n\nPress A to enter"});
+        if (reports(a)) v.push_back({t(a, tReport), "", Report, 0, "Report\nTell the owner of the\nserver about them.\n\nPress A to enter"});
     }
     static bool ruleOn(const MatchRules& r, int i) { return i == 2 ? r.gbaBoards : i == 8 ? r.gbaRoulette : i == 9 ? r.gbaCats : i == 11 ? r.gbaCpu : i == 12 && r.randomNext; }
     static std::string ruleHelp(int i) {
         static const char* const h[kRules] = {"4P Battle: everyone for\nthemselves. Team Battle:\n1 and 3 against 2 and 4.", "The first stage.\n? is a surprise.", "The battle stages of the\nGame Boy Advance game.", "The length of a round.", "Rounds to win for the\ngame.", "1 is slow, 5 is fast.", "How often the ? mice\ncome.", "On: turn your own arrows\nby placing again.",
             "All 13 events of the\nGame Boy Advance game.", "How cats grow and what\nthey cost: as on the GBA\nor not.", "The speeds of one of the\nversions.", "How the computers think.", "The order of the stages.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest.", "0 is none, 5 is hardest."}; return h[i];
     }
-    std::string pingText(App& a, int p) const { const auto& r = *room(a); const auto& s = r.seats[p]; if (s.kind != net::SeatInfo::Person) return "A computer plays here."; const auto& m = r.members[s.member]; return !m.connected ? t(a, tGone) : s.member == r.host ? t(a, tHost) : "Ping " + std::to_string(m.ping) + " ms"; }
+    std::string pingText(App& a, int p) const {         // who plays there and how good the line is: a device's line says nothing about its own players, and Host stands once
+        const auto& r = *room(a); const auto& s = r.seats[p]; if (s.kind == net::SeatInfo::Open) return "Free for a player."; if (s.kind != net::SeatInfo::Person) return "A computer plays here."; const auto& m = r.members[s.member];
+        return !m.connected ? t(a, tGone) : s.member == r.host && !s.local ? t(a, tHost) : s.member == r.me ? t(a, tYou) : "Ping " + std::to_string(m.ping) + " ms";
+    }
+    bool reports(App& a) const { return a.online.line && a.online.line->client.takesReports; }
     const MatchRules& shownRules(App& a) const { const net::RoomInfo* r = room(a); return a.online.isHost() || !r ? a.online.rules : r->rules; }
 
     // ---- what a row does
@@ -105,27 +109,29 @@ struct NetPages : Screen {
         if ((was == AskGame || was == AskRoom || was == AskName) && o.words.bad(t)) { say(this->t(a, tOtherName)); return; }
         switch (was) {
         case AskGame: case AskRoom: gameName = t.empty() ? "ChuChu Rocket!" : t; open(was == AskGame ? AskGamePassword : AskRoomPassword, "", 16); return;
-        case AskGamePassword: o.host(gameName, t, o.rules); break; case AskRoomPassword: o.createRoom(gameName, t, o.rules); break; case AskJoin: o.joinRoom(joinId, t); break;
-        case AskAddress: if (!t.empty()) o.connect(t); break; case AskName: if (!t.empty()) { o.saved.name = t; o.save(); } break; default: break; }
+        case AskGamePassword: tried = HostGame; o.host(gameName, t, o.rules); break; case AskRoomPassword: o.createRoom(gameName, t, o.rules); break; case AskJoin: o.joinRoom(joinId, t); break;
+        case AskAddress: if (!t.empty()) tried = o.connect(t) ? Last : TypeAddress;   /* what cannot be an address is not kept */ break; case AskName: if (!t.empty()) { o.saved.name = t; o.save(); } break; default: break; }
     }
     void cancelled(App& a) { const Ask was = ask; ask = NoAsk; if (was == AskJoin && a.online.client() && a.online.client()->roomLimit == 1) a.online.leave(); }
     void act(App& a, int turn = 0) {                    // turn: Left / Right on a rule
         const auto v = rows(a); if (sel >= (int)v.size()) return; const Row& r = v[(size_t)sel]; net::Online& o = a.online; net::Client* c = o.client(); if (turn && r.act != Rule && r.act != People) return;
-        if (!r.on || r.act == None) { a.playSfx(0x13); return; } a.playSfx(r.act == Quit || r.act == Out ? 3 : r.act == Rule || r.act == People ? 1 : 2);
+        if (!r.on || r.act == None) { a.playSfx(0x13); return; } if (page == Seat && (r.act == Kick || r.act == KeepOut || r.act == Block) && ticks - openedAt < 30) return;   /* the second press of a double press that opened the seat */ a.playSfx(r.act == Quit || r.act == Out ? 3 : r.act == Rule || r.act == People ? 1 : 2);
         switch (r.act) {
-        case HostGame: open(AskGame, o.saved.game, 16); break; case Found: if (r.arg < (int)o.finder.found.size()) o.connect(o.finder.found[(size_t)r.arg].address); break; case Return: o.comeBack(); break; case Last: { const std::string t = o.saved.address; o.connect(t); break; }
+        case HostGame: open(AskGame, o.saved.game, 16); break; case Found: tried = Found; if (r.arg < (int)o.finder.found.size()) o.connect(o.finder.found[(size_t)r.arg].address); break; case Return: o.comeBack(); break; case Last: { tried = Last; const std::string t = o.saved.address; o.connect(t); break; }
         case TypeAddress: open(AskAddress, o.saved.address, 48); break; case MyName: open(AskName, o.saved.name, 16); break; case NewRoom: open(AskRoom, o.saved.game, 16); break; case Refresh: c->showPage(r.arg); sel = top = 0; break;
         case Enter: { bool warn = false; for (const auto& l : c->rooms) warn |= l.id == r.arg && o.blockedIn(l); joinId = (uint16_t)r.arg; if (warn) go(Warn); else enter(a); break; }
         case Anyway: go(Rooms); if (o.warnRoom) o.joinAnyway(); else enter(a); break; case HideMine: o.saved.hide = !o.saved.hide; o.save(); break;
         case OpenMet: metFrom = page; go(Met); break; case OpenPerson: { const auto& list = r.arg < 1000 ? o.met : o.blocks; const size_t i = (size_t)(r.arg % 1000); if (i < list.size()) { who = list[i].who; go(Person); } break; }
         case Block: { const bool host = o.isHost(); if (page == Seat) who = c->room.members[c->room.seats[seat].member].who; o.block(who, !o.blocked(who)); if (page == Seat && host) go(Room); break; }
         case Report: if (page == Seat) who = c->room.members[c->room.seats[seat].member].who; whyFrom = page; go(Reasons); break; case Why: c->report(who, (net::Reason)r.arg); reporting = true; go(whyFrom); break; case KeepOut: c->kick(r.arg, true); go(Room); break;
-        case Start: c->start(); break; case Rejoin: c->intoMatch(); break; case Side: seat = r.arg; go(Seat); break; case OpenRules: go(Rules); break;
+        case Start: c->start(); break; case Rejoin: c->intoMatch(); break; case Side: seat = r.arg; go(Seat); openSeat(a); break; case OpenRules: go(Rules); break;
         case Sit: c->takeSeat(r.arg, seat); go(Room); sel = 1 + seat; break; case Cpu: c->setComputer(seat, true, r.arg); go(Room); sel = 1 + seat; break; case OpenSeat: c->setComputer(seat, false, 3); go(Room); sel = 1 + seat; break; case Kick: c->kick(r.arg); go(Room); break;
         case Rule: changeRule(o.rules, r.arg, turn ? turn : 1, o.rom); sentRules = false; break; case Stay: go(Room); break; case Out: o.leaveRoom(); go(o.client() ? Rooms : Servers); break;
         case People: { const int most = canPlay(a); o.saved.people = (o.saved.people - 1 + (turn ? turn : 1) + most) % most + 1; o.save(); break; }
         case Quit: back(a, false); break; default: break; }
     }
+    int sitting(App& a) const { const auto& s = room(a)->seats[seat]; return s.kind == net::SeatInfo::Person ? s.member : -1; }
+    void openSeat(App& a) { sitter = sitting(a); openedAt = ticks; top = 0; sel = sitter < 0 ? 0 : (int)rows(a).size() - 1; }   // somebody sits there: Back is chosen, not Remove player
     void enter(App& a) { bool locked = false; for (const auto& l : a.online.client()->rooms) if (l.id == joinId) locked = l.locked; if (locked) open(AskJoin, "", 16); else a.online.joinRoom(joinId, ""); }
     void back(App& a, bool cue = true) {
         if (cue) a.playSfx(3);
@@ -135,6 +141,7 @@ struct NetPages : Screen {
     void choosePlayers(App& a, int n) { if (n > canPlay(a)) { a.playSfx(0x13); return; } a.playSfx(2); people = n; a.online.saved.people = n; a.online.save(); go(Servers); }
 
     bool busy(App& a) const { const auto s = a.online.stage(); return s == net::Online::LookingUp || s == net::Online::Connecting; }
+    std::string busyText(App& a) const { const net::Client* c = a.online.client(); return t(a, c && c->where == net::Client::Lobby && c->roomLimit == 1 && !a.online.hosting() ? tJoining : tConnecting); }   // the server has answered: now the room
     bool window(App& a) const { return !message.empty() || busy(a); }
     void windowPress(App& a, bool ok, bool no) {        // the green window: A closes a message, B gives up waiting
         if (!message.empty()) { if (ok || no) { message.clear(); a.playSfx(ok ? 2 : 3); if (failed) destination = home(); } } else if (no || ok) { a.online.leave(); a.playSfx(3); }
@@ -142,13 +149,14 @@ struct NetPages : Screen {
     void move(App& a, int d) { const int n = page == Players ? 3 : (int)rows(a).size(); if (n < 1) return; sel = (sel + d + n) % n; a.playSfx(0); }
     void tick(App& a) override {
         ++ticks; net::Online& o = a.online; net::Client* c = o.client(); const auto s = o.stage();
-        if (s == net::Online::Failed) { if (message.empty() && !typing()) { say(t(a, netText(o.failure()))); o.dismiss(); go(Servers); a.playSfx(0x13); } return; }
+        if (s == net::Online::Failed) { if (message.empty() && !typing()) { say(t(a, netText(o.failure()))); o.dismiss(); go(Servers); a.playSfx(0x13); const auto v = rows(a); for (size_t i = 0; i < v.size(); ++i) if (tried != None && v[i].act == tried) { sel = (int)i; break; } tried = None; } return; }   // on the row that was tried, to try again
         if (o.lockedRoom && !typing() && message.empty()) { joinId = o.lockedRoom; const bool wrong = o.wrongPassword; open(AskJoin, "", 16); if (wrong) { say(t(a, tWrongPassword)); o.wrongPassword = false; } return; }
         if (c && c->answered && c->answer != net::Ok) { const net::Code why = c->answer; c->answered = false; if (why == net::NeedsRom || why == net::OtherBoards) { o.rules = c->room.rules; sentRules = true; } if (!o.lockedRoom) { say(t(a, netText(why))); a.playSfx(0x13); } }
         if (reporting && c && c->answered) { reporting = false; if (c->answer == net::Ok) say(t(a, tReported)); }
         if (o.warnRoom && page != Warn) { go(Warn); a.playSfx(0x13); }
-        if (s == net::Online::Room) { if (page < Room || page == Warn) { go(Room); a.playSfx(2); o.rules = c->room.rules; sentRules = true; }
+        if (s == net::Online::Room) { tried = None; if (page < Room || page == Warn) { go(Room); a.playSfx(2); o.rules = c->room.rules; sentRules = true; }
             if (c->room.match && (page == Seat || page == Rules || page == Reasons)) go(Room);
+            if (page == Seat && sitting(a) != sitter) openSeat(a);   // a player came or went, and the rows with them
             if (o.isHost() && !sentRules && !c->busy() && !c->room.match) { sentRules = true; c->setRules(o.rules); } else if (!o.isHost()) { o.rules = c->room.rules; sentRules = true; } }
         else if (s == net::Online::Rooms && page != Rooms && page != Warn) go(Rooms); else if (s == net::Online::Closed && page > Servers && page != Met && page != Person && !a.headless) go(Servers);
         if (c && c->where == net::Client::Lobby && (c->notice == net::Kicked || c->notice == net::Banned) && message.empty()) { say(t(a, netText(c->notice))); c->notice = net::Ok; }

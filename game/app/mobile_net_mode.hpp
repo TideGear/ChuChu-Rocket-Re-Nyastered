@@ -108,12 +108,13 @@ struct MobileNetMode : NetPages {
         if (Sheet* s = a.imgSheet(17)) for (int k = 0; k < (forward ? 2 : 1); ++k) a.imgQuad(*s, k, k ? 967 : 0, 711, s->sz[(size_t)k].x, s->sz[(size_t)k].y);
     }
     static void paragraph(const Pen& p, const std::string& t, float x, float y, float px, SDL_Color c, float maxW, int align = 0, float step = 1.1f) { size_t from = 0; while (from <= t.size()) { size_t end = t.find('\n', from); if (end == std::string::npos) end = t.size(); p.text(t.substr(from, end - from), x, y, px, c, maxW, align); y += px * step; from = end + 1; } }
+    std::string help(App& a, const Row& r) const { return r.act == Kick ? t(a, tKickHelp) : r.act == KeepOut ? t(a, tKeepOutHelp) : r.act == Report ? t(a, tReportHelp) : r.act == Block ? t(a, a.online.blocked(page == Seat ? room(a)->members[room(a)->seats[seat].member].who : who) ? tUnblockHelp : tBlockHelp) : std::string(); }
     std::string about(App& a) const {                   // the right-hand panel
         net::Online& o = a.online; const net::Client* c = o.client(); const auto v = rows(a); const Row* r = sel < (int)v.size() ? &v[(size_t)sel] : nullptr;
         if (page == Servers && r && r->act == Found && r->arg < (int)o.finder.found.size()) { const auto& f = o.finder.found[(size_t)r->arg]; return t(a, tPlayer) + ": " + std::to_string(f.players) + "/4\nPing: " + std::to_string((int)f.ping) + " ms" + (f.sameVersion ? "" : "\n" + t(a, tUpdate)); }
-        if ((page == Servers && r && r->act == HideMine)) return t(a, tAddressHelp); if (page == Warn) return t(a, tBlockedThere); if (page == Met || page == Person || (page == Servers && r && r->act == OpenMet)) return t(a, tBlockHelp); if (page == Reasons) return o.knownName(who);
+        if ((page == Servers && r && r->act == HideMine)) return t(a, tAddressHelp); if (page == Warn) return t(a, tBlockedThere); if (page == Person && r) if (const std::string s = help(a, *r); !s.empty()) return s; if (page == Met || page == Person || (page == Servers && r && r->act == OpenMet)) return t(a, tBlockHelp); if (page == Reasons) return o.knownName(who);
         if (page == Servers) return o.finder.found.empty() ? t(a, tLooking) : t(a, tFound, std::to_string(o.finder.found.size()));
-        if (page == Rooms && c) return "Ping: " + std::to_string((int)c->ping()) + " ms"; if (page == Seat && c) return seatName(a, seat) + (r && r->act == Block ? "\n\n" + t(a, tBlockHelp) : ""); if (page == Leave && c) { std::string s = c->room.name; for (int k = 0; k < 4; ++k) s += "\n" + std::to_string(k + 1) + "  " + seatName(a, k); return s; } return "";
+        if (page == Rooms && c) return "Ping: " + std::to_string((int)c->ping()) + " ms"; if (page == Seat && c) { const std::string s = r ? help(a, *r) : std::string(); return seatName(a, seat) + (s.empty() ? s : "\n\n" + s); } if (page == Leave && c) { std::string s = c->room.name; for (int k = 0; k < 4; ++k) s += "\n" + std::to_string(k + 1) + "  " + seatName(a, k); return s; } return "";
     }
     std::string roomInfo(App& a) const {                // under the four players: how to reach the host, and what the game needs
         net::Online& o = a.online; const net::Client* c = o.client(); if (!c) return ""; const MatchRules& m = c->room.rules; std::string s;
@@ -126,21 +127,22 @@ struct MobileNetMode : NetPages {
             a.retQuad(0x2b, r.rules.team ? 1 : 0, 24, 8); const bool ja = a.lang == 5; const SDL_Color ink{0, 0, 0, 255};
             for (int s = 0; s < 4; ++s) a.retQuad(0x2c, s, 30.0f + 222.0f * (float)s, 100);
             for (int s = 0; s < 4; ++s) { const int kind = r.seats[s].kind; const float x = 62.0f + 222.0f * (float)s;
-                for (int k = 0; k < 2; ++k) { a.retQuad(0x2d, kind == (k ? net::SeatInfo::Computer : net::SeatInfo::Person) ? 3 : 2, x, k ? 250.0f : 162.0f); a.retPrint(0, a.retText(0x222 + k), x + 77, (k ? 250.0f : 162.0f) + (ja ? 10.35f : 5.4f), ink, 1.1f, 0, 152); }
+                for (int k = 0; k < 2; ++k) { a.retQuad(0x2d, kind == (k ? net::SeatInfo::Computer : net::SeatInfo::Person) ? 3 : 2, x, k ? 250.0f : 162.0f); if (k || kind != net::SeatInfo::Person) a.retPrint(0, a.retText(0x222 + k), x + 77, (k ? 250.0f : 162.0f) + (ja ? 10.35f : 5.4f), ink, 1.1f, 0, 152); }
                 a.retQuad(0x2d, 1, 74.0f + 222.0f * (float)s, 302); }
             for (int k = 0; k < 2; ++k) a.retQuad(0x13, sel == 6 - k ? 3 : 2, k ? 560.0f : 84.0f, 574); a.retPrint(0, a.retText(0x221), 237, ja ? 586.5f : 582.0f, kWhite, 1.5f, 0, 240);
         } else {
             PlayersFrame f; f.state = 0x25; f.team = r.rules.team; f.draw(a, [](int) {}); Sheet *panes = a.imgSheet(35), *labels = a.imgSheet(36), *buttons = a.imgSheet(12); if (!panes || !labels || !buttons) return;
             auto quad = [&](Sheet& s, int k, int x, int y) { if (k < (int)s.sz.size()) a.imgQuad(s, k, x, y, s.sz[(size_t)k].x, s.sz[(size_t)k].y); }; int x = 213; for (int s = 0; s < 4; ++s) { quad(*panes, s, x, 178); x += panes->sz[(size_t)s].x + 5; }
             const float line = (float)a.hdFont.box[91].y; auto label = [&](int key, float cx, float cy, float scale, float room, int shade) { if (const std::string* w = a.hdString(key)) { while (scale > 0.2f && (float)a.hdTextWidth(*w, 0, scale) > room) scale -= 0.05f; a.printString(*w, cx, cy - line * scale * 0.5f, shade, shade, shade, 255, scale, 0, false); } };
-            for (int s = 0; s < 4; ++s) { const int kind = r.seats[s].kind; for (int k = 0; k < 2; ++k) { quad(*labels, kind == (k ? net::SeatInfo::Computer : net::SeatInfo::Person) ? 3 : 2, 234 + 151 * s, k ? 278 : 219); label(0x1df + k, 285.5f + 151.0f * (float)s, k ? 293.5f : 234.5f, 0.55f, 103, 0); } quad(*labels, 1, 244 + 151 * s, 314); }
+            for (int s = 0; s < 4; ++s) { const int kind = r.seats[s].kind; for (int k = 0; k < 2; ++k) { quad(*labels, kind == (k ? net::SeatInfo::Computer : net::SeatInfo::Person) ? 3 : 2, 234 + 151 * s, k ? 278 : 219); if (k || kind != net::SeatInfo::Person) label(0x1df + k, 285.5f + 151.0f * (float)s, k ? 293.5f : 234.5f, 0.55f, 103, 0); } quad(*labels, 1, 244 + 151 * s, 314); }
             for (int k = 0; k < 2; ++k) quad(*buttons, sel == 6 - k ? 3 : 2, k ? 634 : 84, 560); label(0x1de, 237, 590, 1.0f, 290, 255);
         }
         const SDL_Rect rb = button(ph, 1); p.text(right, (float)rb.x + (float)rb.w * 0.5f, (float)rb.y + (float)rb.h * 0.5f, ph ? 42.0f : 34.0f, kWhite, 270);
         for (int s = 0; s < 4; ++s) {                   // who sits there, and how good the line is
             const float x = ph ? 152.0f + 222.0f * (float)s : 296.0f + 151.0f * (float)s, y = ph ? 323.0f : 328.5f, w = ph ? 144.0f : 96.0f; const auto& q = r.seats[s]; const bool person = q.kind == net::SeatInfo::Person;
-            p.text(person ? seatName(a, s) : q.kind == net::SeatInfo::Computer ? level(a, q.level) : t(a, tOpen), x, y, ph ? 28.0f : 18.0f, {0, 0, 0, 255}, w);
-            if (person) { std::string line = q.member == r.me && !q.local && q.member != r.host ? "" : pingText(a, s); p.text(line, x, y + (ph ? 46.0f : 32.0f), ph ? 28.0f : 20.0f, kInk, w); }
+            if (person) p.text(seatName(a, s), ph ? 139.0f + 222.0f * (float)s : 285.5f + 151.0f * (float)s, ph ? 186.0f : 234.5f, ph ? 34.0f : 22.0f, {0, 0, 0, 255}, ph ? 144.0f : 98.0f);
+            p.text(person ? pingText(a, s) : q.kind == net::SeatInfo::Computer ? level(a, q.level) : t(a, tOpen), x, y, ph ? 28.0f : 18.0f, {0, 0, 0, 255}, w);
+            if (r.rules.team) p.text(s & 1 ? "B" : "A", x, y + (ph ? 48.0f : 34.0f), ph ? 44.0f : 32.0f, kInk);   // 1 and 3 against 2 and 4
             if (sel == 1 + s) p.rim(ph ? SDL_Rect{(int)x - 74, 304, 150, 38} : SDL_Rect{(int)x - 50, 316, 100, 25}, ph ? 4 : 3, kOrange);
         }
         { const std::string s = roomInfo(a); const size_t cut = s.find('\n'); const int two = cut != std::string::npos; const float mid = ph ? (two ? 452.0f : 510.0f) : (two ? 430.0f : 522.0f);
@@ -169,13 +171,13 @@ struct MobileNetMode : NetPages {
         for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (Kit::wideRow(r) ? 15 : 16); ++c) {
             const SDL_Rect k = Kit::keyRect(s, r, c); const bool on = r == keyRow && c == keyCol, word = r == 0 || (Kit::wideRow(r) && c >= 14); p.fill(k, kInk); p.fill({k.x + 2, k.y + 2, k.w - 4, k.h - 4}, on ? kOrange : kWhite);
             const std::string t = !word ? std::string(1, Kit::keys(keyPage, r)[c]) : r == 0 ? (c == 12 ? "<" : c == 13 ? ">" : "Back Space") : r == 1 ? "Delete" : r == 4 ? "Space" : "Enter"; p.text(t, (float)k.x + (float)k.w * 0.5f, (float)k.y + (float)k.h * 0.5f, !word ? 38.0f : r == 0 && c < 14 ? 36.0f : 28.0f, kInk, (float)k.w - 8); }
-        p.plate(Kit::shiftRect(), 2, t(a, tSymbols), kWhite); arrows(a, false);
+        p.plate(Kit::shiftRect(), 2, t(a, keyPage ? tNumbers : tSymbols), kWhite); arrows(a, false);
     }
     void draw(App& a, float) override {
         background(a); if (keyboard && message.empty()) { drawKeyboard(a); return; } if (page == Players) page = Servers;
         if (page == Room && a.online.client()) drawRoom(a); else drawList(a);
         if (window(a)) {
-            const Pen p = pen(a, true); p.dim(); p.frame(0, 480, 300, 640, 344); const std::string w = message.empty() ? t(a, tConnecting) : message; const int lines = 1 + (int)std::count(w.begin(), w.end(), '\n'); paragraph(p, w, 480, 250 - 20.0f * (float)(lines - 1), 34, kInk, 540, 0, 1.18f);
+            const Pen p = pen(a, true); p.dim(); p.frame(0, 480, 300, 640, 344); const std::string w = message.empty() ? busyText(a) : message; const int lines = 1 + (int)std::count(w.begin(), w.end(), '\n'); paragraph(p, w, 480, 250 - 20.0f * (float)(lines - 1), 34, kInk, 540, 0, 1.18f);
             p.plate(kOk, message.empty() ? 2 : 3, t(a, message.empty() ? tCancel : tOk), kWhite);
         }
     }

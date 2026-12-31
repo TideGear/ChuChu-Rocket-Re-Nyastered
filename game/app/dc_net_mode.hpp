@@ -69,7 +69,7 @@ a.dcText(s, x, y, c);
         net::Online& o = a.online; const net::Client* c = o.client(); const Row* r = sel < (int)v.size() ? &v[(size_t)sel] : nullptr;
         if (page == Servers && r && r->act == Found && r->arg < (int)o.finder.found.size()) { const auto& f = o.finder.found[(size_t)r->arg]; return "Players: " + std::to_string(f.players) + "\nPing: " + std::to_string((int)f.ping) + " ms" + (f.sameVersion ? "" : "\n\nThis game has a\ndifferent version."); }
         if (page == Servers) return o.finder.found.empty() ? "Looking for games in\nyour network..." : "Games in your network: " + std::to_string(o.finder.found.size());
-        if (page == Seat && c) return fit(seatName(a, seat), 24) + "\n" + pingText(a, seat); if (page == Reasons) return fit(o.knownName(who), 24);
+        if (page == Seat && c) return fit(seatName(a, seat), 24) + "\n" + (c->room.seats[seat].kind == net::SeatInfo::Open ? "A computer plays here if\nno one joins." : pingText(a, seat)); if (page == Reasons) return fit(o.knownName(who), 24);
         if (page == Rooms && c) return "Connected.\nPing: " + std::to_string((int)c->ping()) + " ms";
         if (page == Room && c) { const MatchRules& m = c->room.rules; std::string t = m.team ? "Team Battle" : "4P Battle"; t += ", stage " + ruleValue(a, m, 1) + "\n" + ruleValue(a, m, 3) + ", speed " + ruleValue(a, m, 5) + ", wins " + ruleValue(a, m, 4);
             if (m.needsRom()) t += "\nGBA rules: every player\nneeds the GBA game."; else if (o.hosting()) t += "\nYour address:";
@@ -81,14 +81,14 @@ a.dcText(s, x, y, c);
         if (kb.titleEntry && message.empty()) { kb.drawTitleEntry(a); return; }
         SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
         if (window(a)) {
-            box(a, 32, 88, 608, 400, kWait); const std::string t = !message.empty() ? message : "Connecting to the server...\nThis may take some time.\nPlease wait..."; const int lines = 1 + (int)std::count(t.begin(), t.end(), '\n'); centred(a, t, 244.0f - 12 * lines, {230, 230, 230, 255});
+            box(a, 32, 88, 608, 400, kWait); const std::string t = !message.empty() ? message : busyText(a); const int lines = 1 + (int)std::count(t.begin(), t.end(), '\n'); centred(a, t, 244.0f - 12 * lines, {230, 230, 230, 255});
             if (art(a)) { if (!message.empty()) put(a, 7, 540, 420); else { const SDL_Rect& r = a.dcNet.fr[6]; const SDL_Rect src{r.x, r.y + 64, r.w, 30}, edge{r.x, r.y, r.w, 4}; const SDL_FRect d{489, 424, (float)r.w, 30}, e{489, 420, (float)r.w, 4}; SDL_RenderCopyF(a.ren, a.dcNet.tex, &src, &d); SDL_RenderCopyF(a.ren, a.dcNet.tex, &edge, &e); } } return;
         }
         if (page == Players && art(a)) { drawPlayers(a); return; } if (page == Players) { page = Servers; a.online.look(true); }
         const auto v = rows(a); const int n = (int)v.size(); sel = std::clamp(sel, 0, std::max(0, n - 1)); if (sel < top) top = sel; if (sel > top + 11) top = sel - 11; top = std::clamp(top, 0, std::max(0, n - 12));
         box(a, 32, 56, 296, 84, kPanel); text(a, title(a), 40, 58); box(a, 32, 88, 296, 456, kPanel);
         if (n) { SDL_SetRenderDrawColor(a.ren, kGreen.r, kGreen.g, kGreen.b, 255); const SDL_Rect h{32, 113 + 26 * (sel - top), 264, 28}; SDL_RenderFillRect(a.ren, &h); }
-        for (int i = 0; i < 12 && top + i < n; ++i) { const Row& r = v[(size_t)(top + i)]; const SDL_Color c = r.on ? SDL_Color{230, 230, 230, 255} : SDL_Color{150, 150, 170, 255}; const float y = 115.0f + 26 * i; text(a, r.left, 32, y, c); if (!r.right.empty()) text(a, r.right, 296 - 12.0f * (float)r.right.size(), y, c); }
+        for (int i = 0; i < 12 && top + i < n; ++i) { const Row& r = v[(size_t)(top + i)]; const SDL_Color c = r.on ? SDL_Color{230, 230, 230, 255} : SDL_Color{150, 150, 170, 255}; const float y = 115.0f + 26 * i; text(a, r.left, 32, y, c); if (!r.right.empty()) text(a, r.right, 292 - 12.0f * (float)r.right.size(), y, c); }   // the frame starts at 294
         if (top > 0) triangle(a, 140, 112, 164, 88, 188, 112); if (top + 12 < n) triangle(a, 140, 432, 164, 456, 188, 432);
         box(a, 312, 88, 608, 208, kPanel); if (n) { const std::string& t = v[(size_t)sel].about; const size_t cut = t.find('\n'); text(a, "ABOUT " + t.substr(0, cut), 316, 88); if (cut != std::string::npos) text(a, t.substr(cut + 1), 316, 112); }
         box(a, 312, 224, 608, 344, kPanel); text(a, info(a, v), 316, 224);
