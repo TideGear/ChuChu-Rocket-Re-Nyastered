@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- Stage file dialogs 0801bca4. Kept the comment above the warning on all three layouts. Six No clicks in 393-396 match keyboard cancellations pixel for pixel. Checked mouse and synthetic touch on Disc, pinned build and 42/42 tests. Physical touch open.
+
 - GBA Challenge file prompts 0801bb4c and 0801bc4c. B at 0801bc2c and 0801bc88 returns to 0801be1c. Sheets 393-396 show the comment and board after cancellation on isolated profiles. Inspected 16 frames at native size. Port dialogs obscure the comment. No destructive confirmation exercised.
 
 - GBA Character to send 0801e104. 08015b6e loads 0801e45d from 08015b7c and branches to 08015bb6. This additional initializer calls 080006e0 at 0801e66c with 0801e105. Sheet 229 replay matched. tools/oracle/gba_gallery_trace.py sampled R0 at 080006c4 before BX R0 at 08026da4. Four scripts matched 134 images including 15 guest images outside the main gallery. Of 119 gallery frames, 117 had same-frame dispatch. Physical serial timing remains open.

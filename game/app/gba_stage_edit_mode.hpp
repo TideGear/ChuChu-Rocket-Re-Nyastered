@@ -209,8 +209,18 @@ struct GbaStageEditMode : GbaCharEditMode {
     }
     static SDL_Rect slotPicture(Skin s) { return s == Disc ? SDL_Rect{364, discBottom + 18 - 189, 252, 189} : SDL_Rect{520, 206, 384, 300}; }
     static SDL_Rect slotOk(Skin) { return {612, 526, 200, 60}; }
-    static SDL_Rect messageBox(Skin s) { return s == Disc ? SDL_Rect{130, 150, 474, 158} : SDL_Rect{160, 130, 640, 344}; }
-    static SDL_Rect answerBox(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 350 : 470, 262, 94, 36} : SDL_Rect{yes ? 292 : 496, 380, 172, 60}; }
+    bool confirmNamedFile() const { return G::named(kind) && (asking == Overwrite || asking == Remove); }
+    SDL_Rect messageBox(Skin s) const {
+        SDL_Rect r = s == Disc ? SDL_Rect{130, 150, 474, 158} : SDL_Rect{160, 130, 640, 344};
+        // The ROM (0801bca4) overlays the preview but leaves the saved comment visible.
+        if (confirmNamedFile()) r.y = slotPicture(s).y;
+        return r;
+    }
+    SDL_Rect answerBox(Skin s, bool yes) const {
+        const SDL_Rect r = messageBox(s);
+        return s == Disc ? SDL_Rect{yes ? 350 : 470, r.y + r.h - 46, 94, 36}
+                         : SDL_Rect{yes ? 292 : 496, r.y + r.h - 94, 172, 60};
+    }
 
     bool cell(App& a, const SDL_Event& e, Skin s, int& cellX, int& cellY, int& edge) const {
         const bool motion = e.type == SDL_MOUSEMOTION; const FieldLayout f = field(s); float lx = 0, ly = 0; boardCanvas(a, s, boardZoom(s)); ccrWindowToLogical(a.ren, motion ? e.motion.x : e.button.x, motion ? e.motion.y : e.button.y, &lx, &ly);
@@ -371,11 +381,21 @@ struct GbaStageEditMode : GbaCharEditMode {
     }
     void mobileSlots(App& a, const Pen& p) {
         p.text(word(a, slotPrompt()), 480, 34, 38, kInk, 900); const SDL_Rect f = slotRect(p.s, 0), all{f.x, f.y, f.w, f.h * kShown}; p.rim(all, 4, kInk); p.fill(all, kWhite); slotRows(a, p, 34, kInk, {238, 156, 17, 255});
-        if (G::named(kind)) { const SDL_Rect r{520, 126, 384, 60}; p.rim(r, 4, kInk); p.fill(r, kWhite); if (const G* g = a.made(kind, selectedFile())) p.text(g->name, 712, 156, 34, kInk, 364); }
+        if (G::named(kind) && !confirmNamedFile()) mobileComment(a, p);
         const SDL_Rect r = slotPicture(p.s); p.rim(r, 5, kInk); drawPicture(a, p); p.plate(slotOk(p.s), 3, word(a, slotAction == Save ? sSave : slotAction == Load ? sLoad : sDelete), kWhite); backArrow(a);
     }
+    void mobileComment(App& a, const Pen& p) const {
+        const SDL_Rect r{520, 126, 384, 60};
+        p.rim(r, 4, kInk); p.fill(r, kWhite);
+        if (const G* g = a.made(kind, selectedFile())) p.text(g->name, 712, 156, 34, kInk, 364);
+    }
     void mobileMessage(App& a, const Pen& p) const {
-        p.dim(); const SDL_Rect r = messageBox(p.s); p.frame(0, 480, r.y + r.h / 2, r.w, r.h); const auto lines = wrap(p, messageText(a), 36, 540); const float mid = asking == NoQuestion ? (float)r.y + (float)r.h * 0.5f : 260;
+        p.dim();
+        if (confirmNamedFile()) mobileComment(a, p);
+        const SDL_Rect r = messageBox(p.s);
+        p.frame(0, 480, r.y + r.h / 2, r.w, r.h);
+        const auto lines = wrap(p, messageText(a), 36, 540);
+        const float mid = (float)r.y + (asking == NoQuestion ? (float)r.h * 0.5f : 130.0f);
         for (size_t i = 0; i < lines.size(); ++i) p.text(lines[i], 480, mid + 42 * ((float)i - 0.5f * (float)(lines.size() - 1)), 36, kInk, 560);
         if (asking != NoQuestion) for (const bool yes : {true, false}) p.plate(answerBox(p.s, yes), yes ? 3 : 2, word(a, yes ? sYes : sNo), kWhite);
     }

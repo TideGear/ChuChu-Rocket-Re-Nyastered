@@ -4206,6 +4206,18 @@ int main(int argc, char** argv) {
                         stage.view = SE::Slots; clickRow(stage, SE::slotRect(CE::Disc, 1));
                         check(stage.slotRow == 1 && (stage.page == CE::Name || stage.asking == SE::Overwrite), "One press opens the stage file");
                         stage.back(app);
+                        for (int prompt : {SE::Overwrite, SE::Remove}) {
+                            stage.view = SE::Slots;
+                            stage.question(app, prompt);
+                            for (auto skin : {CE::Disc, CE::Tablet, CE::Phone}) {
+                                const SDL_Rect box = stage.messageBox(skin), no = stage.answerBox(skin, false);
+                                check(box.y >= SE::slotPicture(skin).y && no.y >= box.y && no.y + no.h <= box.y + box.h,
+                                      "Named stage dialog clears the comment and contains No");
+                            }
+                            clickRow(stage, stage.answerBox(CE::Disc, false));
+                            check(stage.view == SE::Slots && stage.asking == SE::NoQuestion && stage.slotRow == 1,
+                                  "One press on No keeps the selected Challenge file");
+                        }
                         SE files;
                         files.kind = SE::G::FourPlayer;
                         files.openSlots(app);
