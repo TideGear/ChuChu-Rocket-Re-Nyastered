@@ -12251,12 +12251,22 @@ int main(int argc, char** argv) {
         const int keyTick2 = getenv("CCR_KEY_TICK2") ? atoi(getenv("CCR_KEY_TICK2")) : -1;
         const int keyUpTick = getenv("CCR_KEYUP_TICK") ? atoi(getenv("CCR_KEYUP_TICK")) : -1;
         if (const char* clock = getenv("CCR_GLOBAL_TIME")) app.globalTime = (uint32_t)strtoul(clock, nullptr, 0);
+        // Capture a real guest between server acceptance and the first room roster.
+        const bool beforeRoster = getenv("CCR_SHOT_BEFORE_ROSTER") != nullptr;
         int lastSong = -2; for (int i = 0; i < ticks; i++) {
             app.warmImages();
             if (i == keyTick) sendKeys();
             if (i == keyTick2) sendKeys("CCR_KEYS2");
             if (i == keyUpTick) sendKeys("CCR_KEYS_UP", SDL_KEYUP);
-            playClicks(i); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } } }
+            playClicks(i); pumpOnline(); mode->tick(app); ++app.globalTime; if (const char* nx = mode->next()) enter(nx); if (getenv("CCR_AUDIO_TEST")) { app.pumpMusic(mode->music()); if (app.curTrack != lastSong) { lastSong = app.curTrack; if (lastSong >= 0) printf("tick %d: song %d (DC track %d), loop %zu..%zu of %zu samples\n", i, lastSong, lastSong + 4, app.songs[lastSong].loopStart, app.songs[lastSong].loopEnd, app.songs[lastSong].pcm.size()); else printf("tick %d: music stopped\n", i); } }
+            if (beforeRoster && app.online.stage() == net::Online::Connecting) {
+                const auto* guest = app.online.client();
+                if (guest && guest->where == net::Client::Lobby && guest->busy()) {
+                    puts("shot before roster");
+                    break;
+                }
+            }
+        }
         app.models3d.beginFrame();
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);

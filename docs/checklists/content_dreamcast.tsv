@@ -43,7 +43,7 @@ phase/08-5	phase	phase 5 of mode 8	8c02de96	port	Puzzle Edit, every phase (funct
 phase/08-6	phase	phase 6 of mode 8	8c02dfbe	port	Puzzle Edit, every phase (functions, files, comment, play test, pause): game/app/main.cpp#DcEditMode, test:input_regression_test, docs/audit.md
 phase/08-7	phase	phase 7 of mode 8	8c02dfd4	port	Puzzle Edit, every phase (functions, files, comment, play test, pause): game/app/main.cpp#DcEditMode, test:input_regression_test, docs/audit.md
 phase/08-8	phase	phase 8 of mode 8	8c02dfea	port	Puzzle Edit, every phase (functions, files, comment, play test, pause): game/app/main.cpp#DcEditMode, test:input_regression_test, docs/audit.md
-mode/09	mode	phase table	8c0c1708	replaced	The network lobby over the modem; online play has its own screens: docs/online.md
+mode/09	mode	phase table	8c0c1708	replaced	The modem lobby is replaced by online play in docs/online.md. Guest wait and local history in tools/screen_gallery.py sheets 311 and 345-347, game/app/net_pages.hpp, test:online_test. Live service unverified.
 phase/09-0	phase	phase 0 of mode 9	8c034fa0	replaced	The network lobby over the modem; online play has its own screens: docs/online.md
 phase/09-1	phase	phase 1 of mode 9	8c035090	replaced	The network lobby over the modem; online play has its own screens: docs/online.md
 phase/09-2	phase	phase 2 of mode 9	8c034ffe	replaced	The network lobby over the modem; online play has its own screens: docs/online.md

@@ -128,6 +128,9 @@ for i,v in enumerate(looks):
     add('Waiting for guests','DC_NET_LOBBY',90,versions=[v],NET_PAGE=3,ONLINE='host,1,0',NET_PORT=port+16,NET_NAME='Alice')
 for i,n in enumerate('Servers Rooms Room Seat Rules Leave History Player Report Warning'.split(),1):
     add('Online '+n,'DC_NET_LOBBY',12,NET_PAGE=i)
+add('Recent players','DC_NET_LOBBY',12,NET_PAGE=7)
+add('Known player','DC_NET_LOBBY',12,NET_PAGE=8)
+add('Blocked player','DC_NET_LOBBY',12,NET_PAGE=8)
 add('Credits','CREDITS',300,versions=['pad','phone'])
 add('Staff roll','DC_STAFFROLL',315,versions=['dc'])
 add('Staff roll alternate','DC_STAFFROLL_CHAO',1046,versions=['dc'])
@@ -263,6 +266,12 @@ def capture(item, force=False):
         env.update(opts)
         if not env['NO_INTRO']:
             del env['NO_INTRO']
+        if name in ('Recent players','Known player','Blocked player'):
+            # Online::read, isolated test profile. Put the selected person first.
+            names = ('Bob','Alice') if name == 'Blocked player' else ('Alice','Bob')
+            ids = {'Alice':1,'Bob':2}
+            lines = [f'met={ids[n]:016x} {n}' for n in names]
+            (Path(tmp)/'online.txt').write_text('\n'.join(lines+['block=0000000000000002 Bob','']),encoding='ascii')
         if name in ('Challenge Final','GBA Final'):
             profile = 'challenge_gba.bin' if name=='GBA Final' else 'challenge.bin'
             (Path(tmp)/profile).write_bytes((0xffffff).to_bytes(4,'little') + bytes(100))
@@ -276,6 +285,8 @@ def capture(item, force=False):
         run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CONGRA' in opts or 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
         if run.returncode or not bmp.exists():
             raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
+        if opts.get('SHOT_BEFORE_ROSTER') and b'shot before roster' not in run.stdout:
+            raise RuntimeError(f'{v} did not reach the guest join request')
         with Image.open(bmp) as im:
             im.convert('RGB').save(path)
 
@@ -292,10 +303,15 @@ sessions = [
     ('_team host','Guest room'),
     ('_full host','Full guest'),
     ('_three host','Waiting for host'),
+    ('_roster host','Before roster'),
 ]
 for i,group in enumerate(sessions):
     for j,v in enumerate(looks):
         port=29784+16*i+4*j
+        if group[0]=='_roster host':
+            add(group[0],'DC_NET_LOBBY',180,versions=[v],NET_PORT=port,ONLINE='host,1,0',NET_PAGE=3)
+            add(group[1],'DC_NET_LOBBY',120,versions=[v],NET_PORT=port,ONLINE='join,1',NET_PAGE=1,SHOT_BEFORE_ROSTER=1)
+            continue
         if group[0].startswith('_') or group[1].startswith('_'):
             # CCR_SHOT closes its peer on capture. Run each perspective
             # separately and leave the supporting peer up for another second.
@@ -322,7 +338,7 @@ for i,group in enumerate(sessions):
             add(group[2],'DC_NET_LOBBY',105,versions=[v],NET_PAGE=1,NET_PORT=port)
 # Both host-first sessions produce the same closed-game dialog.
 live_names=[name for group in sessions for name in group if not name.startswith('_')
-            and name not in ('Seat disconnected','Full guest','Full lobby','Waiting for host')]
+            and name not in ('Seat disconnected','Full guest','Full lobby','Waiting for host','Before roster')]
 session_names={name for group in sessions for name in group}
 
 def capture_session(group,v):
@@ -401,6 +417,8 @@ sections = {
 }
 for phase in ('intro', 'play'):
     sections['Challenge ' + phase + ' boards'] = sections['Challenge objectives'].replace(' pause', ' ' + phase)
+
+sections['Player management'] = 'Recent players|Known player|Blocked player'
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -482,7 +500,7 @@ def note(name):
     if name=='Connecting':
         return 'Port connecting to a loopback address with no host, before timeout.'
     if name=='Before roster':
-        return 'iOS after the connection callback, before any player data arrives.'
+        return 'iOS after the connection callback. Loopback guest accepted by the server with a pending room join. Both await player data.'
     if name=='After timeout':
         return 'iOS requests Player Select despite the Main Menu message. Port returns to Servers with the last address.'
     if name.endswith(' quit selected'):
@@ -495,6 +513,8 @@ def note(name):
         return 'Port only. Local loopback with isolated profiles. Timing and ping vary.'
     if name=='Online connection error':
         return 'iOS battle entry with receive stubbed offline. Port join with no loopback host after eight seconds.'
+    if name in ('Recent players','Known player','Blocked player'):
+        return 'Port only. Isolated history with Alice and Bob. Bob is blocked. Reporting requires a server that accepts reports.'
     if name.startswith('Online'):
         return 'Port lobby in offline test mode. Room and player lists can be empty.'
     if name=='Battle countdown':
@@ -747,9 +767,11 @@ def related_sheets(data):
           'Guest room', 'Host closed')
     group('Online History|Online Player|Online Report|Online Warning',
           'Port player management. Original live service screens remain untested.', 'Online', 'Full lobby')
-    group('Connecting|Before roster',
-          'The port is still connecting. The iOS replay has connected but has no player data yet.',
-          'Server search', 'Guest room', 'Online connection error', 'After timeout')
+    group('Recent players|Known player|Blocked player',
+          'Player management with a populated local profile.', 'Online History', 'Online Player', 'Online Warning')
+    group('Connecting',
+          'Direct server address with no reply. iOS searches for peers instead.',
+          'Server search', 'Before roster', 'Guest room', 'Online connection error', 'After timeout')
     return result
 
 
@@ -771,12 +793,12 @@ def audit_one_sided(data, related):
         ('Different network menus',
          'The rollback server, password and seat controls replace original transport choices. See the roster and match comparisons for shared states.',
          'Host choices|Join choices|Network confirmation|Online Servers|Online Rooms|Online Room|Online Seat|Online Rules|Online Leave|Discovered game|Open seat|Guest leave|Locked host|Password entry|Occupied seat'),
-        ('Open service comparisons',
-         'The port has these pages. Original account and moderation interfaces remain unverified.',
-         'Online History|Online Player|Online Report|Online Warning'),
-        ('Open connection transitions',
-         'Joining a host and awaiting the first roster are distinct moments. A matching frame is still needed for each.',
-         'Connecting|Before roster'),
+        ('Port player management',
+         'Local history, blocking and server reports were added for this port. Original live services remain unverified.',
+         'Online History|Online Player|Online Report|Online Warning|Recent players|Known player|Blocked player'),
+        ('Direct connection',
+         'Port address entry has no exact counterpart in the iOS peer search. See Before roster for the accepted connection.',
+         'Connecting'),
     ]
     singles = {r['name']:r for r in data if not (looks.keys() & r['sources'].keys() and r['sources'].keys() - looks.keys())}
     if singles.keys() != related.keys():
