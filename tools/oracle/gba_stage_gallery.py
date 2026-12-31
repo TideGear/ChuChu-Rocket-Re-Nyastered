@@ -57,6 +57,35 @@ def capture():
     g.uc.mem_write(0x03002ee8, bytes([5]))
     keys('A',85)
     start = g.save_state()
+    # 08010ff8 and Create New (080132a8..080132e4) close all four edges.
+    # Check the actual cells, since the frame alone can hide a missing wall.
+    def check_edges():
+        for y in range(9):
+            for x in range(12):
+                cell = g.r16(0x03002fa0 + 2*(12*y+x))
+                assert cell == ((0x8000 if y == 0 else 0x2000 if y == 8 else 0) |
+                                (0x4000 if x == 0 else 0x1000 if x == 11 else 0))
+
+    for kind, script in enumerate(['A','DA','DDAA','DDADA','DDADDA','DDADDDA','DDADDDDA','DDDA']):
+        g.load_state(start)
+        keys(script)
+        assert g.r8(0x03002f78) == kind
+        check_edges()
+        if kind < 7:
+            name = ['Four player editor','Team editor'][kind] if kind < 2 else f'Challenge editor {kind-1}'
+            shot(name,0x08010ff8)
+    g.load_state(start)
+    keys('AA')
+    assert g.r16(0x03002fa0) == g.r16(0x03003060) == 0x4000
+    keys('SSSSlA')
+    check_edges()
+    for name, script, callback in [('Stage warning','ASSSSA',0x080114c8),
+                                   ('No stage files','ASSSSB',0x080114c8),
+                                   ('Stage confirmation','ASSSSl',0x08011504),
+                                   ('Stage pause','AT',0x08011600)]:
+        g.load_state(start)
+        keys(script)
+        shot(name,callback)
     # Four rockets and four hatches facing up, down, left and right.
     # 08013d7c calls 080135d4 with the button-specific cell value.
     g.load_state(start)

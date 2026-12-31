@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- GBA editor 08010ff8. ROM stores at 080132a8 through 080132e4 close every new board. Matched the 108 cells in all eight kinds, paired opening and reset. Sheet 92 now compares the missing hatch warning. Stage replay 59/59 identical RGB, pinned Ninja and 42/42 tests passed. Reinspected 156 changed images at native size. Trial timing and top-row clipping remain open.
+
 - Stage file dialogs 0801bca4. Kept the comment above the warning on all three layouts. Six No clicks in 393-396 match keyboard cancellations pixel for pixel. Checked mouse and synthetic touch on Disc, pinned build and 42/42 tests. Physical touch open.
 
 - GBA Challenge file prompts 0801bb4c and 0801bc4c. B at 0801bc2c and 0801bc88 returns to 0801be1c. Sheets 393-396 show the comment and board after cancellation on isolated profiles. Inspected 16 frames at native size. Port dialogs obscure the comment. No destructive confirmation exercised.

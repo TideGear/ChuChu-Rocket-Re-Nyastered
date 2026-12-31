@@ -12,7 +12,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Current state
 
-**Milestone: the full content audit is COMPLETE.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
+**Content checklist complete. Visual coverage remains open.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
 
 | List | Rows | Judged |
 |---|---|---|
@@ -22,21 +22,22 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 | iPhone | 5,159 | all |
 | Android | 2,813 | all |
 
-Latest UI & audit (2026-12-28):
-- `7ff04a0` Mobile loading screens; `828ab2a` HD cue 6 / cue 4 / Help song 0; `0170d23` `DcHelpMode` clip-rect fix & order; `1a68bef` phone Puzzle/Challenge `StarsDraw`.
-- `d4ae745` Help Menu: `DejaVuSans.ttf` + `LICENSE-DejaVu.txt`, 16× RLE `dc_help_labels.hpp` (26 px, `+0.125 px` stroke, `0.125 px` blur, `y=154, pitch=28`; disc bitmap kept when 9 rows).
-- `dc6d0c4` Character Editor (DC look): `DejaVuSans-Bold/Condensed/Condensed-Bold.ttf`, 2× RLE `dc_char_edit_labels.hpp` (mixed weights), rounded purple pills (`Box 1..4`/`Color`, thin black text), rounded prompt boxes, two orange boxes with yellow gap, tucked `Walk direction` arrow; 42/42 pass. (CPU `CCR_SHOT` shows crunchy buttons; GPU linear on tablet is smooth.)
+## Next session
+
+- Both gallery audits passed. 333 paired, 25 port-only and 38 original-only base sheets. Keep images local. Inspect changed frames before updating inspection.json.
+- c43bd25 preserves comments on overwrite/delete. All eight GBA modes start closed per ROM 080132a8. A opens paired edges. Create New restores walls. Load keeps saved edges. Sheet 92 pairs missing hatch warnings. Reviewed 156 changed images.
+- Check clipping (376), tablet buttons touching the wall (88), Cat Soccer colors (373-374) and trial timing (360-362). Trace 19 unsampled and 33 session-only GBA callbacks in inventory.html. Run py -3.12 tools/oracle/gba_stage_gallery.py then py -3.12 tools/oracle/gba_gallery_trace.py stage before rebuilding. Device GPU and live multiplayer remain open.
 
 Verified: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`), setup v5, `look_leak.py` (Mobile `0/21`, DC `22/23` + `Mobile Tutorial`), second-pass mobile oracles.
 
 **Release & devices:** v2026.12.24 published. Trial `v2026.12.28.3` (`dc6d0c4`, Actions `52403338272`) passed all 5 jobs (`android-apk`, `web-pwa`, `linux-x64`, `macos-arm64`, `macos-x64`).
 - Fire HD (`GN434J0233240L5B`): updated in place to `v2026.12.28.3` (`202612283`, saves/pack kept).
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
-- **Publishing needs owner approval.** Clear character slots: Character Edit → `File` → `B` (`Delete`) → slot → `Yes`.
+- **Publishing needs owner approval.** Headless only. No new art without approval.
 
 **Standing facts**
 
-- Fire HD previously tested. ADB now shows no renyastered package. Recheck `c96555f` on the next import (`next_steps.md`).
+- Recheck Fire HD install status and `c96555f` on the next import (`next_steps.md`).
 - Owner clarification (2026-12-27): GBA ROM adds content to Dreamcast or Mobile installs; standalone GBA play is outside scope.
 - Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
 - Owner does all Android file pickers. Ask before removing originals/packs from the tablet's Download folder. Never delete saves.

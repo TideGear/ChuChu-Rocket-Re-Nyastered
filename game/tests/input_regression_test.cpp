@@ -3671,7 +3671,8 @@ int main(int argc, char** argv) {
             constexpr SDL_Keycode kA = SDLK_RETURN, kB = SDLK_BACKSPACE, kX = SDLK_c, kY = SDLK_v, kL = SDLK_q, kR = SDLK_TAB;
             {   // 4P: the refusals, then a board with everything
                 SE ed; press(ed, {kA}); check(ed.view == SE::Board && ed.kind == G::FourPlayer && ed.toolId() == G::Walls, "Stage creation: 4 Player Battle opens the board on Walls");
-                press(ed, {kA}); check(ed.made.wall(0, 0, SE::BtnA), "Stage creation: a wall"); press(ed, {kA}); check(!ed.made.wall(0, 0, SE::BtnA), "Stage creation: and away again");
+                press(ed, {kA}); check(!ed.made.wall(0, 0, SE::BtnA), "Stage creation: open the rim");
+                press(ed, {kA}); check(ed.made.wall(0, 0, SE::BtnA), "Stage creation: close it again");
                 press(ed, {kL, kL, kA}); check(ed.view == SE::Message && ed.message == G::NeedHatch, "Stage creation: a board without a hatch is not saved"); press(ed, {kA, kB}); check(ed.message == G::NoFiles, "Stage creation: nothing to load yet"); press(ed, {kA});
                 press(ed, {kR, kR, kR, kA, SDLK_RIGHT, kB, SDLK_RIGHT, kX, SDLK_RIGHT, kY, SDLK_RIGHT, kA}); check(ed.view == SE::Message && ed.message == G::BlueFull, "Stage creation: one blue rocket only");
                 press(ed, {kA, kR, kA, kL, kL, kL, kL, kA}); check(ed.view == SE::Slots && ed.slotAction == SE::Save, "Stage creation: a complete board asks where to save"); press(ed, {SDLK_DOWN, kA});
@@ -4203,6 +4204,21 @@ int main(int argc, char** argv) {
                         check(stage.view == SE::ChallengeList, "One press opens the challenge list");
                         clickRow(stage, stage.kindRow(CE::Disc, 1));
                         check(stage.view == SE::Board && stage.kind == SE::G::RunAway, "One press chooses the challenge");
+                        for (int kind = 0; kind < SE::G::Kinds; ++kind) {
+                            SE board;
+                            board.open(app, kind);
+                            for (int y = 0; y < 9; ++y) for (int x = 0; x < 12; ++x)
+                                check(board.made.at(x, y) == ((x == 0 ? 0x4000 : x == 11 ? 0x1000 : 0) |
+                                                             (y == 0 ? 0x8000 : y == 8 ? 0x2000 : 0)),
+                                      "New stage matches the ROM perimeter");
+                            board.press(app, CE::BtnA);
+                            check(board.made.at(0, 0) == 0x4000 && board.made.at(0, 8) == 0x4000,
+                                  "Opening the top edge also opens the bottom");
+                            board.question(app, SE::NewBoard);
+                            board.answerStage(app, true);
+                            check(board.made.at(0, 0) == 0xc000 && board.made.at(0, 8) == 0x6000,
+                                  "Create New restores both edges");
+                        }
                         stage.view = SE::Slots; clickRow(stage, SE::slotRect(CE::Disc, 1));
                         check(stage.slotRow == 1 && (stage.page == CE::Name || stage.asking == SE::Overwrite), "One press opens the stage file");
                         stage.back(app);

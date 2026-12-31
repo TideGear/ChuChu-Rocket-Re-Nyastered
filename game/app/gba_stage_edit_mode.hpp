@@ -35,7 +35,13 @@ struct GbaStageEditMode : GbaCharEditMode {
         open(a, at == 3 ? G::Puzzle : at);
     }
     void goBack(App& a) { a.playSfx(3); if (view == ChallengeList) { view = KindList; at = 2; } else { then = "MENU"; leave = true; } }
-    void open(App&, int k) { kind = k; made = G{}; solved = false; view = Board; now = 2; tx = ty = 0; brush = BtnA; stale = true; }
+    void open(App&, int k) {
+        kind = k; made = G{};
+        // 080132a8..080132e4 closes both ends of every row and column on Create New.
+        for (int x = 0; x < kCols; ++x) made.setWall(x, 0, G::BtnA, true);
+        for (int y = 0; y < kRows; ++y) made.setWall(0, y, G::BtnL, true);
+        solved = false; view = Board; now = 2; tx = ty = 0; brush = BtnA; stale = true;
+    }
 
     // ---- the editor
     void stepTools(App& a, int by) { const int n = (int)tools().size(); now = (now + by + n) % n; brush = BtnA; heldButton = -1; painting = false; cue(a, 4, 0); }
