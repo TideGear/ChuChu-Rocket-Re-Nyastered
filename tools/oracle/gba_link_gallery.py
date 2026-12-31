@@ -11,13 +11,13 @@ import struct
 from unicorn import UC_HOOK_CODE, UC_HOOK_MEM_READ
 from unicorn.arm_const import UC_ARM_REG_R0, UC_ARM_REG_R1, UC_ARM_REG_R6, UC_ARM_REG_SP
 
-from gba_session import GBA, ROM, SNAPDIR, boot_to_menu, render, run
+from gba_session import GBA, ROM, SNAPDIR, boot_to_menu, render, run, save_frame
 
 OUT = Path('private/gba_link')
 
 
 def save(g, name):
-    render(g).save(OUT / (name + '.png'))
+    save_frame(g, OUT / (name + '.png'))
 
 
 def sign_cats():

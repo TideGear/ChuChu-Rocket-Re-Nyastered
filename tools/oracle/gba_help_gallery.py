@@ -1,7 +1,7 @@
 """GBA Help download round trip and custom cat animation, emulator memory only."""
 from pathlib import Path
 import struct
-from gba_session import boot_to_menu, render
+from gba_session import boot_to_menu, save_frame
 
 
 def capture():
@@ -22,7 +22,7 @@ def capture():
 
     def check(name, loop, section):
         assert g.r32(0x030016a0) == loop + 1 and g.r8(0x03003420) == section, name
-        render(g).save(out / (name + '.png'))
+        save_frame(g, out / (name + '.png'))
 
     # All visits unlocked (08018f9e), English, Help.
     for addr, value in ((0x030035bc, 10), (0x03003d80, 1), (0x03002ee8, 0)):

@@ -7,6 +7,9 @@ from gba_render import render
 from PIL import Image
 ROM = r'C:\Dev\ChuChu Rocket\analysis\gba\ccr.gba'; SNAPDIR = r'C:\Dev\ChuChu Rocket\local\gba_snaps'
 KMAP = {'A': 1, 'B': 2, 'S': 4, 'T': 8, 'R': 16, 'L': 32, 'U': 64, 'D': 128, 'r': 256, 'l': 512}
+def save_frame(g, path):
+    render(g).save(path)
+
 def boot_to_menu(cache=True):
     p = os.path.join(SNAPDIR, 'menu.pkl')
     g = GBA(ROM)

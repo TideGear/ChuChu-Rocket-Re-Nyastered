@@ -5,6 +5,7 @@ py -3.12 tools/oracle/gba_link_gallery.py
 py -3.12 tools/oracle/gba_help_gallery.py
 py -3.12 tools/oracle/gba_stage_gallery.py
 py -3.12 tools/oracle/gba_pause_gallery.py
+py -3.12 tools/oracle/gba_gallery_trace.py
 py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/oracle/ios_lobby_gallery.py
 py -3.12 tools/oracle/ios_pause_gallery.py

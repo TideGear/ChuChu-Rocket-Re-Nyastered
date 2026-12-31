@@ -2,7 +2,7 @@
 import pickle
 from pathlib import Path
 
-from gba_session import SNAPDIR, boot_to_menu, render, run
+from gba_session import SNAPDIR, boot_to_menu, run, save_frame
 
 
 def selections(g, name):
@@ -15,7 +15,7 @@ def selections(g, name):
         run(g, 24, {0: key})
         assert g.uc.mem_read(0x03002bd8, 1)[0] == expected, (name, key)
         if suffix:
-            render(g).save(out / f'{name} {suffix}.png')
+            save_frame(g, out / f'{name} {suffix}.png')
     print(name, 'pause, right, left and resume passed')
 
 
@@ -33,12 +33,12 @@ def objectives():
         moves = 'R' * (stage % 5) + 'D' * (stage // 5)
         run(g, 180, {10+16*i: key for i, key in enumerate(moves)})
         run(g, 160, {0: 'A'})
-        render(g).save(out / f'{label} intro.png')
+        save_frame(g, out / f'{label} intro.png')
         run(g, 270, {0: 'A'})
-        render(g).save(out / f'{label} play.png')
+        save_frame(g, out / f'{label} play.png')
         run(g, 30, {0: 'T'})
         assert g.uc.mem_read(0x03002bd8, 1)[0] == 1, label
-        render(g).save(out / f'{label} pause.png')
+        save_frame(g, out / f'{label} pause.png')
         print(label, flush=True)
 
 

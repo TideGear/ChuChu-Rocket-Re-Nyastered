@@ -31,7 +31,7 @@ limits = {
 
 
 def capture():
-    from gba_session import boot_to_menu, render, run
+    from gba_session import boot_to_menu, save_frame, run
     out = Path('private/gba_stage')
     out.mkdir(parents=True, exist_ok=True)
     g = boot_to_menu()
@@ -44,7 +44,7 @@ def capture():
     def shot(name, loop):
         actual = g.r32(0x030016a0)
         assert actual == loop + 1, (name, hex(actual))
-        render(g).save(out / (name + '.png'))
+        save_frame(g, out / (name + '.png'))
 
     def symbols(prefix):
         # English keyboard, R at 0801a570 toggles the two pages.

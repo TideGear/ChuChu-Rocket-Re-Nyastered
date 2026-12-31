@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- GBA Character to send 0801e104. 08015b6e loads 0801e45d from 08015b7c and branches to 08015bb6. This additional initializer calls 080006e0 at 0801e66c with 0801e105. Sheet 229 replay matched. tools/oracle/gba_gallery_trace.py sampled R0 at 080006c4 before BX R0 at 08026da4. Four scripts matched 134 images including 15 guest images outside the main gallery. Of 119 gallery frames, 117 had same-frame dispatch. Physical serial timing remains open.
+
 - GBA stage files 0801be1c. Count at 0801c3b4, scroll bounds 0801bff8 and 0801c03c. ROM RAM 03003518/030034d4/03003520 gives row/top/count 5/1/25 then 5/19/25 and one Read entry after saving 25. Sheets 390-392 and refreshed 90, 91, 95, 102, 104, 355, 358, 380 reviewed at native size. Six rows, occupied Load/Delete list and PC preview moved up 18 logical pixels without resizing to clear footer. input_regression_test covers sparse Load, cancelled Delete and paging. Physical touch open.
 
 - GBA keyboard 0801a4e0. Replayed R at 0801a570 in both editors, checked page byte 0300344c and compared the same input by pointer in all three layouts. Character File 080151f8 returned to Read 0801cfa0 with one exclamation mark in slot one. Inspected sheets 382-389 at native size. English only.

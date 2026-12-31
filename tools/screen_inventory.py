@@ -1,6 +1,9 @@
 """Link source checklist entries to related gallery frames, without inferring execution."""
 import csv
+from collections import defaultdict
+from hashlib import sha256
 from html import escape
+import json
 from pathlib import Path
 import re
 from PIL import Image
@@ -92,6 +95,70 @@ def vmu_transition():
             'No separate menu observed.<br>' + ' &middot; '.join(samples))
 
 
+def gba_evidence(data, keys):
+    """Separate the dispatch during a frame from a pointer sampled after it."""
+    scripts = {}
+    ran = defaultdict(list)
+    for group in ('help', 'pause', 'stage', 'link'):
+        folder = Path('private') / ('gba_' + group)
+        report = folder / 'dispatch.json'
+        if report.exists():
+            scripts[folder] = json.loads(report.read_text(encoding='utf8'))
+            for addr in scripts[folder]['dispatched']:
+                ran[addr].append(group)
+    frames = defaultdict(list)
+    walks = defaultdict(list)
+    paused = []
+    for x in data:
+        if 'gba' not in x['sources']:
+            continue
+        path = Path(x['sources']['gba'])
+        key = x['id']
+        link = f'<a href="frames/{key}-gba.png" title="{escape(x["name"])}">{key}</a>'
+        if re.fullmatch(r'8[0-9a-f]{6}_\d+_\d+\.png', path.name):
+            walks['0'+path.name[:7]].append(link)
+        if path.parent in scripts:
+            record = scripts[path.parent]['images'][path.name]
+            with Image.open(path) as im:
+                if sha256(im.convert('RGB').tobytes()).hexdigest() != record['rgb']:
+                    raise ValueError(f'Replay no longer matches {path}. Run gba_gallery_trace.py again.')
+            addr = record['callback']
+            if addr is None:
+                paused.append(link)
+            elif addr not in scripts[path.parent]['dispatched']:
+                raise ValueError(f'Missing dispatch for {path}')
+            else:
+                frames[addr].append(f'{link} (frame {record["frame"]})')
+
+    recorded = keys & frames.keys()
+    sampled = keys & walks.keys() - recorded
+    earlier = keys & ran.keys() - recorded - sampled
+    missing = keys - recorded - sampled - earlier
+    summary = [f'<p>Of {len(keys)} listed callbacks, {len(recorded)} ran on a reviewed frame, '
+               f'{len(sampled)} more appear in walk filenames, {len(earlier)} more ran during a replay '
+               f'without a matching frame and {len(missing)} have neither record. These are callbacks, '
+               'including setup and transitions. Several can serve a single screen.</p>',
+               f'<p>Replayed {len(scripts)} of 4 scripts. Replay links show the emulator frame number. '
+               'The ROM dispatched the callback within that frame and RGB pixels matched the original capture. '
+               'Walk links identify the pointer sampled after a frame. Neither proves which routine drew each layer.</p>']
+    if paused:
+        summary.append('<p>Pixels matched without a same-frame dispatch at 080006c4 &middot; '
+                       + ', '.join(paused) + '</p>')
+    evidence = {}
+    for addr in sorted(keys | ran.keys() | walks.keys()):
+        notes = []
+        if addr in frames:
+            notes.append('Replay ' + ', '.join(frames[addr]))
+        if addr in walks:
+            notes.append('Walk ' + ', '.join(walks[addr]))
+        if addr in earlier or (addr not in keys and addr in ran):
+            notes.append('Session only &middot; ' + ', '.join(ran[addr]))
+        if addr not in keys:
+            summary.append(f'<p>Outside checklist &middot; {addr} &middot; ' + ' '.join(notes) + '</p>')
+        evidence[addr] = '<br>'.join(notes) or 'No dispatch or walk record'
+    return ''.join(summary), evidence
+
+
 def inventory(data):
     by_name = {x['name']: x for x in data}
     parts = ['''<!doctype html><html lang="en"><meta charset="utf-8">
@@ -128,15 +195,14 @@ def inventory(data):
         if v == 'android':
             parts.append('<p>Original mobile comparisons use iOS. Android classes are listed for follow-up. No native Android captures are counted.</p>')
         if v == 'gba':
-            parts.append('<p>Walk files identify a callback by address in the original capture filename. Other links show related screens, including scripted ROM sessions.</p>')
-        parts.append('<table><tr><th>Source</th><th>Related comparisons</th><th>Checklist</th></tr>')
+            summary, evidence = gba_evidence(data, rows.keys())
+            parts.append(summary)
+        extra = '<th>Callback evidence</th>' if v == 'gba' else ''
+        parts.append(f'<table><tr><th>Source</th>{extra}<th>Related comparisons</th><th>Checklist</th></tr>')
         for key,r in rows.items():
             names = mapping[key].split('|') if mapping[key] else []
             links = []
-            if v == 'gba':
-                for x in data:
-                    if Path(x['sources'].get('gba','')).name.startswith(key[1:]+'_'):
-                        links.append(f'<a href="frames/{x["id"]}-gba.png">Walk {x["id"]}</a>')
+            extra = f'<td>{evidence[key]}</td>' if v == 'gba' else ''
             for name in names:
                 x = by_name[name]
                 if source in x['sources']:
@@ -144,7 +210,7 @@ def inventory(data):
             label = ' &middot; '.join(links) or ('Unused' if r['status']=='unused' else 'No direct comparison')
             if v == 'dreamcast' and key == '20':
                 label = vmu_transition()
-            parts.append(f'<tr><td>{key}</td><td>{label}</td><td><details><summary>Notes</summary>'
+            parts.append(f'<tr><td>{key}</td>{extra}<td>{label}</td><td><details><summary>Notes</summary>'
                          f'{escape(r["id"])} ({escape(r["address"])}) {escape(r["evidence"])}</details></td></tr>')
         parts.append('</table>')
     return '\n'.join(parts) + '</html>'
