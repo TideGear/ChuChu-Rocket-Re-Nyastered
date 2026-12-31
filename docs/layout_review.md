@@ -53,7 +53,15 @@ The classic PC canvas occupies 1440 of 1920 pixels at 1080p. A 4:3 tablet canvas
 
 ## 5. Findings from the native-resolution pass
 
-Inspected 1,442 frames from 344 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 344 sheets, 281 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 24 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Each one-sided sheet links to related steps below the frame links. For example, follow User regions and User blocks to User puzzles to see how the port combines the two choices. These links do not count as matches. Even a paired sheet can compare different versions or states.
+Inspected 1,448 frames from 344 sheets and 72 additional port frames from 25 wide sheets. The wide sheets reuse the original references. The local inspection log links the individual PNGs in review order, starting at zero. Of the 344 sheets, 283 show both original and port captures, including the reused GBA Help reference for the editor shortcut. There are 22 port-only and 39 original-only sheets, including exclusive screens and missing counterparts. Each one-sided sheet links to related steps below the frame links. For example, follow User regions and User blocks to User puzzles to see how the port combines the two choices. These links do not count as matches. Even a paired sheet can compare different versions or states.
+
+## Coverage audit
+
+The gallery explains all 61 one-sided sheets. Six show platform or excluded screens, nine use different startup or file handling, twenty concern GBA cable workflows, five show added settings or disk errors, and fifteen use different network menus. Keep six comparisons open. Sheets 197 to 200 show player history, player details, reporting and warnings in the port. Service equivalents have not been verified. Sheets 310 and 311 show different moments before the roster arrives. Keep these separate until both sides can be captured at the same point.
+
+The GBA screen checklist identifies first language choice at 0800c3d4, cable startup at 0800cf90, stage selection at 0800fc88 and exchange at 080158ac. The Dreamcast checklist maps mode 03 to local slot A1 and mode 20 to file storage. The owner excluded the browser in 2_DP.BIN. Compare network controls with game/app/net_pages.hpp and the replacement decisions in docs/content_report.md. A different workflow can still expose a usability gap.
+
+The source and recipe audit checks the current inventory. It cannot establish that every reachable state was captured. Separate visual checks remain for physical GBA link timing, live original network sessions, device rendering and animation. Six Windows GPU checks cover Battle ranking, Team ranking, Linked winner, Linked team winner, Battle sign and Team stages. The phone Battle settings preview was checked on GPU too.
 
 First protect the player's work. Then correct shared rendering problems before repositioning individual controls. Keep the existing board, preview and tool arrangements unless a matched capture or an input test shows a specific problem.
 
@@ -132,7 +140,7 @@ The original iOS captures use scripted peer callbacks. The host serializes its p
 
 ## Stage collections
 
-- **Custom puzzle**. Separate the player's Original slots from the built-in Original 100 pack. Use My Puzzles consistently in the pack picker and show how to create the first stage when empty. Keep the Dreamcast slot grid.
+- **Custom puzzle**. Separate the player's Original slots from the built-in Original 100 pack. Use My Puzzles consistently in the pack picker and show how to create the first stage when empty. Keep the Dreamcast slot grid. Sheet 270 shows the same saved AB puzzle on both mobile layouts. My Puzzles appears twice. When only one group exists, retain the pack selector and omit the inactive group arrows and duplicate label. Test an empty profile, one populated slot and a multi-group set.
 - **Download puzzles**. Flycast has a separate Download page. Point users to available offline packs there and explain how to import content without promising a live server.
 - **Custom challenge**. Clear the objective when the preview reads None. Show a stage name and objective together once populated. Check the same transition in custom battle and team.
 - **User regions**. Offer the GBA region and A-Y block grid as a shortcut to the 100 groups. Keep sequential browsing and restore the selected block on Back.

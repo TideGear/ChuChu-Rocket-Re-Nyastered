@@ -10,6 +10,8 @@ py -3.12 tools/screen_gallery.py capture --refresh
 py -3.12 tools/screen_gallery.py wide capture --refresh
 py -3.12 tools/screen_gallery.py wide build
 py -3.12 tools/screen_gallery.py build
+py -3.12 tools/screen_gallery.py audit
+py -3.12 tools/screen_gallery.py wide audit
 
 Capture reuses cached shots unless refreshed or selected by screen name.
 Requires build/game/ccr.exe, local/setup_speed/as2 and local/kbcap/E01_AB.bin.
@@ -225,6 +227,7 @@ for name,mode in [('Custom battle','BATTLE'),('Custom team','TEAM_BATTLE')]:
     add(name,'BATTLE',205,'RE' if mode=='TEAM_BATTLE' else 'E',90,['pad','phone'],KEYS2='T',KEY_TICK2=180)
 add('Custom challenge','CHALLENGE_SELECT',160,'T',105)
 add('Custom puzzle','STAGES',160,'NNNNN',105,['dc'])
+add('Custom puzzle','STAGES',170,'TTTTT',110,['pad','phone'],EDIT_FILES=1)
 add('User puzzles','STAGES',170,'TT',110)
 for v in looks:
     add('User intro','STAGES',190 if v=='dc' else 266,'TT',110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
@@ -431,7 +434,7 @@ def note(name):
     if name.startswith('Sign cat '):
         return 'GBA Select bonus at full reach. Scripted ROM result entry and forced port direction.'
     if name=='Custom puzzle':
-        return 'Empty Original page. The mobile layouts offer My Puzzles only when puzzles have been saved.'
+        return 'Empty Original page on DC. Mobile requires a saved puzzle. Both mobile profiles contain the same AB file.'
     if name in ('Pack prompt','Pack extraction','VMU read'):
         return 'Flycast with a private VMU. The port installs both packs at setup and skips card access.'
     if name.startswith(('PuzzleP','DEPuzzle')):
@@ -750,6 +753,45 @@ def related_sheets(data):
     return result
 
 
+def audit_one_sided(data, related):
+    """Require an explanation for every unpaired sheet in the main inventory."""
+    groups = [
+        ('Platform or excluded screen',
+         'Console firmware, the unreachable iOS editor, platform services and the removed Dream Passport route.',
+         'Dreamcast BIOS|Editor tools|Game Center|Upsell|Homepage memory card|Disc homepage'),
+        ('Different startup or file handling',
+         'Options follows the system language. The A1 slot maps to local storage. The editor reads files without a VMU scan. Setup extracts the packs. User stages share one group selector.',
+         'First language choice|Memory card setup|Puzzle editor check|Download puzzles|User regions|User blocks|Pack prompt|Pack extraction|VMU read'),
+        ('GBA cable workflows',
+         'Local setup and Next Board replace cable startup. The port stores stages and characters as files. Cable transfer screens belong to the ROM.',
+         'Start method|Exchange data|Exchange contents|Waiting link|Link search|Program transfer|Program transfer error|Stage to send|Character to send|Sending|Receiving|Sent|Stage destination|Stage received|Character destination|Character received|Send failure|Receive failure|Linked download|Linked quick start'),
+        ('Port settings and storage',
+         'The unified settings list and local disk error have no direct original screen.',
+         'Settings|Settings row 9|Settings row 17|Settings row 24|Puzzle editor warning'),
+        ('Different network menus',
+         'The rollback server, password and seat controls replace original transport choices. See the roster and match comparisons for shared states.',
+         'Host choices|Join choices|Network confirmation|Online Servers|Online Rooms|Online Room|Online Seat|Online Rules|Online Leave|Discovered game|Open seat|Guest leave|Locked host|Password entry|Occupied seat'),
+        ('Open service comparisons',
+         'The port has these pages. Original account and moderation interfaces remain unverified.',
+         'Online History|Online Player|Online Report|Online Warning'),
+        ('Open connection transitions',
+         'Joining a host and awaiting the first roster are distinct moments. A matching frame is still needed for each.',
+         'Connecting|Before roster'),
+    ]
+    singles = {r['name']:r for r in data if not (looks.keys() & r['sources'].keys() and r['sources'].keys() - looks.keys())}
+    if singles.keys() != related.keys():
+        raise ValueError(f'Check related sheets for {singles.keys() ^ related.keys()}')
+    html = [f'<details><summary>Why {len(singles)} sheets have only one side</summary>']
+    for title, reason, names in groups:
+        rows = [singles.pop(n) for n in names.split('|')]
+        html.append(f'<h3>{title} ({len(rows)})</h3><p>{escape(reason)}</p><p>')
+        html.append(' &middot; '.join(f'<a href="sheets/{r["id"]}.png">{r["id"]} {escape(r["name"])}</a>' for r in rows))
+        html.append('</p>')
+    if singles:
+        raise ValueError(f'Unclassified screens: {sorted(singles)}')
+    return ''.join(html) + '</details>'
+
+
 def index(data):
     counts={v:sum(v in row['sources'] for row in data) for v in labels}
     matched=sum(any(v in looks for v in d['sources']) and any(v not in looks for v in d['sources']) for d in data)
@@ -831,6 +873,8 @@ def index(data):
                 page+=f'<p><a href="inspection.html">Native-resolution inspection notes · {reviewed_count} frames</a></p>'
     matrix.append('</tbody></table></div></details>')
     page+=''.join(matrix)
+    if 'wide' not in sys.argv:
+        page+=audit_one_sided(data, related)
     page+='<p>Each column shows the frames available for that version. A dash means no capture in this set. Some features are exclusive.</p>'
     page+=f"""<strong>{matched} comparisons &middot; {port_sheets-matched} port only &middot; {len(data)-port_sheets} original only &middot; {sum(counts.values())} local frames</strong>
     <p>{matched/len(data):.1%} of these {len(data)} sheets show both an original and a port.
@@ -867,6 +911,67 @@ def index(data):
     filter()
     </script></html>"""
     (GALLERY/'index.html').write_text(page,encoding='utf8')
+
+def audit():
+    """Check the local inventory against the recipes, sources and review ledger."""
+    from hashlib import sha256
+    import re
+    root = Path('private/screens')
+    def read(p):
+        return json.loads(p.read_text(encoding='utf8'))
+
+    def require(ok, detail):
+        if not ok:
+            raise ValueError(detail)
+
+    rows = read(GALLERY/'sources.json')
+    refs = read(Path('tools/screen_references.json'))
+    expected = {(n,v):path for v,sources in refs.items() for n,path in sources.items()
+                if GALLERY == root or n in sample}
+    recipes = {(n,v):list(recipe) for (n,v),recipe in cases.items()
+               if not n.startswith('_') and n != 'Seat disconnected'}
+    expected.update({(n,v):(OUT/f'{n}.{v}.png').as_posix() for n,v in recipes})
+    inspected = read(root/'inspection.json')
+    hashes = dict(inspected)
+    require(len(hashes) == len(inspected), 'Repeated review path')
+    main = {(r['name'],v):f"frames/{r['id']}-{v}.png"
+            for r in read(root/'sources.json') for v in r['sources']}
+    wide = {f"wide/frames/{r['id']}-{v}.png"
+            for r in read(root/'wide/sources.json') for v in r['capture']}
+    require(set(hashes) == set(main.values()) | wide, 'Review inventory differs')
+    if GALLERY == root:
+        audit_one_sided(rows, related_sheets(rows))
+    total = 0
+    for i,r in enumerate(rows,1):
+        n,k = r['name'],r['id']
+        require(k == f'{i:03}', n)
+        require(r['capture'] == {v:recipes[n,v] for v in r['sources'] if v in looks}, n)
+        for v,src in r['sources'].items():
+            require(expected.pop((n,v)) == src, src)
+            frame = GALLERY/'frames'/f'{k}-{v}.png'
+            path = frame.relative_to(root).as_posix() if v in looks else main[n,v]
+            require(sha256(frame.read_bytes()).hexdigest() == hashes[path], frame)
+            with Image.open(src) as a, Image.open(frame) as b:
+                require(a.size == b.size and a.convert('RGB').tobytes() == b.convert('RGB').tobytes(), src)
+            total += 1
+        height = 1016 if 0 < len(r['capture']) < len(r['sources']) else 562
+        with Image.open(GALLERY/'sheets'/f'{k}.png') as sheet:
+            require(sheet.size == (1920,height), k)
+            sheet.verify()
+        with Image.open(GALLERY/'preview'/f'{k}.jpg') as thumb:
+            thumb.load()
+            require(thumb.width == 1200, k)
+    require(not expected, list(expected))
+    pages = ['index.html'] if GALLERY != root else ['index.html','review.html','inspection.html']
+    for page in pages:
+        html = (GALLERY/page).read_text(encoding='utf8')
+        for link in re.findall(r'(?:href|src)="([^"#]+)"', html):
+            require((GALLERY/link).is_file(), link)
+    print(GALLERY, len(rows), 'sheets,', total, 'frames checked against local files')
+
+
+if __name__ == '__main__' and 'audit' in sys.argv:
+    audit()
 
 if __name__=='__main__' and 'build' in sys.argv:
     build()
