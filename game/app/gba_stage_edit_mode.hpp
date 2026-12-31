@@ -141,6 +141,7 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (what == NewBoard) { const int k = kind; open(a, k); now = 0; } else if (what == Overwrite) afterSave(a);
         else if (what == Remove) { a.deleteMade(kind, selectedFile()); refreshFiles(a); }
     }
+    std::string otherKeys(App& a) const override { return word(a, keyPage ? sNumbersKey : sSymbolsKey); }
     std::string nameLine(int k) const override { const std::string t = gApp ? word(*gApp, sComment) : std::string(); size_t cut = t.size() / 2; while (cut < t.size() && t[cut] != ' ') ++cut; return k ? t.substr(std::min(cut + 1, t.size())) : t.substr(0, cut); }
 
     // ---- input
@@ -192,19 +193,24 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (paused) return;
         if (heldX || heldY) { ++heldTicks; if (heldTicks >= kRepeatDelay && (heldTicks - kRepeatDelay) % kRepeatEvery == 0) step(a, heldX, heldY); }
         if (view != Trial) return;
+        // 0x0800C31E counts down after the board's passes and before 0x0800C33C reads the result: the frame that sets 128 does not count.
+        const bool ending = trialEnd != 0;
         cues.beginFrame(); for (int k = 0; k < (fast ? 2 : 1); ++k) trialPass(a);
-        if (trialEnd && --trialEnd == 0) stopTrial(a);
+        if (ending && --trialEnd == 0) stopTrial(a);
     }
 
     // ---- layout: Character Edit's canvases; the board has the cell size its pictures are made for, so the phone draws it on a larger canvas
-    static constexpr int kPhoneW = 1104, kPhoneH = 736;
-    static FieldLayout field(Skin s) { return s == Disc ? DcEditMode::field : s == Phone ? FieldLayout{240, 20, 70, 1.0f, {kPhoneW / 2.0f, kPhoneH / 2.0f}} : FieldLayout{236, 96, 64, 1.0f, {GW / 2.0f, GH / 2.0f}}; }
+    // A cat on the first row stands 0.64 of a cell above its tile and the wall ends 0.125 of a cell below the last one (measured on both mobile looks). The phone's
+    // board therefore needs 9.77 cells between the top of the screen and its buttons at 576; the tablet's starts low enough to keep the ears off the title bar.
+    static constexpr int kPhoneW = 1152, kPhoneH = 768;
+    static FieldLayout field(Skin s) { return s == Disc ? DcEditMode::field : s == Phone ? FieldLayout{260, 46, 70, 1.0f, {kPhoneW / 2.0f, kPhoneH / 2.0f}} : FieldLayout{236, 102, 64, 1.0f, {GW / 2.0f, GH / 2.0f}}; }
     static void boardCanvas(App& a, Skin s, float zoom = 1) { SDL_RenderSetLogicalSize(a.ren, (int)((float)(s == Phone ? 960 : GW) * zoom + 0.5f), (int)((float)(s == Phone ? 640 : GH) * zoom + 0.5f)); }
-    static float boardZoom(Skin s) { return s == Phone ? 1.15f : 1.0f; }
+    static float boardZoom(Skin s) { return s == Phone ? 1.2f : 1.0f; }
     static void canvas(App& a, Skin s) { if (s == Disc) SDL_RenderSetLogicalSize(a.ren, 640, 480); else if (s == Phone) SDL_RenderSetLogicalSize(a.ren, 960, 640); else SDL_RenderSetLogicalSize(a.ren, GW, GH); }
     static SDL_Rect toolBox(Skin s, int t) { return s == Disc ? SDL_Rect{8, 140 + 36 * t, 96, 35} : SDL_Rect{20, 12 + 66 * t, 172, 60}; }
-    static SDL_Rect slotButton(Skin s, int k) { static constexpr int place[4] = {1, 0, 2, 3}; return s == Disc ? SDL_Rect{118 + 131 * place[k], 434, 128, 42} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }   // the GBA has B before A
-    static SDL_Rect okBox(Skin s) { return s == Disc ? SDL_Rect{6, 434, 104, 40} : SDL_Rect{784, 576, 150, 60}; }
+    static constexpr int footer(Skin s) { return s == Tablet ? 598 : 576; }   // the tablet's wall ends at 686 - kTabletY
+    static SDL_Rect slotButton(Skin s, int k) { static constexpr int place[4] = {1, 0, 2, 3}; return s == Disc ? SDL_Rect{118 + 131 * place[k], 434, 128, 42} : SDL_Rect{102 + 170 * k, footer(s), 168, 60}; }   // the GBA has B before A
+    static SDL_Rect okBox(Skin s) { return s == Disc ? SDL_Rect{6, 434, 104, 40} : SDL_Rect{784, footer(s), 150, 60}; }
     SDL_Rect kindRow(Skin s, int r) const { const bool few = view == KindList; return s == Disc ? SDL_Rect{180, (few ? 112 : 104) + (few ? 60 : 52) * r, 280, 40} : SDL_Rect{290, (few ? 140 : 124) + (few ? 82 : 72) * r, 380, 60}; }
     // Reserve a full arrow strip above the Disc footer (434 minus its 2px rim).
     static constexpr int discRow = (434 - 2 - 72 - 36) / kShown;
@@ -291,10 +297,11 @@ struct GbaStageEditMode : GbaCharEditMode {
         const SDL_Vertex t[7] = {{q(r, 0), c, {}}, {q(0, -r * 0.85f), c, {}}, {q(0, r * 0.85f), c, {}}, {q(0.5f, -w), c, {}}, {q(0.5f, w), c, {}}, {q(-r, w), c, {}}, {q(-r, -w), c, {}}}; static constexpr int index[9] = {0, 1, 2, 3, 4, 5, 3, 5, 6};
         SDL_RenderGeometry(p.a.ren, nullptr, t, 7, index, 9);
     }
-    static std::vector<std::string> wrap(const Pen& p, const std::string& t, float px, float room) {   // kana has spaces between its words too
+    static std::string spaced(std::string s) { for (size_t i = 0; i < s.size(); ++i) { const unsigned char c = (unsigned char)s[i]; if (c == 0xa0) s[i] = ' '; else if (c >= 0x81 && c <= 0x9f) ++i; } return s; }   // 0xA0 is a no-break space, or the second byte of a kana (netLetters)
+    static std::vector<std::string> wrap(const Pen& p, const std::string& t, float px, float room) {   // kana has spaces between its words too; a no-break space keeps a name together
         std::vector<std::string> out; std::string line; size_t i = 0;
-        while (i < t.size()) { size_t end = t.find(' ', i); if (end == std::string::npos) end = t.size(); const std::string w = t.substr(i, end - i), longer = line.empty() ? w : line + " " + w; if (!line.empty() && p.width(longer, px) > room) { out.push_back(line); line = w; } else line = longer; i = end + 1; }
-        if (!line.empty()) out.push_back(line); return out;
+        while (i < t.size()) { size_t end = t.find(' ', i); if (end == std::string::npos) end = t.size(); const std::string w = t.substr(i, end - i), longer = line.empty() ? w : line + " " + w; if (!line.empty() && p.width(spaced(longer), px) > room) { out.push_back(line); line = w; } else line = longer; i = end + 1; }
+        if (!line.empty()) out.push_back(line); for (std::string& l : out) l = spaced(l); return out;
     }
     void pieces(App& a, const Stage& st, const Sim& sim, const FieldLayout& f, const std::vector<G::Placed>& arrows) {
         const bool fight = kind == G::FourPlayer || kind == G::Team || kind == G::HundredMice || kind == G::CatSoccer, dc = a.dcLook && a.useModels3d(); static constexpr float still[4] = {1, 1, 1, 1};
@@ -359,7 +366,7 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (made.ready(kind, solved)) { const SDL_Rect r = okBox(Disc); p.rim(r, 2, kSkyEdge); p.fill(r, kPurple); p.text(word(a, sSaveOk), (float)r.x + 52, (float)r.y + 20, 28, kWhite, 98); }
         p.fill({113, 12, 514, 398}, kBlack); drawBoard(a, Disc); const float y = 455;
         if (view == Trial) { static constexpr int of[4] = {sSlow, sStop, 0, sFast}; for (const int k : {BtnA, BtnB, BtnY}) { const SDL_Rect r = slotButton(Disc, k); if (k != BtnB && fast == (k == BtnY)) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); round(a, k, (float)r.x + 18, y, 30); p.text(word(a, of[k]), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); } return; }
-        for (int k = 0; k < 4; ++k) if (has(k)) { const SDL_Rect r = slotButton(Disc, k); round(a, k, (float)r.x + 18, y, 30); if (turns()) { p.text("Facing", (float)r.x + 38, y, 26, kBlack, 62, 1); turn(p, (float)r.x + 113, y, 11, k, kInk); } else p.text(caption(a, k), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); if (!pencil && toolId() > G::Walls && k == brush) p.rim({r.x + 1, r.y + 2, r.w - 2, r.h - 4}, 2, kRed); }
+        for (int k = 0; k < 4; ++k) if (has(k)) { const SDL_Rect r = slotButton(Disc, k); round(a, k, (float)r.x + 18, y, 30); if (turns()) { p.text("Facing", (float)r.x + 38, y, 26, kBlack, 60, 1); turn(p, (float)r.x + 117, y, 10, k, kInk); } else p.text(caption(a, k), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); if (!pencil && toolId() > G::Walls && k == brush) p.rim({r.x + 1, r.y + 2, r.w - 2, r.h - 4}, 2, kRed); }
     }
     void discSlots(App& a, const Pen& p) {
         discBackground(a); p.text(word(a, slotPrompt()), 320, 24, 28, kBlack, 610); const SDL_Rect f = slotRect(Disc, 0), all{f.x, f.y, f.w, f.h * kShown};

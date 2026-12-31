@@ -194,7 +194,7 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{503, 230, 133, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
     static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{44, 82 + 58 * r, 872, 58}; }
     static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
-    static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 222; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
+    static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 212; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
     static SDL_Rect downloadRect(bool open = true) { return open ? SDL_Rect{600, 566, 332, 60} : SDL_Rect{372, 566, 560, 60}; }   // the mobile looks' way into the Download corner, under the files to load
     static SDL_Rect originalRect(Skin s, int n) { return s == Disc ? SDL_Rect{n % 2 ? 462 : 306, 172 + 76 * (n / 2), 84, 38} : SDL_Rect{n % 2 ? 736 : 476, 206 + 116 * (n / 2), 172, 60}; }   // Mice, Cats
     static SDL_Rect originalPicture(Skin s, int n) { const SDL_Rect r = originalRect(s, n); return s == Disc ? SDL_Rect{r.x - 58, r.y - 5, 48, 48} : SDL_Rect{r.x - 80, r.y - 2, 64, 64}; }
@@ -247,6 +247,7 @@ struct GbaCharEditMode : Screen {
         if (tool != File && tool != Animation && (in(boxRect(s)) || in(forwardRect(s)) || in(l.preview))) { nextBox(a); return; }
         for (int k = 0; k < 4; ++k) if (label(k)[0] && in(s == Disc ? discButton(k) : buttonRect(s, k))) { press(a, k, true); return; }
     }
+    virtual std::string otherKeys(App&) const { return keyPage ? "Numbers" : "Symbols"; }   // the page the switch leads to
     static SDL_Rect shiftRect() { return {760, 566, 172, 60}; }
 
     // ---- drawing
@@ -403,8 +404,8 @@ struct GbaCharEditMode : Screen {
             const SDL_Rect at = rowRect(Disc, r); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 23;
             if (r % 2 == 0) { p.fill({at.x, at.y + 45, boxes - at.x, 2}, soft); p.fill({boxes, at.y + 45, 4 * box, 2}, tealLine); p.text("Character", 554, mid, 28, kPurple, 114); p.text("Character", 555, mid, 28, kPurple, 114); p.text(std::to_string(r / 2 + 1), 554, mid + 42, 32, kPurple); p.text(std::to_string(r / 2 + 1), 555, mid + 42, 32, kPurple); }
             else if (r + 1 < Slot::kSlots) p.fill({at.x, at.y + 45, at.w, 3}, kPurple);
-            const char* const kind = r % 2 ? "Cat" : "Mouse"; p.text(kind, 312.0f - 9.0f * (float)strlen(kind), mid, 18, {123, 115, 180, 255}, 60, 1); if (!saved) continue;
-            p.text(saved->name, 36, mid, 26, kBlack, 224, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {boxes + box * k, at.y + 2, box, box}, true);
+            const char* const kind = r % 2 ? "Cat" : "Mouse"; p.text(kind, 288, mid, 22, {123, 115, 180, 255}, 54); if (!saved) continue;
+            p.text(saved->name, 36, mid, 26, kBlack, 216, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {boxes + box * k, at.y + 2, box, box}, true);
         }
         p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);
         { const SDL_Rect on = rowRect(Disc, row); p.rim({on.x + 2, on.y + 2, boxes - on.x - 6, on.h - 3}, 3, kRed); }
@@ -478,7 +479,7 @@ struct GbaCharEditMode : Screen {
             const SDL_Rect at = rowRect(p.s, r); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 29;
             if (r % 2 == 0) { p.fill({at.x, at.y + 57, boxes - at.x, 2}, soft); p.fill({boxes, at.y + 57, side - boxes, 2}, tealLine); p.text("Character", 828, mid + 2, 36, kInk, 164); p.text(std::to_string(r / 2 + 1), 828, mid + 50, 42, kInk); }
             else if (r + 1 < Slot::kSlots) p.fill({at.x, at.y + 56, at.w, 4}, kInk);
-            p.text(r % 2 ? "Cat" : "Mouse", r % 2 ? 469.0f : 456.0f, mid, 24, {123, 115, 180, 255}, 80); if (!saved) continue;
+            p.text(r % 2 ? "Cat" : "Mouse", 456, mid, 32, {123, 115, 180, 255}, 86); if (!saved) continue;
             p.text(saved->name, 60, mid, 34, kInk, 350, 1); for (int f = 0; f < Slot::kFrames; ++f) picture(p, *saved, saved->pixels[(size_t)f], {boxes + 2 + box * f, at.y + 5, 48, 48}, true);
         }
         p.fill({boxes - 4, all.y, 4, all.h}, kInk); p.fill({side - 4, all.y, 4, all.h}, kInk);
@@ -504,7 +505,7 @@ struct GbaCharEditMode : Screen {
         for (int r = 0; r < 6; ++r) for (int c = r == 0 ? 12 : 0; c < (wideRow(r) ? 15 : 16); ++c) {
             const SDL_Rect k = keyRect(p.s, r, c); const bool on = r == keyRow && c == keyCol; p.fill(k, kInk); p.fill({k.x + 2, k.y + 2, k.w - 4, k.h - 4}, on ? SDL_Color{238, 156, 17, 255} : kWhite);
             if (const char* t = r == 0 ? (c == 12 ? "<" : c == 13 ? ">" : "Back Space") : wideRow(r) && c >= 14 ? (r == 1 ? "Delete" : r == 4 ? "Space" : "Enter") : nullptr) p.text(t, (float)k.x + (float)k.w * 0.5f, (float)k.y + (float)k.h * 0.5f, r == 0 && c < 14 ? 36.0f : 28.0f, kInk, (float)k.w - 8); }
-        drawKeys(p, 38, kInk); p.plate(shiftRect(), 2, "Symbols", kWhite); backArrow(a);
+        drawKeys(p, 38, kInk); p.plate(shiftRect(), 2, otherKeys(a), kWhite); backArrow(a);
     }
     void draw(App& a, float) override {
         const Skin s = skin(a); const Pen p{a, s, s == Tablet ? kTabletX : 0, s == Tablet ? kTabletY : 0};

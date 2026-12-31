@@ -112,7 +112,9 @@ def capture():
     shot('Hatch preview',0x0801be1c)
     g.load_state(hatched)
     keys('S')
-    keys('A',12)
+    # Three frames from the button to the board's first movement (key, 0800c248,
+    # then 0800c2ec), so 15 here is the port's twelfth tick.
+    keys('A',15)
     shot('Hatch trial',0x0800c2ec)
     g.load_state(start)
     keys('DDAA')
@@ -152,7 +154,7 @@ def capture():
     for button, name in [('r','Fast stage trial'),('A','Challenge stage trial')]:
         g.load_state(ready)
         keys('S')
-        keys(button,12)
+        keys(button,15)   # as Hatch trial
         shot(name,0x0800c2ec)
     # 0800c31e counts down to the return to the board. No extra input.
     run(g,180,{})

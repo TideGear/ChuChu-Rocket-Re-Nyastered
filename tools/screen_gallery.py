@@ -33,6 +33,9 @@ else:
     from oracle.gba_stage_gallery import limits
     from screen_inventory import inventory
 
+# Absolute, since some shells set NoDefaultCurrentDirectoryInExePath and Windows
+# then refuses to start a program from a relative path.
+EXE = str(Path('build/game/ccr.exe').resolve())
 OUT = Path('private/comparison')
 OUT.mkdir(parents=True, exist_ok=True)
 looks = {'dc': ('dreamcast', 'pad', '640x480'), 'pad': ('mobile', 'pad', '1024x768'), 'phone': ('mobile', 'phone', '960x640')}
@@ -361,7 +364,7 @@ def capture(item, force=False):
             folder = Path(tmp)/'puzzle_edit'
             folder.mkdir()
             shutil.copyfile('local/kbcap/E01_AB.bin',folder/'CCRE01.VMS')
-        run=subprocess.run(['build/game/ccr.exe','local/setup_speed/as2' if 'CONGRA' in opts or 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
+        run=subprocess.run([EXE,'local/setup_speed/as2' if 'CONGRA' in opts or 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
         if run.returncode or not bmp.exists():
             raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
         if opts.get('SHOT_BEFORE_ROSTER') and b'shot before roster' not in run.stdout:
@@ -444,7 +447,7 @@ if 'wide' in sys.argv:
     cases={k:c for k,c in cases.items() if k[0] in sample}
 
 if __name__=='__main__' and 'capture' in sys.argv:
-    with concurrent.futures.ThreadPoolExecutor(5) as pool:
+    with concurrent.futures.ThreadPoolExecutor(min(12, max(2, (os.cpu_count() or 2)//2))) as pool:
         list(pool.map(capture,(item for item in cases.items() if item[0][0] not in session_names)))
     if 'wide' not in sys.argv:
         for group in sessions:
@@ -751,8 +754,8 @@ def check_parade(frame, source, name, version):
 def check_hatches(im, v, editing):
     # GbaStageEditMode::field and boardZoom. Probe across each arrow
     # perpendicular to its expected heading, away from the cursor brackets.
-    left,top,cell = {'dc':(120.5,25.2,498.8/12), 'pad':(236,96,64),
-                     'phone':(240/1.15,20/1.15,70/1.15)}[v]
+    left,top,cell = {'dc':(120.5,25.2,498.8/12), 'pad':(236,102,64),
+                     'phone':(260/1.2,46/1.2,70/1.2)}[v]
     for i,(dx,dy) in enumerate(((0,-1),(0,1),(-1,0),(1,0))):
         x,y = left+(4.5+i)*cell, top+4.5*cell
         radius = round(cell/4)
@@ -805,7 +808,7 @@ def sheet(job):
             if v == 'phone' and name in ('Challenge load preview', 'Stage trial return'):
                 # Below the occupied first row only the floor should be visible.
                 preview = name == 'Challenge load preview'
-                box = (540,256,880,480) if preview else (212,84,930,554)
+                box = (540,256,880,480) if preview else (220,100,912,558)
                 background = (0,0,0) if preview else (248,248,152)
                 if any(rgb == background for _,rgb in im.crop(box).getcolors(1 << 20)):
                     raise ValueError(f'{name}: background visible between phone tiles')

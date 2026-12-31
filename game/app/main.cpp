@@ -10002,6 +10002,7 @@ struct DcBattleSetupMode : Screen {
             for (int c = 0; c < 4; ++c) { put(9, listX(a, c), 231); put(12 + type[c], x0[c] + (ja ? 33 : 18), ja ? 233 : 231); put(7, hx[c], 142); put(8, cx[c], 202); }
             static const int kFrameX[4] = {29, 180, 331, 482};
             for (int c = 0; c < 4; ++c) {   // handicap 0-5 (applies to human players)
+                bool under = false; for (int p = 0; p < 4; ++p) under |= list[p] && (at[p] & 3) == c; if (under) continue;   // the open list of levels hangs over it
                 // A complete button: the background art holds the purple frame around each column's Human plate, so that area is drawn again here with the plate on top.
                 // The level tab (9) hangs from the Computer plate and has no top edge of its own.
                 const SDL_Rect& page = sh.fr[0]; const SDL_Rect src{page.x + kFrameX[c], page.y + 130, 131, 44}, dst{kFrameX[c], 130 + kHcapY - 136, 131, 44};
@@ -10081,6 +10082,7 @@ struct StageSelectMode : Screen {
     bool dc() const { return gApp && gApp->dcLook && gApp->dcPuzzleSelect.tex && !stages.list.empty(); }
     static bool mainSet() { return !gApp || gApp->stageSet == 0; }
     int groups() const { return ((int)stages.list.size() + 24) / 25; }
+    bool oneGroup() const { return !mainSet() && groups() < 2 && sets.size() > 1; }   // the set's own button names it: no second bar with arrows that lead nowhere
     // Neither original has other sets on this screen. They use its own groups of 25, all open, and a button in the menu's own bar art goes to the next installed set.
     std::vector<int> sets;
     // The Dreamcast's page after the last open one: "Original", the 25 places of Puzzle Edit, there even while all are empty (0x8c023cba; page = stage / 25, 5). The other looks have the made puzzles as the set My Puzzles.
@@ -10274,7 +10276,7 @@ struct StageSelectMode : Screen {
         if (e.type == SDL_MOUSEMOTION) { list.drag(py, here(), pitch(a)); return; }
         if (e.type == SDL_MOUSEBUTTONUP) { if (list.dragging) { list.drag(py, here(), pitch(a)); sel = std::min(list.release(pitch(a)), here() - 1); list.show(sel, pitch(a)); } return; }
         auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
-        if (in(24, 410, 60, 60)) phoneGroup(a, -1); else if (in(414, 410, 60, 60)) phoneGroup(a, 1);
+        if (!oneGroup() && in(24, 410, 60, 60)) phoneGroup(a, -1); else if (!oneGroup() && in(414, 410, 60, 60)) phoneGroup(a, 1);
         else if (in(0, 556, 84, 84)) phoneLeave(a, true); else if (in(876, 556, 84, 84) || in(546, 278, 360, 270)) phoneLeave(a, false);
         else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) phoneSet(a, px <= 84);
         else if (App::RetList::inside(px, py)) list.press(py);
@@ -10288,8 +10290,9 @@ struct StageSelectMode : Screen {
             if (mainSet()) a.retPrint(ja ? 0 : 2, name(i), ja ? 106.0f : 96.0f, y, black, ja ? 1.5f : 0.75f, 1);
             else a.drawTitle(stageTitle(stages.list[selPage * 25 + i]), 96, y + 24, 356, 0.75f, 4, 1, black);
         }, [&](int i) { return a.isCleared(stages, selPage * 25 + i); });
-        a.retQuad(0x29, 0, 24, 410);
-        if (mainSet()) a.retPrint(ja ? 0 : 2, a.retText(0x1ed + selPage), 249, ja ? 422.95f : 416.6f, black, ja ? 1.5f : 0.7f, 0);
+        if (!oneGroup()) a.retQuad(0x29, 0, 24, 410);
+        if (oneGroup()) {}
+        else if (mainSet()) a.retPrint(ja ? 0 : 2, a.retText(0x1ed + selPage), 249, ja ? 422.95f : 416.6f, black, ja ? 1.5f : 0.7f, 0);
         else a.retPrint(2, App::wide(stageGroupName(a.stageSet, selPage)), 249, 416.6f, black, 0.7f, 0, 260);
         if (sets.size() > 1) { a.retQuad(0x29, 0, 24, (float)kPhoneSetY); a.retPrint(2, App::wide(setLabel()), 249, (float)kPhoneSetY + 6.6f, black, 0.7f, 0, 260); }
         a.retQuad(0x26, 0, 534, 178);
@@ -10326,7 +10329,7 @@ struct StageSelectMode : Screen {
         if (e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int px = (int)lx, py = (int)ly;
         if (sets.size() > 1 && a.mnBars.tex && px >= kSetX && px <= kSetX + a.mnBars.box[0].x && py >= kSetY && py <= kSetY + a.mnBars.box[0].y) { cycleSet(a); return; }
-        int hit = -1; for (int i = 0; i < 28 && hit < 0; i++) { if (i < 25 && i >= here()) continue; Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // AppScreen::updateMenuItemFromTouchEvent: inclusive rects, first match
+        int hit = -1; for (int i = 0; i < 28 && hit < 0; i++) { if ((i < 25 && i >= here()) || (oneGroup() && (i == 25 || i == 26))) continue; Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // AppScreen::updateMenuItemFromTouchEvent: inclusive rects, first match
         origTap(a, hit, px >= 564 && px <= 798 && py >= 367 && py <= 555);   // the preview rect (this+0xa7c..0xa88)
     }
     void origTap(App& a, int hit, bool onPreview = false) {
@@ -10353,8 +10356,9 @@ struct StageSelectMode : Screen {
         for (int i = 0; i < here(); i++) { Item t = item(a, i); a.rtexBox(a.ssCells, i == sel ? 1 : 0, (float)t.x, (float)t.y);
             char nb[16]; snprintf(nb, sizeof nb, "%d", i + 1); a.printString(a.hdOwn(nb), (float)(t.x + (a.ssCells.box[0].x) / 2), (float)t.y + 1.0f, 255, 255, 255, 255, a.hdJa ? 1.0f : 0.45f, 0, false, 1);
             if (a.isCleared(stages, selPage * 25 + i)) a.rtexBox(a.ssCells, 4, (float)(t.x + (a.ssCells.box[0].x - 2) / 2 - (a.ssCells.box[4].x - 2) / 2), (float)(t.y + (a.ssCells.box[0].y - 2) / 2 - (a.ssCells.box[4].y - 2) / 2)); }
-        a.rtexBox(a.ssTab, 0, 208, 443);
-        if (!mainSet()) a.printString(stageGroupName(a.stageSet, selPage), (float)(208 + (a.ssTab.box[0].x - 2) / 2), (float)(443 + (a.ssTab.box[0].y - 2) / 2) - (float)a.hdFont1.box[91].y * 0.275f, 0, 0, 0, 255, 0.55f, 0, false, 1);
+        if (!oneGroup()) a.rtexBox(a.ssTab, 0, 208, 443);
+        if (oneGroup()) {}
+        else if (!mainSet()) a.printString(stageGroupName(a.stageSet, selPage), (float)(208 + (a.ssTab.box[0].x - 2) / 2), (float)(443 + (a.ssTab.box[0].y - 2) / 2) - (float)a.hdFont1.box[91].y * 0.275f, 0, 0, 0, 255, 0.55f, 0, false, 1);
         else { int l = selPage + 1; a.rtexBox(a.ssTab, l, (float)(208 + (a.ssTab.box[0].x - 2) / 2 - (a.ssTab.box[l].x - 2) / 2), (float)(443 + (a.ssTab.box[0].y - 2) / 2 - (a.ssTab.box[l].y - 2) / 2)); }
         a.rtexBox(a.ssBubble, 0, 548, 292);
         const std::string* nm = mainSet() ? a.hdString(0x1e8 + sel + selPage * 25) : nullptr; const std::string title = mainSet() ? std::string() : stageTitle(stages.list[selPage * 25 + sel]);
