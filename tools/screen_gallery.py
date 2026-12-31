@@ -237,6 +237,11 @@ stage_errors = {'Four rockets needed':'ETTETTE','Team rockets needed':'DETTETTE'
 stage_limits = [n for n in limits if not n.startswith('Puzzle editor ')]
 for n in stage_limits:
     add(n,'DC_EDIT',12,limits[n].translate(str.maketrans('ABSlr','ExTcv')))
+hatches = 'ETERxRcRvT' + 'DDDDRERxRcRv'
+hatch_states = {'Hatch directions':'', 'Hatch preview':'TTEEx', 'Hatch trial':'TTTE'}
+for n,suffix in hatch_states.items():
+    # Capture the trial before randomly timed spawns obscure the hatches.
+    add(n,'DC_EDIT',1 if n == 'Hatch trial' else 12,hatches+suffix,0,KEYS_UP='R',KEYUP_TICK=1)
 for n,k in stage_errors.items():
     add(n,'DC_EDIT',12,k)
 
@@ -475,6 +480,7 @@ sections['Help downloads and parade'] = '|'.join(help_route + parade)
 sections['Challenge stage files and trials'] = '|'.join(stage_route)
 sections['Stage requirements'] = '|'.join(stage_errors)
 sections['Stage placement limits'] = '|'.join(stage_limits)
+sections['Hatch directions'] = '|'.join(hatch_states)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -494,6 +500,8 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in hatch_states:
+        return 'The four middle hatches face up, down, left and right. Only the editing board shows their arrows.'
     if name in stage_route:
         return 'Create a Stage, first Challenge type. One mouse faces a goal three cells away. The trial returns without input.'
     if name in stage_limits:
@@ -707,6 +715,21 @@ def check_parade(frame, source, name, version):
                 raise ValueError(f'{name} {version} sprite at {x},{y} mean RGB error {error/(3*w*h):.3f}')
 
 
+def check_hatches(im, v, editing):
+    # GbaStageEditMode::field and boardZoom. Probe across each arrow
+    # perpendicular to its expected heading, away from the cursor brackets.
+    left,top,cell = {'dc':(120.5,25.2,498.8/12), 'pad':(236,96,64),
+                     'phone':(240/1.15,20/1.15,70/1.15)}[v]
+    for i,(dx,dy) in enumerate(((0,-1),(0,1),(-1,0),(1,0))):
+        x,y = left+(4.5+i)*cell, top+4.5*cell
+        radius = round(cell/4)
+        def width(offset):
+            return sum(min(im.getpixel((round(x+dx*offset-dy*b),round(y+dy*offset+dx*b)))) > 240
+                       for b in range(-radius,radius+1))
+        head,shaft = width(2),width(-2)
+        if (editing and not head > shaft > 0) or (not editing and (head or shaft)):
+            raise ValueError(f'{v} hatch {i} has unexpected direction marker ({head}, {shaft})')
+
 def sheet(job):
     number,group,name,sources=job
     key=f'{number:03}'
@@ -732,6 +755,8 @@ def sheet(job):
                 check_downloads(im, name, v)
             if v in looks and name in parade:
                 check_parade(im, sources['gba'], name, v)
+            if v in looks and name in ('Hatch directions','Hatch trial'):
+                check_hatches(im, v, name == 'Hatch directions')
             if v == 'phone' and name in ('Challenge load preview', 'Stage trial return'):
                 # Below the occupied first row only the floor should be visible.
                 preview = name == 'Challenge load preview'

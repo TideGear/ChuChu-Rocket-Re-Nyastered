@@ -40,6 +40,24 @@ int main(int argc, char** argv) {
         auto damaged = g.serialize(G::FourPlayer); damaged[8] = 0xff; damaged[9] = 3; check(!G::deserialize(damaged, G::FourPlayer, back), "a damaged file is refused");
         BattleGame game; game.start(s, 1); for (int i = 0; i < 1200; ++i) game.tick(); check(!game.sim.ents.empty(), "mice come out of the hatch");
     }
+    {   // Same four hatches as gba_stage_gallery.py, including a saved-board round trip.
+        G g, loaded;
+        constexpr int heading[] = {North, South, West, East};
+        for (int b = 0; b < 4; ++b) {
+            g.use(G::FourPlayer, G::Rockets, b, b, 0);
+            g.use(G::FourPlayer, G::Hatch, b, 4+b, 4);
+        }
+        check(G::deserialize(g.serialize(G::FourPlayer), G::FourPlayer, loaded), "load four hatches");
+        BattleGame game; game.gbaField = true; game.start(loaded.stage(G::FourPlayer), 1);
+        for (int i = 0; i < 1200; ++i) game.tick();
+        unsigned seen = 0;
+        for (const auto& spawn : game.gen->spawns) {
+            const int b = spawn.x - 4;
+            if (spawn.y == 4 && b >= 0 && b < 4 && spawn.dir == heading[b]) seen |= 1u << b;
+            else check(false, "unexpected hatch or spawn heading");
+        }
+        check(seen == 15, "spawns follow all four saved editor headings");
+    }
     {   // Team: the two rockets of a team belong to its two players; Cat soccer keeps the codes of the game's own boards
         G g; g.use(G::Team, G::Hatch, G::BtnB, 6, 4); for (int k = 0; k < 2; ++k) for (int b = 0; b < 2; ++b) g.use(G::Team, G::Rockets, b, b * 11, k * 8);
         check(g.ready(G::Team) && g.ready(G::CatSoccer), "Team complete"); const Stage s = g.stage(G::Team), c = g.stage(G::CatSoccer);

@@ -49,6 +49,23 @@ def capture():
     g.uc.mem_write(0x03002ee8, bytes([5]))
     keys('A',85)
     start = g.save_state()
+    # Four rockets and four hatches facing up, down, left and right.
+    # 08013d7c calls 080135d4 with the button-specific cell value.
+    g.load_state(start)
+    keys('ASARBRlRrSDDDDRARBRlRr')
+    assert [g.r16(0x03002fa0 + 2*(48+x)) for x in range(4,8)] == [0x13,0x11,0x12,0x10]
+    shot('Hatch directions',0x08010ff8)
+    keys('SS')
+    hatched = g.save_state()
+    keys('A',64)
+    keys('A',100)
+    keys('B',65)
+    shot('Hatch preview',0x0801be1c)
+    g.load_state(hatched)
+    keys('S')
+    keys('A',12)
+    shot('Hatch trial',0x0800c2ec)
+    g.load_state(start)
     keys('DDAA')
     assert g.r8(0x03002f78) == 2
     # 08013b48 rightward mouse, 08013fc4 goal three spaces away.

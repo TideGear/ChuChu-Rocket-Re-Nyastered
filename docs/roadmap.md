@@ -1,5 +1,9 @@
 # Roadmap and evidence log
 
+## 2026-12-30
+
+- GBA editor 08010ff8. Hatch 08013d7c stores 13, 11, 12, 10 hex for A, B, L, R. ROM sheets 379-381 show the 8/16 tile direction marker only on the editor board. Reused turn on all three layouts. Checked all four arrows and absence in trial with tools/screen_gallery.py. gba_stage_test checks headings after serialization and 1,200 ticks of spawns. Pinned Ninja build, 8,320 tool presses against ROM and 42/42 tests via pinned Python 3.12. Inspected new sheets and refreshed 103, 363-365 and 375. No spawn timing claim.
+
 ## 2026-12-29
 
 - Partial source inventory in tools/screen_inventory.py. Read mode, screen and mobile function rows from the five content checklists. Gallery audit checks the generated links and detects stale inventory. The old 158 capture name points at 0801f2e0, a loop calling audio and frame routines, insufficient to identify the Help state. Replayed Help through 0801874c section 11 and compared all RGB pixels to the old Connected frame. No differences. No new unique image or claim of live network coverage.

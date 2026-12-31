@@ -264,6 +264,15 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (view == Trial) { Sim& t = trialSim(); std::vector<G::Placed> arrows; for (const auto& r : t.arrows) if (r.live) arrows.push_back({r.x, r.y, r.dir}); pieces(a, made.stage(kind), t, f, arrows); }
         else {
             refresh(a, made); a.stepAngles(shown, true); a.cphase.assign(shown.ents.size(), 0.0f); a.cphasePrev = a.cphase; pieces(a, shownStage, shown, f, made.solution());
+            // 08013d7c stores a heading per hatch. Only the editing board shows
+            // the arrow (8 px outline, 6 px center on a 16 px ROM tile).
+            const Pen boardPen{a, s, 0, 0};
+            for (const auto& hatch : shown.gens) {
+                static constexpr int button[] = {BtnB, BtnX, BtnA, BtnY}; // south, west, north, east
+                const float x = f.x(hatch.x + 0.5f), y = f.y(hatch.y + 0.5f);
+                turn(boardPen, x, y, f.cell * 4 / 16, button[hatch.dir], kBlack);
+                turn(boardPen, x, y, f.cell * 3 / 16, button[hatch.dir], kWhite);
+            }
             if (pencil && toolId() > G::Play) { a.bracketStill = true; a.cursorAt(f.x((float)tx + 0.5f), f.y((float)ty + 0.5f), 0, 0, true, f.scale()); a.bracketStill = false; }
         }
         canvas(a, s);
