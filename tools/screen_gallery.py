@@ -308,22 +308,24 @@ for name,mode in [('Custom battle','BATTLE'),('Custom team','TEAM_BATTLE')]:
 add('Custom challenge','CHALLENGE_SELECT',160,'T',105)
 add('Custom puzzle','STAGES',160,'NNNNN',105,['dc'])
 add('Custom puzzle','STAGES',170,'TTTTT',110,['pad','phone'],EDIT_FILES=1)
-add('User puzzles','STAGES',170,'TT',110)
+# X (T) goes from set to set: the Dreamcast look has the GBA's boards last, the others second.
+def set_taps(v, taps): return {2: 4, 3: 2, 4: 3}.get(taps, taps) if v=='dc' else taps
+for v in looks: add('User puzzles','STAGES',170,'T'*set_taps(v,2),110,[v])
 for v in looks:
-    add('User intro','STAGES',190 if v=='dc' else 266,'TT',110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
-add('User planning','STAGES',360,'TT',110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+    add('User intro','STAGES',190 if v=='dc' else 266,'T'*set_taps(v,2),110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+for v in looks: add('User planning','STAGES',360,'T'*set_taps(v,2),110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
 for page,name in enumerate(('Hard puzzles','Special puzzles','Mania puzzles'),1):
     add(name,'STAGES',165,'N'*page,110,CLEAR_GROUPS=(1<<page)-1)
 for taps,name in [(1,'Mobile Extra'),(3,'PuzzleP'),(4,'DEPuzzle')]:
-    add(name,'STAGES',170,'T'*taps,110)
+    for v in looks: add(name,'STAGES',170,'T'*set_taps(v,taps),110,[v])
     if name in ('PuzzleP','DEPuzzle'):
         for v in looks:
-            add(name+' intro','STAGES',190 if v=='dc' else 266,'T'*taps,110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+            add(name+' intro','STAGES',190 if v=='dc' else 266,'T'*set_taps(v,taps),110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
         for step in (1,2):
             for v in looks:
                 move = 'D'*12 if v=='phone' else 'DDRR'
-                add(name+' '+str(1+12*step),'STAGES',220,'T'*taps,110,[v],KEYS2=move*step,KEY_TICK2=145)
-        add(name+' planning','STAGES',360,'T'*taps,110,KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
+                add(name+' '+str(1+12*step),'STAGES',220,'T'*set_taps(v,taps),110,[v],KEYS2=move*step,KEY_TICK2=145)
+        for v in looks: add(name+' planning','STAGES',360,'T'*set_taps(v,taps),110,[v],KEYS2='E',KEY_TICK2=145,NO_INTRO=0)
 
 # DC opens OPTIONS_SUB at draw time, after the headless key sequence.
 add('Control method','OPTIONS',150,'UUE'+'D'*16+'L',110,versions=['dc'])

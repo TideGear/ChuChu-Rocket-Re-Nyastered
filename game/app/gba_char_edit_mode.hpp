@@ -514,7 +514,7 @@ struct GbaCharEditMode : Screen {
             const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite));
             if (page == Name) drawDiscName(a, p); else if (page == Download) drawDiscDownload(a, p); else if (list) drawDiscList(a, p); else drawDiscEdit(a, p);
             if (page == Ask) drawDiscQuestion(a, p);
-            if (paused) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
+            if (paused && a.cleanPause.show()) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); }
             return; }
         const bool list = page == List || (page == Ask && (question == AskDelete || question == AskOverwrite)), jigsaw = (list || page == Name) && (s == Phone || a.ssBg.tex);   // the GBA's files and name lie on the jigsaw: here the mobile game's, from Stage Select
         if (s == Phone) { a.retBegin(); if (jigsaw) a.retTiles(0x24, 9, 0, 0); else a.retTiles(0x1a, 8, 0, 0); }

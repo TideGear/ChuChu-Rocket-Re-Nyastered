@@ -2629,6 +2629,24 @@ struct App {
         static const int idx[6] = {0, 1, 2, 0, 2, 3};
         SDL_RenderGeometry(ren, tex, v, 4, idx, 6);
     }
+    // Clean pause: X and Y together on the Dreamcast's pause turn its menu off and on, for a clear view of the board (0x8c01a3e0: pressed bits 0x400 and 0x200, count 0x8c0b4564).
+    // RESUME and QUIT still answer while they are hidden. The original wants both presses in one frame; here the second may follow while the first is held.
+    struct CleanPause {
+        bool hidden = false, drawn = false; std::map<int64_t, int> held;
+        bool show() { drawn = true; return !hidden; }                       // called where the menu is drawn
+        void frame() { if (!drawn) hidden = false; drawn = false; }         // before each picture: a pause that is over starts anew
+        void press(int64_t from, int which, bool down) {
+            int& h = held[from]; const bool other = h & (3 - which); if (down) h |= which; else h &= ~which;
+            if (down && other && drawn) hidden = !hidden;
+        }
+        void event(const SDL_Event& e) {
+            if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) {
+                const int b = e.cbutton.button; if (b == SDL_CONTROLLER_BUTTON_X || b == SDL_CONTROLLER_BUTTON_Y) press(e.cbutton.which, b == SDL_CONTROLLER_BUTTON_X ? 1 : 2, e.type == SDL_CONTROLLERBUTTONDOWN);
+            } else if ((e.type == SDL_KEYDOWN && !e.key.repeat) || e.type == SDL_KEYUP) {
+                const SDL_Keycode k = e.key.keysym.sym; if (k == SDLK_x || k == SDLK_y) press(-1, k == SDLK_x ? 1 : 2, e.type == SDL_KEYDOWN);
+            } else if (e.type == SDL_CONTROLLERDEVICEREMOVED) held.erase(e.cdevice.which);
+        }
+    } cleanPause;
     void drawDcPause(float dy, float playerPlateY = -1.0f, bool quitSelected = false) {
         if (!dcPause.tex) return;
         struct Part { DcPausePiece piece; float x, y; bool flip; };
@@ -5311,7 +5329,7 @@ struct DcEditMode : Screen {
             SDL_SetRenderDrawColor(a.ren, 255, 16, 16, 255);
             const SDL_Rect top{35, y0, 72, 2}, bot{35, y0 + 27, 72, 2}, lef{35, y0, 2, 30}, rig{105, y0, 2, 30};
             SDL_RenderFillRect(a.ren, &top); SDL_RenderFillRect(a.ren, &bot); SDL_RenderFillRect(a.ren, &lef); SDL_RenderFillRect(a.ren, &rig); }
-        if (paused && a.dcPause.tex) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit);   /* Puzzle draws it at 0; the editor frames fit 1.1 (scan, overlay error 7.2: edge-level, x offset 0 best) */ SDL_RenderSetLogicalSize(a.ren, 640, 480); }   // over the whole screen, after the dialog's place
+        if (paused && a.dcPause.tex && a.cleanPause.show()) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit);   /* Puzzle draws it at 0; the editor frames fit 1.1 (scan, overlay error 7.2: edge-level, x offset 0 best) */ SDL_RenderSetLogicalSize(a.ren, 640, 480); }   // over the whole screen, after the dialog's place
         if (dialog) {
             drawQuestion(a, 0);   // 0x8c0321d0..2206
             if (sh.fr.size() > 5) {
@@ -8738,7 +8756,7 @@ struct PuzzleMode : Screen {
         if (cardArt) drawCards(a); else drawClearResult(a);
         drawFailureFocus(a);
         if (paused && dreamcastPuzzleControls(a) && a.dcPause.tex) {   // Flycast Puzzle pause frame (docs/dreamcast_models.md)
-            if (dcPauseOverlayVisible()) a.drawDcPause(0.0f, -1.0f, pauseQuit);
+            if (dcPauseOverlayVisible() && a.cleanPause.show()) a.drawDcPause(0.0f, -1.0f, pauseQuit);
             return;
         }
         if (tut.enabled && tut.text >= 0 && !tutIntro() && !resultReady()) drawTutorialDialog(a);
@@ -9510,6 +9528,7 @@ struct ChallengeMode : Screen {
         else if (ph == ChallengeGame::Success || ph == ChallengeGame::Result) line = ph == ChallengeGame::Result ? "CLEAR!  " + std::to_string(clearSec) + " SEC  BEST " + std::to_string(bestSeconds) + (newBest ? " NEW" : "") + "  CLICK FOR NEXT" : "CLEAR!";
         else line = std::string("MISS: ") + (why ? why : "") + "   CLICK RETRY  ESC QUIT";
         if (paused && dc && a.dcPause.tex) {   // Flycast Challenge A1 pause frame: the Puzzle overlay 32 pixels lower, a "Player 1" plate at y 400 and the stage type's title on the plate sheet at (184, 104)
+            if (!a.cleanPause.show()) return;
             a.drawDcPause(32.0f, 400.0f, pauseQuit);
             static const int titleOfType[6] = {1, 2, 0, 3, 4, 5};   // type 0 Get mice (verified on A1); the rest follow the rules: 2 cats eat mice = Lunch time, 3 = 100 mice, 4 = Cat soccer, 5 = Final battle, 1 = Run away (by elimination)
             const int title = titleOfType[std::clamp(battle ? bgame.type : game.type, 0, 5)];
@@ -11417,7 +11436,7 @@ game.sfx = [this](int id) {
             }
             for (auto& f : flashes_) a.drawImage(0x87, 4, f.x, f.y - a.layF(game.teamMode ? 0x40c : 0x22c), 0, f.scale, 0x40); } }
         ccrResetLogicalViewport(a.ren);
-        if (paused && dcProjection && a.dcPause.tex) {
+        if (paused && dcProjection && a.dcPause.tex) { if (a.cleanPause.show()) {
             if (game.teamMode && a.dcPauseTeam.tex) {   // Team Battle: four quads at y 352 (Flycast team pause frame): 256 x 128 at x 16 and 320, 64 x 128 at x 272 and 576
                 for (int t = 0; t < 2; ++t) {   // each pair of quads is one piece of the sheet
                     const SDL_FRect dst{(16 + 304 * t) * 1.6f, 352 * 1.6f, 320 * 1.6f, 128 * 1.6f};
@@ -11438,7 +11457,7 @@ game.sfx = [this](int id) {
                 }
             }
             a.drawDcPause(-60.0f, 270.0f, pauseQuit);
-        }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
+        } }   // Flycast Battle pause frame: the Puzzle overlay 60 pixels higher (the "Player 1" plate and the win boxes are not drawn yet)
         else if (paused && !pane) {
             if (phoneArt) a.retBattlePause(game.teamMode, wins, winPoint, pauseReach(), pausedBy, !pauseQuit);
             else if (a.hdPause.tex) {
@@ -12318,6 +12337,7 @@ int main(int argc, char** argv) {
             }
         }
         app.models3d.beginFrame();
+        if (getenv("CCR_CLEAN_PAUSE")) app.cleanPause.hidden = true;
         mode->draw(app, 1.0f);
         const int result = saveFrame(app.ren, shot);
         if (getenv("CCR_UILOG")) { std::vector<std::string> calls; app.uiLog = &calls; mode->draw(app, 1.0f); app.uiLog = nullptr; for (const auto& call : calls) puts(call.c_str()); }   // the drawing calls of the last picture, for comparison with a recording of the original
@@ -12363,6 +12383,7 @@ int main(int argc, char** argv) {
                 if (motion) { e.motion.x = wx; e.motion.y = wy; } else { e.button.x = wx; e.button.y = wy; }
                 if (sw > 0 && sh > 0) SDL_RenderSetLogicalSize(app.ren, sw, sh);
             }
+            app.cleanPause.event(e);
             if (e.type == SDL_QUIT) app.quit = true;
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_AC_BACK) {
                 if (!e.key.repeat) {
@@ -12417,7 +12438,7 @@ int main(int argc, char** argv) {
           SDL_RenderClear(app.ren);
           if (prevLw > 0 && prevLh > 0) SDL_RenderSetLogicalSize(app.ren, prevLw, prevLh);
           app.models3d.beginFrame();
-          const Uint64 drawStart = SDL_GetPerformanceCounter(); mode->draw(app, (float)(acc / dt));
+          const Uint64 drawStart = SDL_GetPerformanceCounter(); app.cleanPause.frame(); mode->draw(app, (float)(acc / dt));
           // Keep the CPU side of drawing inside the 60 Hz budget on big outputs (the 3D raster cost follows the pixel count): while it runs over 14 ms the scene is
           // rasterised a little smaller and smoothed up (never below 1.2 pixels per logical pixel); it creeps back to full size under 9 ms. Sizes that already fit are
           // untouched, and CCR_3D_SCALE=<n> pins the cap and turns this off.

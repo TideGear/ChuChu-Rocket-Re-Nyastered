@@ -429,6 +429,6 @@ struct GbaStageEditMode : GbaCharEditMode {
             view = kept; if (view == Message) { if (s == Disc) discMessage(a, p); else mobileMessage(a, p); }
         }
         if (!paused) return;
-        if (s == Disc) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); } else { p.dim(); if (s == Phone) a.retPauseBanner(359, !pauseQuit); else a.drawIpadPauseBanner(!pauseQuit); }
+        if (s == Disc) { if (a.cleanPause.show()) { SDL_RenderSetLogicalSize(a.ren, GW, GH); a.drawDcPause(1.1f, -1.0f, pauseQuit); SDL_RenderSetLogicalSize(a.ren, 640, 480); } } else { p.dim(); if (s == Phone) a.retPauseBanner(359, !pauseQuit); else a.drawIpadPauseBanner(!pauseQuit); }
     }
 };

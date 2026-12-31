@@ -24,6 +24,15 @@ Content needs its source files: puzzle sets, GBA boards, GBA roulette events, th
 
 Files are written beside the old one and then swapped in, and setup keeps all of them.
 
+## Secrets that are not locked
+
+| Secret | Version | Port |
+|---|---|---|
+| X and Y together during a pause turn the pause menu off and on; Resume and Quit still answer (`0x8c01a3e0`, count at `0x8c0b4564`) | Dreamcast | Dreamcast look, controller or keyboard X and Y (`App::CleanPause`). Checked against the disc in Flycast on 2026-12-31 in Puzzle, Challenge, Battle and Team Battle. The disc wants both presses in one frame; the port also takes the second while the first is held. Not in the mobile looks, whose games lack it. |
+| SELECT at the Congratulations sign, hold B for a faster staff roll, the Download corner in Help | GBA | GBA screens |
+| The hidden message after the PuzzleP pack | Dreamcast download | Dreamcast look |
+| Eight wallpapers, 800x600 and 1280x1024 (`EXTRA/*/KABEGAMI01-08.BMP` in the disc's first data track, for a PC) | Dreamcast | not used: the game never shows them |
+
 # Evidence
 
 ## Android 1.15 (decompiled `libccrjni.so`, functions cited)

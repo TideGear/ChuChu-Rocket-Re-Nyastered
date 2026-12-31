@@ -114,6 +114,7 @@ These supersede the matching notes above. The code is tested. The gallery, the w
 
 - Top row (376) and tablet buttons (88). A first-row cat stands 0.64 of a cell above its tile and the wall ends 0.125 below the last. The phone and tablet boards and the tablet buttons moved to leave that room. PC still clips the top row: it uses the disc editor's own field, not yet compared with Flycast sheet 080.
 - Trial timing (360-362). In the ROM 0800c31e counts down before 0800c33c reads the result, so the board returns 128 frames after it. The port closed one frame early. The ROM shots now run 15 frames from the button, which matches the port's twelfth tick.
+- Dreamcast pause. X and Y together hide and show its menu, as on the disc. Battle shows its score panels again while the menu is hidden, which matches Flycast.
 - Cat Soccer (373-374). The two-color pairs stay: Flycast E1 and iOS show blue/red against yellow/green, and made stages are played on those screens. The ROM editor's plain blue and red differ. The name no longer breaks across lines.
 - Keyboards and files. The mobile page switch names its destination, Numbers or Symbols. The last row clears Back. Mouse and Cat labels are larger. PC Facing arrows have more space.
 - Puzzle select. On phone and tablet, a set with one group shows one selector, not a second bar with idle arrows.

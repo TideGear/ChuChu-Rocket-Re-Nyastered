@@ -323,6 +323,14 @@ int main(int argc, char** argv) {
     app.root = argv[1];
     gApp = &app;
     {
+        App::CleanPause clean; clean.press(0, 1, true); clean.press(0, 2, true); check(!clean.hidden, "X and Y do nothing outside a pause");
+        clean.press(0, 1, false); clean.press(0, 2, false); check(clean.show(), "a pause opens with its menu");
+        clean.press(0, 1, true); check(!clean.hidden, "X alone keeps the pause menu"); clean.press(1, 2, true); check(!clean.hidden, "nor do X and Y of two controllers hide it");
+        clean.press(0, 2, true); check(clean.hidden && !clean.show(), "X and Y together hide the pause menu"); clean.frame(); clean.show();
+        clean.press(0, 2, false); clean.press(0, 2, true); check(!clean.hidden, "and bring it back");
+        clean.hidden = true; clean.frame(); clean.frame(); check(clean.show(), "the next pause has its menu again");
+    }
+    {
         PuzzleMode dashTrail;
         dashTrail.state = 1; dashTrail.running = true; dashTrail.dash = true; dashTrail.totalMice = 1;
         dashTrail.cursorTrail.previous = {0.0f, 0.0f, true, false};
