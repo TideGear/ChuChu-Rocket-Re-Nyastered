@@ -128,6 +128,7 @@ Second batch, same day:
 - Locked room. The host's lobby now says that friends need a password, next to the address.
 - Gallery assets. The Dreamcast Options and puzzle editor sheets were captured without the console's BIOS font. Captures now read `local/gallery_assets`, hard links to the newest sheets plus the BIOS fonts.
 - Dark lines between floor cells (wide phone and tablet). These were in the GPU frames, so players saw them. The filter blended the transparent ring of the tile sheet into each enlarged cell. The floor now uses the copies with repeated edges, as other mobile art does. The iPhone original has no such lines.
+- Dreamcast Puzzle select (owner, on the tablet). Normal showed blank boards after a visit to Original, because the reader added to the 25 blank places. A Tutorial lesson finished with arrows left marked a puzzle solved, with a star. HD 1.0 0x18526..0x18576 saves nothing there. The labels of the added sets are centred.
 
 Closed without a change:
 

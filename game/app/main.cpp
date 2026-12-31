@@ -264,6 +264,7 @@ static bool loadImportedPacks(Stages& out) {
 static std::string tutorialFile(const std::string& root) { return root + "/mobile_tutorial.bin"; }   // the mobile versions' record after their hundred puzzles: the three lessons' own boards
 static bool (*gMadePuzzles)(Stages&) = nullptr;   // App::madePuzzles
 static bool loadStageSet(const std::string& root, int set, Stages& out, bool gbaMain = false) {   // gbaMain: settings puzzle_boards = gba (set 0 from the GBA ROM's own 100)
+    out.list.clear();   // the readers add to the list, and the Dreamcast select came back from Original with its 25 blank places still in it
     if (set == 3) return loadImportedPacks(out);
     if (set == 6) return gMadePuzzles && gMadePuzzles(out);
     if (set == 2 || set == 4) {
@@ -7931,6 +7932,7 @@ struct PuzzleMode : Screen {
     }
     bool arrowsLeft() const { int left = -arrowCount(); for (int n : stock) left += n; return left > 0; }   // RemainCurrsor (iPad 0x13bb8, Dreamcast 0x8c010eb6)
     void recordClear(App& a) {
+        clearSaved = false; if (basics) return;   // PuzzleLoop 0x18526..0x18576: with the tutorial flag set only setTutorialCleared runs, on the third lesson; no puzzle clear or star
         if (a.stageSet != 0) {
             const bool fresh = !a.isCleared(stages, cur); clearSaved = a.setExtraCleared(stageKey(stages.list[cur]));
             if (a.stageSet == 1 && fresh && GbaEndingMode::available(a)) { gbaEnd = true; for (int k = 0; k < (int)stages.list.size() && gbaEnd; ++k) gbaEnd = a.isCleared(stages, k); if (gbaEnd) a.gbaEnding = GbaEndingMode::All2500; }   // 0x0800C1A6: the last of the 2500
@@ -10218,7 +10220,7 @@ struct StageSelectMode : Screen {
         if (mainSet()) part(10 + cur / 25, 95, 304); else if (onOriginal()) part(16, 95, 304);
         else {   // the plate has the Japanese "Normal" drawn in; the game's own labels cover it
             const SDL_Rect label{84, 305, 168, 26}; SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderFillRect(a.ren, &label);
-            const std::string g = stageGroupName(a.stageSet, cur / 25); bios(g, 188 - 6 * (int)g.size(), 307, {0, 0, 0, 255}); }
+            const std::string g = stageGroupName(a.stageSet, cur / 25); bios(g, 168 - 6 * (int)g.size(), 307, {0, 0, 0, 255}); }
         if (sets.size() > 1 && DcModeSelect::available(a)) {
             const SDL_Rect& bar = a.dcModeSelect.fr[DcModeSelect::BlueRocket]; const SDL_Rect dst{376, 440, bar.w, bar.h}; SDL_RenderCopy(a.ren, a.dcModeSelect.tex, &bar, &dst);
             const std::string t = "X:" + setLabel(); bios(t, 376 + 104 - 6 * (int)t.size(), 445, {255, 255, 255, 255});

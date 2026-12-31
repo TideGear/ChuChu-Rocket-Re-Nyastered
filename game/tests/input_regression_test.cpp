@@ -1138,6 +1138,14 @@ int main(int argc, char** argv) {
         // Every added stage set: a clear reaches the disk and a newly started game shows it, on that puzzle and on no different board.
         {
             const int oldStageSet = app.stageSet; const auto oldExtra = app.extraClears; const bool oldExtraLoaded = app.extraClearsLoaded;
+            {
+                Stages clean, reused; const bool have = loadStageSet(app.root, 0, clean); reused.list.assign(25, Stages::E{}); loadStageSet(app.root, 0, reused);
+                check(have && reused.list.size() == clean.list.size() && memcmp(reused.list[0].st.tiles, clean.list[0].st.tiles, sizeof clean.list[0].st.tiles) == 0, "coming back from the blank Original page shows Normal's own boards");
+                uint32_t oldClr[4], oldStar[4]; memcpy(oldClr, app.clr, sizeof oldClr); memcpy(oldStar, app.excellent, sizeof oldStar); app.stageSet = 0; app.clr[0] = app.excellent[0] = 0;
+                PuzzleMode lesson; lesson.basics = true; lesson.cur = 0; lesson.stock[0] = 1; lesson.recordClear(app);
+                check(app.clr[0] == 0 && app.excellent[0] == 0 && !lesson.clearSaved, "a Tutorial lesson with arrows left gives Puzzle 1 neither a clear nor a star");
+                memcpy(app.clr, oldClr, sizeof oldClr); memcpy(app.excellent, oldStar, sizeof oldStar);
+            }
             for (const int set : {1, 2, 4, 5}) {
                 Stages stages; if (!loadStageSet(app.root, set, stages)) { printf("stage set %d is not installed: its clear marks were not tested\n", set); continue; }
                 fs::remove(dir / "extra_clears.bin", ec); app.extraClears.clear(); app.extraClearsLoaded = false; app.stageSet = set;
