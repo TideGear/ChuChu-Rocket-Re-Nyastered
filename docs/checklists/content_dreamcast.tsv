@@ -90,7 +90,7 @@ phase/19-2	phase	phase 2 of mode 19	8c05d3ca	unused	A 50/60 Hz test, set only fr
 phase/19-3	phase	phase 3 of mode 19	8c05d55a	replaced	The words after mode 19's table are the table of mode 20 (saving to the memory card): docs/audit.md
 phase/19-4	phase	phase 4 of mode 19	8c05d58c	replaced	The words after mode 19's table are the table of mode 20 (saving to the memory card): docs/audit.md
 phase/19-5	phase	phase 5 of mode 19	8c05d56c	replaced	The words after mode 19's table are the table of mode 20 (saving to the memory card): docs/audit.md
-mode/20	mode	phase table	8c0d1374	replaced	Writes the settings to the memory card, five frames on the way to Mode Select and out of Options; the port saves to a file without a screen: docs/audit.md
+mode/20	mode	phase table	8c0d1374	replaced	Writes the settings to the memory card, five frames on the way to Mode Select and out of Options; the port saves to a file without a screen: docs/audit.md. Flycast 1514 and 1516 RGB black, mode 20 at 1af108, checked by tools/screen_inventory.py.
 phase/20-0	phase	phase 0 of mode 20	8c05d55a	replaced	Writes the settings to the memory card, five frames on the way to Mode Select and out of Options; the port saves to a file without a screen: docs/audit.md
 phase/20-1	phase	phase 1 of mode 20	8c05d58c	replaced	Writes the settings to the memory card, five frames on the way to Mode Select and out of Options; the port saves to a file without a screen: docs/audit.md
 phase/20-2	phase	phase 2 of mode 20	8c05d56c	replaced	Writes the settings to the memory card, five frames on the way to Mode Select and out of Options; the port saves to a file without a screen: docs/audit.md

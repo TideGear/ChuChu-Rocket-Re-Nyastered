@@ -3,6 +3,7 @@ import csv
 from html import escape
 from pathlib import Path
 import re
+from PIL import Image
 
 # The keys here are checked against the project's inventories on every build.
 # Names identify a screen family. Never treat a neighboring state as a trace.
@@ -69,6 +70,28 @@ def checklist(version, kind):
         return [r for r in csv.DictReader(f, delimiter='\t') if r['kind'] == kind]
 
 
+def vmu_transition():
+    """Paired Flycast RGB and mode samples, separate from menu comparisons."""
+    folder = Path('local/modecap/m20')
+    samples = []
+    for frame,mode in [(1512,3), (1514,20), (1516,20), (1518,5), (1520,5)]:
+        ram = folder / f'm_{frame:05}.ram'
+        bmp = folder / f'm__{frame:05}.bmp'
+        if not ram.exists() or not bmp.exists():
+            return 'VMU transition samples unavailable'
+        with ram.open('rb') as f:
+            f.seek(0x1af108)
+            if int.from_bytes(f.read(4),'little') != mode:
+                raise ValueError(f'Unexpected mode at {ram}')
+        with Image.open(bmp) as im:
+            blank = im.convert('RGB').getbbox() is None
+        if blank != (frame != 1512):
+            raise ValueError(f'Unexpected VMU transition at {bmp}')
+        samples.append(f'<a href="../../{bmp.as_posix()}">{frame} (mode {mode})</a>')
+    return ('VMU write. Both mode 20 samples are black. The port saves to disk. '
+            'No separate menu observed.<br>' + ' &middot; '.join(samples))
+
+
 def inventory(data):
     by_name = {x['name']: x for x in data}
     parts = ['''<!doctype html><html lang="en"><meta charset="utf-8">
@@ -119,6 +142,8 @@ def inventory(data):
                 if source in x['sources']:
                     links.append(f'<a href="sheets/{x["id"]}.png">{escape(name)}</a>')
             label = ' &middot; '.join(links) or ('Unused' if r['status']=='unused' else 'No direct comparison')
+            if v == 'dreamcast' and key == '20':
+                label = vmu_transition()
             parts.append(f'<tr><td>{key}</td><td>{label}</td><td><details><summary>Notes</summary>'
                          f'{escape(r["id"])} ({escape(r["address"])}) {escape(r["evidence"])}</details></td></tr>')
         parts.append('</table>')
