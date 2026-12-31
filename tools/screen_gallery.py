@@ -3,6 +3,7 @@
 py -3.12 tools/oracle/dc_offline_gallery.py
 py -3.12 tools/oracle/gba_link_gallery.py
 py -3.12 tools/oracle/gba_help_gallery.py
+py -3.12 tools/oracle/gba_stage_gallery.py
 py -3.12 tools/oracle/gba_pause_gallery.py
 py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/oracle/ios_lobby_gallery.py
@@ -207,6 +208,26 @@ for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete
 for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Character loaded','qcE')]:
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 
+
+# Challenge stage with a rightward mouse at (0,0) and a goal at (3,0).
+# Release Right before the trial so the cursor doesn't repeat on return.
+stage_ready = 'DDEETvRRRTETT'
+stage_route = ['Challenge save slots','Stage comment','Stage comment A','Challenge load preview',
+               'Challenge board loaded','Fast stage trial','Challenge stage trial','Stage trial return']
+for j,n in enumerate(stage_route[:5]):
+    for v in looks:
+        # GbaCharEditMode::keyRect, key row 2 column 0. Tablet offset (32,98).
+        key_a = {'dc':'57,269','pad':'107,460','phone':'75,362'}[v]
+        opts = {'CLICKS':'7:'+key_a} if j>=2 else {}
+        if j>=3:
+            opts.update(KEYS2='Ex' if j==3 else 'ExE',KEY_TICK2=9)
+        add(n,'DC_EDIT',12,stage_ready+('E' if j==0 else 'EE'),versions=[v],**opts)
+for n,k,t in zip(stage_route[5:],('Tv','TE','TE'),(12,12,192)):
+    add(n,'DC_EDIT',t,stage_ready+k,0,KEYS_UP='R',KEYUP_TICK=1)
+stage_errors = {'Four rockets needed':'ETTETTE','Team rockets needed':'DETTETTE',
+                'Soccer rockets needed':'DDEDDDDETTETTE','Stage trial needs mice':'DDEETTTTTE'}
+for n,k in stage_errors.items():
+    add(n,'DC_EDIT',12,k)
 
 # GBA team setup. Switch seat two to Human, then back to Computer to show skill.
 for name,key in [('Linked players','RE'),('Linked CPU choice','REDE'),('Linked stage','RET')]:
@@ -440,6 +461,9 @@ sections['Player management'] = 'Recent players|Known player|Blocked player'
 
 sections['Help downloads and parade'] = '|'.join(help_route + parade)
 
+sections['Challenge stage files and trials'] = '|'.join(stage_route)
+sections['Stage requirements'] = '|'.join(stage_errors)
+
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
     known = {n for group in groups.values() for n in group}
@@ -458,6 +482,10 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in stage_route:
+        return 'Create a Stage, first Challenge type. One mouse faces a goal three cells away. The trial returns without input.'
+    if name in stage_errors:
+        return 'Save with a hatch but no rockets, or start a Challenge trial without a mouse.'
     if name in parade:
         return 'Custom pair 1 with Fire selected. Hold B, Select and Start on Connected. The four poses advance every eight ticks.'
     if name in help_route:
@@ -690,6 +718,13 @@ def sheet(job):
                 check_downloads(im, name, v)
             if v in looks and name in parade:
                 check_parade(im, sources['gba'], name, v)
+            if v == 'phone' and name in ('Challenge load preview', 'Stage trial return'):
+                # Below the occupied first row only the floor should be visible.
+                preview = name == 'Challenge load preview'
+                box = (540,256,880,480) if preview else (212,84,930,554)
+                background = (0,0,0) if preview else (248,248,152)
+                if any(rgb == background for _,rgb in im.crop(box).getcolors(1 << 20)):
+                    raise ValueError(f'{name}: background visible between phone tiles')
             if v == 'pad' and name in ('GBA Final intro', 'Challenge Final intro'):
                 # Both round lengths start with all nine rockets lit (HD clock2D).
                 for k in range(9):

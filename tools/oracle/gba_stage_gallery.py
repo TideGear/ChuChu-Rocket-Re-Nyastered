@@ -1,0 +1,62 @@
+"""Capture Create a Stage from the ROM's Mode Select snapshot. No save files."""
+from pathlib import Path
+from gba_session import boot_to_menu, render, run
+
+
+def capture():
+    out = Path('private/gba_stage')
+    out.mkdir(parents=True, exist_ok=True)
+    g = boot_to_menu()
+
+    def keys(script, frames=17):
+        for key in script:
+            run(g, frames, {0:key})
+
+    def shot(name, loop):
+        actual = g.r32(0x030016a0)
+        assert actual == loop + 1, (name, hex(actual))
+        render(g).save(out / (name + '.png'))
+
+    # 0800cb40 dispatch, 0801179c kind list and 080116b4 challenge list.
+    g.uc.mem_write(0x03002ee8, bytes([5]))
+    keys('A',85)
+    start = g.save_state()
+    keys('DDAA')
+    assert g.r8(0x03002f78) == 2
+    # 08013b48 rightward mouse, 08013fc4 goal three spaces away.
+    keys('SrRRRSASS')
+    assert g.r16(0x03002fa0) == 0xc100 and g.r16(0x03002fa6) == 0x8020
+    ready = g.save_state()
+    keys('A',64)
+    shot('Challenge save slots',0x0801be1c)
+    keys('A',64)
+    shot('Stage comment',0x0801a4e0)
+    keys('DA')
+    shot('Stage comment A',0x0801a4e0)
+    keys('T',90)
+    keys('B',65)
+    shot('Challenge load preview',0x0801be1c)
+    keys('A',65)
+    shot('Challenge board loaded',0x08010ff8)
+    assert g.r16(0x03002fa0) == 0xc100 and g.r16(0x03002fa6) == 0x8020
+
+    # 0801343c accepts A or R for normal or fast playback.
+    for button, name in [('r','Fast stage trial'),('A','Challenge stage trial')]:
+        g.load_state(ready)
+        keys('S')
+        keys(button,12)
+        shot(name,0x0800c2ec)
+    # 0800c31e counts down to the return to the board. No extra input.
+    run(g,180,{})
+    shot('Stage trial return',0x08010ff8)
+
+    # File 08013308 and Play 0801343c raise 080126ac messages.
+    for name, script in [('Four rockets needed','ASSASSA'),('Team rockets needed','DASSASSA'),
+                         ('Soccer rockets needed','DDADDDDASSASSA'),('Stage trial needs mice','DDAASSSSSA')]:
+        g.load_state(start)
+        keys(script)
+        shot(name,0x080114c8)
+
+
+if __name__ == '__main__':
+    capture()

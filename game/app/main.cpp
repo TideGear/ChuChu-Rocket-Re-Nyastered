@@ -1948,7 +1948,15 @@ struct App {
         return h.value;
     }
     enum class PreviewLids { None, Solo, Team };
-    void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}, PreviewLids lids = PreviewLids::None) {
+    void board(const Stage& st, int floorColor, int wallColor, FieldLayout field = {}, PreviewLids lids = PreviewLids::None, bool snapTiles = false) {
+        // At fractional editor zoom SDL software truncates each tile's width and
+        // origin separately. Adjacent cells must use the same output pixel edge.
+        float sx = 1, sy = 1;
+        if (snapTiles) {
+            SDL_RendererInfo info{};
+            SDL_RenderGetScale(ren, &sx, &sy);
+            snapTiles = sx > 0 && sy > 0 && SDL_GetRendererInfo(ren, &info) == 0 && (info.flags & SDL_RENDERER_SOFTWARE);
+        }
         wallArt = wallColor;
         // Not cached: render targets and clipped draws, and a depth scene that something else has already drawn into (its depth is not the board's alone).
         const bool cacheable = useModels3d() && !models3d.camera3d.on && !SDL_GetRenderTarget(ren) && !SDL_RenderIsClipEnabled(ren) && (models3d.sceneWidth == 0 || models3d.sceneDepthDirty);
@@ -1987,8 +1995,16 @@ struct App {
                     // Crop before scaling so the 37px sheet and larger fallback share edges.
                     SDL_Rect src = atlas.fr[tile];
                     ++src.x; ++src.y; src.w -= 2; src.h -= 2;
-                    SDL_Rect dst{int(field.x(c)), int(field.y(r)), int(field.cell), int(field.cell)};
-                    SDL_RenderCopy(ren, atlas.tex, &src, &dst);
+                    if (snapTiles) {
+                        const float x = std::round(field.x(c) * sx), y = std::round(field.y(r) * sy);
+                        const SDL_FRect dst{(x + 0.01f) / sx, (y + 0.01f) / sy,
+                                            (std::round(field.x(c + 1) * sx) - x + 0.01f) / sx,
+                                            (std::round(field.y(r + 1) * sy) - y + 0.01f) / sy};
+                        SDL_RenderCopyF(ren, atlas.tex, &src, &dst);
+                    } else {
+                        SDL_Rect dst{int(field.x(c)), int(field.y(r)), int(field.cell), int(field.cell)};
+                        SDL_RenderCopy(ren, atlas.tex, &src, &dst);
+                    }
                 } else blit(atlas, tile, ax, ay, 1.0f, 0.0, 1);
             }
             if (t >= 1 && t <= 4) {

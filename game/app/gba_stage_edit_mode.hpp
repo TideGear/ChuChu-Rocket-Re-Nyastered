@@ -252,7 +252,7 @@ struct GbaStageEditMode : GbaCharEditMode {
     }
     void pieces(App& a, const Stage& st, const Sim& sim, const FieldLayout& f, const std::vector<G::Placed>& arrows) {
         const bool fight = kind == G::FourPlayer || kind == G::Team || kind == G::HundredMice || kind == G::CatSoccer, dc = a.dcLook && a.useModels3d(); static constexpr float still[4] = {1, 1, 1, 1};
-        a.board(st, kind == G::Puzzle ? 2 : 1, kind == G::Puzzle ? 2 : kind <= G::Team ? 0 : 1, f);
+        a.board(st, kind == G::Puzzle ? 2 : 1, kind == G::Puzzle ? 2 : kind <= G::Team ? 0 : 1, f, App::PreviewLids::None, f.cell == App::phoneField.cell);
         for (const G::Placed& s : arrows) a.arrow(s.x, s.y, s.dir, 0, 0, -1, f);
         a.everyRocket = true; const int* lids = kind == G::FourPlayer || kind == G::Puzzle ? nullptr : ChallengeMode::rocketPartnerLids(kind == G::Team || kind == G::CatSoccer);
         a.drawFieldObjects(sim, shownPrev, 1.0f, fight ? (battle ? battle->puku : still) : nullptr, f, dc, 0, nullptr, -1, lids); a.everyRocket = false;
