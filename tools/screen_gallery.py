@@ -220,12 +220,17 @@ for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Ch
 # Challenge stage with a rightward mouse at (0,0) and a goal at (3,0).
 # Release Right before the trial so the cursor doesn't repeat on return.
 stage_ready = 'DDEETvRRRTETT'
+# GbaCharEditMode::keyRect, key row 2 column 0. Tablet offset (32,98).
+stage_key_a = {'dc':'57,269','pad':'107,460','phone':'75,362'}
+file_prompts = {'Challenge overwrite prompt':'EE', 'Challenge overwrite cancelled':'EEx',
+                'Challenge delete prompt':'vE', 'Challenge delete cancelled':'vEx'}
+for n,suffix in file_prompts.items():
+    for v,key_a in stage_key_a.items():
+        add(n,'DC_EDIT',16,stage_ready+'EE',versions=[v],CLICKS='7:'+key_a,KEYS2='E'+suffix,KEY_TICK2=9)
 stage_route = ['Challenge save slots','Stage comment','Stage comment A','Challenge load preview',
                'Challenge board loaded','Fast stage trial','Challenge stage trial','Stage trial return']
 for j,n in enumerate(stage_route[:5]):
-    for v in looks:
-        # GbaCharEditMode::keyRect, key row 2 column 0. Tablet offset (32,98).
-        key_a = {'dc':'57,269','pad':'107,460','phone':'75,362'}[v]
+    for v,key_a in stage_key_a.items():
         opts = {'CLICKS':'7:'+key_a} if j>=2 else {}
         if j>=3:
             opts.update(KEYS2='Ex' if j==3 else 'ExE',KEY_TICK2=9)
@@ -498,6 +503,7 @@ sections['Stage placement limits'] = '|'.join(stage_limits)
 sections['Hatch directions'] = '|'.join(hatch_states)
 sections['Editor keyboards'] = '|'.join(keyboards)
 sections['Stage file scrolling'] = '|'.join(slot_pages)
+sections['Stage confirmation dialogs'] = '|'.join(file_prompts)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -517,6 +523,8 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in file_prompts:
+        return 'Choose No. The saved comment A and the board should still appear in the first slot.'
     if name in slot_pages:
         return 'Save scrolls after six entries and stops at 25. Read lists just the occupied file, still numbered 25.'
     if name in keyboards:

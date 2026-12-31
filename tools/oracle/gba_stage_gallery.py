@@ -102,6 +102,17 @@ def capture():
     keys('DA')
     shot('Stage comment A',0x0801a4e0)
     keys('T',90)
+    # File 08013308. B at 0801bc2c (overwrite) or 0801bc88 (delete)
+    # returns to the list without changing the saved name or board.
+    named = g.save_state()
+    for button, action, prompt in [('A','overwrite',0x0801bb4c),('r','delete',0x0801bc4c)]:
+        g.load_state(named)
+        keys(button,65)
+        keys('A',24)
+        shot('Challenge '+action+' prompt',prompt)
+        keys('B',24)
+        shot('Challenge '+action+' cancelled',0x0801be1c)
+    g.load_state(named)
     keys('B',65)
     shot('Challenge load preview',0x0801be1c)
     keys('A',65)

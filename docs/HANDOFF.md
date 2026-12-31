@@ -4,11 +4,11 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 1,646 base (one reused GBA Help reference) and 72 wide frames at native size. private/screens/inspection.html. Fixed phone editor grid, D1, tablet Final gauge, result rockets and phone Battle preview. Setup refreshes VMU titles and DC panels. GPU samples in private/gpu-review.
+- Inspected 1,662 base (one reused GBA Help reference) and 72 wide frames at native size. private/screens/inspection.html. Fixed phone editor grid, D1, tablet Final gauge, result rockets and phone Battle preview. Setup refreshes VMU titles and DC panels. GPU samples in private/gpu-review.
 
-- Partial `private/screens/index.html`, 392 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
+- Partial `private/screens/index.html`, 396 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
 - DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: physical cable and live service. Offline iOS and loopback guest waits paired. No parity sign-off.
-- Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Help 348-354 covers return and parade. 367-392 limits, hatches, keyboards, stage slot fix. No stale selection reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
+- Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Help 348-354 covers return and parade. 367-396 limits, hatches, keyboards, files, prompts. No stale selection reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
 
 ## Current state
 
