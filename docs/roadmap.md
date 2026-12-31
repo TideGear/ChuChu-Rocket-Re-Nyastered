@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- GBA stage files 0801be1c. Count at 0801c3b4, scroll bounds 0801bff8 and 0801c03c. ROM RAM 03003518/030034d4/03003520 gives row/top/count 5/1/25 then 5/19/25 and one Read entry after saving 25. Sheets 390-392 and refreshed 90, 91, 95, 102, 104, 355, 358, 380 reviewed at native size. Six rows, occupied Load/Delete list and PC preview moved up 18 logical pixels without resizing to clear footer. input_regression_test covers sparse Load, cancelled Delete and paging. Physical touch open.
+
 - GBA keyboard 0801a4e0. Replayed R at 0801a570 in both editors, checked page byte 0300344c and compared the same input by pointer in all three layouts. Character File 080151f8 returned to Read 0801cfa0 with one exclamation mark in slot one. Inspected sheets 382-389 at native size. English only.
 
 - Dreamcast VMU write, mode 20 phases 8c05d55a, 8c05d58c and 8c05d56c. tools/screen_inventory.py checks local/modecap/m20 RAM at 1af108 and links the matching Flycast frames outside the sheet count. Inspected 1512 through 1520 at two-frame intervals. Picker visible in mode 3, black in both mode 20 samples and on entry to mode 5. Does not establish intervening frames or failure handling.

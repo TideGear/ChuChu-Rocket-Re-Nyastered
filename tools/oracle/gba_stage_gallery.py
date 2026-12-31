@@ -66,6 +66,18 @@ def capture():
     keys('SS')
     hatched = g.save_state()
     keys('A',64)
+    # Save shows every destination. 0801c03c caps the cursor at row 5,
+    # then 0801c06c advances the top index until the last file.
+    first = g.save_state()
+    for steps, name, top in [(6,'Stage seventh slot',1), (19,'Stage last slot',19)]:
+        keys('D'*steps)
+        assert (g.r8(0x03003518),g.r8(0x030034d4),g.r8(0x03003520)) == (5,top,25)
+        shot(name,0x0801be1c)
+    keys('A',100)
+    keys('B',65)
+    assert g.r8(0x03003520) == 1
+    shot('Stage last read',0x0801be1c)
+    g.load_state(first)
     keys('A',100)
     keys('B',65)
     shot('Hatch preview',0x0801be1c)

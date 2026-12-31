@@ -238,6 +238,9 @@ stage_limits = [n for n in limits if not n.startswith('Puzzle editor ')]
 for n in stage_limits:
     add(n,'DC_EDIT',12,limits[n].translate(str.maketrans('ABSlr','ExTcv')))
 hatches = 'ETERxRcRvT' + 'DDDDRERxRcRv'
+slot_pages = {'Stage seventh slot':'D'*6, 'Stage last slot':'D'*24, 'Stage last read':'D'*24+'Ex'}
+for n,suffix in slot_pages.items():
+    add(n,'DC_EDIT',12,hatches+'TTE'+suffix,0,KEYS_UP='D',KEYUP_TICK=1)
 hatch_states = {'Hatch directions':'', 'Hatch preview':'TTEEx', 'Hatch trial':'TTTE'}
 for n,suffix in hatch_states.items():
     # Capture the trial before randomly timed spawns obscure the hatches.
@@ -493,6 +496,7 @@ sections['Stage requirements'] = '|'.join(stage_errors)
 sections['Stage placement limits'] = '|'.join(stage_limits)
 sections['Hatch directions'] = '|'.join(hatch_states)
 sections['Editor keyboards'] = '|'.join(keyboards)
+sections['Stage file scrolling'] = '|'.join(slot_pages)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -512,6 +516,8 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in slot_pages:
+        return 'Save scrolls after six entries and stops at 25. Read lists just the occupied file, still numbered 25.'
     if name in keyboards:
         return 'English keyboard. Switch pages, enter ! and switch back. Compare the empty character list with Read after Save.'
     if name in hatch_states:

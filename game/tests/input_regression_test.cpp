@@ -3681,6 +3681,28 @@ int main(int argc, char** argv) {
             auto keep = [&](int kind, int slot, const char* name, std::initializer_list<std::array<int, 4>> uses) { G g; for (const auto& u : uses) g.use(kind, u[0], u[1], u[2], u[3]); g.name = name; check(app.saveMade(kind, slot, g), "a made stage is saved"); };
             keep(G::FourPlayer, 24, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 1, 11, 0}, {G::Rockets, 2, 0, 8}, {G::Rockets, 3, 11, 8}}); keep(G::Team, 3, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 0, 11, 8}, {G::Rockets, 1, 11, 0}, {G::Rockets, 1, 0, 8}});
             keep(G::GetMice, 0, "Two steps", {{G::Mice, G::BtnR, 0, 0}, {G::Rockets, 0, 2, 0}}); keep(G::CatSoccer, 4, "", {{G::Hatch, 0, 5, 4}, {G::Rockets, 0, 0, 0}, {G::Rockets, 0, 11, 8}, {G::Rockets, 1, 11, 0}, {G::Rockets, 1, 0, 8}});
+            {
+                SE ed;
+                ed.kind = G::FourPlayer;
+                ed.slotAction = SE::Load;
+                ed.openSlots(app);
+                ed.moveSlot(app, -1);
+                check(ed.fileCount() == 2 && ed.selectedFile() == 1, "Read starts at Battle 02 and skips empty slots");
+                ed.moveSlot(app, 1); ed.moveSlot(app, 1);
+                check(ed.selectedFile() == 24, "Read stops at Battle 25");
+                ed.pickSlot(app);
+                check(ed.view == SE::Board && ed.made == *app.made(G::FourPlayer, 24), "Read loads the file behind the second row");
+                ed.slotAction = SE::Delete;
+                ed.openSlots(app); ed.moveSlot(app, 1); ed.pickSlot(app);
+                check(ed.asking == SE::Remove && ed.selectedFile() == 24, "Delete asks about the selected occupied file");
+                ed.answerStage(app, false);
+                check(app.made(G::FourPlayer, 24) && ed.view == SE::Slots, "Declining removal keeps Battle 25");
+                ed.slotAction = SE::Save;
+                ed.openSlots(app); ed.moveSlot(app, 6);
+                check(ed.slotTop == 1 && ed.selectedFile() == 6, "The seventh file scrolls one row");
+                ed.moveSlot(app, 25);
+                check(ed.slotTop == 19 && ed.selectedFile() == 24, "Save ends on the sixth visible row at Battle 25");
+            }
             auto choose = [&](auto& cs, auto selected, const char* what) {   // the page switch, an empty place, and E5 in both Challenge select screens
                 press(cs, {SDLK_TAB}); check(gMadePage && cs.stages.list.size() == 25 && cs.stages.list[0].src == App::kMadeSource && cs.stages.list[1].src < 0 && stageTitle(cs.stages.list[0]) == "Two steps", what); (void)selected; };
             if (ChallengeSelectMode::available(app)) {
@@ -4184,6 +4206,15 @@ int main(int argc, char** argv) {
                         stage.view = SE::Slots; clickRow(stage, SE::slotRect(CE::Disc, 1));
                         check(stage.slotRow == 1 && (stage.page == CE::Name || stage.asking == SE::Overwrite), "One press opens the stage file");
                         stage.back(app);
+                        SE files;
+                        files.kind = SE::G::FourPlayer;
+                        files.openSlots(app);
+                        const SDL_Rect last = SE::slotRect(CE::Disc, 5);
+                        clickRow(files, {last.x, last.y + last.h, last.w, 36});
+                        check(files.view == SE::Slots && files.slotTop == 5, "The page arrow clears the file footer");
+                        const SDL_Rect first = SE::slotRect(CE::Disc, 0);
+                        clickRow(files, {first.x, first.y - 34, first.w, 34});
+                        check(files.view == SE::Slots && files.slotTop == 0, "The upper arrow returns to the first page");
                     }
                     app.dcLook = dc;
                 }

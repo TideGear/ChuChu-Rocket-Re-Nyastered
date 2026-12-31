@@ -93,11 +93,35 @@ struct GbaStageEditMode : GbaCharEditMode {
     }
 
     // ---- the files
-    static constexpr int kShown = 9;
-    void openSlots(App& a) { view = Slots; slotRow = std::min(slotRow, G::slots(kind) - 1); slotTop = std::clamp(slotTop, std::max(0, slotRow - kShown + 1), slotRow); stale = true; cue(a, 5, 2); }
-    void moveSlot(App& a, int by) { const int n = G::slots(kind); slotRow = (slotRow + by + n) % n; slotTop = std::clamp(slotTop, std::max(0, slotRow - kShown + 1), slotRow); stale = true; a.playSfx(0); }
+    // 0801c3b4 counts occupied slots. 0801c03c scrolls after the sixth row.
+    // Keep list indices separate from file numbers when Read or Delete skips holes.
+    static constexpr int kShown = 6;
+    std::vector<int> files;
+    int fileCount() const { return slotAction == Save ? G::slots(kind) : (int)files.size(); }
+    int fileAt(int i) const { return slotAction == Save ? i : files[(size_t)i]; }
+    int selectedFile() const { return fileAt(slotRow); }
+    void refreshFiles(App& a) {
+        files.clear();
+        if (slotAction != Save)
+            for (int i = 0; i < G::slots(kind); ++i) if (a.made(kind, i)) files.push_back(i);
+        if (!fileCount()) { view = Board; return; }
+        slotRow = std::min(slotRow, fileCount() - 1);
+        slotTop = std::clamp(slotTop, std::max(0, slotRow - kShown + 1), std::min(slotRow, std::max(0, fileCount() - kShown)));
+        stale = true;
+    }
+    void openSlots(App& a) {
+        view = Slots; slotTop = slotRow = 0;
+        refreshFiles(a); cue(a, 5, 2);
+    }
+    void moveSlot(App& a, int by) {
+        const int nextRow = std::clamp(slotRow + by, 0, fileCount() - 1);
+        if (slotRow == nextRow) return;
+        slotRow = nextRow;
+        slotTop = std::clamp(slotTop, std::max(0, slotRow - kShown + 1), slotRow);
+        stale = true; a.playSfx(0);
+    }
     void pickSlot(App& a) {
-        const G* saved = a.made(kind, slotRow);
+        const G* saved = a.made(kind, selectedFile());
         if (slotAction == Save) { if (saved) question(a, Overwrite); else afterSave(a); return; }
         if (!saved) { a.playSfx(0x13); return; }
         if (slotAction == Delete) { question(a, Remove); return; }
@@ -109,7 +133,7 @@ struct GbaStageEditMode : GbaCharEditMode {
     void answerStage(App& a, bool yes) {
         const int what = asking; asking = NoQuestion; view = (View)from; a.playSfx(yes ? 2 : 3); if (!yes) return;
         if (what == NewBoard) { const int k = kind; open(a, k); now = 0; } else if (what == Overwrite) afterSave(a);
-        else if (what == Remove) { a.deleteMade(kind, slotRow); stale = true; if (a.madeCount(kind) == 0) view = Board; }
+        else if (what == Remove) { a.deleteMade(kind, selectedFile()); refreshFiles(a); }
     }
     std::string nameLine(int k) const override { const std::string t = gApp ? word(*gApp, sComment) : std::string(); size_t cut = t.size() / 2; while (cut < t.size() && t[cut] != ' ') ++cut; return k ? t.substr(std::min(cut + 1, t.size())) : t.substr(0, cut); }
 
@@ -176,8 +200,14 @@ struct GbaStageEditMode : GbaCharEditMode {
     static SDL_Rect slotButton(Skin s, int k) { static constexpr int place[4] = {1, 0, 2, 3}; return s == Disc ? SDL_Rect{118 + 131 * place[k], 434, 128, 42} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }   // the GBA has B before A
     static SDL_Rect okBox(Skin s) { return s == Disc ? SDL_Rect{6, 434, 104, 40} : SDL_Rect{784, 576, 150, 60}; }
     SDL_Rect kindRow(Skin s, int r) const { const bool few = view == KindList; return s == Disc ? SDL_Rect{180, (few ? 112 : 104) + (few ? 60 : 52) * r, 280, 40} : SDL_Rect{290, (few ? 140 : 124) + (few ? 82 : 72) * r, 380, 60}; }
-    static SDL_Rect slotRect(Skin s, int r) { return s == Disc ? SDL_Rect{28, 72 + 38 * r, 292, 38} : SDL_Rect{44, 92 + 50 * r, 420, 50}; }
-    static SDL_Rect slotPicture(Skin s) { return s == Disc ? SDL_Rect{364, 243, 252, 189} : SDL_Rect{520, 206, 384, 300}; }
+    // Reserve a full arrow strip above the Disc footer (434 minus its 2px rim).
+    static constexpr int discRow = (434 - 2 - 72 - 36) / kShown;
+    static constexpr int discBottom = 72 + kShown * discRow;
+    static SDL_Rect slotRect(Skin s, int r) {
+        constexpr int touchRow = (542 - 92) / kShown;
+        return s == Disc ? SDL_Rect{28, 72 + discRow * r, 292, discRow} : SDL_Rect{44, 92 + touchRow * r, 420, touchRow};
+    }
+    static SDL_Rect slotPicture(Skin s) { return s == Disc ? SDL_Rect{364, discBottom + 18 - 189, 252, 189} : SDL_Rect{520, 206, 384, 300}; }
     static SDL_Rect slotOk(Skin) { return {612, 526, 200, 60}; }
     static SDL_Rect messageBox(Skin s) { return s == Disc ? SDL_Rect{130, 150, 474, 158} : SDL_Rect{160, 130, 640, 344}; }
     static SDL_Rect answerBox(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 350 : 470, 262, 94, 36} : SDL_Rect{yes ? 292 : 496, 380, 172, 60}; }
@@ -219,13 +249,13 @@ struct GbaStageEditMode : GbaCharEditMode {
         } else if (view == Slots) {
             if (arrow) { back(a); return; }
             if (s == Disc && y >= 434 && y < 476) { if (x >= 412) back(a); else if (x >= 212) pickSlot(a); return; }
-            const int n = std::min(kShown, G::slots(kind)); const SDL_Rect first = slotRect(s, 0), up{first.x, first.y - 34, first.w, 34}, below{first.x, first.y + first.h * n, first.w, 40};
+            const int n = std::min(kShown, fileCount()); const SDL_Rect first = slotRect(s, 0), up{first.x, first.y - 34, first.w, 34}, below{first.x, first.y + first.h * n, first.w, s == Disc ? 36 : 40};
             if (in(slotPicture(s)) || (s != Disc && in(slotOk(s)))) { pickSlot(a); return; }
-            if (n < G::slots(kind) && in(up)) { page9(a, -1); return; } if (n < G::slots(kind) && in(below)) { page9(a, 1); return; }
+            if (slotTop > 0 && in(up)) { pageSlots(a, -1); return; } if (slotTop + n < fileCount() && in(below)) { pageSlots(a, 1); return; }
             for (int r = 0; r < n; ++r) if (in(slotRect(s, r))) { slotRow = slotTop + r; stale = true; pickSlot(a); return; }
         }
     }
-    void page9(App& a, int by) { const int n = G::slots(kind); slotTop = std::clamp(slotTop + by * (kShown - 1), 0, n - kShown); slotRow = std::clamp(slotRow, slotTop, slotTop + kShown - 1); stale = true; a.playSfx(0); }
+    void pageSlots(App& a, int by) { const int n = fileCount(); slotTop = std::clamp(slotTop + by * (kShown - 1), 0, n - kShown); slotRow = std::clamp(slotRow, slotTop, slotTop + kShown - 1); stale = true; a.playSfx(0); }
 
     // ---- drawing
     bool turns() const { const int t = toolId(); return t == G::Walls || t == G::Mice || t == G::Cats || t == G::Solution || t == G::Hatch; }
@@ -278,19 +308,26 @@ struct GbaStageEditMode : GbaCharEditMode {
         canvas(a, s);
     }
     void drawPicture(App& a, const Pen& p) {   // the marked file: its board, or None
-        const SDL_Rect r = slotPicture(p.s); const G* saved = a.made(kind, slotRow);
+        const SDL_Rect r = slotPicture(p.s); const G* saved = a.made(kind, selectedFile());
         p.fill(r, kBlack); if (!saved) { a.drawNone(p.s == Disc ? 2 : p.s == Phone ? 4 : 1, word(a, sNone), {(float)(r.x + p.ox), (float)(r.y + p.oy), (float)r.w, (float)r.h}); return; }
         refresh(a, *saved); a.stepAngles(shown, true); a.cphase.assign(shown.ents.size(), 0.0f); a.cphasePrev = a.cphase;
-        if (p.s == Disc) { SDL_RenderSetClipRect(a.ren, &r); pieces(a, shownStage, shown, ChallengeSelectMode::preview, saved->solution()); SDL_RenderSetClipRect(a.ren, nullptr); return; }
+        if (p.s == Disc) {
+            auto preview = ChallengeSelectMode::preview;
+            // Translate the entire projection with the clip, retaining the original scale.
+            const float dy = (float)(r.y - 243);
+            preview.top += dy; preview.camera.y += dy;
+            SDL_RenderSetClipRect(a.ren, &r);
+            pieces(a, shownStage, shown, preview, saved->solution());
+            SDL_RenderSetClipRect(a.ren, nullptr); return; }
         const float zoom = p.s == Phone ? 2.4f : 2.25f, cellSize = p.s == Phone ? 70.0f : 64.0f; boardCanvas(a, p.s, zoom); const float w = (float)(p.s == Phone ? 960 : GW) * zoom, h = (float)(p.s == Phone ? 640 : GH) * zoom;
         const FieldLayout f{((float)(r.x + p.ox) + (float)r.w * 0.5f) * zoom - 6 * cellSize, ((float)(r.y + p.oy) + (float)r.h * 0.5f) * zoom - 4.5f * cellSize, cellSize, 1.0f, {w / 2, h / 2}}; pieces(a, shownStage, shown, f, saved->solution()); canvas(a, p.s);
     }
     std::string slotName(App& a, int i) const { char n[8]; snprintf(n, sizeof n, " %02d", i + 1); return word(a, kind <= G::Team ? sFourPlayer + kind : kind == G::Puzzle ? sPuzzle : sChallenge) + n; }
     int slotPrompt() const { return slotAction == Save ? sWhereSave : slotAction == Load ? sWhichLoad : sWhichDelete; }
     void slotRows(App& a, const Pen& p, float px, SDL_Color ink, SDL_Color mark) const {
-        const int n = std::min(kShown, G::slots(kind)); const SDL_Rect first = slotRect(p.s, 0); const float mid = (float)first.x + (float)first.w * 0.5f;
-        for (int r = 0; r < n; ++r) { const SDL_Rect at = slotRect(p.s, r); const int i = slotTop + r; p.text(slotName(a, i), (float)at.x + 16, (float)at.y + (float)at.h * 0.5f, px, a.made(kind, i) ? ink : SDL_Color{150, 146, 170, 255}, (float)at.w - 32, 1); if (i == slotRow) p.rim({at.x + 4, at.y + 4, at.w - 8, at.h - 8}, 3, mark); }
-        if (slotTop > 0) turn(p, mid, (float)first.y - 17, 11, BtnA, ink); if (slotTop + n < G::slots(kind)) turn(p, mid, (float)(first.y + first.h * n) + 18, 11, BtnB, ink);
+        const int n = std::min(kShown, fileCount()); const SDL_Rect first = slotRect(p.s, 0); const float mid = (float)first.x + (float)first.w * 0.5f;
+        for (int r = 0; r < n; ++r) { const SDL_Rect at = slotRect(p.s, r); const int i = fileAt(slotTop + r); p.text(slotName(a, i), (float)at.x + 16, (float)at.y + (float)at.h * 0.5f, px, ink, (float)at.w - 32, 1); if (slotTop + r == slotRow) p.rim({at.x + 4, at.y + 4, at.w - 8, at.h - 8}, 3, mark); }
+        if (slotTop > 0) turn(p, mid, (float)first.y - 17, 11, BtnA, ink); if (slotTop + n < fileCount()) turn(p, mid, (float)(first.y + first.h * n) + 18, 11, BtnB, ink);
     }
 
     void discKinds(App& a, const Pen& p) const {
@@ -309,9 +346,9 @@ struct GbaStageEditMode : GbaCharEditMode {
         for (int k = 0; k < 4; ++k) if (has(k)) { const SDL_Rect r = slotButton(Disc, k); round(a, k, (float)r.x + 18, y, 30); if (turns()) { p.text("Facing", (float)r.x + 38, y, 26, kBlack, 62, 1); turn(p, (float)r.x + 113, y, 11, k, kInk); } else p.text(caption(a, k), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); if (!pencil && toolId() > G::Walls && k == brush) p.rim({r.x + 1, r.y + 2, r.w - 2, r.h - 4}, 2, kRed); }
     }
     void discSlots(App& a, const Pen& p) {
-        discBackground(a); p.text(word(a, slotPrompt()), 320, 24, 28, kBlack, 610); const int n = std::min(kShown, G::slots(kind)); const SDL_Rect f = slotRect(Disc, 0), all{f.x, f.y, f.w, f.h * n};
+        discBackground(a); p.text(word(a, slotPrompt()), 320, 24, 28, kBlack, 610); const SDL_Rect f = slotRect(Disc, 0), all{f.x, f.y, f.w, f.h * kShown};
         p.rim(all, 4, kPurple); p.fill(all, kWhite); slotRows(a, p, 28, kBlack, kRed);
-        if (G::named(kind)) { p.round({352, 168, 272, 44}, 12, kPurple); p.round({355, 171, 266, 38}, 10, kWhite); if (const G* g = a.made(kind, slotRow)) p.text(g->name, 488, 190, 26, kBlack, 250); }
+        if (G::named(kind)) { p.round({352, 168, 272, 44}, 12, kPurple); p.round({355, 171, 266, 38}, 10, kWhite); if (const G* g = a.made(kind, selectedFile())) p.text(g->name, 488, 190, 26, kBlack, 250); }
         p.rim(slotPicture(Disc), 5, kPurple); drawPicture(a, p); discFoot(a, p);
     }
     void discMessage(App& a, const Pen& p) const {
@@ -333,8 +370,8 @@ struct GbaStageEditMode : GbaCharEditMode {
         backArrow(a);
     }
     void mobileSlots(App& a, const Pen& p) {
-        p.text(word(a, slotPrompt()), 480, 34, 38, kInk, 900); const int n = std::min(kShown, G::slots(kind)); const SDL_Rect f = slotRect(p.s, 0), all{f.x, f.y, f.w, f.h * n}; p.rim(all, 4, kInk); p.fill(all, kWhite); slotRows(a, p, 34, kInk, {238, 156, 17, 255});
-        if (G::named(kind)) { const SDL_Rect r{520, 126, 384, 60}; p.rim(r, 4, kInk); p.fill(r, kWhite); if (const G* g = a.made(kind, slotRow)) p.text(g->name, 712, 156, 34, kInk, 364); }
+        p.text(word(a, slotPrompt()), 480, 34, 38, kInk, 900); const SDL_Rect f = slotRect(p.s, 0), all{f.x, f.y, f.w, f.h * kShown}; p.rim(all, 4, kInk); p.fill(all, kWhite); slotRows(a, p, 34, kInk, {238, 156, 17, 255});
+        if (G::named(kind)) { const SDL_Rect r{520, 126, 384, 60}; p.rim(r, 4, kInk); p.fill(r, kWhite); if (const G* g = a.made(kind, selectedFile())) p.text(g->name, 712, 156, 34, kInk, 364); }
         const SDL_Rect r = slotPicture(p.s); p.rim(r, 5, kInk); drawPicture(a, p); p.plate(slotOk(p.s), 3, word(a, slotAction == Save ? sSave : slotAction == Load ? sLoad : sDelete), kWhite); backArrow(a);
     }
     void mobileMessage(App& a, const Pen& p) const {
