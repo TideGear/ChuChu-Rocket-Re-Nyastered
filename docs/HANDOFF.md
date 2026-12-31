@@ -1,4 +1,4 @@
-# Handoff — Project Status · 2026-12-30
+# Handoff — Project Status · 2026-12-31
 
 Keep under 6,000 characters. Read this, then [content_report.md](content_report.md), [next_steps.md](next_steps.md), [full_audit.md](full_audit.md) and [goal.md](goal.md).
 
@@ -8,7 +8,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 - Partial `private/screens/index.html`, 396 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
 - DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: physical cable and live service. Offline iOS and loopback guest waits paired. No parity sign-off.
-- Fixed last-row Mice/Cats and single-press stage and character editor lists (194c0ff). Help 348-354 covers return and parade. 367-396 limits, files and prompt fix. No stale selection reproduced. Physical stylus untested. Also restored DC Puzzle intro (48f4c2f). Corrected wide software capture offsets (5e44c39). Pinned Ninja build and 42/42 tests passed.
+- Physical stylus untested. All eight GBA stage kinds start closed per ROM 080132a8.
 
 ## Current state
 
@@ -24,11 +24,12 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-- Both gallery audits passed. 333 paired, 25 port-only and 38 original-only base sheets. Keep images local. Inspect changed frames before updating inspection.json.
-- c43bd25 preserves comments on overwrite/delete. All eight GBA modes start closed per ROM 080132a8. A opens paired edges. Create New restores walls. Load keeps saved edges. Sheet 92 pairs missing hatch warnings. Reviewed 156 changed images.
-- Check clipping (376), tablet buttons touching the wall (88), Cat Soccer colors (373-374) and trial timing (360-362). Trace 19 unsampled and 33 session-only GBA callbacks in inventory.html. Run py -3.12 tools/oracle/gba_stage_gallery.py then py -3.12 tools/oracle/gba_gallery_trace.py stage before rebuilding. Device GPU and live multiplayer remain open.
+- **First: refresh the gallery.** Layout batch of 12-31 (list in [layout_review.md](layout_review.md), "Changes of 2026-12-31") is tested, but `private/screens`, the wide set and inspection.json still show the old frames. ROM stage images and their trace are already renewed. Run the capture and build commands above, inspect changed frames at native size, then update the ledger. Keep images local.
+- **Then the open findings** in that section: PC top row (376), PC Handicap under an open CPU list (not captured), wide tablet seams, phone crowns.
+- **Then coverage:** 19 unsampled and 33 session-only GBA callbacks (inventory.html), none traced yet. Disassemble each, then script startup, language, demo, puzzle/challenge transitions and ending. Cross-check Dreamcast and Mobile lists. Device GPU and live multiplayer remain open.
+- Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`), setup v5, `look_leak.py` (Mobile `0/21`, DC `22/23` + `Mobile Tutorial`), second-pass mobile oracles.
+Verified 12-31: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** v2026.12.24 published. Trial `v2026.12.28.3` (`dc6d0c4`, Actions `52403338272`) passed all 5 jobs (`android-apk`, `web-pwa`, `linux-x64`, `macos-arm64`, `macos-x64`).
 - Fire HD (`GN434J0233240L5B`): updated in place to `v2026.12.28.3` (`202612283`, saves/pack kept).

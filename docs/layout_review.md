@@ -108,6 +108,22 @@ Keep startup, credits and unlock artwork centered. Check the smaller phone studi
 - **Character received**. The receiver keeps focus on the first slot and shows the new name and four images there. Give file imports the same immediate feedback. Retain explicit Mouse and Cat labels and preview both the incoming character and the existing slot before overwrite.
 - **Receive failure**. The ROM distinguishes a failed send from an interrupted receive. Use the port's file terminology and identify which operation failed. Preserve the current work and the selected slot. Leave room for a recovery instruction without stacking messages as in the multiboot cable warning.
 
+## Changes of 2026-12-31
+
+These supersede the matching notes above. The code is tested and headless software frames were checked in scratch. The gallery sheets and the inspection ledger have not been refreshed. No wide or GPU check was made of these changes.
+
+- **Top row (376) and tablet buttons (88)**. A first-row cat stands 0.64 of a cell above its tile and the wall ends 0.125 below the last. The phone and tablet boards and the tablet buttons moved to leave that room. PC still clips the top row: it uses the disc editor's own field, not yet compared with Flycast sheet 080.
+- **Trial timing (360-362)**. In the ROM 0800c31e counts down before 0800c33c reads the result, so the board returns 128 frames after it. The port closed one frame early. The ROM shots now run 15 frames from the button, which matches the port's twelfth tick.
+- **Cat Soccer (373-374)**. The two-color pairs stay: Flycast E1 and iOS show blue/red against yellow/green, and made stages are played on those screens. The ROM editor's plain blue and red differ. The name no longer breaks across lines.
+- **Keyboards and files**. The mobile page switch names its destination, Numbers or Symbols. The last row clears Back. Mouse and Cat labels are larger. PC Facing arrows have more space.
+- **Puzzle select**. On phone and tablet, a set with one group shows one selector, not a second bar with idle arrows.
+- **Players**. The PC Handicap button is hidden while its column's CPU list is open. That state still needs a capture.
+- **Online**. A taken seat opens on Back, also when a guest arrives while it is open, and a double press cannot remove or block anyone. Mobile explains Remove, Keep out, Block and Report. The mobile room shows names in the Human row as iOS does, with Host, You or ping below and team letters. Joining has its own message. A failed connection returns to the row that was tried.
+
+Still open: wide tablet seams in software against GPU, phone crowns over Computer, the field drawn over the score, Options returning to the exact row, the Download Corner pointer over numbers, the Help Homepage row near the tablet edge, the privacy status of a locked room, and the custom challenge objective for an empty slot (check the ROM's Original page).
+
+Owner question: Dreamcast Mode Select says "Puzzle Edit" though it opens four kinds of stage. The label is artwork, so a new one needs approval.
+
 ## Verification order
 
 1. Capture the same stage, profile, selected row, locale and animation phase on each side. Both phone replays now agree on Sounds labels. Treat the offline network and forced result frames as limited evidence.
