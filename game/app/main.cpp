@@ -10112,7 +10112,7 @@ struct StageSelectMode : Screen {
     static bool mainSet() { return !gApp || gApp->stageSet == 0; }
     int groups() const { return ((int)stages.list.size() + 24) / 25; }
     bool oneGroup() const { return !mainSet() && groups() < 2 && sets.size() > 1; }   // the set's own button names it: no second bar with arrows that lead nowhere
-    // Neither original has other sets on this screen. They use its own groups of 25, all open, and a button in the menu's own bar art goes to the next installed set.
+    // Neither original has other sets on this screen. They use its own groups of 25, all open. The Dreamcast look turns to them with L and R (X goes a whole set on); the mobile ones have a button in the menu's own bar art.
     std::vector<int> sets;
     // The Dreamcast's page after the last open one: "Original", the 25 places of Puzzle Edit, there even while all are empty (0x8c023cba; page = stage / 25, 5). The other looks have the made puzzles as the set My Puzzles.
     static bool originalPage() { return gApp && gApp->dcLook && gApp->dcPuzzleSelect.fr.size() > 16; }
@@ -10123,7 +10123,8 @@ struct StageSelectMode : Screen {
     }
     bool emptyPlace(int i) const { return onOriginal() && stages.list[(size_t)i].src < 0; }
     int chosenEntry() const { if (!onOriginal()) return cur; int n = 0; for (int i = 0; i < cur; ++i) n += stages.list[(size_t)i].src >= 0; return n; }   // Puzzle counts only the filled places
-    void findSets() { sets.clear(); for (const int set : kStageSetOrder) { if (set == 6 && originalPage()) continue; Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
+    static constexpr int kDcSetOrder[kStageSets] = {0, 6, 5, 4, 2, 3, 1};   // the Dreamcast look turns through every set with L and R: the player's own after the main ones, as on the disc, and the GBA's 100 pages last
+    void findSets() { sets.clear(); for (const int set : dc() ? kDcSetOrder : kStageSetOrder) { if (set == 6 && originalPage()) continue; Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
     std::string setLabel() const { return stageSetName(gApp && !onOriginal() ? gApp->stageSet : 0); }
     void cycleSet(App& a, bool previous = false) {
         if (!gApp || sets.size() < 2 || (!dc() && (phone() || orig()) && phase != 0x21)) return;
@@ -10138,15 +10139,18 @@ struct StageSelectMode : Screen {
         }
     }
     void dcGroup(App& a, int delta) {
-        if (onOriginal()) {
-            if (delta > 0) { a.playSfx(1); return; }   // reads the memory card again
-            const int place = cur; gApp->stageSet = 0; loadStageSet(rootDir, 0, stages, gApp->gbaPuzzleMain()); cur = std::min(a.maxStage() * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return;
+        const int group = cur / 25 + delta, place = cur % 25, last = onOriginal() ? 0 : mainSet() ? a.maxStage() : groups() - 1;
+        if (group >= 0 && group <= last) { cur = std::min(group * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return; }
+        if (mainSet() && delta > 0 && originalPage()) { openOriginal(place); a.playSfx(1); return; }
+        if (delta < 0 && !mainSet() && !onOriginal() && originalPage() && sets.size() > 1 && gApp->stageSet == sets[1]) { openOriginal(place); a.playSfx(1); return; }
+        // past the end of a set: the next installed one, on its nearest page
+        for (int at = (int)(std::find(sets.begin(), sets.end(), onOriginal() ? 0 : gApp->stageSet) - sets.begin()) + (onOriginal() && delta < 0 ? 0 : delta); at >= 0 && at < (int)sets.size(); at += delta) {
+            Stages next; if (!loadStageSet(rootDir, sets[(size_t)at], next, gApp->gbaPuzzleMain()) || next.list.empty()) continue;
+            gApp->stageSet = sets[(size_t)at]; stages = std::move(next);
+            const int page = delta > 0 ? 0 : mainSet() ? a.maxStage() : groups() - 1;
+            cur = std::min(page * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return;
         }
-        int group = cur / 25 + delta;
-        if (mainSet() && originalPage() && group > a.maxStage()) { openOriginal(cur % 25); a.playSfx(1); return; }
-        if (!mainSet() && groups() > 1) group = (group + groups()) % groups();
-        if (group < 0 || group > (mainSet() ? a.maxStage() : groups() - 1)) { a.playSfx(mainSet() && group < 0 ? 1 : 0x13); return; }   // L on Normal asks for the page sound and stays (0x8c023bcc)
-        cur = std::min(group * 25 + cur % 25, (int)stages.list.size() - 1); a.playSfx(1);
+        a.playSfx(onOriginal() || (mainSet() && delta < 0) ? 1 : 0x13);   // L on Normal asks for the page sound and stays (0x8c023bcc); R on the disc's last page, Original, reads the memory card again
     }
     void dcEvent(App& a, const SDL_Event& e) {
         // Live original selector: Up or Left from 01 wraps to 25, rather
@@ -10173,7 +10177,7 @@ struct StageSelectMode : Screen {
             SDL_RenderSetLogicalSize(a.ren, 640, 480); float x, y;
             ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
             if (y >= 292 && y < 348) { if (x >= 4 && x < 96) { dcGroup(a, -1); return; } else if (x >= 240 && x < 344) { dcGroup(a, 1); return; } }
-            if (sets.size() > 1 && x >= 372 && x < 624 && y >= 440) { cycleSet(a); return; }
+            if (sets.size() > 1 && x >= 96 && x < 240 && y >= 300 && y < 340) { cycleSet(a); return; }   // the plate between L and R: the next set, as with X
             for (int i = 0; i < here; ++i) {
                 const int cx = 36 + 54 * (i % 5), cy = 115 + 34 * (i / 5);
                 if (x >= cx - 4 && x < cx + 48 && y >= cy - 3 && y < cy + 31) {
@@ -10220,11 +10224,8 @@ struct StageSelectMode : Screen {
         if (mainSet()) part(10 + cur / 25, 95, 304); else if (onOriginal()) part(16, 95, 304);
         else {   // the plate has the Japanese "Normal" drawn in; the game's own labels cover it
             const SDL_Rect label{84, 305, 168, 26}; SDL_SetRenderDrawColor(a.ren, 255, 255, 255, 255); SDL_RenderFillRect(a.ren, &label);
-            const std::string g = stageGroupName(a.stageSet, cur / 25); bios(g, 168 - 6 * (int)g.size(), 307, {0, 0, 0, 255}); }
-        if (sets.size() > 1 && DcModeSelect::available(a)) {
-            const SDL_Rect& bar = a.dcModeSelect.fr[DcModeSelect::BlueRocket]; const SDL_Rect dst{376, 440, bar.w, bar.h}; SDL_RenderCopy(a.ren, a.dcModeSelect.tex, &bar, &dst);
-            const std::string t = "X:" + setLabel(); bios(t, 376 + 104 - 6 * (int)t.size(), 445, {255, 255, 255, 255});
-        }
+            if ((a.stageSet == 2 || a.stageSet == 4) && sh.fr.size() > 17) part(17, 95, 304);   // the disc's own "Download"
+            else { const std::string g = stageGroupName(a.stageSet, cur / 25); bios(g, 168 - 6 * (int)g.size(), 307, {0, 0, 0, 255}); } }
         // Original hint uses BIOS glyphs. Keep a readable ASCII fallback for disc-only installs without a BIOS.
         if (!mainSet()) a.drawTitle(stageTitle(stages.list[cur]), 374.0f, 191.0f, 238.0f, 24.0f, 2, 1, {32, 32, 64, 255});
         std::string hint = !mainSet() ? std::string() : a.dcTitles.size() == 100 && cur < 100 ? a.dcTitles[cur] : stages.list[cur].title;

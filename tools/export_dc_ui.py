@@ -271,6 +271,7 @@ def export_puzzle_select(prs_png, out):
     background = Image.new('RGBA', (640, 512))
     for i, at in enumerate(((0, 0), (512, 0), (512, 128), (512, 256), (512, 384), (256, 0), (0, 256), (256, 256))):
         background.paste(read(f'selectback{i}').transpose(Image.Transpose.TRANSPOSE), at)
+    if os.path.isfile(os.path.join(prs_png, 'PUZZLE_download.png')): names.append('download')   # the pages of the two download packs
     tiles = [read(n) for n in names]
     for i in (5, 8, 13, 14): tiles[i] = tiles[i].transpose(Image.Transpose.TRANSPOSE)
     for i in (6, 7, 8, 13):

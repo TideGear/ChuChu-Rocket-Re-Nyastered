@@ -3783,7 +3783,15 @@ int main(int argc, char** argv) {
                     const bool look = app.dcLook; app.dcLook = true; app.stageSet = 0; StageSelectMode disc; check(disc.load(app.root, 0) && disc.dc(), "Dreamcast Puzzle Select loads");
                     while (app.stageSet == 0 && disc.cur / 25 < app.maxStage()) press(disc, {SDLK_PAGEDOWN}); press(disc, {SDLK_PAGEDOWN}); check(disc.onOriginal() && disc.cur == 0 && disc.stages.list.size() == 25 && disc.emptyPlace(0) && !disc.emptyPlace(2), "R after the last open page shows the Original page and its empty places");
                     press(disc, {SDLK_RETURN}); check(!disc.next() && app.stageSet == 6, "an empty place does not start"); disc.draw(app, 1); press(disc, {SDLK_RIGHT, SDLK_RIGHT}); disc.draw(app, 1); press(disc, {SDLK_RETURN}); const char* to = disc.next(); check(to && std::string(to) == "PUZZLE" && app.nextStage == 0, "the player's own puzzle starts from its place");
-                    StageSelectMode again; check(again.load(app.root, 0) && again.cur == 2, "and Puzzle Select comes back to that place"); press(again, {SDLK_PAGEUP}); check(app.stageSet == 0 && again.cur / 25 == app.maxStage(), "L goes back to the last open page"); app.nextStage = -1; app.dcLook = look; app.stageSet = 6;
+                    StageSelectMode again; check(again.load(app.root, 0) && again.cur == 2, "and Puzzle Select comes back to that place"); press(again, {SDLK_PAGEUP}); check(app.stageSet == 0 && again.cur / 25 == app.maxStage(), "L goes back to the last open page"); app.nextStage = -1;
+                    {   // L and R turn through every installed set, and back the same way
+                        StageSelectMode all; check(all.load(app.root, 0), "Puzzle Select loads for the walk"); std::vector<std::pair<int, int>> there, back;
+                        for (int k = 0; k < 400; ++k) { there.push_back({app.stageSet, all.cur / 25}); press(all, {SDLK_PAGEDOWN}); if (there.back() == std::make_pair(app.stageSet, all.cur / 25)) break; }
+                        for (int k = 0; k < 400; ++k) { back.push_back({app.stageSet, all.cur / 25}); press(all, {SDLK_PAGEUP}); if (back.back() == std::make_pair(app.stageSet, all.cur / 25)) break; }
+                        std::reverse(back.begin(), back.end()); std::unordered_set<int> seen; for (const auto& p : there) seen.insert(p.first);
+                        check(there == back && there.front() == std::make_pair(0, 0) && there[(size_t)app.maxStage() + 1].first == 6 && there.back().first == all.sets.back() && seen.size() == all.sets.size() + 1, "L and R go through every puzzle set, Original after the main ones, and back");
+                    }
+                    app.dcLook = look; app.stageSet = 6;
                 }
                 app.deleteMade(G::Puzzle, 2); StageSelectMode after; check(after.load(app.root, 0) && app.stageSet == 0, "and shows the hundred again when it is deleted");
             }

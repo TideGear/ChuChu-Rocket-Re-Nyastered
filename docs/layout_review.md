@@ -129,6 +129,7 @@ Second batch, same day:
 - Gallery assets. The Dreamcast Options and puzzle editor sheets were captured without the console's BIOS font. Captures now read `local/gallery_assets`, hard links to the newest sheets plus the BIOS fonts.
 - Dark lines between floor cells (wide phone and tablet). These were in the GPU frames, so players saw them. The filter blended the transparent ring of the tile sheet into each enlarged cell. The floor now uses the copies with repeated edges, as other mobile art does. The iPhone original has no such lines.
 - Dreamcast Puzzle select (owner, on the tablet). Normal showed blank boards after a visit to Original, because the reader added to the 25 blank places. A Tutorial lesson finished with arrows left marked a puzzle solved, with a star. HD 1.0 0x18526..0x18576 saves nothing there. The labels of the added sets are centred.
+- Dreamcast Puzzle select, sets (owner's idea). L and R go through every set: the main groups, Original, Extra, both download packs, imported packs, and GBA last. The X label is gone. X, or a tap on the plate, still jumps a whole set. The packs use the disc's own "Download" label (`PUZZLE_download`), which older setups lack: they show the plain names. New lettering for the other names was refused.
 
 Closed without a change:
 
