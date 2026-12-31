@@ -2,6 +2,8 @@
 
 ## 2026-12-30
 
+- GBA keyboard 0801a4e0. Replayed R at 0801a570 in both editors, checked page byte 0300344c and compared the same input by pointer in all three layouts. Character File 080151f8 returned to Read 0801cfa0 with one exclamation mark in slot one. Inspected sheets 382-389 at native size. English only.
+
 - Dreamcast VMU write, mode 20 phases 8c05d55a, 8c05d58c and 8c05d56c. tools/screen_inventory.py checks local/modecap/m20 RAM at 1af108 and links the matching Flycast frames outside the sheet count. Inspected 1512 through 1520 at two-frame intervals. Picker visible in mode 3, black in both mode 20 samples and on entry to mode 5. Does not establish intervening frames or failure handling.
 
 - GBA editor 08010ff8. Hatch 08013d7c stores 13, 11, 12, 10 hex for A, B, L, R. ROM sheets 379-381 show the 8/16 tile direction marker only on the editor board. Reused turn on all three layouts. Checked all four arrows and absence in trial with tools/screen_gallery.py. gba_stage_test checks headings after serialization and 1,200 ticks of spawns. Pinned Ninja build, 8,320 tool presses against ROM and 42/42 tests via pinned Python 3.12. Inspected new sheets and refreshed 103, 363-365 and 375. No spawn timing claim.

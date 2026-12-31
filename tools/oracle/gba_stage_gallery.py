@@ -1,4 +1,4 @@
-"""Capture Create a Stage from the ROM's Mode Select snapshot. No save files."""
+"""Capture both editors from the ROM's Mode Select snapshot. No save files."""
 from pathlib import Path
 
 # Tool handlers 08013b48 through 08014128. Walk alternate rows in
@@ -35,6 +35,7 @@ def capture():
     out = Path('private/gba_stage')
     out.mkdir(parents=True, exist_ok=True)
     g = boot_to_menu()
+    menu = g.save_state()
 
     def keys(script, frames=17):
         for key in script:
@@ -44,6 +45,13 @@ def capture():
         actual = g.r32(0x030016a0)
         assert actual == loop + 1, (name, hex(actual))
         render(g).save(out / (name + '.png'))
+
+    def symbols(prefix):
+        # English keyboard, R at 0801a570 toggles the two pages.
+        for script, suffix, page in [('r','symbols',1), ('RA','mark',1), ('r','restored',0)]:
+            keys(script)
+            assert g.r8(0x0300344c) == page
+            shot(prefix+' '+suffix,0x0801a4e0)
 
     # 0800cb40 dispatch, 0801179c kind list and 080116b4 challenge list.
     g.uc.mem_write(0x03002ee8, bytes([5]))
@@ -76,6 +84,9 @@ def capture():
     shot('Challenge save slots',0x0801be1c)
     keys('A',64)
     shot('Stage comment',0x0801a4e0)
+    blank = g.save_state()
+    symbols('Stage')
+    g.load_state(blank)
     keys('DA')
     shot('Stage comment A',0x0801a4e0)
     keys('T',90)
@@ -106,6 +117,19 @@ def capture():
         g.load_state(start)
         keys(script)
         shot(name,0x080114c8)
+
+    # 08014240 Select to File, 080151f8 A Save and B Read.
+    g.load_state(menu)
+    g.uc.mem_write(0x03002ee8, bytes([6]))
+    keys('A',85)
+    keys('SSSS')
+    keys('A',64)
+    shot('Empty character save',0x0801cfa0)
+    keys('A',64)
+    symbols('Character')
+    keys('T',100)
+    keys('B',65)
+    shot('Character reread',0x0801cfa0)
 
 
 if __name__ == '__main__':

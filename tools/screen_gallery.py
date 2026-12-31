@@ -242,6 +242,17 @@ hatch_states = {'Hatch directions':'', 'Hatch preview':'TTEEx', 'Hatch trial':'T
 for n,suffix in hatch_states.items():
     # Capture the trial before randomly timed spawns obscure the hatches.
     add(n,'DC_EDIT',1 if n == 'Hatch trial' else 12,hatches+suffix,0,KEYS_UP='R',KEYUP_TICK=1)
+keyboards = ['Stage symbols','Stage mark','Stage restored','Empty character save',
+             'Character symbols','Character mark','Character restored','Character reread']
+add('Empty character save','GBA_CHAR_EDIT',15,'qv',CLEAR_ALL=1)
+for v in looks:
+    switch,bang = {'dc':('550,454','92,227'),'pad':('878,694','161,404'),'phone':('846,596','129,306')}[v]
+    clicks = ['7:'+switch,'9:'+bang,'11:'+switch]
+    for j,n in enumerate(keyboards[:3],1):
+        add(n,'DC_EDIT',16,stage_ready+'EE',versions=[v],CLICKS=';'.join(clicks[:j]))
+    for j,n in enumerate(keyboards[4:],1):
+        opts = dict(KEYS2='Ec',KEY_TICK2=13) if n == 'Character reread' else {}
+        add(n,'GBA_CHAR_EDIT',16,'qvE',versions=[v],CLEAR_ALL=1,CLICKS=';'.join(clicks[:j]),**opts)
 for n,k in stage_errors.items():
     add(n,'DC_EDIT',12,k)
 
@@ -481,6 +492,7 @@ sections['Challenge stage files and trials'] = '|'.join(stage_route)
 sections['Stage requirements'] = '|'.join(stage_errors)
 sections['Stage placement limits'] = '|'.join(stage_limits)
 sections['Hatch directions'] = '|'.join(hatch_states)
+sections['Editor keyboards'] = '|'.join(keyboards)
 
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
@@ -500,6 +512,8 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in keyboards:
+        return 'English keyboard. Switch pages, enter ! and switch back. Compare the empty character list with Read after Save.'
     if name in hatch_states:
         return 'The four middle hatches face up, down, left and right. Only the editing board shows their arrows.'
     if name in stage_route:
