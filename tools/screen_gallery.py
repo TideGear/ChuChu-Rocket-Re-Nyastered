@@ -2,6 +2,7 @@
 
 py -3.12 tools/oracle/dc_offline_gallery.py
 py -3.12 tools/oracle/gba_link_gallery.py
+py -3.12 tools/oracle/gba_help_gallery.py
 py -3.12 tools/oracle/gba_pause_gallery.py
 py -3.12 tools/oracle/ios_phone_gallery.py
 py -3.12 tools/oracle/ios_lobby_gallery.py
@@ -139,12 +140,24 @@ add('GBA connection','GBA_HELP',65)
 add('GBA connected','GBA_HELP',160)
 add('GBA home','GBA_HELP',165,'E',155,CLEAR_ALL=1)
 add('Download Corner 2','GBA_HELP_BACK',10)
+help_route = ['Snow destination','Fire destination','Saved pair']
+parade = [f'Cat parade {phase+1}' for phase in range(4)]
+for phase,n in enumerate(parade):
+    add(n,'GBA_HELP',158+phase*8,'xTp',154,DLC_SKIN='GBA_CUSTOM')
 for i,(x,y,count) in enumerate([(30,33,2),(30,49,4),(30,65,5),(180,33,1),(180,49,1),(30,81,2),(30,97,4),(30,113,1),(30,129,2)]):
     for j in range(count):
         for v,(_,_,size) in looks.items():
             w,h=map(int,size.split('x'))
             def pos(x,y):
                 return f'{round(w/2+(x-120)*w/240)},{round(h/2+(y-80)*w/240)}'
+            if i==7:
+                # Press the lower half of both red buttons. Confirm, return
+                # through GBA_HELP_BACK and re-open the populated pair.
+                path=['158:'+pos(x,y),'160:'+pos(60,128)]
+                for step,n in enumerate(help_route):
+                    path.append(f'{162+4*step}:'+pos(208 if step==1 else 168,115))
+                    add(n,'GBA_HELP',164+4*step,'E',154,[v],CLEAR_ALL=1,CLICKS=';'.join(path))
+                    path.append(f'{164+4*step}:-1,0')
             clicks=['158:'+pos(x,y)]+[str(160+k)+':'+pos(60,128) for k in range(j)]
             add('Download Corner 1' if i==7 else f'GBA help {i+1}.{j+1}','GBA_HELP',170,'E',154,[v],CLEAR_ALL=1,CLICKS=';'.join(clicks))
 
@@ -275,6 +288,11 @@ def capture(item, force=False):
         if name in ('Challenge Final','GBA Final'):
             profile = 'challenge_gba.bin' if name=='GBA Final' else 'challenge.bin'
             (Path(tmp)/profile).write_bytes((0xffffff).to_bytes(4,'little') + bytes(100))
+        if name in parade:
+            data=Path('local/cache/assets/gba/characters.bin').read_bytes()
+            stride=len(data)//6
+            for k in (0,1):
+                (Path(tmp)/f'gba_char_slot{k}.bin').write_bytes(data[(4+k)*stride:(5+k)*stride])
         if name in ('Character overwrite','Character delete prompt','Character loaded'):
             data=Path('local/cache/assets/gba/characters.bin').read_bytes()
             (Path(tmp)/'gba_char_slot0.bin').write_bytes(data[:len(data)//6])
@@ -420,6 +438,8 @@ for phase in ('intro', 'play'):
 
 sections['Player management'] = 'Recent players|Known player|Blocked player'
 
+sections['Help downloads and parade'] = '|'.join(help_route + parade)
+
 def grouping(names):
     groups = {g:s.split('|') for g,s in sections.items()}
     known = {n for group in groups.values() for n in group}
@@ -438,6 +458,10 @@ def grouping(names):
     return groups
 
 def note(name):
+    if name in parade:
+        return 'Custom pair 1 with Fire selected. Hold B, Select and Start on Connected. The four poses advance every eight ticks.'
+    if name in help_route:
+        return 'Help route through Download Corner 2. Save Snow, then Fire and revisit the list. Port selects the matching slot type.'
     if any(name in sections[key].split('|') for key in (
             'Challenge objectives', 'Challenge intro boards', 'Challenge play boards')):
         if name.startswith('GBA'):
@@ -610,6 +634,37 @@ def check_pause(frame, name, version):
                 raise ValueError(f'{name} missing score panel. Rerun setup.')
 
 
+def check_downloads(frame, name, version):
+    # GbaCharEditMode::rowRect and the four preview boxes in each row.
+    x,y,w,h = {'dc':(320,54,168,46),'pad':(540,178,224,58),'phone':(508,82,224,58)}[version]
+    for row in range(2):
+        for col in range(4):
+            box = frame.crop((x+col*w//4,y+row*h,x+(col+1)*w//4,y+(row+1)*h))
+            colors = box.getcolors(box.width*box.height)
+            white = any(min(rgb)>230 for _,rgb in colors)
+            orange = any(r>235 and b<90 for _,(r,g,b) in colors)
+            # Snow has white and orange pixels. Fire has orange only.
+            filled = row < help_route.index(name)
+            if (white,orange) != (filled and row==0,filled):
+                raise ValueError(f'{name} incorrect character in {version} row {row} pose {col}')
+
+
+def check_parade(frame, source, name, version):
+    # Compare at logical GBA pixel centers, excluding the surrounding page.
+    scale = frame.width/240
+    top = (frame.height-160*scale)/2
+    with Image.open(source) as ref:
+        ref = ref.convert('RGB')
+        for x,y,w,h in ((34,118,16,16),(68,110,24,23),(108,102,32,32),(152,110,24,23),(186,118,16,16)):
+            error = 0
+            for i in range(x,x+w):
+                for j in range(y,y+h):
+                    p = frame.getpixel((int((i+.5)*scale),int(top+(j+.5)*scale)))
+                    error += sum(abs(a-b) for a,b in zip(p,ref.getpixel((i,j))))
+            if error > 3*w*h:
+                raise ValueError(f'{name} {version} sprite at {x},{y} mean RGB error {error/(3*w*h):.3f}')
+
+
 def sheet(job):
     number,group,name,sources=job
     key=f'{number:03}'
@@ -631,6 +686,10 @@ def sheet(job):
             d.rounded_rectangle((x+7,y,x+w-7,y+435),10,'#1b2939')
             with Image.open(sources[v]) as src:
                 im=src.convert('RGB')
+            if v in looks and name in help_route:
+                check_downloads(im, name, v)
+            if v in looks and name in parade:
+                check_parade(im, sources['gba'], name, v)
             if v == 'pad' and name in ('GBA Final intro', 'Challenge Final intro'):
                 # Both round lengths start with all nine rockets lit (HD clock2D).
                 for k in range(9):

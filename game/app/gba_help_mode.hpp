@@ -161,7 +161,24 @@ struct GbaHelpMode : Screen {
         } else if (section == Connected) {
             put(a, CatA, 104, 52); put(a, Surprise, 112, 36);
             if (paradeOn()) { loadCats(a); if (cats) { static constexpr struct { int x, y, size, ahead; } at[5] = {{34, 118, 0, 0}, {68, 110, 1, 1}, {108, 102, 2, 2}, {152, 110, 1, 1}, {186, 118, 0, 0}};
-                for (const auto& s : at) { const SDL_Rect src{(parade + s.ahead & 3) * 32 * kUp, s.size * 32 * kUp, 32 * kUp, 32 * kUp}; const SDL_FRect dst{(float)s.x, (float)s.y, 32, 32}; SDL_RenderCopyF(a.ren, cats.get(), &src, &dst); } } }
+                // SDL software truncates the origin and extent independently. Snap both
+                // edges of the ROM's 32px OBJ (08019034) to keep the five sprites aligned.
+                float sx, sy;
+                SDL_RenderGetScale(a.ren, &sx, &sy);
+                SDL_RendererInfo info{};
+                const bool software = SDL_GetRendererInfo(a.ren, &info) == 0 && (info.flags & SDL_RENDERER_SOFTWARE);
+                for (const auto& s : at) {
+                    const SDL_Rect src{((parade + s.ahead) & 3) * 32 * kUp, s.size * 32 * kUp, 32 * kUp, 32 * kUp};
+                    SDL_FRect dst{(float)s.x, (float)s.y, 32, 32};
+                    if (software && sx > 0 && sy > 0) {
+                        const float x = std::round(s.x * sx), y = std::round(s.y * sy);
+                        dst = {(x + 0.01f) / sx, (y + 0.01f) / sy,
+                               (std::round((s.x + 32) * sx) - x + 0.01f) / sx,
+                               (std::round((s.y + 32) * sy) - y + 0.01f) / sy};
+                    }
+                    SDL_RenderCopyF(a.ren, cats.get(), &src, &dst);
+                }
+            } }
         } else {
             const int seen = visits(a); static constexpr int newJa[5] = {0x74, 0x9c, 0x80, 0x8c, 0x74}, newOther[5] = {0x70, 0xa0, 0x79, 0x7d, 0x7c};   // 0x080289DD, 0x080289E2
             if (section == Menu && isNew && seen >= 5 && seen < 10 && !(beat & 16)) put(a, New, (float)(language(a) == 0 ? newJa : newOther)[seen - 5], (float)(seen * 16 - 22));
