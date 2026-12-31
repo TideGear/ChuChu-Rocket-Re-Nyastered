@@ -95,11 +95,25 @@ def vmu_transition():
             'No separate menu observed.<br>' + ' &middot; '.join(samples))
 
 
+# Read from the ROM. A loader or handoff runs one frame and installs the callback
+# named here (080006e0), so it has no screen of its own to compare.
+installs = {a: b for b, group in {
+    '08007ebc': '08007dfc 08007e80', '0800f11c': '0800f53c', '0800f53c': '08007ea8',
+    '0800b044': '0800aec0 0800aff4', '0800b094': '0800b018', '08010468': '0800b030',
+    '08007e80, 08007ea8 or 0801ba38': '080082e4', '0800aff4, 0800b030 or 0801ba38': '0800b294',
+    '0800c3d4': '0800c4d8', '0800c58c': '0800c5b8', '0800c68c': '0800c6e8', '0800c774': '0800c9a0',
+    '0800c2ec': '0800c248', '08010ff8': '0800c2c4 080118e4', '0801179c': '08011c34',
+    '0800cf90': '0800d0bc', '0800d314': '0800de70', '0800fc88': '08010468',
+    '0801874c': '080192b8 08019358', '080158ac': '080159c0', '0801b56c': '0801ba38',
+    '0801ccf8': '0801ce3c', '080057b4': '08005514', '08005b58': '080059a4', '08005f38': '08005d34',
+}.items() for a in group.split()}
+
+
 def gba_evidence(data, keys):
     """Separate the dispatch during a frame from a pointer sampled after it."""
     scripts = {}
     ran = defaultdict(list)
-    for group in ('help', 'pause', 'stage', 'link'):
+    for group in ('help', 'pause', 'stage', 'link', 'boot'):
         folder = Path('private') / ('gba_' + group)
         report = folder / 'dispatch.json'
         if report.exists():
@@ -138,7 +152,7 @@ def gba_evidence(data, keys):
                f'{len(sampled)} more appear in walk filenames, {len(earlier)} more ran during a replay '
                f'without a matching frame and {len(missing)} have neither record. These are callbacks, '
                'including setup and transitions. Several can serve a single screen.</p>',
-               f'<p>Replayed {len(scripts)} of 4 scripts. Replay links show the emulator frame number. '
+               f'<p>Replayed {len(scripts)} of 5 scripts. Replay links show the emulator frame number. '
                'The ROM dispatched the callback within that frame and RGB pixels matched the original capture. '
                'Walk links identify the pointer sampled after a frame. Neither proves which routine drew each layer.</p>']
     if paused:
@@ -155,6 +169,8 @@ def gba_evidence(data, keys):
             notes.append('Session only &middot; ' + ', '.join(ran[addr]))
         if addr not in keys:
             summary.append(f'<p>Outside checklist &middot; {addr} &middot; ' + ' '.join(notes) + '</p>')
+        if addr in installs:
+            notes.append('Loader or handoff, installs ' + installs[addr])
         evidence[addr] = '<br>'.join(notes) or 'No dispatch or walk record'
     return ''.join(summary), evidence
 

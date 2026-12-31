@@ -994,6 +994,7 @@ struct App {
     // The GBA's Download corner: six ready-made characters (gba/characters.bin). Its pretend home page, in Help, counts each visit (0x08018F90: byte 0x030035BC from 4, up to 10) and opens the corner at 8 (0x0801A3EC), the fourth visit.
     static constexpr uint32_t kDownloadVisits = 4, kMostVisits = 6;
     bool downloadCornerOpen() { loadProgress(); return helpVisits >= kDownloadVisits || settings.unlockAll || getenv("CCR_CLEAR_ALL"); }
+    struct { int page = -1, row = 0; } optionsAt;   // where Character Edit was opened from in Options, to come back to
     int helpDownload = 0; SDL_FPoint helpPointer{120, 80};   // the character picked on the home page, and where its pointer was
     void countHelpVisit() { loadProgress(); if (helpVisits < kMostVisits) { ++helpVisits; if (!saveProgress()) --helpVisits; } }
     std::vector<ccr::GbaCharSlot> gbaCharacters; std::string gbaCharactersRoot;
@@ -1402,32 +1403,43 @@ struct App {
         s.empty.swap(lead);
     }
     // SDL2 software CopyEx adds the output viewport origin before Blit_to_Screen scales
-    // the result. A flipped tile then moves by (scale - 1) * origin relative to its
-    // unflipped neighbour. Submit output pixels at unit scale for those copies only.
+    // the result. A flipped or turned picture then moves by (scale - 1) * origin relative
+    // to its neighbours. Submit output pixels at unit scale for those copies only.
+    // It also truncates the origin and extent of a plain copy separately, so enlarged
+    // tiles part by a pixel: end each on the output pixel where the next one starts.
+    // Only headless captures use that renderer; the GPU needs neither.
     template<class Rect>
-    void copySprite(SDL_Texture* tex, const SDL_Rect* src, const Rect& dst, SDL_RendererFlip flip) {
+    void copySprite(SDL_Texture* tex, const SDL_Rect* src, const Rect& dst, SDL_RendererFlip flip, double angle = 0, const SDL_FPoint* centre = nullptr) {
         SDL_FRect d{(float)dst.x, (float)dst.y, (float)dst.w, (float)dst.h};
-        if (headless && flip != SDL_FLIP_NONE) {
+        if (headless) {
             float sx, sy; SDL_RenderGetScale(ren, &sx, &sy);
-            if (sx != 1 || sy != 1) {
-                SDL_RendererInfo info{};
-                SDL_GetRendererInfo(ren, &info);
-                if (info.flags & SDL_RENDERER_SOFTWARE) {
+            SDL_RendererInfo info{};
+            if ((sx != 1 || sy != 1) && SDL_GetRendererInfo(ren, &info) == 0 && (info.flags & SDL_RENDERER_SOFTWARE)) {
+                if (flip != SDL_FLIP_NONE || angle != 0) {
                     SDL_RenderSetScale(ren, 1, 1);
                     SDL_Rect vp; SDL_RenderGetViewport(ren, &vp);
                     if (vp.x || vp.y) {
                         SDL_FRect pixels{d.x * sx, d.y * sy, d.w * sx, d.h * sy};
-                        SDL_RenderCopyExF(ren, tex, src, &pixels, 0, nullptr, flip);
+                        if (angle == 0) {
+                            const float x = std::floor(pixels.x), y = std::floor(pixels.y);
+                            pixels = {x, y, std::floor((d.x + d.w) * sx) - x, std::floor((d.y + d.h) * sy) - y};
+                        }
+                        const SDL_FPoint middle = centre ? SDL_FPoint{centre->x * sx, centre->y * sy} : SDL_FPoint{pixels.w / 2, pixels.h / 2};
+                        SDL_RenderCopyExF(ren, tex, src, &pixels, angle, &middle, flip);
                         SDL_RenderSetScale(ren, sx, sy);
                         return;
                     }
                     SDL_RenderSetScale(ren, sx, sy);
+                } else if (sx > 1 && sy > 1) {
+                    d.w = (std::floor((d.x + d.w) * sx) - std::floor(d.x * sx) + 0.01f) / sx;
+                    d.h = (std::floor((d.y + d.h) * sy) - std::floor(d.y * sy) + 0.01f) / sy;
                 }
             }
         }
-        SDL_RenderCopyExF(ren, tex, src, &d, 0, nullptr, flip);
+        SDL_RenderCopyExF(ren, tex, src, &d, angle, centre, flip);
     }
-    void copyInnerRect(Sheet& s, const SDL_Rect& from, const SDL_Rect& dst, SDL_RendererFlip flip) {
+    template<class Rect>
+    void copyInnerRect(Sheet& s, const SDL_Rect& from, const Rect& dst, SDL_RendererFlip flip) {
         Uint8 r, g, bl, al; SDL_BlendMode mode; SDL_GetTextureColorMod(s.tex, &r, &g, &bl); SDL_GetTextureAlphaMod(s.tex, &al); SDL_GetTextureBlendMode(s.tex, &mode);
         SDL_SetTextureColorMod(s.inner, r, g, bl); SDL_SetTextureAlphaMod(s.inner, al); SDL_SetTextureBlendMode(s.inner, mode);
         copySprite(s.inner, &from, dst, flip);
@@ -1442,7 +1454,7 @@ struct App {
         if (!s.inner || frame < 0 || frame >= (int)s.whole.size() || dst.w != s.fr[frame].w || dst.h != s.fr[frame].h) return false;
         const SDL_Rect& w = s.whole[frame]; const SDL_Point& e = s.empty[frame]; if (w.w <= 0 || w.h <= 0) return true;
         const int left = flip & SDL_FLIP_HORIZONTAL ? dst.w - w.w - e.x : e.x, top = flip & SDL_FLIP_VERTICAL ? dst.h - w.h - e.y : e.y;
-        copyInnerRect(s, w, {dst.x + left, dst.y + top, w.w, w.h}, flip); return true;
+        copyInnerRect(s, w, SDL_Rect{dst.x + left, dst.y + top, w.w, w.h}, flip); return true;
     }
     bool loadSheet(const std::string& base, Sheet& s, bool anchorRect = false) {
         SheetData data; const bool ok = readSheet(base, data, anchorRect); s = std::move(data.sheet);
@@ -1885,10 +1897,13 @@ struct App {
         if (frame < (int)sh.fit.size()) scale *= sh.fit[frame];   // geometry of the original iPad build
         SDL_Rect fr = sh.fr[frame]; const SDL_Point& of = sh.off[frame];
         SDL_Rect dst{(int)std::lround(ax + of.x * scale), (int)std::lround(ay + of.y * scale), (int)std::lround(fr.w * scale), (int)std::lround(fr.h * scale)};
-        if (cropTL) { fr.x += 1; fr.y += 1; fr.w -= 1; fr.h -= 2; dst.x += 1; dst.y += 1; dst.w -= 1; dst.h -= 2; }   // buildPlayfield copies a tile without its first column and first and last row
+        if (cropTL) { fr.x += 1; fr.y += 1; fr.w -= 1; fr.h -= 2; dst.x += 1; dst.y += 1; dst.w -= 1; dst.h -= 2;   // buildPlayfield copies a tile without its first column and first and last row
+            if (sh.inner && frame < (int)sh.in.size() && dst.w == fr.w && dst.h == fr.h) {   // enlarged, those rows would blend into the cell's edges
+                SDL_Rect in = sh.in[frame]; ++in.w; copyInnerRect(sh, in, dst, SDL_FLIP_NONE); return;   // the last column repeats the one before it; the next cell or the wall covers it
+            } }
         if (!cropTL && angle == 0.0 && copyWhole(sh, frame, dst)) return;
-        SDL_Point c{(int)std::lround(-of.x * scale), (int)std::lround(-of.y * scale)};
-        SDL_RenderCopyEx(ren, sh.tex, &fr, &dst, angle, angle != 0.0 ? &c : nullptr, SDL_FLIP_NONE);
+        const SDL_FPoint c{(float)std::lround(-of.x * scale), (float)std::lround(-of.y * scale)};
+        copySprite(sh.tex, &fr, dst, SDL_FLIP_NONE, angle, angle != 0.0 ? &c : nullptr);
     }
     // Render::buildPlayfield (Android 0x37c50), read from the code: for every cell the floor tile atlas frame 8 + colour * 2 + ((col ^ row) & 1) (a pit, tile 0x11, replaces the floor with frame 7), a rocket cell gets its round base (frame 6), a
     // generator cell the ring frame table[(col >> 2) + 3 * (row / 3)] (frames 26..34); then every wall edge as a bar of frame wallColor (horizontal, edge row 0..9) or wallColor + 3 (vertical, edge column 0..12), anchored at the edge centre.
@@ -1995,15 +2010,19 @@ struct App {
                     // Crop before scaling so the 37px sheet and larger fallback share edges.
                     SDL_Rect src = atlas.fr[tile];
                     ++src.x; ++src.y; src.w -= 2; src.h -= 2;
+                    // The sheet's transparent ring would blend into every cell's edge
+                    // when the picture is enlarged; the inner copy repeats the edge.
+                    const bool inner = atlas.inner && tile < (int)atlas.in.size();
+                    if (inner) src = atlas.in[tile];
                     if (snapTiles) {
                         const float x = std::round(field.x(c) * sx), y = std::round(field.y(r) * sy);
                         const SDL_FRect dst{(x + 0.01f) / sx, (y + 0.01f) / sy,
                                             (std::round(field.x(c + 1) * sx) - x + 0.01f) / sx,
                                             (std::round(field.y(r + 1) * sy) - y + 0.01f) / sy};
-                        SDL_RenderCopyF(ren, atlas.tex, &src, &dst);
+                        if (inner) copyInnerRect(atlas, src, dst, SDL_FLIP_NONE); else SDL_RenderCopyF(ren, atlas.tex, &src, &dst);
                     } else {
                         SDL_Rect dst{int(field.x(c)), int(field.y(r)), int(field.cell), int(field.cell)};
-                        SDL_RenderCopy(ren, atlas.tex, &src, &dst);
+                        if (inner) copyInnerRect(atlas, src, dst, SDL_FLIP_NONE); else copySprite(atlas.tex, &src, dst, SDL_FLIP_NONE);
                     }
                 } else blit(atlas, tile, ax, ay, 1.0f, 0.0, 1);
             }
@@ -2068,8 +2087,7 @@ struct App {
             const SDL_Rect& src = dcArrows.fr[owner & 3];
             const float w = src.w * sc, h = src.h * sc;
             const SDL_FRect dst{cx - w / 2, cy - h / 2, w, h};
-            SDL_RenderCopyExF(ren, dcArrows.tex, &src, &dst, rot[dir & 3] + 90.0,
-                              nullptr, SDL_FLIP_NONE);
+            copySprite(dcArrows.tex, &src, dst, SDL_FLIP_NONE, rot[dir & 3] + 90.0);
         } else {
             blit(arw, owner & 3, cx, cy, sc, rot[dir & 3]);
         }
@@ -3259,7 +3277,7 @@ struct App {
     void retTurned(int id, int frame, float x, float y, float scale, double degrees) {   // a picture turned about its middle
         const Sheet& sheet = *ret(id); const SDL_Point z = sheet.sz[(size_t)frame]; const SDL_FRect d{x - z.x * scale * 0.5f, y - z.y * scale * 0.5f, z.x * scale, z.y * scale};
         if (uiLog) { char t[160]; snprintf(t, sizeof t, "quad 0x%x %d %.2f %.2f %.2f %.2f 255 255 255 255 %.0f", id, frame, d.x, d.y, d.w, d.h, degrees); uiLog->push_back(t); return; }
-        SDL_RenderCopyExF(ren, sheet.tex, &sheet.fr[(size_t)frame], &d, degrees, nullptr, SDL_FLIP_NONE);
+        copySprite(sheet.tex, &sheet.fr[(size_t)frame], d, SDL_FLIP_NONE, degrees);
     }
     void retNumber(int number, float x, float y, float spread, float scale) { retImage(0x91, number / 10 % 10, x - spread, y, 0, scale); retImage(0x91, number % 10, x + spread, y, 0, scale); }   // a stage number
     void retPuzzleHud(const int (&left)[4], int number, bool showStage) {   // left: the arrows still to place, down, left, up, right
@@ -3335,7 +3353,7 @@ struct App {
         const double rad = angle * 0.0174533; retBegin(); retTiles(0xc, 6, -32, -64);
         const Sheet& rocket = *ret(0xf); const SDL_FRect at{(float)(421 + std::cos(rad) * 174 - rocket.sz[0].x * 0.5), (float)(252 + std::sin(rad) * 174 - rocket.sz[0].y * 0.5), (float)rocket.sz[0].x, (float)rocket.sz[0].y};
         if (uiLog) { char t[160]; snprintf(t, sizeof t, "quad 0xf 0 %.2f %.2f %.2f %.2f 255 255 255 255 ", at.x, at.y, at.w, at.h); uiLog->push_back(t); }
-        else SDL_RenderCopyExF(ren, rocket.tex, &rocket.fr[0], &at, angle + 180, nullptr, SDL_FLIP_NONE);
+        else copySprite(rocket.tex, &rocket.fr[0], at, SDL_FLIP_NONE, angle + 180);
         retQuad(0xd, 0, 176, 144); if (prompt) retQuad(0xe, 0, 336, 440);
     }
     void retFade(double timer) { if (timer > 0) retFill(0, 0, kPhW, kPhH, {0, 0, 0, (Uint8)(timer / 500000.0 * 255.0)}); }
@@ -4429,7 +4447,7 @@ struct TitleMode : Screen {
         Sheet& bg = pad ? a.pbg : a.tbg; SDL_Rect bs{0, 0, LW, LH}; SDL_RenderCopy(a.ren, bg.tex, nullptr, &bs);
         double ang = (angle + (state == 0xC ? alpha : 0.0)); const double rad = 0.0174533; Sheet& rk = pad ? a.procket : a.trocket; const SDL_Rect& rf = rk.fr[0];
         SDL_Rect rd{(int)std::lround(ocx + std::cos(ang * rad) * orad - rf.w / 2.0), (int)std::lround(ocy + std::sin(ang * rad) * orad - rf.h / 2.0), rf.w, rf.h};
-        SDL_RenderCopyEx(a.ren, rk.tex, &rf, &rd, ang + 180.0, nullptr, SDL_FLIP_NONE);
+        a.copySprite(rk.tex, &rf, rd, SDL_FLIP_NONE, ang + 180.0);
         // The mobile title shows the mobile logo and prompt only: the Dreamcast logo and "PRESS START BUTTON!" belong to the Dreamcast look (look separation 2026-11-24;
         // tools/look_leak.py --look mobile: with the disc installed they changed this screen by 30,786 px).
         if (pad) {
@@ -5518,7 +5536,7 @@ static constexpr const char* kGbaHomePage = "GBA Homepage";
 struct HelpMode : Screen {
     int phase = 0x14, a34 = -1, topic = -1, page = 0, sel = 0, mascot = 0, leaveTo = 0; bool a31 = false, a32 = false, leave = false; double a20 = 500000.0, t = 0;
     static constexpr int N = 6; static constexpr int key[N] = {0x169, 0x16a, 0x16b, 0x16c, 0x16d, 0x16e}; static constexpr int pagesN[N] = {6, 2, 2, 1, 1, 1}, firstKey[N] = {367, 373, 375, 377, 378, 379};   // DAT 0xe78ac: (page count, first text key)
-    static constexpr int px[N + 1] = {145, 225, 305, 385, 465, 545, 625}, py[N + 1] = {173, 263, 353, 433, 523, 613, 703};
+    static constexpr int px[N + 1] = {145, 225, 305, 385, 465, 545, 625}, py[N + 1] = {173, 263, 353, 433, 523, 613, 693};   // the last is ours, with the table's shorter step: 90 would leave it 5 px from the edge
     static int rows(App& a) { return GbaHelpMode::available(a) ? N + 1 : N; }   // the game's six, then the GBA's home page when its ROM is installed
     static constexpr int kBack = 99;
     void open(App& a, int row) { if (row == N) { sel = N; phase = 0x16; a20 = 0; leaveTo = 2; } else { topic = row; a20 = 0; a31 = true; a32 = false; a34 = 2; page = 0; } }
@@ -6574,7 +6592,11 @@ struct OptionsMode : Screen {
         else if (phase == 0x12) { t += 16384.0; if (t >= 166666.671875) { t -= 166666.671875; mascot = (mascot + 1) % 12; } }
         else if (phase == 0x13) { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } }
         if (sub == 4) { anim += 16384.0; if (anim >= 1000000.0 / 22.0) { anim -= 1000000.0 / 22.0; pose = (pose + 1) % 11; } } }
-    const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; if (!leave) return nullptr; leave = false; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
+    void reopen(App& a) {   // back from Character Edit: the last costume row (a character may have been added) or its settings row
+        const auto at = std::exchange(a.optionsAt, {}); if (at.page != 3 && at.page != 4) return;
+        sub = at.page; sel = sub == 4 ? rows((int)a.costumeSkins().size()) - 1 : std::clamp(at.row, 0, PR - 1); page = sub == 3 ? pageOf(sel) : 0;
+    }
+    const char* next() override { if (std::exchange(charEdit, false)) { if (gApp) gApp->optionsAt = {sub, sel}; return "GBA_CHAR_EDIT"; } if (!leave) return nullptr; leave = false; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
     static void background(App& a) {
         static const int tm[48] = {0,1,2,3,3,3,4,5,6,7,8,3,9,10,11,12,13,14,15,16,17,18,19,3,3,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,3,35,36,37,38,39,3,3};   // tilemap resource 0x125 (HD ccrpad rec 879)
         for (int r = 0; r < 6; r++) for (int c = 0; c < 8; c++) a.rtex(a.opBg, tm[r * 8 + c], (float)(c * 128), (float)(r * 128), 128, 128);
@@ -6840,7 +6862,11 @@ struct RetOptionsMode : Screen {
         else if (phase == 0x12) { if (stair.tick()) act(a, sel); }
         else { fade += 16384.0; if (fade >= 500000.0) { fade = 500000.0; leave = true; } }
     }
-    const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; if (!std::exchange(leave, false)) return nullptr; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
+    void reopen(App& a) {   // as OptionsMode's
+        const auto at = std::exchange(a.optionsAt, {}); if (at.page != Costumes && at.page != Settings) return;
+        open(a, at.page); sel = std::clamp(at.page == Costumes ? listRows() - 1 : at.row, 0, listRows() - 1); list.show(sel, pitch(a));
+    }
+    const char* next() override { if (std::exchange(charEdit, false)) { if (gApp) gApp->optionsAt = {sub, sel}; return "GBA_CHAR_EDIT"; } if (!std::exchange(leave, false)) return nullptr; return chosen == 5 ? "CREDITS" : chosen == 0 ? "HELP" : "MENU"; }
     void drawSounds(App& a) {
         const bool ja = a.lang == 5; const SDL_Color white{255, 255, 255, 255}; const float x = (float)soundX(a), dy = ja ? 17.0f : 8.0f;
         for (int k = 0; k < 3; ++k) a.retQuad(0x14, 0, 20, 90.0f + 90.0f * (float)k);
@@ -7303,7 +7329,8 @@ struct DcOptionsMode : Screen {
             }
         }
     }
-    const char* next() override { if (std::exchange(charEdit, false)) return "GBA_CHAR_EDIT"; return std::exchange(leave, false) ? "MENU" : nullptr; }
+    void reopen(App& a) { const auto at = std::exchange(a.optionsAt, {}); if (at.page < 0) return; sel = kPortMenuRow; page = kPortPage; portRow = std::clamp(at.row, 0, App::PortRowCount - 1); }   // as OptionsMode's
+    const char* next() override { if (std::exchange(charEdit, false)) { if (gApp) gApp->optionsAt = {page, portRow}; return "GBA_CHAR_EDIT"; } return std::exchange(leave, false) ? "MENU" : nullptr; }
     void drawPhraseQuestion(App& a) const {   // the phrase as written, and 'Key assignment will be overwritten. OK?'
         SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
         if (kb.titleHeader) kb.titleHeader(a);
@@ -7648,7 +7675,7 @@ struct DragGesture {
         SDL_SetTextureAlphaMod(sh->tex, (Uint8)alpha);
         for (int d : {2, 0, 1, 3}) if (mask >> d & 1) {
             const size_t frame = d == chosen ? (size_t)player : 4; const float w = (float)sh->sz[frame].x * art, h = (float)sh->sz[frame].y * art; const SDL_FRect dst{x + 80.0f * scale * (float)sx[d] - w / 2, y + 80.0f * scale * (float)sy[d] - h / 2, w, h};
-            SDL_RenderCopyExF(a.ren, sh->tex, &sh->fr[frame], &dst, turn[d], nullptr, SDL_FLIP_NONE);
+            a.copySprite(sh->tex, &sh->fr[frame], dst, SDL_FLIP_NONE, turn[d]);
         }
         SDL_SetTextureAlphaMod(sh->tex, 255); a.fieldImage(App::kSwipeImage, 5 + player, x, y, 0, art, alpha);
     }
@@ -9652,7 +9679,7 @@ struct ChallengeSelectMode : Screen {
         static constexpr int titleOfType[] = {1, 2, 0, 3, 4};
         const Stages::E& here = stages.list[(size_t)selected];
         if (gMadePage && here.src >= 0 && here.title[0]) a.drawTitle(stageTitle(here), 374, 191, 238, 24, 2, 1, {32, 32, 64, 255});   // a made stage's comment, as on the GBA
-        else image(a, Description + (challengeFinal(selected) ? 5 : titleOfType[selected % 5]), 374, 174);
+        else if (here.src >= 0) image(a, Description + (challengeFinal(selected) ? 5 : titleOfType[selected % 5]), 374, 174);   // the ROM leaves the bubble blank over None
         for (int i = 0; i < kStages; ++i)
             image(a, i == selected ? SelectedCapsule : Capsule, capsuleX(i), capsuleY(i));
         // Flycast sorts these translucent quads by depth: capsules and clear marks sit at 1/w 0.4, the labels at 0.667, so the white stage names draw over the marks. The C1 mark quad is 32 x 32 at (151,112), the capsule at (144,115).
@@ -9771,7 +9798,7 @@ struct HdChallengeSelectMode : Screen {
         clock((int)progress.best[sel], ja ? 461.0f : 458.0f); clock(total(progress), ja ? 508.0f : 505.0f);
         box(a, 30, 0, 548, 292);
         if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 682.0f, 299.0f + (float)a.hdFont1.box[91].y * 0.225f, 238.0f, 0.45f, 1, 0, {0, 0, 0, 255});
-        else if (const std::string* s = a.hdString(titleKey(sel))) text(a, *s, 682, (float)(299 + (ja ? 3 : 0)), 0, 0, 0, 255, 0);
+        else if (!empty()) if (const std::string* s = a.hdString(titleKey(sel))) text(a, *s, 682, (float)(299 + (ja ? 3 : 0)), 0, 0, 0, 255, 0);
         if (a.uiLog) rt(a, 0x94, 0, 564, 367, 234, 188);
         else if (empty()) a.drawNone(1, a.own(sNone), {573, 376, 216, 169});
         else if (a.ssPrev) { SDL_Rect d{564, 367, 234, 188}; SDL_RenderCopy(a.ren, a.ssPrev, nullptr, &d); }
@@ -9819,7 +9846,7 @@ struct HdChallengeSelectMode : Screen {
             a.retPrint(font, App::wide(":"), 380, y, white, size, 0); a.retPrint(font, App::wide(m), 380, y, white, size, 2); a.retPrint(font, App::wide(sc), 380, y, white, size, 1); };
         clock((int)progress.best[sel], ja ? 432.0f : 428.0f); clock(total(progress), ja ? 500.0f : 496.0f);
         a.retQuad(0x26, 0, 534, 178);
-        if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 734, 188 + 22.4f, 370, 0.7f, 4, 0, black); else a.retPrint(font, phoneName(a, sel, false), 556, ja ? 196.0f : 188.0f, black, size, 1);
+        if (const std::string own = comment(); !own.empty()) a.drawTitle(own, 734, 188 + 22.4f, 370, 0.7f, 4, 0, black); else if (!empty()) a.retPrint(font, phoneName(a, sel, false), 556, ja ? 196.0f : 188.0f, black, size, 1);
         if (empty()) a.drawNone(4, a.own(sNone), {560, 292, 344, 258}); else a.drawRetPreview(stages.list[sel].st, 1, 1, previewLids());
         if (a.madeOffered()) { a.retQuad(0x29, 0, kPhonePageX, kPhonePageY); a.drawTitle(a.madePageName(), kPhonePageX + 225, kPhonePageY + 29, 330, 0.7f, 4, 0, black); }
         a.retQuad(0x18, 0, 0, 556); a.retQuad(0x18, 1, 876, 556); a.retFade(timer);
@@ -11962,10 +11989,10 @@ int main(int argc, char** argv) {
             mode = std::make_unique<DcStaffRollMode>(app, name == "DC_STAFFROLL_CHAO", name != "DC_STAFFROLL_PLAIN");
         else if (name.size() == 8 && name.compare(0, 7, "UNLOCK_") == 0 && name[7] >= '0' && name[7] <= '4' && MobileUnlockMode::layout(app)) mode = std::make_unique<MobileUnlockMode>(name[7] - '0');
         else if (name == "MODELS" || name == "models") { auto m = std::make_unique<ModelViewerMode>(); if (!m->load(app)) { printf("cannot load dreamcast/models.bin (run tools/export_dc_models.py)\n"); return false; } mode = std::move(m); }
-        else if (name == "OPTIONS" && app.dcLook && DcOptionsMode::available(app)) mode = std::make_unique<DcOptionsMode>();
-        else if (name == "OPTIONS" && app.retReady()) mode = std::make_unique<RetOptionsMode>();
-        else if (name == "OPTIONS" && OptionsMode::ok(app)) mode = std::make_unique<OptionsMode>();
-        else if (name == "OPTIONS" && DcOptionsMode::available(app)) mode = std::make_unique<DcOptionsMode>();
+        else if (name == "OPTIONS" && app.dcLook && DcOptionsMode::available(app)) { auto m = std::make_unique<DcOptionsMode>(); m->reopen(app); mode = std::move(m); }
+        else if (name == "OPTIONS" && app.retReady()) { auto m = std::make_unique<RetOptionsMode>(); m->reopen(app); mode = std::move(m); }
+        else if (name == "OPTIONS" && OptionsMode::ok(app)) { auto m = std::make_unique<OptionsMode>(); m->reopen(app); mode = std::move(m); }
+        else if (name == "OPTIONS" && DcOptionsMode::available(app)) { auto m = std::make_unique<DcOptionsMode>(); m->reopen(app); mode = std::move(m); }
         else if (DcModeSelect::available(app)) {   // requires the Dreamcast presentation
             auto m = std::make_unique<DcModeSelect>();
             if (name == "MENU_CHALLENGE") m->selected = 3;

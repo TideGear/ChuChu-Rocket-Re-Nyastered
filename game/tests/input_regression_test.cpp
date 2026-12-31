@@ -692,6 +692,21 @@ int main(int argc, char** argv) {
         SDL_Rect pixel{158, 30, 1, 1}; Uint32 color = 0;
         check(SDL_RenderReadPixels(app.ren, &pixel, SDL_PIXELFORMAT_ARGB8888, &color, 4) == 0 &&
               (color & 0xffffff) == 0xffffff, "mirrored tile uses the pillarbox origin once");
+        // A quarter turn and two neighbours at a fractional scale, both beside the pillarbox.
+        auto at = [&](int x, int y) { SDL_Rect one{x, y, 1, 1}; Uint32 c = 0; SDL_RenderReadPixels(app.ren, &one, SDL_PIXELFORMAT_ARGB8888, &c, 4); return c & 0xffffff; };
+        SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255); SDL_RenderClear(app.ren); SDL_RenderSetLogicalSize(app.ren, 384, 384);
+        SDL_RenderGetScale(app.ren, &sx, &sy); SDL_Rect port; SDL_RenderGetViewport(app.ren, &port);
+        const float ox = port.x * sx, oy = port.y * sy;
+        app.copySprite(tile, nullptr, SDL_Rect{10, 10, 10, 10}, SDL_FLIP_NONE, 90.0);
+        SDL_RenderSetLogicalSize(app.ren, 0, 0);
+        check(at(int(ox + 15 * sx), int(oy + 15 * sy)) == 0xffffff, "a turned picture stays in its own place");
+        SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255); SDL_RenderClear(app.ren); SDL_RenderSetLogicalSize(app.ren, 300, 300); // scale 2.56
+        SDL_RenderGetScale(app.ren, &sx, &sy); SDL_RenderGetViewport(app.ren, &port);
+        const int left = int(port.x * sx + 10 * sx) + 2, row = int(port.y * sy + 13 * sy);
+        for (int k = 0; k < 20; ++k) app.copySprite(tile, nullptr, SDL_Rect{10 + 7 * k, 10, 7, 7}, SDL_FLIP_NONE);
+        SDL_RenderSetLogicalSize(app.ren, 0, 0);
+        int gaps = 0; for (int x = left; x < left + int(140 * 2.56) - 4; ++x) gaps += at(x, row) != 0xffffff;
+        check(gaps == 0, "enlarged neighbouring tiles leave no gap");
         SDL_DestroyTexture(tile);
     }
     if (std::filesystem::exists(app.root + "/ret_all/hd_ss_panel.tex.bin")) {   // HD 1.0 art: absent from disc-only and Android-only caches
@@ -3579,6 +3594,10 @@ int main(int argc, char** argv) {
             opt.sel = 3 + extra; bar(3 + extra);
             const char* to = opt.next();
             check(to && std::string(to) == "GBA_CHAR_EDIT", "Costumes ends with Character Edit");
+            { OptionsMode back; app.optionsAt = {4, 3 + extra}; back.reopen(app); check(back.sub == 4 && back.sel == 3 + extra && app.optionsAt.page < 0, "Character Edit returns to its place in Costumes");
+              OptionsMode set; app.optionsAt = {3, App::PortCharEdit}; set.reopen(app); check(set.sub == 3 && set.sel == App::PortCharEdit && set.page == OptionsMode::pageOf(App::PortCharEdit), "and to its row in the settings");
+              DcOptionsMode disc; app.optionsAt = {DcOptionsMode::kPortPage, App::PortCharEdit}; disc.reopen(app); check(disc.page == DcOptionsMode::kPortPage && disc.portRow == App::PortCharEdit, "in the Dreamcast Options too");
+              OptionsMode fresh; fresh.reopen(app); check(fresh.sub == 0 && fresh.sel == 0, "Options otherwise opens on its first row"); }
             app.settings.dlcSkin = "UFOCow";
             check(OptionsMode::equippedCostume(app) >= 3, "Costumes opens on the costume in use");
             app.settings.dlcSkin = savedDlc;
@@ -3723,6 +3742,8 @@ int main(int argc, char** argv) {
                 press(cs, {SDLK_TAB}); check(gMadePage && cs.stages.list.size() == 25 && cs.stages.list[0].src == App::kMadeSource && cs.stages.list[1].src < 0 && stageTitle(cs.stages.list[0]) == "Two steps", what); (void)selected; };
             if (ChallengeSelectMode::available(app)) {
                 ChallengeSelectMode cs; check(cs.load(app, 5), "Challenge select loads"); choose(cs, cs.selected, "Challenge select: Tab opens the made stages"); check(cs.selected == 0, "the cursor goes to the first place");
+                auto ink = [&] { const SDL_Rect area{385, 185, 220, 40}; std::vector<Uint32> px((size_t)area.w * area.h); cs.draw(app, 1); if (SDL_RenderReadPixels(app.ren, &area, SDL_PIXELFORMAT_ARGB8888, px.data(), area.w * 4)) return -1; return (int)std::count_if(px.begin(), px.end(), [&](Uint32 c) { return c != px[0]; }); };
+                const int made = ink(); cs.selected = 1; const int none = ink(); cs.selected = 0; check(made > 100 && none == 0, "the bubble names the kind of a made stage and stays blank over None");
                 press(cs, {SDLK_RIGHT, SDLK_RETURN}); check(!cs.next(), "an empty place does not start"); cs.draw(app, 1); press(cs, {SDLK_LEFT, SDLK_LEFT}); check(cs.selected == 24, "E5 is open at once"); cs.draw(app, 1); app.nextStage = -1; press(cs, {SDLK_RETURN}); const char* to = cs.next(); check(to && std::string(to) == "CHALLENGE_FROM_SELECT" && app.nextStage == 24, "and starts"); app.nextStage = -1; press(cs, {SDLK_TAB}); check(!gMadePage && cs.stages.list[0].src != App::kMadeSource, "Tab goes back to the game's own");
             }
             {

@@ -24,9 +24,12 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-- **First: refresh the gallery.** Layout batch of 12-31 (list in [layout_review.md](layout_review.md), "Changes of 2026-12-31") is tested, but `private/screens`, the wide set and inspection.json still show the old frames. ROM stage images and their trace are already renewed. Run the capture and build commands above, inspect changed frames at native size, then update the ledger. Keep images local.
-- **Then the open findings** in that section: PC top row (376), PC Handicap under an open CPU list (not captured), wide tablet seams, phone crowns.
-- **Then coverage:** 19 unsampled and 33 session-only GBA callbacks (inventory.html), none traced yet. Disassemble each, then script startup, language, demo, puzzle/challenge transitions and ending. Cross-check Dreamcast and Mobile lists. Device GPU and live multiplayer remain open.
+- **Gallery is current** (12-31, 296 changed frames inspected at native size). Captures read `local/gallery_assets`, rebuilt by each `capture`: newest sheets plus the BIOS fonts. [layout_review.md](layout_review.md), "Changes of 2026-12-31", lists what changed and what was closed with ROM or iOS evidence.
+- **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
+- **Wide floor lines fixed** on phone and tablet (seen on the GPU). All 69 wide frames viewed on the GPU.
+- **Audit finish line** (proposed to owner): screens, wide GPU and tests done 12-31. Left: owner plays tablet against PC online. Then fix reports only.
+- **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
+- **Owner answer pending**: "Stage Edit" from original letters in place of "Puzzle Edit" on Dreamcast Mode Select. The owner allows new labels only from original assets and fonts.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
 Verified 12-31: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).

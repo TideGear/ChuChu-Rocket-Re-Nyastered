@@ -404,7 +404,7 @@ struct GbaCharEditMode : Screen {
             const SDL_Rect at = rowRect(Disc, r); const Slot* saved = a.gbaSlot(r); const float mid = (float)at.y + 23;
             if (r % 2 == 0) { p.fill({at.x, at.y + 45, boxes - at.x, 2}, soft); p.fill({boxes, at.y + 45, 4 * box, 2}, tealLine); p.text("Character", 554, mid, 28, kPurple, 114); p.text("Character", 555, mid, 28, kPurple, 114); p.text(std::to_string(r / 2 + 1), 554, mid + 42, 32, kPurple); p.text(std::to_string(r / 2 + 1), 555, mid + 42, 32, kPurple); }
             else if (r + 1 < Slot::kSlots) p.fill({at.x, at.y + 45, at.w, 3}, kPurple);
-            const char* const kind = r % 2 ? "Cat" : "Mouse"; p.text(kind, 288, mid, 22, {123, 115, 180, 255}, 54); if (!saved) continue;
+            const char* const kind = r % 2 ? "Cat" : "Mouse"; p.text(kind, 284, mid, 22, {123, 115, 180, 255}, 54); if (!saved) continue;
             p.text(saved->name, 36, mid, 26, kBlack, 216, 1); for (int k = 0; k < Slot::kFrames; ++k) picture(p, *saved, saved->pixels[(size_t)k], {boxes + box * k, at.y + 2, box, box}, true);
         }
         p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);

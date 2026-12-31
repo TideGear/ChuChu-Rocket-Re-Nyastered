@@ -56,7 +56,7 @@ def replay(group):
 
 
 if __name__ == '__main__':
-    for group in sys.argv[1:] or ['help','stage','pause','link']:
-        if group not in ('help','stage','pause','link'):
+    for group in sys.argv[1:] or ['help','stage','pause','link','boot']:
+        if group not in ('help','stage','pause','link','boot'):
             raise ValueError(group)
         replay(group)

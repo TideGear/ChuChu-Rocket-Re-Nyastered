@@ -10,7 +10,7 @@ enum NetText {
     tAskRoom, tAskNewPassword, tAskPassword, tAskName, tAskAddress, tSymbols, tCancel, tOk, tWaiting, tLineLost, tHasLeft, tIsBack,
     tNoAnswer, tLostConnection, tRoomFull, tWrongPassword, tServerFull, tTooManyHere, tBadVersion, tNoSuchRoom, tPlaying, tNeedsRom, tOtherBoards, tKicked, tNotReady, tTooManyRooms, tServerClosed, tBadAddress, tNoNetwork, tSeatTaken, tOutOfStep, tNotNow, tNoStages,
     tMyAddress, tShown, tHidden, tAddressHelp, tPlayersMet, tNobodyMet, tBlock, tUnblock, tBlocked, tBlockHelp, tReport, tReported, tWhyName, tWhySpoil, tWhyElse, tKeepOut, tJoinAnyway, tBlockedThere, tBanned, tTooFast, tOtherName,
-    tNumbers, tJoining, tYou, tKickHelp, tKeepOutHelp, tUnblockHelp, tReportHelp,
+    tNumbers, tJoining, tYou, tKickHelp, tKeepOutHelp, tUnblockHelp, tReportHelp, tNeedsPassword,
     NetTexts };
 inline const char* const kNetText[NetTexts][6] = {
     {"Host a game", "Héberger une partie", "Ospita una partita", "Spiel hosten", "Crear una partida", "ゲームを ひらく"},
@@ -136,6 +136,7 @@ inline const char* const kNetText[NetTexts][6] = {
     {"Sends this player out.\nThey cannot come back\ninto this room.", "Ce joueur quitte le salon\net ne peut plus y revenir.", "Fa uscire il giocatore, che\nnon può più rientrare\nin questa stanza.", "Der Spieler muss gehen und\nkann diesen Raum nicht\nmehr betreten.", "El jugador sale de la sala\ny no puede volver a entrar.", "プレイヤーを へやから だします。\nこの へやには もう はいれません。"},
     {"The player can join\nyour games again, and\nyou see the name.", "Le joueur pourra rejoindre\nvos parties, et vous\nverrez son nom.", "Il giocatore può rientrare\nnelle tue partite e\nne vedi il nome.", "Der Spieler kann wieder\nbeitreten, und du siehst\nseinen Namen.", "El jugador podrá entrar en\ntus partidas y verás\nsu nombre.", "プレイヤーは また ゲームに\nはいれます。なまえも みえます。"},
     {"Tells the owner of this\nserver about the player.", "Signale le joueur au\nresponsable du serveur.", "Segnala il giocatore al\ngestore del server.", "Meldet den Spieler dem\nBetreiber des Servers.", "Avisa sobre el jugador al\nresponsable del servidor.", "この プレイヤーの ことを\nサーバーの かんりしゃに しらせます。"},
+    {"password needed", "mot de passe requis", "password richiesta", "Passwort nötig", "con contraseña", "パスワードあり"},
 };
 // UTF-8 to what drawTitle() draws: Latin-1, and Shift-JIS for kana and full-width marks.
 inline std::string netLetters(const char* s) {

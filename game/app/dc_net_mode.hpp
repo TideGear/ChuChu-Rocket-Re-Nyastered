@@ -72,7 +72,7 @@ a.dcText(s, x, y, c);
         if (page == Seat && c) return fit(seatName(a, seat), 24) + "\n" + (c->room.seats[seat].kind == net::SeatInfo::Open ? "A computer plays here if\nno one joins." : pingText(a, seat)); if (page == Reasons) return fit(o.knownName(who), 24);
         if (page == Rooms && c) return "Connected.\nPing: " + std::to_string((int)c->ping()) + " ms";
         if (page == Room && c) { const MatchRules& m = c->room.rules; std::string t = m.team ? "Team Battle" : "4P Battle"; t += ", stage " + ruleValue(a, m, 1) + "\n" + ruleValue(a, m, 3) + ", speed " + ruleValue(a, m, 5) + ", wins " + ruleValue(a, m, 4);
-            if (m.needsRom()) t += "\nGBA rules: every player\nneeds the GBA game."; else if (o.hosting()) t += "\nYour address:";
+            if (m.needsRom()) t += "\nGBA rules: every player\nneeds the GBA game."; else if (o.hosting()) t += o.ownPassword() ? "\nLocked. Your address:" : "\nYour address:";
             if (o.hosting() && !m.needsRom()) { const auto s = o.mapper.state(); t += "\n" + net::addressText(s == net::PortMapper::Open ? o.mapper.outside() : o.hostAddress()); t += s == net::PortMapper::Open ? "\nOpen to the internet" : s == net::PortMapper::Trying ? "\nAsking your router..." : "\nOnly in your network"; } return t; }
         return "";
     }

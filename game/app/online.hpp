@@ -66,6 +66,7 @@ public:
     void connect(const Address& a) { if (canReturn() && a == saved.server) comeBack(); else { leave(); begin(a); } }
     void dismiss() { leave(true); }                     // the player has read why it failed; a seat in a running match stays theirs
     void comeBack() { const Address a = saved.server; const uint64_t t = saved.token; leave(true); begin(a, t); }
+    bool ownPassword() const { return hosting() && !makePassword_.empty(); }   // the host's own screen says that friends need it
     void createRoom(const std::string& name, const std::string& password, const MatchRules& r) { if (line) { line->client.create(name, password, r, saved.people); saved.game = name; save(); } }
     void joinRoom(uint16_t id, const std::string& password) { if (line) { lockedRoom = 0; wrongPassword = false; line->client.join(id, password, saved.people); } }
     void leaveRoom() {                                  // back to the server's list, or out if the server has only this room

@@ -17,7 +17,7 @@ py -3.12 tools/screen_gallery.py audit
 py -3.12 tools/screen_gallery.py wide audit
 
 Capture reuses cached shots unless refreshed or selected by screen name.
-Requires build/game/ccr.exe, local/setup_speed/as2 and local/kbcap/E01_AB.bin.
+Requires build/game/ccr.exe, local/cache/assets, local/setup_speed/as2 and local/kbcap/E01_AB.bin.
 Build requires local oracle outputs listed in screen_references.json.
 Keep all media and generated pages local.
 """
@@ -331,6 +331,28 @@ add('Control method','OPTIONS',150,'EE',110,versions=['pad','phone'],OPTIONS_SUB
 for side, direction in enumerate(('up','right','down','left')):
     add('Sign cat '+direction,'battle 0 1 3,3,3',55,CONGRA=side)
 
+# local/cache/assets has the console's BIOS fonts but older sheets, and
+# local/setup_speed/as2 has newer sheets but only the look-alike fonts. A full
+# install has both, so the captures read one folder of hard links to them.
+ASSETS = Path('local/gallery_assets')
+def assets(make=False):
+    if make or not ASSETS.exists():
+        base, newer = Path('local/cache/assets'), Path('local/setup_speed/as2')
+        files = {f.relative_to(base): f for f in base.rglob('*') if f.is_file()}
+        for f in newer.rglob('*'):
+            r = f.relative_to(newer)
+            bios = r.name.startswith(('dc_bios_ansi', 'dc_bios_wide', 'dc_bios_sjis')) and r in files
+            if f.is_file() and r.parts[0] != 'puzzle_edit' and r.as_posix() not in ('progress.bin', 'gba/dlc_stages.bin') and not bios:
+                files[r] = f
+        part = ASSETS.with_name('gallery_assets.part')
+        shutil.rmtree(part, ignore_errors=True)
+        for r,f in files.items():
+            (part/r).parent.mkdir(parents=True, exist_ok=True)
+            os.link(f, part/r)
+        shutil.rmtree(ASSETS, ignore_errors=True)
+        part.rename(ASSETS)
+    return str(ASSETS)
+
 def capture(item, force=False):
     (name,v),(mode,ticks,opts)=item
     look,layout,size=looks[v]
@@ -364,7 +386,7 @@ def capture(item, force=False):
             folder = Path(tmp)/'puzzle_edit'
             folder.mkdir()
             shutil.copyfile('local/kbcap/E01_AB.bin',folder/'CCRE01.VMS')
-        run=subprocess.run([EXE,'local/setup_speed/as2' if 'CONGRA' in opts or 'CHALLENGE_BOARDS' in opts or name in ('Puzzle intro','Custom puzzle') or mode in ('GBA_ENDING','OPTIONS','DC_PUZZLE_EDIT') else 'local/cache/assets',*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
+        run=subprocess.run([EXE,assets(),*mode.split()],env={**{k:v for k,v in os.environ.items() if not k.startswith("CCR_")},'SDL_AUDIODRIVER':'dummy',**{'CCR_'+k:str(x) for k,x in env.items()}},capture_output=True,timeout=180)
         if run.returncode or not bmp.exists():
             raise RuntimeError((name,v,run.returncode,run.stdout[-200:],run.stderr[-200:]))
         if opts.get('SHOT_BEFORE_ROSTER') and b'shot before roster' not in run.stdout:
@@ -447,6 +469,7 @@ if 'wide' in sys.argv:
     cases={k:c for k,c in cases.items() if k[0] in sample}
 
 if __name__=='__main__' and 'capture' in sys.argv:
+    assets(True)
     with concurrent.futures.ThreadPoolExecutor(min(12, max(2, (os.cpu_count() or 2)//2))) as pool:
         list(pool.map(capture,(item for item in cases.items() if item[0][0] not in session_names)))
     if 'wide' not in sys.argv:

@@ -1,5 +1,17 @@
 # Roadmap and evidence log
 
+## 2026-12-31
+
+- GBA callbacks without a session sample. tools/oracle/gba_boot_gallery.py drives the language choice, both logos, title, demo and credits. `gba_gallery_trace.py boot` ties six identical images to 0800c3d4, 0800c58c, 0800c68c, 0800c774, 0801e70c and 0801b56c. The rest are loaders or handoffs (table in tools/screen_inventory.py). 0801b694, installed at 0801ba10, was not dispatched.
+
+- iPhone battle draw order. Render::addRendernodeFixed 0x17f34 sorts by priority, lowest first. DrawTimeWatch 0x2075c -786, FourBattleDraw 0x1b600 -784, FI_DrawFieldOnGame 0x13b4e -780, arrows -770, RankCrawnDraw2D 0x202d8 655. A mouse over a score and a crown over Computer are original. No port change.
+
+- Gallery captures read local/gallery_assets (tools/screen_gallery.py `assets`). The earlier Options and Puzzle Edit frames lacked the BIOS font. General against Flycast sub0: 10,110 pixels over 24 levels before, 3,865 after. All 296 changed frames inspected.
+
+- Wide floor cells. App::board and App::blit now draw floor tiles from Sheet::inner, so linear scaling no longer adds dark lines (GPU, 2340x1080 and 1920x1200). App::copySprite places turned pictures and shares tile edges in enlarged software captures. All 69 wide frames viewed on the GPU.
+
+- Options return, tablet Help row, blank bubble over an empty made Challenge, password note for the host. New assertions in input_regression_test. Pinned Ninja and 42/42 passed.
+
 ## 2026-12-30
 
 - GBA editor 08010ff8. ROM stores at 080132a8 through 080132e4 close every new board. Matched the 108 cells in all eight kinds, paired opening and reset. Sheet 92 now compares the missing hatch warning. Stage replay 59/59 identical RGB, pinned Ninja and 42/42 tests passed. Reinspected 156 changed images at native size. Trial timing and top-row clipping remain open.

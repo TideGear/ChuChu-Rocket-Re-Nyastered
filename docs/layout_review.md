@@ -110,19 +110,35 @@ Keep startup, credits and unlock artwork centered. Check the smaller phone studi
 
 ## Changes of 2026-12-31
 
-These supersede the matching notes above. The code is tested and headless software frames were checked in scratch. The gallery sheets and the inspection ledger have not been refreshed. No wide or GPU check was made of these changes.
+These supersede the matching notes above. The code is tested. The gallery, the wide set and the inspection ledger are refreshed. Each of the 296 changed frames was inspected at native size: whole, or as its changed region where the rest matched the frame inspected before. All 69 wide frames were then drawn on the GPU as well and viewed at half size.
 
-- **Top row (376) and tablet buttons (88)**. A first-row cat stands 0.64 of a cell above its tile and the wall ends 0.125 below the last. The phone and tablet boards and the tablet buttons moved to leave that room. PC still clips the top row: it uses the disc editor's own field, not yet compared with Flycast sheet 080.
-- **Trial timing (360-362)**. In the ROM 0800c31e counts down before 0800c33c reads the result, so the board returns 128 frames after it. The port closed one frame early. The ROM shots now run 15 frames from the button, which matches the port's twelfth tick.
-- **Cat Soccer (373-374)**. The two-color pairs stay: Flycast E1 and iOS show blue/red against yellow/green, and made stages are played on those screens. The ROM editor's plain blue and red differ. The name no longer breaks across lines.
-- **Keyboards and files**. The mobile page switch names its destination, Numbers or Symbols. The last row clears Back. Mouse and Cat labels are larger. PC Facing arrows have more space.
-- **Puzzle select**. On phone and tablet, a set with one group shows one selector, not a second bar with idle arrows.
-- **Players**. The PC Handicap button is hidden while its column's CPU list is open. That state still needs a capture.
-- **Online**. A taken seat opens on Back, also when a guest arrives while it is open, and a double press cannot remove or block anyone. Mobile explains Remove, Keep out, Block and Report. The mobile room shows names in the Human row as iOS does, with Host, You or ping below and team letters. Joining has its own message. A failed connection returns to the row that was tried.
+- Top row (376) and tablet buttons (88). A first-row cat stands 0.64 of a cell above its tile and the wall ends 0.125 below the last. The phone and tablet boards and the tablet buttons moved to leave that room. PC still clips the top row: it uses the disc editor's own field, not yet compared with Flycast sheet 080.
+- Trial timing (360-362). In the ROM 0800c31e counts down before 0800c33c reads the result, so the board returns 128 frames after it. The port closed one frame early. The ROM shots now run 15 frames from the button, which matches the port's twelfth tick.
+- Cat Soccer (373-374). The two-color pairs stay: Flycast E1 and iOS show blue/red against yellow/green, and made stages are played on those screens. The ROM editor's plain blue and red differ. The name no longer breaks across lines.
+- Keyboards and files. The mobile page switch names its destination, Numbers or Symbols. The last row clears Back. Mouse and Cat labels are larger. PC Facing arrows have more space.
+- Puzzle select. On phone and tablet, a set with one group shows one selector, not a second bar with idle arrows.
+- Players. The PC Handicap button is hidden while its column's CPU list is open. Captured on sheet "Linked CPU choice".
+- Online. A taken seat opens on Back, also when a guest arrives while it is open, and a double press cannot remove or block anyone. Mobile explains Remove, Keep out, Block and Report. The mobile room shows names in the Human row as iOS does, with Host, You or ping below and team letters. Joining has its own message. A failed connection returns to the row that was tried.
 
-Still open: wide tablet seams in software against GPU, phone crowns over Computer, the field drawn over the score, Options returning to the exact row, the Download Corner pointer over numbers, the Help Homepage row near the tablet edge, the privacy status of a locked room, and the custom challenge objective for an empty slot (check the ROM's Original page).
+Second batch, same day:
 
-Owner question: Dreamcast Mode Select says "Puzzle Edit" though it opens four kinds of stage. The label is artwork, so a new one needs approval.
+- Options return. Character Edit goes back to the exact Options row or Costumes entry it was opened from, on all three screens.
+- Help (tablet). The GBA Homepage row stands 10 higher, clear of the screen edge.
+- Challenge select, made stages. The objective bubble stays blank over an empty place, as in the ROM.
+- Locked room. The host's lobby now says that friends need a password, next to the address.
+- Gallery assets. The Dreamcast Options and puzzle editor sheets were captured without the console's BIOS font. Captures now read `local/gallery_assets`, hard links to the newest sheets plus the BIOS fonts.
+- Dark lines between floor cells (wide phone and tablet). These were in the GPU frames, so players saw them. The filter blended the transparent ring of the tile sheet into each enlarged cell. The floor now uses the copies with repeated edges, as other mobile art does. The iPhone original has no such lines.
+
+Closed without a change:
+
+- Field over the score, crown over Computer. This is the original order. iPhone draw priorities (`Render::addRendernodeFixed` 0x17f34, lowest first): clock -786, scores -784 (`FourBattleDraw`), field -780, arrows -770, mice by row up to 650, crowns 655.
+- Wide label and tray seams, and turned arrows in the wrong tray slot. Only the software renderer drew them so. GPU frames at four sizes were right. `copySprite` now corrects those captures too.
+- Download Corner pointer. The ROM's own pointer also covers the numbers, and the port hides it for mouse and touch.
+- PC top row (376). The board uses the disc editor's measured field. No Flycast frame of a cat in the top row exists, so this is unverified against the console.
+
+Coverage: the 33 session-only GBA callbacks are loaders, handoffs or link loops that lead to screens already shown. The 19 unsampled ones are loaders or the language, startup, title, demo and credits loops, traced by `tools/oracle/gba_gallery_trace.py boot`. Only the completion loop 0801b694 was not dispatched, though its sheet exists. All 23 Dreamcast modes, 22 iPad and 24 iPhone screen classes are compared or explained in inventory.html. States inside a screen can still be missing.
+
+Owner question: Dreamcast Mode Select says "Puzzle Edit" though it opens four kinds of stage. "Stage Edit" could be joined from the original letters of "Stage Challenge" and "Puzzle Edit". It would replace an original label, so it waits for the owner's answer.
 
 ## Verification order
 

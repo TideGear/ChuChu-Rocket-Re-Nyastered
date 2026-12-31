@@ -118,7 +118,7 @@ struct MobileNetMode : NetPages {
     }
     std::string roomInfo(App& a) const {                // under the four players: how to reach the host, and what the game needs
         net::Online& o = a.online; const net::Client* c = o.client(); if (!c) return ""; const MatchRules& m = c->room.rules; std::string s;
-        if (o.hosting()) { const auto st = o.mapper.state(); s = t(a, tYourAddress) + " " + net::addressText(st == net::PortMapper::Open ? o.mapper.outside() : o.hostAddress()) + "  (" + t(a, st == net::PortMapper::Open ? tToInternet : st == net::PortMapper::Trying ? tAskingRouter : tOnlyNetwork) + ")"; } else s = t(a, tHostStarts);
+        if (o.hosting()) { const auto st = o.mapper.state(); s = t(a, tYourAddress) + " " + net::addressText(st == net::PortMapper::Open ? o.mapper.outside() : o.hostAddress()) + "  (" + t(a, st == net::PortMapper::Open ? tToInternet : st == net::PortMapper::Trying ? tAskingRouter : tOnlyNetwork) + (o.ownPassword() ? ", " + t(a, tNeedsPassword) : "") + ")"; } else s = t(a, tHostStarts);
         if (m.needsRom()) { std::string g = t(a, tGbaNeeded); std::replace(g.begin(), g.end(), '\n', ' '); s += "\n" + g; } return s;
     }
     void drawRoom(App& a) const {
@@ -145,7 +145,7 @@ struct MobileNetMode : NetPages {
             if (r.rules.team) p.text(s & 1 ? "B" : "A", x, y + (ph ? 48.0f : 34.0f), ph ? 44.0f : 32.0f, kInk);   // 1 and 3 against 2 and 4
             if (sel == 1 + s) p.rim(ph ? SDL_Rect{(int)x - 74, 304, 150, 38} : SDL_Rect{(int)x - 50, 316, 100, 25}, ph ? 4 : 3, kOrange);
         }
-        { const std::string s = roomInfo(a); const size_t cut = s.find('\n'); const int two = cut != std::string::npos; const float mid = ph ? (two ? 452.0f : 510.0f) : (two ? 430.0f : 522.0f);
+        { const std::string s = roomInfo(a); const size_t cut = s.find('\n'); const int two = cut != std::string::npos; const float mid = ph ? (two ? 452.0f : 500.0f) : (two ? 430.0f : 522.0f);
           for (int k = 0; k <= two; ++k) { const std::string one = k ? s.substr(cut + 1) : s.substr(0, cut); const float x = ph ? 474.0f : 512.0f, y = mid + (float)k * (ph ? 60.0f : 92.0f), px = ph ? 28.0f : 26.0f; const int w = std::clamp((int)p.width(one, px) + 80, 240, ph ? 860 : 900); p.plate({(int)x - w / 2, (int)y - 30, w, 60}, 5, one, kInk, px); } }
         const bool can = a.online.isHost() || r.match; arrows(a, can);
         if (can && sel == 0) { const SDL_Rect k = ph ? SDL_Rect{880, 560, 76, 76} : SDL_Rect{967, 711, 55, 55}; p.rim(k, 3, kOrange); }
