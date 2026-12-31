@@ -2,6 +2,8 @@
 
 ## 2026-12-29
 
+- Partial source inventory in tools/screen_inventory.py. Read mode, screen and mobile function rows from the five content checklists. Gallery audit checks the generated links and detects stale inventory. The old 158 capture name points at 0801f2e0, a loop calling audio and frame routines, insufficient to identify the Help state. Replayed Help through 0801874c section 11 and compared all RGB pixels to the old Connected frame. No differences. No new unique image or claim of live network coverage.
+
 - Stage message loop 080114c8. ROM tool handlers 08013b48 through 08014128, File 08013308 and Play 0801343c. tools/oracle/gba_stage_gallery.py checks the loop after each refusal. Sheets 367 to 378 cover all non-Puzzle placement limits in three looks. Added GBA to 071 and 079 to 083 for the full installation Puzzle route through the disc editor. All 54 additions inspected. Counts agree. Cat Soccer colors, hatch direction and top row clipping remain open.
 
 - GBA stage editor 08010ff8. tools/oracle/gba_stage_gallery.py exercises File 0801343c and trial 0800c2ec through return 0800c31e. Sheets 355 to 366 compare comment, save, load, both speeds and four validation prompts. Android buildPlayfield 00037c50 crops tiles before drawing. Share scaled floor edges in software for phone stage edits. Preview interior black pixels dropped from 786 to zero. Inspected all 48 additions plus 17 changed phone frames including wide. Pinned Ninja and 42 tests passed. Trial startup timing still differs.

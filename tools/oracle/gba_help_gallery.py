@@ -28,6 +28,7 @@ def capture():
     for addr, value in ((0x030035bc, 10), (0x03003d80, 1), (0x03002ee8, 0)):
         g.uc.mem_write(addr, bytes([value]))
     key(1, 370)
+    check('GBA connected', 0x0801874c, 11)
     key(1, 55)
     point(30, 113)
     point(60, 125)

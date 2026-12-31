@@ -27,8 +27,10 @@ from PIL import Image, ImageDraw, ImageFont
 
 if __package__:
     from .oracle.gba_stage_gallery import limits
+    from .screen_inventory import inventory
 else:
     from oracle.gba_stage_gallery import limits
+    from screen_inventory import inventory
 
 OUT = Path('private/comparison')
 OUT.mkdir(parents=True, exist_ok=True)
@@ -975,6 +977,8 @@ def index(data):
         page+='<p><a href="wide/index.html">Compare widescreen layouts</a></p>'
     if 'wide' not in sys.argv:
         review(data)
+        (GALLERY/'inventory.html').write_text(inventory(data),encoding='utf8')
+        page+='<p><a href="inventory.html">Browse by original mode, GBA callback or mobile screen class</a></p>'
         page+='<p><a href="review.html">Read the PC and mobile layout review and plan</a></p>'
         # The local inspection notes apply only to the reviewed PNGs.
         manifest=GALLERY/'inspection.json'
@@ -1069,6 +1073,7 @@ def audit():
     require(set(hashes) == set(main.values()) | wide, 'Review inventory differs')
     if GALLERY == root:
         audit_one_sided(rows, related_sheets(rows))
+        require((root/'inventory.html').read_text(encoding='utf8') == inventory(rows), 'Outdated source inventory')
     total = 0
     for i,r in enumerate(rows,1):
         n,k = r['name'],r['id']
@@ -1090,7 +1095,7 @@ def audit():
             thumb.load()
             require(thumb.width == 1200, k)
     require(not expected, list(expected))
-    pages = ['index.html'] if GALLERY != root else ['index.html','review.html','inspection.html']
+    pages = ['index.html'] if GALLERY != root else ['index.html','review.html','inspection.html','inventory.html']
     for page in pages:
         html = (GALLERY/page).read_text(encoding='utf8')
         for link in re.findall(r'(?:href|src)="([^"#]+)"', html):
