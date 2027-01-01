@@ -77,6 +77,13 @@ LABELS = [
     ('BtnBlueRed',    'Blue/Red',       'reg',   23.5),
     ('BtnYellowGreen', 'Yellow/Green',  'reg',   23.5),
     ('SaveOk',        'SaveOK',         'reg',   23.5),
+    # the words on the disc's button plates, where its own pictures say something else
+    ('PlateCreate',   'Create',         'reg',   17.5),
+    ('PlateNew',      'New',            'reg',   17.5),
+    ('PlateBlue',     'Blue/',          'reg',   17.5),
+    ('PlateRed',      'Red',            'reg',   17.5),
+    ('PlateYellow',   'Yellow/',        'reg',   17.5),
+    ('PlateGreen',    'Green',          'reg',   17.5),
 ]
 
 SUPER = 4   # render at 4x

@@ -1248,7 +1248,7 @@ struct App {
         s.fit.assign(s.fr.size(), 1.0f);
         for (uint32_t i = 0; i < n && i < s.fr.size(); i++) { int16_t w; memcpy(&w, &b[36 * i + 16], 2); if (s.fr[i].w > 0) s.fit[i] = (float)w / (float)s.fr[i].w; }
     }
-    static constexpr int kDcAssetsVersion = 26;   // tools/extract_all.py writes dc_assets_version.txt; 25 adds dc_battle_fx (words, fireworks and explosion over a rocket); 24 adds the disc's network pictures (dc_net); 23 adds the GBA puzzle titles, their Japanese characters and the mobile extra puzzles; 22 corrects the Puzzle Edit file background tile; 21 adds the slot list legend and window pieces (dc_editor_files frames 2-10); 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
+    static constexpr int kDcAssetsVersion = 27;   // tools/extract_all.py writes dc_assets_version.txt; 27 joins the halves of Puzzle Edit's "Enter" plate; 25 adds dc_battle_fx (words, fireworks and explosion over a rocket); 24 adds the disc's network pictures (dc_net); 23 adds the GBA puzzle titles, their Japanese characters and the mobile extra puzzles; 22 corrects the Puzzle Edit file background tile; 21 adds the slot list legend and window pieces (dc_editor_files frames 2-10); 20 adds the comment keyboard's labels, legend and phrase balloon (dc_editor_keyboard frames 1-7); 19 adds the Battle phrase balloons (dc_gamevoice); 18 adds the Challenge launch bodies (launch_team_a/b) to models.bin; 17 adds the raw Puzzle stage-intro sheet; 16 stores the other Puzzle HUD sheets raw too; 15 stores the Puzzle plate/labels raw (sampled with exact UVs); 14 adds the Dreamcast post-Title VMU picker
     bool dcAssetsStale = false;
     // Dreamcast-look sheets; a language's folder dc_loc_<xx> (tools/extract_all.py exports one per disc language folder) replaces the English set.
     std::string dcRoot;   // the main ret_all: BIOS font sheets and per-language stage titles are only there
@@ -7511,7 +7511,7 @@ struct DcModeSelect : Screen {
     };
     // Ours: no Homepage (item 7: it opened the Dreamcast's web browser and leads nowhere here; the user's choice, 2026-12-23), and Character Edit (item 9, the GBA game's) after Puzzle Edit
     // while the GBA game's files are installed. The disc's items keep their numbers; the rows share the room Homepage leaves, 44 apart (46 without Character Edit) where the disc has 40.
-    static constexpr int kHomepage = 7, kCharEdit = kCount;
+    static constexpr int kStageChallenge = 3, kStageEdit = 5, kHomepage = 7, kCharEdit = kCount;
     static bool charRow(const App& a) { return a.dcCharEdit.tex && a.dcCharEdit.fr.size() >= 4 && a.gbaRomInstalled(); }
     static int rowCount(const App& a) { return kCount - 1 + (charRow(a) ? 1 : 0); }
     static int itemAt(const App& a, int row) { if (charRow(a)) { if (row == 6) return kCharEdit; if (row > 6) --row; } return row < kHomepage ? row : row + 1; }
@@ -7616,9 +7616,13 @@ struct DcModeSelect : Screen {
         draw(Background, 0, 0);
         draw(Bubble, 398, 118);
         draw(Controls, 16, 382);
+        // With the GBA game's stage creation the row makes every kind of stage: "Stage" of the disc's "Stage Challenge" and "Edit" of its "Puzzle Edit", which is drawn a pixel higher
+        auto stageEdit = [&](SDL_Point at) {
+            const SDL_Rect &challenge = a.dcModeSelect.fr[Label + kStageChallenge], &puzzle = a.dcModeSelect.fr[Label + kStageEdit]; const SDL_Rect stage{challenge.x + 19, challenge.y + 3, 64, 14}, edit{puzzle.x + 95, puzzle.y + 9, 44, 13}, toStage{at.x + 7, at.y + 9, 64, 14}, toEdit{at.x + 81, at.y + 10, 41, 12};
+            SDL_RenderCopy(a.ren, a.dcModeSelect.tex, &stage, &toStage); SDL_RenderCopy(a.ren, a.dcModeSelect.tex, &edit, &toEdit); };
         auto own = [&](int index, int left, int top) { const SDL_Rect& src = a.dcCharEdit.fr[(size_t)index]; const SDL_Rect dst{left, top, src.w, src.h}; SDL_RenderCopy(a.ren, a.dcCharEdit.tex, &src, &dst); };
         for (int row = 0; row < rowCount(a); ++row) { const int i = itemAt(a, row); const SDL_Point p = rocketAt(a, i); draw(i == selected ? YellowRocket : BlueRocket, p.x, p.y); }
-        for (int row = 0; row < rowCount(a); ++row) { const int i = itemAt(a, row); const SDL_Point l = labelAt(a, i); if (i == kCharEdit) own(2, l.x, l.y); else draw(Label + i, l.x, l.y); }
+        for (int row = 0; row < rowCount(a); ++row) { const int i = itemAt(a, row); const SDL_Point l = labelAt(a, i); if (i == kCharEdit) own(2, l.x, l.y); else if (i == kStageEdit && a.gbaRomInstalled() && !a.dcJapanese) stageEdit(l); else draw(Label + i, l.x, l.y); }
         if (selected == kCharEdit) own(3, 419, 125); else draw(Description + descriptions[selected], 419, 125);
         draw(catFrame(++a.dcModeSelectCatDraws), 518, 172);
         const SDL_Point at = rocketAt(a, selected); draw(Cursor + nextCursorFrame(a), at.x - 90, at.y - 16);

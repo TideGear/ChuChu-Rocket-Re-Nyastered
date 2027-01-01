@@ -186,19 +186,23 @@ struct GbaCharEditMode : Screen {
         static constexpr Layout mobile{{232, 16}, 32, {782, 140, 128, 128}, {{776, 372, 44, 186}, {824, 372, 44, 186}, {872, 372, 44, 186}}, {58, 400, 96, 96}};
         return s == Disc ? disc : mobile;
     }
-    static SDL_Rect toolRect(Skin s, int t) { return s == Disc ? SDL_Rect{8, 142 + 37 * t, 96, 36} : SDL_Rect{20, 12 + 66 * t, 172, 60}; }
+    static SDL_Rect toolRect(Skin s, int t) { return s == Disc ? SDL_Rect{9, 165 + 35 * t, 92, 34} : SDL_Rect{20, 12 + 66 * t, 172, 60}; }
+    static constexpr SDL_Rect kDiscStart{6, 3, 98, 78}, kDiscShoulder{6, 82, 98, 78};   // the two boxes over the tools, from the disc's Puzzle Edit
     static SDL_Rect buttonRect(Skin s, int k) { static constexpr int x[5] = {8, 196, 340, 466, 600}; return s == Disc ? SDL_Rect{x[k], 434, x[k + 1] - x[k] - 2, 42} : SDL_Rect{102 + 170 * k, 576, 168, 60}; }
     SDL_Rect discButton(int k) const { return tool == File ? buttonRect(Disc, k) : SDL_Rect{k == BtnB ? 122 : 288, 434, 160, 42}; }   // the GBA has B before A
     static SDL_Rect boxRect(Skin s) { return s == Disc ? SDL_Rect{502, 10, 104, 32} : SDL_Rect{760, 10, 172, 60}; }
     static SDL_Rect forwardRect(Skin s) { return s == Disc ? SDL_Rect{503, 48, 133, 36} : SDL_Rect{760, 72, 172, 60}; }
     static SDL_Rect changeRect(Skin s) { return s == Disc ? SDL_Rect{503, 230, 133, 48} : SDL_Rect{0, 0, 0, 0}; }   // Next Color; the mobile looks pick a color in the strip
     static SDL_Rect rowRect(Skin s, int r) { return s == Disc ? SDL_Rect{26, 54 + 46 * r, 588, 46} : SDL_Rect{44, 82 + 58 * r, 872, 58}; }
-    static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{yes ? 346 : 446, 240, 94, 36} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
+    static constexpr SDL_Rect kDiscYesNo{388, 266, 111, 61};   // the disc's box with both answers, under its question
+    static SDL_Rect yesRect(Skin s, bool yes) { return s == Disc ? SDL_Rect{kDiscYesNo.x, kDiscYesNo.y + (yes ? 0 : 31), kDiscYesNo.w, yes ? 31 : 30} : SDL_Rect{yes ? 292 : 496, 360, 172, 60}; }
     static SDL_Rect keyRect(Skin s, int r, int c) { const int w = s == Disc ? 35 : 54, h = s == Disc ? 42 : 56, x = s == Disc ? 40 : 48, y = s == Disc ? 164 : 212; return {x + w * c, y + h * r, wideRow(r) && c >= 14 ? 2 * w : w, h}; }
     static SDL_Rect downloadRect(bool open = true) { return open ? SDL_Rect{600, 566, 332, 60} : SDL_Rect{372, 566, 560, 60}; }   // the mobile looks' way into the Download corner, under the files to load
     static SDL_Rect originalRect(Skin s, int n) { return s == Disc ? SDL_Rect{n % 2 ? 462 : 306, 172 + 76 * (n / 2), 84, 38} : SDL_Rect{n % 2 ? 736 : 476, 206 + 116 * (n / 2), 172, 60}; }   // Mice, Cats
     static SDL_Rect originalPicture(Skin s, int n) { const SDL_Rect r = originalRect(s, n); return s == Disc ? SDL_Rect{r.x - 58, r.y - 5, 48, 48} : SDL_Rect{r.x - 80, r.y - 2, 64, 64}; }
-    static SDL_Rect backRect(Skin s) { return s == Disc ? SDL_Rect{60, 434, 520, 42} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
+    static constexpr SDL_Rect kDiscBar{120, 434, 400, 40};   // the disc's line "Select | Enter | Previous", and where its parts begin
+    static constexpr int kBarEnter = 145, kBarBack = 273, kBarLeft = 6;   // kBarLeft: its place with the Download corner beside it
+    static SDL_Rect backRect(Skin s) { return s == Disc ? kDiscBar : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
     const char* label(int button) const {
         static constexpr const char* const text[Tools][4] = {{"Create\nNew", "Delete", "Load", "Save"}, {"Write", "Delete", "", ""}, {"Increase", "Decrease", "", ""}, {"", "", "", ""}, {"Paste\nBox", "Copy\nBox", "", ""}};
         return text[tool][button];
@@ -216,13 +220,13 @@ struct GbaCharEditMode : Screen {
             if (y < top || y >= top + high) return; if (x < mid - (s == Disc ? 26 : 40)) { pauseQuit = false; back(a); } else if (x >= mid + (s == Disc ? 26 : 40)) quit(a); return; }
         if (page == Ask) { if (down) { if (in(yesRect(s, true))) answer(a, true); else if (in(yesRect(s, false))) answer(a, false); } return; }
         if (page == Download) {
-            if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickOriginal(a); return; }
+            if (!down) return; if (in(backRect(s))) { if (s != Disc || x >= kDiscBar.x + kBarBack) back(a); else if (x >= kDiscBar.x + kBarEnter) pickOriginal(a); return; }
             for (int n = 0; n < 6; ++n) if (in(originalRect(s, n)) || in(originalPicture(s, n))) { original = n; pickOriginal(a); return; }
             return; }
         if (page == List) {
             if (!down) return; if (s != Disc && hasDownloads(a) && in(downloadRect(a.downloadCornerOpen()))) { openDownloads(a); return; }
-            if (s == Disc && hasDownloads(a) && y >= 434 && y < 476) { if (x >= 423) openDownloads(a); else if (x >= 299) back(a); else if (x >= 120) pickRow(a); return; }   // the longer line at the bottom
-            if (in(backRect(s))) { if (s != Disc || x >= 412) back(a); else if (x >= 212) pickRow(a); return; }
+            if (s == Disc && hasDownloads(a) && y >= 434 && y < 476) { if (x >= 412) openDownloads(a); else if (x >= kBarLeft + kBarBack) back(a); else if (x >= kBarLeft + kBarEnter) pickRow(a); return; }   // the longer line at the bottom
+            if (in(backRect(s))) { if (s != Disc || x >= kDiscBar.x + kBarBack) back(a); else if (x >= kDiscBar.x + kBarEnter) pickRow(a); return; }
             for (int r = 0; r < Slot::kSlots; ++r) if (in(rowRect(s, r))) { row = r; pickRow(a); return; }
             return; }
         if (page == Name) {
@@ -240,8 +244,8 @@ struct GbaCharEditMode : Screen {
             const int nx = (x - l.canvas.x) / l.cell, ny = (y - l.canvas.y) / l.cell; const bool changed = down || nx != cx || ny != cy; cx = nx; cy = ny; painting = true; pencil = false; if (changed) paint(a, eraser, true); return; }
         if (!down) return;
         if (x >= l.canvas.x && x < l.canvas.x + size && y >= l.canvas.y + size && y < l.canvas.y + size + l.cell + 6) { color = (x - l.canvas.x) / l.cell; eraser = false; a.playSfx(0); return; }
-        if (s == Disc ? x < 112 && y < 68 : in(backRect(s))) { back(a); return; }
-        if (s == Disc && x < 112 && y >= 68 && y < 134) { stepTool(a, x < 56 ? -1 : 1); return; }
+        if (s == Disc ? in(kDiscStart) : in(backRect(s))) { back(a); return; }
+        if (s == Disc && in(kDiscShoulder)) { stepTool(a, x < kDiscShoulder.x + kDiscShoulder.w / 2 ? -1 : 1); return; }
         for (int t = 0; t < Tools; ++t) if (in(toolRect(s, t))) { if (t != tool) setTool(a, t); return; }
         if (in(changeRect(s)) && (tool == Write || tool == Color)) { nextColor(a); return; }
         if (tool != File && tool != Animation && (in(boxRect(s)) || in(forwardRect(s)) || in(l.preview))) { nextBox(a); return; }
@@ -342,15 +346,29 @@ struct GbaCharEditMode : Screen {
     void round(App& a, int button, float x, float y, float d) const { a.drawRoundButton(button, x, y, d); }   // x, y: its middle
     static void cross(const Pen& p, float x, float y) { p.fill(x - 5, y - 12, 10, 24, kBlack); p.fill(x - 12, y - 5, 24, 10, kBlack); p.fill(x - 3.5f, y - 10.5f, 7, 21, kWhite); p.fill(x - 10.5f, y - 3.5f, 21, 7, kWhite); }   // the direction pad
     static void arrowRight(const Pen& p, float x, float y, float r) { const SDL_Color c{230, 0, 0, 255}; const SDL_Vertex v[3] = {{{x + r, y}, c, {}}, {{x, y - r * 0.7f}, c, {}}, {{x, y + r * 0.7f}, c, {}}}; SDL_RenderGeometry(p.a.ren, nullptr, v, 3, nullptr, 0); }
-    static void discBar(const Pen& p, const SDL_Rect& r) { p.rim(r, 2, kPurple); p.fill(r, kBar); p.fill({r.x, r.y, r.w, 2}, kCream); }
+    static void discBar(const Pen& p, const SDL_Rect& r) { p.round({(float)r.x, (float)r.y, (float)r.w, (float)r.h}, 7, {57, 41, 123, 255}); p.round({(float)r.x + 2, (float)r.y + 2, (float)r.w - 4, (float)r.h - 4}, 5, {246, 180, 0, 255}); }   // the plate of the disc's lines, in any length
+    // a part of a picture of the disc's Puzzle Edit, in pixels of its 256 x 256 tile; the disc draws them all at 203 of 255
+    static constexpr Uint8 kDiscShade = 203;
+    static void discArt(App& a, int frame, const SDL_Rect& part, const SDL_FRect& to, Uint8 shade) {
+        const Sheet& sh = a.dcEditor; if (!sh.tex || (int)sh.fr.size() <= frame) return;
+        const SDL_Rect src{sh.fr[(size_t)frame].x + part.x, sh.fr[(size_t)frame].y + part.y, part.w, part.h}; SDL_SetTextureColorMod(sh.tex, shade, shade, shade); SDL_RenderCopyF(a.ren, sh.tex, &src, &to); SDL_SetTextureColorMod(sh.tex, 255, 255, 255);
+    }
+    // The disc's question: white, with its box for the two answers below; a text without a question has its "A Enter" there. 24 px lines, four of them fill the 96 px box.
+    static void discWindow(App& a, const Pen& p, const std::vector<std::string>& lines, bool ask, int y, Uint8 shade) {
+        size_t most = 0; for (const std::string& l : lines) most = std::max(most, l.size()); const int wide = std::max(344, (int)most * 12 + 8); const SDL_Rect r{wide < 380 ? 498 - wide : 326 - wide / 2, y, wide, 96};
+        if (shade == 255) p.rim(r, 4, kPurple);   // over the white lists and the canvas, framed as they are; the disc has it bare over the board
+        p.fill(r, kWhite); const float left = (float)r.x + (float)(r.w - 12 * (int)most) * 0.5f, top = (float)y + 48 - 12.0f * (float)(lines.size() - 1);
+        for (size_t i = 0; i < lines.size(); ++i) p.text(lines[i], left, top + 24.0f * (float)i, 24, {8, 8, 132, 255}, 480, 1);
+        if (ask) discArt(a, 5, {0, 0, 112, 63}, {(float)kDiscYesNo.x, (float)y + 106, (float)kDiscYesNo.w, (float)kDiscYesNo.h}, shade);
+        else if (const Sheet& f = a.dcEditorFiles; f.tex && f.fr.size() >= 2) { SDL_SetTextureColorMod(f.tex, shade, shade, shade); const SDL_FRect d{398, (float)y + 105, 101, 43}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[1], &d); SDL_SetTextureColorMod(f.tex, 255, 255, 255); }
+    }
     void drawDiscEdit(App& a, const Pen& p) const {
-        static constexpr SDL_Color kSoftInk{90, 88, 150, 255};
+        static constexpr SDL_Color kDiscGround{189, 230, 222, 255};
         const Layout& l = layout(Disc); p.fill({0, 0, 640, 480}, kOrange);
-        auto sky = [&](const SDL_Rect& r) { p.rim(r, 2, kSkyEdge); p.fill(r, kSky); };
-        sky({6, 6, 100, 56}); drawDiscLabel(a, kCedLblStart, 12, 20, kSoftInk, 1); arrowRight(p, 16, 44, 10); drawDiscLabel(a, kCedLblExit, 34, 44, kBlack, 1);
-        sky({6, 72, 100, 56}); drawDiscLabel(a, kCedLblLR, 12, 86, kSoftInk, 1); arrowRight(p, 12, 110, 9); drawDiscLabel(a, kCedLblSwitch, 26, 110, kBlack, 1);
-        sky({6, 138, 100, 194}); static constexpr const int toolLbl[Tools] = {kCedLblToolFile, kCedLblToolWrite, kCedLblToolColor, kCedLblToolAnimation, kCedLblToolCopy};
-        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); drawDiscLabel(a, toolLbl[t], 56, (float)r.y + 18, kInk, 0, 92.0f); if (t == tool) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); }
+        auto place = [](const SDL_Rect& r) { return SDL_FRect{(float)r.x, (float)r.y, (float)r.w, (float)r.h}; };
+        discArt(a, 4, {22, 13, 85, 68}, place(kDiscStart), 255); discArt(a, 4, {22, 82, 85, 68}, place(kDiscShoulder), 255);   // the disc's own two boxes, and its panel under the tools
+        p.round({8, 162, 94, 180}, 7, {24, 24, 115, 255}); p.round({9.5f, 163.5f, 91, 177}, 6, kDiscGround); static constexpr const int toolLbl[Tools] = {kCedLblToolFile, kCedLblToolWrite, kCedLblToolColor, kCedLblToolAnimation, kCedLblToolCopy};
+        for (int t = 0; t < Tools; ++t) { const SDL_Rect r = toolRect(Disc, t); drawDiscLabel(a, toolLbl[t], 55, (float)r.y + 17, kInk, 0, 82.0f); if (t == tool) p.rim({r.x + 4, r.y + 3, r.w - 8, r.h - 6}, 2, kRed); }
         // the sheet the canvas lies on and the two separate orange boxes on the cream right strip
         p.fill({113, 0, 388, 418}, kPurple); p.fill({116, 0, 382, 415}, kWhite); drawCanvas(p);
         p.fill({501, 0, 139, 418}, kCream);
@@ -405,16 +423,15 @@ struct GbaCharEditMode : Screen {
         p.fill({boxes - 3, all.y, 3, all.h}, kPurple); p.fill({side - 4, all.y, 3, all.h}, kPurple);
         { const SDL_Rect on = rowRect(Disc, row); p.rim({on.x + 2, on.y + 2, boxes - on.x - 6, on.h - 3}, 3, kRed); }
         if (hasDownloads(a)) {   // the GBA's Download corner is on its Help's home page; it can be reached from here too
-            discBar(p, {6, 434, 628, 38}); cross(p, 26, 453); p.text("Select", 43, 453, 22, kBlack, 68, 1); round(a, BtnA, 140, 453, 28); p.text("/Start Enter", 156, 453, 22, kBlack, 134, 1); round(a, BtnB, 319, 453, 28); p.text("Go back", 335, 453, 22, kBlack, 79, 1);   // 22 as on the name screen: four entries fit without squeezing
-            for (const int x : {119, 298, 422}) p.fill({x, 436, 2, 34}, kPurple);
-            round(a, BtnX, 443, 453, 28); if (a.downloadCornerOpen()) p.text("Download corner", 459, 453, 22, kBlack, 168, 1); else { p.text("Download corner", 459, 444, 18, kClosed, 168, 1); p.text("(Under construction)", 459, 462, 18, kClosed, 168, 1); }
+            discLine(a, kBarLeft); discBar(p, {412, 434, 222, 40});
+            round(a, BtnX, 433, 454, 28); if (a.downloadCornerOpen()) p.text("Download corner", 454, 454, 22, kBlack, 172, 1); else { p.text("Download corner", 454, 445, 18, kClosed, 172, 1); p.text("(Under construction)", 454, 463, 18, kClosed, 172, 1); }
             return; }
-        discFoot(a, p);
+        discFoot(a);
     }
-    void discFoot(App& a, const Pen& p) const {
-        discBar(p, {60, 434, 520, 38}); cross(p, 82, 453); p.text("Select", 102, 453, 26, kBlack, 100, 1); p.fill({204, 436, 2, 34}, kPurple);
-        round(a, BtnA, 226, 453, 28); p.text("/Start Enter", 242, 453, 26, kBlack, 160, 1); p.fill({410, 436, 2, 34}, kPurple); round(a, BtnB, 432, 453, 28); p.text("Go back", 452, 453, 26, kBlack, 120, 1);
+    static void discLine(App& a, int x) {   // from the disc's Options, as it is
+        const Sheet& sh = a.dcOptions; if (!sh.tex || sh.fr.size() < 3) return; const SDL_Rect src{sh.fr[2].x, sh.fr[2].y, kDiscBar.w, kDiscBar.h}, to{x, kDiscBar.y, kDiscBar.w, kDiscBar.h}; SDL_RenderCopy(a.ren, sh.tex, &src, &to);
     }
+    static void discFoot(App& a) { discLine(a, kDiscBar.x); }
     void drawDiscDownload(App& a, const Pen& p) const {   // the GBA's second Download Corner page, with the characters beside their buttons
         p.fill({0, 0, 640, 480}, {246, 230, 123, 255}); constexpr SDL_Color navy{16, 16, 115, 255}; p.round({22, 58, 596, 362}, 10, navy); p.round({26, 62, 588, 354}, 7, kWhite); p.round({30, 6, 292, 46}, 12, navy); p.round({50, 10, 252, 38}, 9, kWhite); p.text("Download Corner", 176, 29, 32, navy, 236);
         p.text("Please select the character that you wish to download.", 320, 92, 26, kPurple, 560); p.text("(You can download as many times as you wish.)", 320, 124, 26, kPurple, 560);
@@ -424,14 +441,9 @@ struct GbaCharEditMode : Screen {
             const bool on = n == original && !a.gbaPicture(true); auto box = [&](float in, float cut, float radius, SDL_Color c) { p.round({(float)r.x + in, (float)r.y + in, (float)r.w - 2 * in - cut, (float)r.h - 2 * in - cut}, radius, c); };   // the GBA's round red button: lit from the top left
             if (on) { box(-7, 0, 14, kBar); box(-3, 0, 10, kPurple); box(0, 0, 7, kBar); } else { box(-3, 0, 10, {74, 0, 0, 255}); box(-3, 3, 9, {74, 74, 74, 255}); box(0, 0, 7, {189, 0, 0, 255}); box(0, 3, 7, {255, 98, 98, 255}); box(3, 0, 5, {255, 0, 0, 255}); } p.text(n % 2 ? "Cats" : "Mice", (float)r.x + 42, (float)r.y + 19, 26, on ? kBlack : kWhite, 78);
         }
-        drawHand(p, 42); discFoot(a, p);
+        drawHand(p, 42); discFoot(a);
     }
-    void drawDiscQuestion(App& a, const Pen& p) const {
-        const auto text = questionLines(); const int high = 28 * (int)text.size() + 64; const bool small = text.size() == 2; const SDL_Rect r{small ? 114 : 50, 282 - high, small ? 470 : 510, high};   // beside the tools, or over the file list
-        p.rim(r, 4, kPurple); p.rim(r, 2, {180, 160, 200, 255}); p.fill(r, {255, 131, 0, 255}); if (a.dcCharEdit.tex && a.dcCharEdit.fr.size() > 1) { const SDL_Rect at{r.x + 12, r.y + 12, a.dcCharEdit.fr[1].w, a.dcCharEdit.fr[1].h}; SDL_RenderCopy(a.ren, a.dcCharEdit.tex, &a.dcCharEdit.fr[1], &at); }   // the disc's own mark
-        for (size_t i = 0; i < text.size(); ++i) p.text(text[i], (float)r.x + 64, (float)r.y + 28 + 28.0f * (float)i, 26, kBlack, 434, 1);
-        for (const bool yes : {true, false}) { const SDL_Rect at = yesRect(Disc, yes); round(a, yes ? BtnA : BtnB, (float)at.x + 18, (float)at.y + 18, 30); p.text(yes ? "Yes" : "No", (float)at.x + 38, (float)at.y + 18, 28, kBlack, 60, 1); }
-    }
+    void drawDiscQuestion(App& a, const Pen& p) const { discWindow(a, p, questionLines(), true, 160, 255); }
     void drawKeys(const Pen& p, float px, SDL_Color ink) const { for (int r = 1; r < 6; ++r) for (int c = 0; c < (wideRow(r) ? 14 : 16); ++c) { const SDL_Rect k = keyRect(p.s, r, c); p.text(std::string(1, keys(keyPage, r)[c]), (float)k.x + (float)k.w * 0.5f, (float)k.y + (float)k.h * 0.5f, px, ink); } }
     void drawName(const Pen& p, const SDL_Rect& field, float px, SDL_Color ink, SDL_Color mark) const {   // the text with its cursor
         const float room = (float)field.w - 12, fit = std::min(1.0f, room / std::max(1.0f, p.width(name, px) + px * 0.5f)), left = (float)field.x + 6, high = (float)field.y + (float)field.h * 0.5f;

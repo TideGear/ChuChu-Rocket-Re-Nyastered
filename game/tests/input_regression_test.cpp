@@ -3724,11 +3724,8 @@ int main(int argc, char** argv) {
                 check(ed.view == SE::Board && app.made(G::FourPlayer, 1) && fs::exists(dir / "gba_stages" / "battle02.bin"), "Stage creation: the board is on disk"); app.forgetMade(); check(app.made(G::FourPlayer, 1) && *app.made(G::FourPlayer, 1) == ed.made, "Stage creation: and comes back the same");
                 press(ed, {kR, kA}); check(ed.view == SE::Trial && ed.battle, "Stage creation: Play runs the board"); for (int i = 0; i < 400; ++i) ed.tick(app); check(!ed.battle->sim.ents.empty(), "Stage creation: mice come out"); press(ed, {kB}); check(ed.view == SE::Board, "Stage creation: B stops it");
             }
-            for (const G::Kind kind : {G::FourPlayer, G::Team, G::Puzzle}) for (int at = 0;; ++at) {   // the Dreamcast row: whole words, inside the screen, none over the next
-                SE row; row.kind = kind; row.view = SE::Board; if (at >= (int)row.tools().size()) break; row.now = at; int end = 117;
-                for (const int k : {SE::BtnA, SE::BtnB, SE::BtnX, SE::BtnY}) if (row.has(k)) { const SDL_Rect r = row.discSlot(app, k); check(r.x > end && r.x + r.w <= 640, "Stage creation: the Dreamcast buttons stay apart and on screen"); end = r.x + r.w - 1;
-                    if (app.lang == 0 && !row.turns()) check(r.w >= 40 + row.captionWidth(app, SE::discAction(row.toolId(), k)), "Stage creation: no squeezed word on a Dreamcast button"); }
-            }
+            for (int k = 0, end = 117; k < 4; ++k) { const SDL_Rect r = SE::slotButton(SE::Disc, k); check(r.x > end && r.x + r.w <= 632, "Stage creation: the disc's four plates stay apart and on its strip"); end = r.x + r.w - 1; }
+            for (int kind = 0; kind <= G::CatSoccer; ++kind) check(SE::toolBox(SE::Disc, (int)G::tools(kind).size() - 1).y + 30 <= 421, "Stage creation: every tool is inside the disc's panel");
             {   // the Dreamcast look has the button places of the disc's Puzzle Edit, the mobile looks the GBA's
                 const bool look = app.dcLook;
                 for (const bool disc : {true, false}) {
@@ -3739,6 +3736,7 @@ int main(int argc, char** argv) {
                     ed.button(app, disc ? SE::BtnB : SE::BtnY); check(ed.view == SE::Slots ? ed.slotAction == SE::Delete : ed.message == G::NoFiles, "Stage creation: Delete"); ed.view = SE::Board;
                     ed.button(app, disc ? SE::BtnX : SE::BtnB); check(ed.view == SE::Slots ? ed.slotAction == SE::Load : ed.message == G::NoFiles, "Stage creation: Load"); ed.view = SE::Board;
                     ed.button(app, disc ? SE::BtnY : SE::BtnA); check(ed.view == SE::Message && ed.message == G::NeedHatch, "Stage creation: Save");
+                    ed.view = SE::Trial; ed.setTool(app, 1); ed.fast = false; ed.button(app, disc ? SE::BtnX : SE::BtnY); check(ed.fast, "Stage creation: the trial runs fast with the disc's X or the GBA's place"); ed.button(app, SE::BtnA); check(!ed.fast, "Stage creation: and at its own speed with A"); ed.view = SE::Board;
                 }
                 app.dcLook = look;
             }
@@ -4657,7 +4655,7 @@ int main(int argc, char** argv) {
                     on(CE::toolRect(CE::Disc, CE::File)); on(CE::buttonRect(CE::Disc, CE::BtnX)); gbaTap(550, 453); check(gbaEd.page == CE::List && gbaEd.action == CE::Load, "Dreamcast Character Edit: the Download corner is closed at first"); app.helpVisits = 4; gbaTap(550, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: a click opens the Download corner");
                     on(CE::originalRect(CE::Disc, 5)); check(gbaEd.original == 5 && gbaEd.page == CE::List && gbaEd.incoming && gbaEd.incoming->name == "Fire", "Dreamcast Character Edit: one click picks Fire");
                     gbaTap(500, 453); check(gbaEd.page == CE::Download, "Dreamcast Character Edit: Go back under the files returns to the corner"); gbaTap(500, 453); gbaTap(400, 453); check(gbaEd.page == CE::Edit, "Dreamcast Character Edit: Go back leaves the corner and the list"); app.helpVisits = visits; app.settings.unlockAll = unlock; gbaEd = GbaCharEditMode(); }
-                gbaTap((float)gbaAt.canvas.x + 3.5f * (float)gbaAt.cell, (float)gbaAt.canvas.y + 2.5f * (float)gbaAt.cell); check(gbaEd.slot.pixel(0, 3, 2) == 1 && !gbaEd.pencil, "Dreamcast Character Edit: a click paints, without the pencil"); gbaEd.keyboard(app, SDLK_RIGHT, true, false); gbaEd.keyboard(app, SDLK_RIGHT, false, false); check(gbaEd.pencil && gbaEd.cx == 4, "Dreamcast Character Edit: the arrow keys bring the pencil back"); gbaTap(560, 254); check(gbaEd.color == 2, "Dreamcast Character Edit: a click on Y takes the next color"); gbaTap(56, 234); check(gbaEd.tool == GbaCharEditMode::Color, "Dreamcast Character Edit: a click on a tool opens it"); gbaTap(70, 50); check(gbaEd.paused, "Dreamcast Character Edit: a click on Exit pauses"); app.dcLook = gbaLook; app.resolveLayout();
+                gbaTap((float)gbaAt.canvas.x + 3.5f * (float)gbaAt.cell, (float)gbaAt.canvas.y + 2.5f * (float)gbaAt.cell); check(gbaEd.slot.pixel(0, 3, 2) == 1 && !gbaEd.pencil, "Dreamcast Character Edit: a click paints, without the pencil"); gbaEd.keyboard(app, SDLK_RIGHT, true, false); gbaEd.keyboard(app, SDLK_RIGHT, false, false); check(gbaEd.pencil && gbaEd.cx == 4, "Dreamcast Character Edit: the arrow keys bring the pencil back"); gbaTap(560, 254); check(gbaEd.color == 2, "Dreamcast Character Edit: a click on Y takes the next color"); { const SDL_Rect r = GbaCharEditMode::toolRect(GbaCharEditMode::Disc, GbaCharEditMode::Color); gbaTap((float)r.x + 40, (float)r.y + 17); } check(gbaEd.tool == GbaCharEditMode::Color, "Dreamcast Character Edit: a click on a tool opens it"); gbaTap(70, 50); check(gbaEd.paused, "Dreamcast Character Edit: a click on Exit pauses"); app.dcLook = gbaLook; app.resolveLayout();
 
                 if (origW > 0 && origH > 0) SDL_SetWindowSize(app.win, origW, origH);
                 SDL_RenderSetLogicalSize(app.ren, GW, GH);

@@ -147,7 +147,8 @@ Cross-screen pass (the same piece on different screens). `tools/element_audit.py
 - "Save OK" there is the disc's own badge. It had been a flat box with the GBA's "SaveOK".
 - Words with tails ("Stop", "Play", "Copy") stood about 3 px above their neighbours in both editors. All words of a row now share one line.
 - Hardware names. The network question says "on this device?" and the save notice "Do not turn off the device." Still in the disc's pictures: "Please select a VMU.", the Help pages with a VMU, and the Dreamcast controller. The GBA home page's "from the Dreamcast version" is a fact about the puzzles and stays.
-- Open, owner question: the GBA-only screens in the Dreamcast look still draw boxes of their own where the disc has pictures: the left panel (Start triangle, L and R shapes, "Functions" tab), the white button plates, the Yes / No box and the Select / Enter / Previous bar.
+- The disc's own pictures on the GBA-only screens of the Dreamcast look, as approved by the owner. Create a Stage is laid out as Puzzle Edit: its left panel, button plates, white question window, Yes / No box and Save OK badge, at the disc's places and shade. A plays, B stops and X runs fast, as on the disc. Its own tools and words (Hatch, Pits, Create New, the rocket colors) keep the matched lettering, as no disc picture has them. Character Edit takes the Start and L / R boxes and the question window. The file lists take the question window, with a frame over their white rows, and the Select / Enter / Previous bar of Options.
+- The "Enter" plate of Puzzle Edit was joined in the exporter without raising the art version, so installs set up before kept the broken one. The version is now 27.
 - Walk speed on the tablet, puzzle Normal 23, screen recording matched to single ticks of the PC build: 59.99 ticks a second over 4.9 s, no dropped frame, and the mouse and cat poses keep one constant offset wherever the picture was clear.
 - Left alone: message frames 2 px apart between online and editor screens, and the phone's set plate 2 px apart between Puzzle and Battle settings. They are never seen together.
 
@@ -160,7 +161,7 @@ Closed without a change:
 
 Coverage: the 33 session-only GBA callbacks are loaders, handoffs or link loops that lead to screens already shown. The 19 unsampled ones are loaders or the language, startup, title, demo and credits loops, traced by `tools/oracle/gba_gallery_trace.py boot`. Only the completion loop 0801b694 was not dispatched, though its sheet exists. All 23 Dreamcast modes, 22 iPad and 24 iPhone screen classes are compared or explained in inventory.html. States inside a screen can still be missing.
 
-Owner question: Dreamcast Mode Select says "Puzzle Edit" though it opens four kinds of stage. "Stage Edit" could be joined from the original letters of "Stage Challenge" and "Puzzle Edit". It would replace an original label, so it waits for the owner's answer.
+Dreamcast Mode Select says "Stage Edit" when the GBA ROM is installed, joined from the original letters of "Stage Challenge" and "Puzzle Edit" (approved by the owner). Disc-only and Japanese setups keep "Puzzle Edit".
 
 ## Verification order
 

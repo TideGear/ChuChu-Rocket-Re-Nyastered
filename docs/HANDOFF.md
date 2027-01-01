@@ -28,10 +28,10 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
 - **Wide floor lines fixed** on phone and tablet (seen on the GPU).
 - **Audit finish line** (proposed to owner): screens, wide GPU and tests done 12-31. Tablet against PC online is done (online.md). Left: the rest of the tablet playthrough, then fix reports only.
-- **Cross-screen pass**: in layout_review.md. Editors now share lettering and button order. Recapture the gallery and view changed frames.
-- Trial v2026.12.31.5 can crash on exit (round-button texture, fixed since). Needs a new trial.
+- **Cross-screen pass**: in layout_review.md. Create a Stage now uses the disc's Puzzle Edit pictures. Recapture the gallery and view changed frames.
+- Trial v2026.12.31.5 can crash on exit (round-button texture, fixed since). Needs a new trial; art version 27 asks for setup again.
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
-- **Owner answer pending**: "Stage Edit" from original letters in place of "Puzzle Edit" on Dreamcast Mode Select. The owner allows new labels only from original assets and fonts.
+- New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
 Verified 12-31: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
