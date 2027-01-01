@@ -22,8 +22,8 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-1. **Nothing left to do by itself.** Trial v2026.12.31.8 is set up on the Fire HD and checked (12-31): Stage Edit, Character Edit and its file list have the new look, 74 quick taps on tools and board all landed right, saves unchanged.
-2. Fixed there: taps that arrived during a draw were scaled with the wrong canvas (`truePointer` in `main.cpp`). Split-screen swipes use the same fix, tested on PC only.
+1. Trial v2026.12.31.8 on the Fire HD lacks the later fixes of 12-31: the tablet's Back area in both editors and online, and Character Edit locked until the tutorial. Build and install a new trial.
+2. Owner to decide: the Character Edit shortcut shown as the last number on the tablet's Costumes page. After layout changes run `tools/tap_audit.py pad` and `phone` (5 min together): it taps buttons where they are drawn.
 3. Ask the owner about a release; never publish without a yes. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
 4. Android's file picker ignores `input tap`: scroll its list, then Tab and Enter. Only with the owner's OK.
 
@@ -34,7 +34,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified 12-31 (the tap fix): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
+Verified 12-31 (the Back fix): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** latest release v2026.12.24.
 - Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.8`.

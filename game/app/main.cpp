@@ -6740,7 +6740,7 @@ struct HdMenuMode : Screen {
     }
     static bool locked(App& a, int i) {
         // Android 0x51814 and HD 0xf584. Partial packs must have a playable route to unlock.
-        return ((i >= 1 && i <= 3) || i == 5) && basicsAvailable(a) && !a.isTutorialCleared();
+        return ((i >= 1 && i <= 3) || i == 5 || i == CharEdit) && basicsAvailable(a) && !a.isTutorialCleared();   // our two editors wait with the original rows (owner, 2026-12-31)
     }
     static SDL_Keycode menuKey(const SDL_Event& e) {
         if (e.type == SDL_KEYDOWN) return e.key.keysym.sym;

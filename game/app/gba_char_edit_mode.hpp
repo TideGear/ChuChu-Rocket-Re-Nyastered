@@ -202,7 +202,7 @@ struct GbaCharEditMode : Screen {
     static SDL_Rect originalPicture(Skin s, int n) { const SDL_Rect r = originalRect(s, n); return s == Disc ? SDL_Rect{r.x - 58, r.y - 5, 48, 48} : SDL_Rect{r.x - 80, r.y - 2, 64, 64}; }
     static constexpr SDL_Rect kDiscBar{120, 434, 400, 40};   // the disc's line "Select | Enter | Previous", and where its parts begin
     static constexpr int kBarEnter = 145, kBarBack = 273, kBarLeft = 6;   // kBarLeft: its place with the Download corner beside it
-    static SDL_Rect backRect(Skin s) { return s == Disc ? kDiscBar : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow
+    static SDL_Rect backRect(Skin s) { return s == Disc ? kDiscBar : s == Tablet ? SDL_Rect{-kTabletX, GH - 84 - kTabletY, 84, 84} : SDL_Rect{0, 554, 96, 86}; }   // file list and keyboard: the line at the bottom, or the red arrow, which backArrow() draws in the corner of the whole screen
     const char* label(int button) const {
         static constexpr const char* const text[Tools][4] = {{"Create\nNew", "Delete", "Load", "Save"}, {"Write", "Delete", "", ""}, {"Increase", "Decrease", "", ""}, {"", "", "", ""}, {"Paste\nBox", "Copy\nBox", "", ""}};
         return text[tool][button];
@@ -216,7 +216,7 @@ struct GbaCharEditMode : Screen {
         if (down && ccrIsTouchMouse(e)) pencil = false;   // nor the hand
         const Skin s = skin(a); int x = 0, y = 0; if (!toCanvas(a, e, s, x, y)) return; const SDL_Point at{x, y}; const Layout& l = layout(s);
         auto in = [&](const SDL_Rect& r) { return r.w > 0 && SDL_PointInRect(&at, &r); };
-        if (paused) { if (!down) return; const int mid = s == Disc ? 320 : 480, top = s == Disc ? 190 : s == Phone ? 296 : 215, high = s == Disc ? 82 : s == Phone ? 134 : 100;   // PuzzleMode's areas
+        if (paused) { if (!down) return; const int mid = s == Disc ? 320 : 480, top = s == Disc ? 190 : s == Phone ? 284 : 215, high = s == Disc ? 82 : s == Phone ? 146 : 100;   // PuzzleMode's areas; the phone's begin at 296, 12 below the top of the drawn buttons, so from there
             if (y < top || y >= top + high) return; if (x < mid - (s == Disc ? 26 : 40)) { pauseQuit = false; back(a); } else if (x >= mid + (s == Disc ? 26 : 40)) quit(a); return; }
         if (page == Ask) { if (down) { if (in(yesRect(s, true))) answer(a, true); else if (in(yesRect(s, false))) answer(a, false); } return; }
         if (page == Download) {

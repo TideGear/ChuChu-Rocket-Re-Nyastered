@@ -1133,6 +1133,7 @@ int main(int argc, char** argv) {
                 phone.event(menuApp, accept); hd.event(menuApp, accept);
                 check(!phone.next() && hd.chosen == -1, "both mobile menus lock Puzzle, Challenge and Battle");
             }
+            check(HdMenuMode::locked(menuApp, 5) && HdMenuMode::locked(menuApp, HdMenuMode::CharEdit) && !HdMenuMode::locked(menuApp, 0) && !HdMenuMode::locked(menuApp, 4), "Stage Edit and Character Edit wait for the tutorial too; Basics and Options do not");
             phone.sel = 0; phone.event(menuApp, accept);
             const char* route = phone.next();
             check(route && !strcmp(route, "BASICS"), "controller can enter Basics while locked");
@@ -4536,6 +4537,7 @@ int main(int argc, char** argv) {
                             if (app.downloadCharacters().size() == 6) { const uint32_t visits = app.helpVisits; const bool unlock = app.settings.unlockAll; app.settings.unlockAll = false; app.helpVisits = 0; tap(edit, CE::buttonRect(s, CE::BtnX)); tap(edit, CE::downloadRect(false)); check(edit.page == CE::List, "Touch Character Edit: the Download corner is closed at first"); app.helpVisits = 4; tap(edit, CE::downloadRect()); check(edit.page == CE::Download && !edit.pencil, "Touch Character Edit: a tap opens the Download corner, without the hand"); edit.step(app, 1, 0); check(edit.pencil && edit.original == 1 && app.gbaPicture(true) && app.gbaPicture(false), "Character Edit: the direction buttons bring the GBA's hand"); edit.original = 0;
                                 tap(edit, CE::originalRect(s, 4)); tap(edit, CE::rowRect(s, 6)); check(edit.page == CE::Download && app.gbaSlot(6) && app.gbaSlot(6)->name == "Snow", "Touch Character Edit: a tap on Mice, then on a file, saves the character"); tap(edit, CE::backRect(s)); tap(edit, CE::backRect(s)); check(edit.page == CE::Edit, "Touch Character Edit: the red arrow leaves the Download corner"); app.helpVisits = visits; app.settings.unlockAll = unlock; fs::remove(tmp / "gba_char_slot6.bin"); }
                             fs::remove(tmp / "gba_char_slot2.bin"); app.forgetGbaSlots(); app.testRun = run; tap(edit, CE::backRect(s)); check(edit.paused, "Touch Character Edit: the red arrow pauses"); tap(edit, s == CE::Tablet ? SDL_Rect{200, 230, 60, 60} : SDL_Rect{200, 330, 60, 60}); check(!edit.paused && !edit.leave, "Touch Character Edit: Resume"); tap(edit, CE::backRect(s)); tap(edit, s == CE::Tablet ? SDL_Rect{660, 230, 60, 60} : SDL_Rect{660, 330, 60, 60}); check(edit.leave, "Touch Character Edit: Quit leaves");
+                            for (const SDL_Point p : s == CE::Tablet ? std::array<SDL_Point, 3>{{{28, 739}, {8, 719}, {49, 760}}} : std::array<SDL_Point, 3>{{{42, 598}, {12, 568}, {72, 628}}}) { CE fresh; at(fresh, (float)p.x - ox, (float)p.y - oy); check(fresh.paused, "Touch Character Edit: Back answers where the red arrow is drawn (57 x 57 from 0, 711; the phone 84 x 84 from 0, 556)"); }
                         }
                         app.settings.mobileLayout = "phone"; app.resolveLayout();
                     }
