@@ -1134,6 +1134,16 @@ int main(int argc, char** argv) {
                 check(!phone.next() && hd.chosen == -1, "both mobile menus lock Puzzle, Challenge and Battle");
             }
             check(HdMenuMode::locked(menuApp, 5) && HdMenuMode::locked(menuApp, HdMenuMode::CharEdit) && !HdMenuMode::locked(menuApp, 0) && !HdMenuMode::locked(menuApp, 4), "Stage Edit and Character Edit wait for the tutorial too; Basics and Options do not");
+            {   // closed until the tutorial is done, from every row of the mobile Options
+                check(HdMenuMode::basicsAvailable(menuApp) && menuApp.gbaRomInstalled(), "the tutorial and the GBA ROM are installed here"); menuApp.loadProgress(); const bool all = menuApp.settings.unlockAll; const auto done = std::exchange(menuApp.tutDone, 0); const bool look = std::exchange(menuApp.dcLook, false); menuApp.settings.unlockAll = false;
+                OptionsMode wait; wait.portAct(menuApp, App::PortCharEdit); const char* no = wait.next();
+                RetOptionsMode list; list.open(menuApp, RetOptionsMode::Settings); list.sel = App::PortCharEdit; list.change(menuApp, 1); const char* phoneNo = list.next();
+                list.open(menuApp, RetOptionsMode::Costumes); list.sel = list.listRows() - 1; list.change(menuApp, 1);
+                check(!no && !phoneNo && !list.next() && menuApp.characterEditLabel() == "Character Edit (Locked)" && menuApp.portSettingHelp(App::PortCharEdit).find("Tutorial") != std::string::npos, "Options keep Character Edit closed until the tutorial is done and say so");
+                menuApp.dcLook = true; check(!menuApp.characterEditWaits(), "the Dreamcast look locks nothing"); menuApp.dcLook = false;
+                menuApp.tutDone = 1; wait.portAct(menuApp, App::PortCharEdit); no = wait.next(); check(no && std::string(no) == "GBA_CHAR_EDIT", "and open it afterwards");
+                menuApp.tutDone = done; menuApp.dcLook = look; menuApp.settings.unlockAll = all; if (gApp) gApp->optionsAt = {};
+            }
             phone.sel = 0; phone.event(menuApp, accept);
             const char* route = phone.next();
             check(route && !strcmp(route, "BASICS"), "controller can enter Basics while locked");
@@ -3612,12 +3622,14 @@ int main(int argc, char** argv) {
                 opt.event(app, right);
                 check(opt.sel == 1 && app.settings.characterStyle == 2, "Costumes: the next cell is Pian, worn at once");
                 bar(3 + extra);
-                check(opt.sel == 3 + extra && !opt.charEdit, "Costumes: the first press names Character Edit");
-            }
-            opt.sel = 3 + extra; bar(3 + extra);
+                check(opt.sel == 1 && !opt.charEdit, "Costumes: no number after the costumes, and no way into Character Edit");
+                opt.sel = 2 + extra; opt.event(app, right);
+                check(opt.sel == 2 + extra, "Costumes: the keys stop at the last costume");
+                opt.charEdit = true;
+            } else { opt.sel = 3 + extra; bar(3 + extra); }
             const char* to = opt.next();
-            check(to && std::string(to) == "GBA_CHAR_EDIT", "Costumes ends with Character Edit");
-            { OptionsMode back; app.optionsAt = {4, 3 + extra}; back.reopen(app); check(back.sub == 4 && back.sel == 3 + extra && app.optionsAt.page < 0, "Character Edit returns to its place in Costumes");
+            check(to && std::string(to) == "GBA_CHAR_EDIT", "Costume rows end with Character Edit");
+            { OptionsMode back; app.optionsAt = {4, 3 + extra}; back.reopen(app); check(back.sub == 4 && back.sel == (grid ? OptionsMode::equippedCostume(app) : 3 + extra) && app.optionsAt.page < 0, "Character Edit returns to its place in Costumes");
               OptionsMode set; app.optionsAt = {3, App::PortCharEdit}; set.reopen(app); check(set.sub == 3 && set.sel == App::PortCharEdit && set.page == OptionsMode::pageOf(App::PortCharEdit), "and to its row in the settings");
               DcOptionsMode disc; app.optionsAt = {DcOptionsMode::kPortPage, App::PortCharEdit}; disc.reopen(app); check(disc.page == DcOptionsMode::kPortPage && disc.portRow == App::PortCharEdit, "in the Dreamcast Options too");
               OptionsMode fresh; fresh.reopen(app); check(fresh.sub == 0 && fresh.sel == 0, "Options otherwise opens on its first row"); }
