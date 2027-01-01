@@ -691,7 +691,7 @@ int main(int argc, char** argv) {
         } else printf("skipped: challenge_boards (needs the GBA ROM)\n");
     }
     app.win = SDL_CreateWindow("test", 0, 0, GW, GH, SDL_WINDOW_HIDDEN);
-    app.ren = SDL_CreateRenderer(app.win, -1, SDL_RENDERER_SOFTWARE);
+    app.ren = ccrCreateRenderer(app.win, SDL_RENDERER_SOFTWARE);
     check(app.ren != nullptr, "software renderer creation");
     {
         SDL_Texture* tile = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, 1, 1);
@@ -4665,6 +4665,28 @@ int main(int argc, char** argv) {
     app.releaseTextures();
     check(!app.dcRoundButtons && !app.dcNetQuestion && !app.dcCharEditLabels && !app.dcHelpLabels, "no texture outlives the renderer");
     SDL_JoystickDetachVirtual(device);
+    {   // a pointer event keeps its window position whatever canvas is set while it arrives (Android pushes touches during a draw)
+        SDL_FlushEvents(SDL_FIRSTEVENT, SDL_LASTEVENT);
+        {   // without the second watch SDL does move it: the check below tests something
+            SDL_DelEventWatch(truePointer::restore, nullptr); SDL_RenderSetLogicalSize(app.ren, 480, 320); SDL_Event in{}, out{};
+            in.type = SDL_MOUSEBUTTONDOWN; in.button.windowID = SDL_GetWindowID(app.win); in.button.x = 337; in.button.y = 211; SDL_PushEvent(&in); bool moved = false;
+            while (SDL_PollEvent(&out)) if (out.type == SDL_MOUSEBUTTONDOWN) moved = out.button.x != 337 || out.button.y != 211;
+            check(moved, "SDL rewrites pointer positions by itself"); SDL_AddEventWatch(truePointer::restore, nullptr);
+        }
+        for (const SDL_Point size : {SDL_Point{640, 480}, SDL_Point{1024, 768}, SDL_Point{480, 320}}) {
+            SDL_RenderSetLogicalSize(app.ren, size.x, size.y); const Uint32 id = SDL_GetWindowID(app.win); SDL_Event in{}, out{};
+            in.type = SDL_MOUSEBUTTONDOWN; in.button.windowID = id; in.button.button = SDL_BUTTON_LEFT; in.button.x = 337; in.button.y = 211; SDL_PushEvent(&in);
+            in = SDL_Event{}; in.type = SDL_MOUSEMOTION; in.motion.windowID = id; in.motion.x = 91; in.motion.y = 402; SDL_PushEvent(&in);
+            in = SDL_Event{}; in.type = SDL_FINGERDOWN; in.tfinger.windowID = id; in.tfinger.x = 0.125f; in.tfinger.y = 0.875f; SDL_PushEvent(&in);
+            bool button = false, motion = false, finger = false;
+            while (SDL_PollEvent(&out)) {
+                if (out.type == SDL_MOUSEBUTTONDOWN) button = out.button.x == 337 && out.button.y == 211;
+                if (out.type == SDL_MOUSEMOTION) motion = out.motion.x == 91 && out.motion.y == 402;
+                if (out.type == SDL_FINGERDOWN) finger = out.tfinger.x == 0.125f && out.tfinger.y == 0.875f;
+            }
+            check(button && motion && finger, "pointer events keep window coordinates");
+        }
+    }
     SDL_DestroyRenderer(app.ren); app.ren = nullptr;
     SDL_DestroyWindow(app.win); app.win = nullptr;
     gApp = nullptr;

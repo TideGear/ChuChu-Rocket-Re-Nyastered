@@ -134,6 +134,25 @@ static bool ccrIsTouchMouse(const SDL_Event& e) {
     if (e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) return e.button.which == SDL_TOUCH_MOUSEID;
     return false;
 }
+// SDL's renderer rewrites mouse and finger positions in its event watch, with the logical size set at the moment the event is pushed. Android pushes touches from its own thread,
+// so one that arrives while a screen draws on two canvases (Create a Stage: 640x480 and 1024x768) was scaled by either, and a tap on a tool landed on the board (tablet, 2026-12-31).
+// Watches run in the order they were added, under SDL's lock: one before the renderer's keeps the true position and one after it puts that back, so every event in the queue has window coordinates.
+namespace truePointer {
+    inline SDL_Event kept;
+    inline int SDLCALL keep(void*, SDL_Event* e) { kept = *e; return 1; }
+    inline int SDLCALL restore(void*, SDL_Event* e) {
+        if (e->type != kept.type) return 1;
+        if (e->type == SDL_MOUSEMOTION) e->motion = kept.motion;
+        else if (e->type == SDL_MOUSEBUTTONDOWN || e->type == SDL_MOUSEBUTTONUP) e->button = kept.button;
+        else if (e->type == SDL_FINGERDOWN || e->type == SDL_FINGERMOTION || e->type == SDL_FINGERUP) e->tfinger = kept.tfinger;
+        return 1;
+    }
+}
+static SDL_Renderer* ccrCreateRenderer(SDL_Window* win, Uint32 flags) {
+    SDL_DelEventWatch(truePointer::keep, nullptr); SDL_DelEventWatch(truePointer::restore, nullptr);
+    SDL_AddEventWatch(truePointer::keep, nullptr); SDL_Renderer* ren = SDL_CreateRenderer(win, -1, flags); SDL_AddEventWatch(truePointer::restore, nullptr);
+    return ren;
+}
 struct FieldLayout {
     float left = OX, top = OY, cell = CELL;
     float wallMagnification = 1.0f;
@@ -1604,7 +1623,7 @@ struct App {
         if (GlRaster::wanted() && (!headless || gpu)) SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
         win = SDL_CreateWindow("ChuChu Rocket! Re-Nyastered", SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, winW, winH, wf);
         vsync = !(getenv("CCR_VSYNC") && atoi(getenv("CCR_VSYNC")) == 0);
-        ren = SDL_CreateRenderer(win, -1, headless ? (gpu ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : (SDL_RENDERER_ACCELERATED | (vsync ? SDL_RENDERER_PRESENTVSYNC : 0)));
+        ren = ccrCreateRenderer(win, headless ? (gpu ? SDL_RENDERER_ACCELERATED : SDL_RENDERER_SOFTWARE) : (SDL_RENDERER_ACCELERATED | (vsync ? SDL_RENDERER_PRESENTVSYNC : 0)));
         SDL_RenderSetLogicalSize(ren, W, H);
         std::string ret = root + "/ret_all/";
         gameArtOk = loadSheet(ret + "r0645", arw) && loadSheet(ret + "r0732", cur) && loadSheet(ret + "r0651", rk[0]) && loadSheet(ret + "r0663", rk[1]) && loadSheet(ret + "r0675", rk[2]) && loadSheet(ret + "r0687", rk[3]); if (gameArtOk) { loadFit(ret + "hd_arrows.frames.bin", arw); loadFit(ret + "hd_cursors.frames.bin", cur); loadSheet(ret + "hd_time", hdTime); loadSheet(ret + "hd_bhud65", hdHud65); loadSheet(ret + "hd_bhud68", hdHud68); loadSheet(ret + "hd_stagenum", hdStageNum); loadSheet(ret + "hd_frame78", hdFrame78); loadSheet(ret + "img/hd_115", hdFrame73); loadSheet(ret + "img/hd_158", hdButton); loadSheet(ret + "hd_font0", hdFont); loadSheet(ret + "hd_font1", hdFont1); loadSheet(ret + "hd_ss_bg", ssBg); loadSheet(ret + "hd_ss_bubble", ssBubble); loadSheet(ret + "hd_ss_cells", ssCells); loadSheet(ret + "hd_ss_tab", ssTab); loadSheet(ret + "hd_ss_panel", ssPanel); loadSheet(ret + "hd_ss_arrows", ssArrows); loadSheet(ret + "hd_bub9", hdBub9); loadSheet(ret + "hd_mn_bg", mnBg); loadSheet(ret + "hd_mn_bars", mnBars); loadSheet(ret + "hd_mn_masc", mnMasc); loadSheet(ret + "hd_op_bg", opBg); loadSheet(ret + "hd_lang_ja", langJa); loadSheet(ret + "hd_op_snd", opSnd); loadSheet(ret + "hd_hlp_hdr", hlHdr); loadSheet(ret + "hd_hlp_tab", hlTab); loadSheet(ret + "hd_hlp_frm", hlFrm); loadSheet(ret + "hd_hlp_dia", hlDia); loadSheet(ret + "img/hd_35", plPanels); loadSheet(ret + "img/hd_36", plLabels); loadSheet(ret + "img/hd_12", plBottom); loadSheet(ret + "img/hd_28", plTiles); loadSheet(ret + "hd_op_sld", opSld); loadSheet(ret + "hd_bubtail", hdBubTail); loadHdText(ret); loadLocale(ret); }
@@ -12459,18 +12478,7 @@ int main(int argc, char** argv) {
     std::function<void()> frame = [&]() {
         trace.begin();
         SDL_Event e;
-        // SDL rewrites mouse event positions into the renderer's logical coordinates (using the logical size set when the events were pumped, i.e. after the last draw), so the
-        // handlers' own window-to-logical conversion ran twice: Puzzle Stage Select at 640x480 in a 1024x768 window picked the cell at 0.625 of the click (user log 2026-11-19).
-        // Undo that rewrite once here so every handler receives true window coordinates (headless injected clicks are never rewritten).
-        int pumpLw = 0, pumpLh = 0; SDL_RenderGetLogicalSize(app.ren, &pumpLw, &pumpLh);
-        while (SDL_PollEvent(&e)) {
-            if (!app.headless && pumpLw > 0 && pumpLh > 0 && (e.type == SDL_MOUSEMOTION || e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP)) {
-                int sw = 0, sh = 0; SDL_RenderGetLogicalSize(app.ren, &sw, &sh); SDL_RenderSetLogicalSize(app.ren, pumpLw, pumpLh);
-                int wx = 0, wy = 0; const bool motion = e.type == SDL_MOUSEMOTION;
-                SDL_RenderLogicalToWindow(app.ren, (float)(motion ? e.motion.x : e.button.x), (float)(motion ? e.motion.y : e.button.y), &wx, &wy);
-                if (motion) { e.motion.x = wx; e.motion.y = wy; } else { e.button.x = wx; e.button.y = wy; }
-                if (sw > 0 && sh > 0) SDL_RenderSetLogicalSize(app.ren, sw, sh);
-            }
+        while (SDL_PollEvent(&e)) {   // pointer events carry window coordinates (truePointer)
             app.cleanPause.event(e);
             if (e.type == SDL_QUIT) app.quit = true;
             else if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_AC_BACK) {
