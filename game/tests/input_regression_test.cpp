@@ -3792,12 +3792,34 @@ int main(int argc, char** argv) {
                     while (app.stageSet == 0 && disc.cur / 25 < app.maxStage()) press(disc, {SDLK_PAGEDOWN}); press(disc, {SDLK_PAGEDOWN}); check(disc.onOriginal() && disc.cur == 0 && disc.stages.list.size() == 25 && disc.emptyPlace(0) && !disc.emptyPlace(2), "R after the last open page shows the Original page and its empty places");
                     press(disc, {SDLK_RETURN}); check(!disc.next() && app.stageSet == 6, "an empty place does not start"); disc.draw(app, 1); press(disc, {SDLK_RIGHT, SDLK_RIGHT}); disc.draw(app, 1); press(disc, {SDLK_RETURN}); const char* to = disc.next(); check(to && std::string(to) == "PUZZLE" && app.nextStage == 0, "the player's own puzzle starts from its place");
                     StageSelectMode again; check(again.load(app.root, 0) && again.cur == 2, "and Puzzle Select comes back to that place"); press(again, {SDLK_PAGEUP}); check(app.stageSet == 0 && again.cur / 25 == app.maxStage(), "L goes back to the last open page"); app.nextStage = -1;
+        {   // the look-alike letters reach below the 12 x 24 cell, the BIOS's own stay in it
+            SDL_Texture* to = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_TARGET, 12, 40); SDL_Texture* keep = SDL_GetRenderTarget(app.ren);
+            const auto depth = [&](int w, int h) { Sheet f; f.w = w; f.h = h; f.fr = {{0, 0, w, h}}; f.tex = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STATIC, w, h); std::vector<uint32_t> px((size_t)(w * h), 0xffffffffu); SDL_UpdateTexture(f.tex, nullptr, px.data(), w * 4);
+                SDL_SetRenderTarget(app.ren, to); SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255); SDL_RenderClear(app.ren); drawBiosLetter(app.ren, f, 0, {0, 0, 12, 24}); uint32_t got[12 * 40]; SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ARGB8888, got, 48); SDL_DestroyTexture(f.tex);
+                int rows = 0; while (rows < 40 && (got[rows * 12 + 6] & 0xff) > 128) ++rows; return rows; };
+            const int bios = depth(12, 24), old = depth(24, 48), tails = depth(24, 52); check(bios == 24 && old == 24 && tails == 26, "the replacement letters keep their whole tails"); SDL_SetRenderTarget(app.ren, keep); SDL_DestroyTexture(to);
+        }
                     {   // L and R turn through every installed set, and back the same way
                         StageSelectMode all; check(all.load(app.root, 0), "Puzzle Select loads for the walk"); std::vector<std::pair<int, int>> there, back;
                         for (int k = 0; k < 400; ++k) { there.push_back({app.stageSet, all.cur / 25}); press(all, {SDLK_PAGEDOWN}); if (there.back() == std::make_pair(app.stageSet, all.cur / 25)) break; }
                         for (int k = 0; k < 400; ++k) { back.push_back({app.stageSet, all.cur / 25}); press(all, {SDLK_PAGEUP}); if (back.back() == std::make_pair(app.stageSet, all.cur / 25)) break; }
                         std::reverse(back.begin(), back.end()); std::unordered_set<int> seen; for (const auto& p : there) seen.insert(p.first);
                         check(there == back && there.front() == std::make_pair(0, 0) && there[(size_t)app.maxStage() + 1].first == 6 && there.back().first == all.sets.back() && seen.size() == all.sets.size() + 1, "L and R go through every puzzle set, Original after the main ones, and back");
+                        if (std::find(all.sets.begin(), all.sets.end(), 1) != all.sets.end()) {   // the GBA's 100 pages
+                            const auto until = [&](int set) { for (int k = 0; k < kStageSets && app.stageSet != set; ++k) press(all, {SDLK_TAB}); }; until(1);
+                            SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = SDLK_PAGEDOWN; all.event(app, e); check(app.stageSet == 1 && all.cur / 25 == 1, "R turns one page at once");
+                            SDL_Event again = e; again.key.repeat = 1; for (int k = 0; k < 29; ++k) { all.event(app, again); all.tick(app); } check(all.cur / 25 == 1, "and waits half a second, whatever the keyboard repeats"); all.tick(app); check(all.cur / 25 == 2, "before a hold turns the next");
+                            int ticks = 0; while (all.cur / 25 < 99 && ticks < 1000) { all.tick(app); ++ticks; } check(all.cur / 25 == 99 && ticks < 600, "a hold reaches the last of the GBA's 100 pages within ten seconds");
+                            for (int k = 0; k < 100; ++k) all.tick(app); check(app.stageSet == 1 && all.cur / 25 == 99, "and stops there"); e.type = SDL_KEYUP; all.event(app, e);
+                            press(all, {SDLK_PAGEUP}); for (int k = 0; k < 100; ++k) all.tick(app); check(all.cur / 25 == 98, "a short press turns one page only");
+                            press(all, {SDLK_TAB}); check(app.stageSet != 1, "X leaves the set"); until(1); check(all.cur / 25 == 98, "which opens again on its page");
+                            const auto name = [&](int from, int to) { SDL_RenderSetLogicalSize(app.ren, 640, 480); SDL_Event m{}; m.button.button = SDL_BUTTON_LEFT; int x = 0, y = 0; SDL_RenderLogicalToWindow(app.ren, (float)from, 320, &x, &y); m.type = SDL_MOUSEBUTTONDOWN; m.button.x = x; m.button.y = y; all.event(app, m);
+                                SDL_RenderSetLogicalSize(app.ren, 640, 480); SDL_RenderLogicalToWindow(app.ren, (float)to, 320, &x, &y); m.type = SDL_MOUSEBUTTONUP; m.button.x = x; all.event(app, m); };
+                            const int at = (int)(std::find(all.sets.begin(), all.sets.end(), 1) - all.sets.begin()), n = (int)all.sets.size();
+                            name(168, 168); check(app.stageSet == all.sets[(size_t)((at + 1) % n)], "a tap on the set's name goes to the next set"); name(130, 210); check(app.stageSet == 1, "a swipe to the right goes to the one before"); name(210, 130); check(app.stageSet == all.sets[(size_t)((at + 1) % n)], "a swipe to the left goes on");
+                            until(1); all.back = true; all.next(); check(app.setPage[1] == 98 && app.nextStage < 0, "the page is kept for the next visit");
+                            std::fill(std::begin(app.setPage), std::end(app.setPage), -1); app.stageSet = 0;
+                        }
                     }
                     app.dcLook = look; app.stageSet = 6;
                 }
@@ -3932,7 +3954,7 @@ int main(int argc, char** argv) {
                 key(puzzle, SDLK_RIGHT); pad(puzzle, SDL_CONTROLLER_BUTTON_DPAD_DOWN); check(puzzle.sel == 6 && puzzle.phase == 0x21, "Mobile Puzzle select moves by key and D-pad");
                 pad(puzzle, SDL_CONTROLLER_BUTTON_LEFTSHOULDER); check(puzzle.selPage == 0, "Mobile Puzzle select has no page before the first");
                 pad(puzzle, SDL_CONTROLLER_BUTTON_A); check(puzzle.phase == 0x22 && puzzle.chosen == 6 && !puzzle.leaveBack, "Mobile Puzzle select starts the selected stage");
-                app.settings.unlockAll = true; puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(puzzle.selPage == 1, "Mobile Puzzle select turns the page"); app.settings.unlockAll = false;
+                app.settings.unlockAll = true; puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(puzzle.selPage == 1, "Mobile Puzzle select turns the page"); for (int k = 0; k < 200; ++k) puzzle.tick(app); check(puzzle.selPage == 3, "and a held R goes on to the last one"); app.settings.unlockAll = false;
                 puzzle.phase = 0x21; pad(puzzle, SDL_CONTROLLER_BUTTON_B); check(puzzle.phase == 0x22 && puzzle.leaveBack, "Mobile Puzzle select goes back");
             }
             if (app.loadBattlePreview() && app.phoneBattleAtlas.ready()) {

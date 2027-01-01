@@ -349,7 +349,7 @@ def export_dc_battle_setup(prs_png, out):
 
 def export_dc_fallback_fonts(out):
     """No-BIOS look-alikes for the text the Dreamcast draws with its BIOS ROM font (tools/export_dc_bios_font.py overwrites these files when the user supplies a BIOS):
-    dc_bios_ansi (95 glyphs, characters 0x20..0x7e, 24 x 48 cells = the BIOS 12 x 24 cell at twice the size) and dc_select_clock (digits 0-9 and the colon in 48 x 48 cells = 24 x 24 at 2x).
+    dc_bios_ansi (95 glyphs, characters 0x20..0x7e, 24 x 52 cells = the BIOS 12 x 24 cell at twice the size and two rows more below it for the tails of g, j, p, q and y, which the game draws past the cell) and dc_select_clock (digits 0-9 and the colon in 48 x 48 cells = 24 x 24 at 2x).
     Text: Roboto Mono (SIL OFL); clock digits: M PLUS Rounded 1c Regular (OFL); both bundled unmodified in tools/fonts/. Chosen by scoring 20 free fonts against the BIOS glyph bitmaps and by eye;
     Roboto Mono has the single-storey g and open t of the BIOS font, and M PLUS Rounded's digits are the closest in curve and weight to its plain oval zero and base-less 1. Glyphs are anti-aliased at 2x so the port's 1.6x layout is a smooth down-scale."""
     from PIL import ImageDraw, ImageFont
@@ -376,11 +376,11 @@ def export_dc_fallback_fonts(out):
         cell = Image.new('RGBA', mask.size, (255, 255, 255, 0)); cell.putalpha(mask); return cell
     glyphs = []
     for c in range(0x20, 0x7f):
-        wide = Image.new('L', (40, 48), 0)
-        ImageDraw.Draw(wide).text((0, 40), chr(c), font=text_font, fill=255, anchor='ls')   # baseline at row 40 of 48 (20 of 24, like the BIOS cell: descenders are cut at the cell bottom, as in the original)
-        mask = wide.crop((0, 0, 28, 48)).resize((24, 48), Image.Resampling.BOX)            # squeeze the 0.6 em mono advance to the BIOS cell's narrow, tall proportions
+        wide = Image.new('L', (40, 52), 0)
+        ImageDraw.Draw(wide).text((0, 40), chr(c), font=text_font, fill=255, anchor='ls')   # baseline at row 40 of 48 (20 of 24, like the BIOS cell). The BIOS letters have short whole tails; these are longer and go on below the cell
+        mask = wide.crop((0, 0, 28, 52)).resize((24, 52), Image.Resampling.BOX)            # squeeze the 0.6 em mono advance to the BIOS cell's narrow, tall proportions
         glyphs.append(white(mask.point(lambda v: min(255, int(v * 1.3)))))
-    sheet_files('dc_bios_ansi', glyphs, 24, 48)
+    sheet_files('dc_bios_ansi', glyphs, 24, 52)
     cells = []
     for d in '0123456789':
         mask = Image.new('L', (300, 340), 0)

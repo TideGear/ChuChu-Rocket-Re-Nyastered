@@ -185,6 +185,12 @@ static void drawBitmapFallbackText(SDL_Renderer* renderer, const char* text, int
 struct Sheet { SDL_Texture* tex = nullptr; int w = 0, h = 0; std::vector<SDL_Rect> fr; std::vector<SDL_Point> off; std::vector<float> fit; std::vector<SDL_Point> box; std::vector<SDL_Point> sz;
     SDL_Texture* inner = nullptr; std::vector<SDL_Rect> in, whole; std::vector<SDL_Point> empty; };   // sz = frame record shorts 0, 1 (the size the panel calls use), box = shorts 2, 3   // box = frame record shorts 2, 3 (the draw box BHLib_RenderTexture callers use, minus 2)   // fit: per-frame scale to the original iPad (HD 1.0) frame width   // off = the frame record's draw offset (xoff, yoff) from the anchor, in sheet pixels
 
+// One letter of a 12 x 24 font sheet in the cell d. The look-alike letters of a setup without a BIOS have cells taller than that, for tails that reach below the cell.
+static void drawBiosLetter(SDL_Renderer* ren, const Sheet& font, size_t letter, SDL_FRect d) {
+    const SDL_Rect& f = font.fr[letter]; if (f.w > 0) d.h *= (float)f.h / (float)(2 * f.w);
+    SDL_RenderCopyF(ren, font.tex, &f, &d);
+}
+
 static constexpr int kMobilePuzzleSource = 5;
 struct Stages { struct E { Stage st; std::array<uint8_t, 4> stock{}; char title[33]; int src, idx; }; std::vector<E> list; };
 static bool loadStages(const char* path, Stages& out, int onlySrc) {
@@ -1008,6 +1014,7 @@ struct App {
     struct BattleReturn { bool set = false, team = false; int stage = 0, points = 3; bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0}; } battleReturn;   // the Dreamcast battle setup a match was started from
     struct BattleSetup { bool human[4] = {true, false, false, false}; int type[4] = {0, 0, 0, 0}, at[4] = {0, 5, 6, 7}; } battleSetup;   // Select Players as it was left (records 0x8c0b861c): it stays until the title comes round again (0x8c025d60)
     int nextStage = -1;   // stage chosen on the stage-select screen (consumed when the puzzle starts)
+    int setPage[kStageSets] = {-1, -1, -1, -1, -1, -1, -1};   // the page of 25 last shown in each puzzle set, until the game closes; -1 = not opened yet
     Sheet atlas, cat, mouse, gold, digits, crowns, timefont, font;
     BattlePreviewAtlas battlePreviewAtlas;
     RetinaBattlePreviewAtlas phoneBattleAtlas;
@@ -1296,8 +1303,8 @@ struct App {
         for (const Sheet* f : {&dcBiosAnsi, &dcBiosLatin, &dcBiosSjis}) if (f->tex) { SDL_SetTextureColorMod(f->tex, c.r, c.g, c.b); if (filtered) SDL_SetTextureScaleMode(f->tex, SDL_ScaleModeLinear); }
         auto letter = [&](unsigned char ch, float px) {
             const SDL_FRect d{px, y, 12 * k, 24 * k};
-            if (ch >= 0xa0) { if (dcBiosLatin.tex && dcBiosLatin.fr.size() == 96) SDL_RenderCopyF(ren, dcBiosLatin.tex, &dcBiosLatin.fr[ch - 0xa0], &d); }
-            else if (ch > 0x20 && ch <= 0x7e) { if (ansi) SDL_RenderCopyF(ren, dcBiosAnsi.tex, &dcBiosAnsi.fr[ch - 0x20], &d); else { const char one[2] = {(char)ch, 0}; SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, 255); drawBitmapFallbackText(ren, one, (int)px, (int)y); } }
+            if (ch >= 0xa0) { if (dcBiosLatin.tex && dcBiosLatin.fr.size() == 96) drawBiosLetter(ren, dcBiosLatin, ch - 0xa0, d); }
+            else if (ch > 0x20 && ch <= 0x7e) { if (ansi) drawBiosLetter(ren, dcBiosAnsi, ch - 0x20, d); else { const char one[2] = {(char)ch, 0}; SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, 255); drawBitmapFallbackText(ren, one, (int)px, (int)y); } }
         };
         for (size_t i = 0; i < s.size(); ++i) {
             const unsigned char ch = s[i];
@@ -2214,7 +2221,7 @@ struct App {
                     if (ch != 0x20 && ch < sheet.fr.size()) { const SDL_Rect& f = sheet.fr[ch]; const SDL_Point& o = sheet.off[ch]; const SDL_FRect d{cx + (float)o.x * s * fit, mid + ((float)o.y - em / 2) * s, (float)f.w * s * fit, (float)f.h * s}; SDL_RenderCopyF(ren, sheet.tex, &f, &d); }
                     cx += (float)adv[ch] * s * fit; continue;
                 }
-                if (font == 2 && ch > 0x20 && ch < 0x7f) { const SDL_FRect d{cx, mid - s / 2, s / 2 * fit, s}; SDL_RenderCopyF(ren, dcBiosAnsi.tex, &dcBiosAnsi.fr[ch - 0x20], &d); }
+                if (font == 2 && ch > 0x20 && ch < 0x7f) { const SDL_FRect d{cx, mid - s / 2, s / 2 * fit, s}; drawBiosLetter(ren, dcBiosAnsi, ch - 0x20, d); }
                 else if (font == 3) if (const uint8_t* g = font57mixed(ch)) {   // disc-only install without a BIOS image: the built-in 5 x 7 letters
                     SDL_SetRenderDrawColor(ren, c.r, c.g, c.b, 255); const float u = s / 12;
                     for (int row = 0; row < 7; ++row) for (int bit = 0; bit < 5; ++bit) if (g[row] >> (4 - bit) & 1) { const SDL_FRect d{cx + (float)bit * u * fit, mid + ((float)row - 3.5f) * u, u * fit, u}; SDL_RenderFillRectF(ren, &d); }
@@ -8676,7 +8683,7 @@ struct PuzzleMode : Screen {
         auto dcPlateText = [&](const std::string& t, float x, float y, float px, SDL_Color c) {
             if (!a.dcBiosAnsi.tex || a.dcBiosAnsi.fr.size() != 95) { a.printString(t, x * 1.6f, y * 1.6f, c.r, c.g, c.b, 255, px / 24.0f, 0, false); return; }
             SDL_SetTextureColorMod(a.dcBiosAnsi.tex, c.r, c.g, c.b);
-            for (size_t k = 0; k < t.size(); ++k) if (t[k] > 0x20 && t[k] < 0x7f) { const SDL_FRect d{(x + px / 2 * k) * 1.6f, y * 1.6f, px / 2 * 1.6f, px * 1.6f}; SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[t[k] - 0x20], &d); }
+            for (size_t k = 0; k < t.size(); ++k) if (t[k] > 0x20 && t[k] < 0x7f) { const SDL_FRect d{(x + px / 2 * k) * 1.6f, y * 1.6f, px / 2 * 1.6f, px * 1.6f}; drawBiosLetter(a.ren, a.dcBiosAnsi, t[k] - 0x20, d); }
             SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
         };
         int labelRow = -1;
@@ -8729,7 +8736,7 @@ struct PuzzleMode : Screen {
                         col += 2; continue; }
                     const int kcol = col++; if (c <= 0x20 || c > 0x7e) continue; const bool exactCell = a.dcBiosAnsi.fr[0].h == 24;   // the BIOS ROM atlas has 12 x 24 cells, drawn 1:1 by the game; the 2x look-alike atlas keeps its tuned rectangle
                     const SDL_FRect d = exactCell ? SDL_FRect{(bubbleX + 12 * kcol) * 1.6f, bubbleY * 1.6f, 12 * 1.6f, 24 * 1.6f} : SDL_FRect{(float)std::lround((bubbleX + 12 * kcol) * 1.6), (float)std::lround(bubbleY * 1.6), 20.0f, 39.0f};
-                    SDL_RenderCopyF(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 0x20], &d); }
+                    drawBiosLetter(a.ren, a.dcBiosAnsi, c - 0x20, d); }
                 SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
             } else if (discNames) {   // no BIOS font: mixed-case 5 x 7 glyphs, left-aligned where the original draws its text, navy, heavier strokes, 18 px advance (the original's 12 px x 1.6 is 19)
                 SDL_SetRenderDrawColor(a.ren, 32, 32, 64, 255);
@@ -10057,7 +10064,7 @@ struct DcBattleSetupMode : Screen {
                 SDL_RenderCopy(a.ren, sh.tex, &src, &dst); put(10, x0[c], kHcapY);
                 if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() == 95) { char s[16]; snprintf(s, sizeof s, "Handicap %d", a.settings.handicap[c]); int x = x0[c] + 11;
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 0, 0, 0);
-                    for (const char* q = s; *q; ++q) { const unsigned char ch = (unsigned char)*q; if (ch > 0x20 && ch <= 0x7e) { const SDL_Rect d{x, kHcapY + 7, 8, 18}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[ch - 0x20], &d); } x += 8; }
+                    for (const char* q = s; *q; ++q) { const unsigned char ch = (unsigned char)*q; if (ch > 0x20 && ch <= 0x7e) { drawBiosLetter(a.ren, a.dcBiosAnsi, ch - 0x20, {(float)x, (float)(kHcapY + 7), 8, 18}); } x += 8; }
                     SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); }
             }
             const int shown = pointers(a);
@@ -10145,19 +10152,49 @@ struct StageSelectMode : Screen {
     static constexpr int kDcSetOrder[kStageSets] = {0, 6, 5, 4, 2, 3, 1};   // the Dreamcast look turns through every set with L and R: the player's own after the main ones, as on the disc, and the GBA's 100 pages last
     void findSets() { sets.clear(); for (const int set : dc() ? kDcSetOrder : kStageSetOrder) { if (set == 6 && originalPage()) continue; Stages s; if (set == (gApp ? gApp->stageSet : 0) || loadStageSet(rootDir, set, s, gApp && gApp->gbaPuzzleMain())) sets.push_back(set); } }
     std::string setLabel() const { return stageSetName(gApp && !onOriginal() ? gApp->stageSet : 0); }
+    // Port additions for the GBA's 100 pages: holding a page button goes on through the set, and each set opens again on the page it was left on.
+    int shownPage() const { return !dc() && (phone() || orig()) ? selPage : cur / 25; }
+    int lastPage() const { return mainSet() ? std::min(groups() - 1, gApp->maxStage()) : groups() - 1; }
+    void keepPage() const { if (gApp && !onOriginal()) gApp->setPage[gApp->stageSet] = shownPage(); }
+    int keptPage(int unseen) const { const int page = gApp->setPage[gApp->stageSet]; return std::clamp(page < 0 ? unseen : page, 0, lastPage()); }
+    struct PageHold { int dir = 0, ticks = 0, due = 0, turns = 0; int64_t from = 0; } hold; int turned = 0;   // `turned`: the page button this event pressed
+    static constexpr int kHoldDelay = 30, kHoldFirst = 10, kHoldFast = 4;   // ticks: half a second, then one page every 10 ticks down to every 4
+    static int64_t pressedBy(const SDL_Event& e) {
+        if (e.type == SDL_KEYDOWN || e.type == SDL_KEYUP) return (int64_t)1 << 40 | (uint32_t)e.key.keysym.sym;
+        if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP) return (int64_t)2 << 40 | (int64_t)(uint16_t)e.cbutton.which << 8 | e.cbutton.button;
+        return e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP ? (int64_t)3 << 40 | e.button.button : 0;
+    }
+    void holdTick(App& a) {
+        if (!hold.dir || (!dc() && phase != 0x21) || ++hold.ticks < hold.due) return;
+        const int to = shownPage() + hold.dir; if (to < 0 || to > lastPage()) { hold.dir = 0; return; }   // a hold stops at either end; the next press goes on to another set
+        if (dc()) cur = std::min(to * 25 + cur % 25, (int)stages.list.size() - 1); else { selPage = to; sel = std::min(sel, here() - 1); lastItem = -1; if (phone()) list.show(sel, pitch(a)); }
+        if (!(hold.turns & 1)) a.playSfx(1);   // every other page: at full speed the sound would run into itself
+        hold.ticks = 0; hold.due = std::max(kHoldFast, kHoldFirst - ++hold.turns);
+    }
+    // The set's name: a tap goes to the next set, a swipe to the left too, a swipe to the right to the one before. It acts when the finger lifts.
+    bool namePressed = false; int nameX = 0;
+    void pressName(const SDL_Event& e) { namePressed = true; nameX = e.button.x; }
+    void liftName(App& a, const SDL_Event& e) {
+        namePressed = false; int w = 0, h = 0; SDL_GetWindowSize(a.win, &w, &h); const bool previous = e.button.x - nameX > w * 3 / 100;
+        if (phone()) phoneSet(a, previous); else cycleSet(a, previous);
+    }
     void cycleSet(App& a, bool previous = false) {
         if (!gApp || sets.size() < 2 || (!dc() && (phone() || orig()) && phase != 0x21)) return;
+        if (previous && onOriginal()) { dcGroup(a, -1); return; }   // Original belongs to the main set
+        keepPage();
         const size_t at = (size_t)(std::find(sets.begin(), sets.end(), onOriginal() ? 0 : gApp->stageSet) - sets.begin());
         for (size_t k = 1; k < sets.size(); ++k) {
             const size_t offset = previous ? sets.size() - k : k;
             const int set = sets[(at + offset) % sets.size()]; Stages candidate;
             if (!loadStageSet(rootDir, set, candidate, gApp->gbaPuzzleMain())) continue;
             gApp->stageSet = set; stages = std::move(candidate);
-            page = cur = sel = selPage = lastItem = 0; prevKey = -1; phase = 0x21; timer = 0;
+            page = sel = lastItem = 0; selPage = keptPage(0); cur = selPage * 25; prevKey = -1; phase = 0x21; timer = 0;
+            if (!dc() && !phone() && !orig()) page = cur / PER;
             a.playSfx(1); return;
         }
     }
     void dcGroup(App& a, int delta) {
+        turned = delta; keepPage();
         const int group = cur / 25 + delta, place = cur % 25, last = onOriginal() ? 0 : mainSet() ? a.maxStage() : groups() - 1;
         if (group >= 0 && group <= last) { cur = std::min(group * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return; }
         if (mainSet() && delta > 0 && originalPage()) { openOriginal(place); a.playSfx(1); return; }
@@ -10166,8 +10203,7 @@ struct StageSelectMode : Screen {
         for (int at = (int)(std::find(sets.begin(), sets.end(), onOriginal() ? 0 : gApp->stageSet) - sets.begin()) + (onOriginal() && delta < 0 ? 0 : delta); at >= 0 && at < (int)sets.size(); at += delta) {
             Stages next; if (!loadStageSet(rootDir, sets[(size_t)at], next, gApp->gbaPuzzleMain()) || next.list.empty()) continue;
             gApp->stageSet = sets[(size_t)at]; stages = std::move(next);
-            const int page = delta > 0 ? 0 : mainSet() ? a.maxStage() : groups() - 1;
-            cur = std::min(page * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return;
+            cur = std::min(keptPage(delta > 0 ? 0 : lastPage()) * 25 + place, (int)stages.list.size() - 1); a.playSfx(1); return;
         }
         a.playSfx(onOriginal() || (mainSet() && delta < 0) ? 1 : 0x13);   // L on Normal asks for the page sound and stays (0x8c023bcc); R on the disc's last page, Original, reads the memory card again
     }
@@ -10196,7 +10232,7 @@ struct StageSelectMode : Screen {
             SDL_RenderSetLogicalSize(a.ren, 640, 480); float x, y;
             ccrWindowToLogical(a.ren, e.button.x, e.button.y, &x, &y);
             if (y >= 292 && y < 348) { if (x >= 4 && x < 96) { dcGroup(a, -1); return; } else if (x >= 240 && x < 344) { dcGroup(a, 1); return; } }
-            if (sets.size() > 1 && x >= 96 && x < 240 && y >= 300 && y < 340) { cycleSet(a); return; }   // the plate between L and R: the next set, as with X
+            if (sets.size() > 1 && x >= 96 && x < 240 && y >= 300 && y < 340) { pressName(e); return; }   // the plate between L and R: the next set, as with X
             for (int i = 0; i < here; ++i) {
                 const int cx = 36 + 54 * (i % 5), cy = 115 + 34 * (i / 5);
                 if (x >= cx - 4 && x < cx + 48 && y >= cy - 3 && y < cy + 31) {
@@ -10236,7 +10272,7 @@ struct StageSelectMode : Screen {
         auto bios = [&](const std::string& t, int x, int y, SDL_Color c) {
             if (a.dcBiosAnsi.tex && a.dcBiosAnsi.fr.size() >= 95) {
                 SDL_SetTextureColorMod(a.dcBiosAnsi.tex, c.r, c.g, c.b);
-                for (size_t k = 0; k < t.size(); ++k) if (t[k] > 0x20 && t[k] < 0x7f) { const SDL_Rect d{x + 12 * (int)k, y, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[t[k] - 0x20], &d); }
+                for (size_t k = 0; k < t.size(); ++k) if (t[k] > 0x20 && t[k] < 0x7f) { drawBiosLetter(a.ren, a.dcBiosAnsi, t[k] - 0x20, {(float)(x + 12 * (int)k), (float)y, 12, 24}); }
                 SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
             } else { SDL_SetRenderDrawColor(a.ren, c.r, c.g, c.b, 255); drawBitmapFallbackText(a.ren, t.c_str(), x, y); }
         };
@@ -10277,7 +10313,7 @@ struct StageSelectMode : Screen {
                     col += 2; continue;
                 }
                 const int at = col++;
-                if (c > 32 && c <= 126) { const SDL_Rect dst{374 + 12 * at, 179, 12, 24}; SDL_RenderCopy(a.ren, a.dcBiosAnsi.tex, &a.dcBiosAnsi.fr[c - 32], &dst); }
+                if (c > 32 && c <= 126) { drawBiosLetter(a.ren, a.dcBiosAnsi, c - 32, {(float)(374 + 12 * at), 179, 12, 24}); }
             }
             SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255); if (a.dcBiosSjis.tex) SDL_SetTextureColorMod(a.dcBiosSjis.tex, 255, 255, 255);
         } else if (asciiHint) {
@@ -10305,6 +10341,7 @@ struct StageSelectMode : Screen {
     float pitch(App& a) const { return a.lang == 5 ? 50.5f : 48.0f; }   // line height x 0.75; Japanese 23 x 1.5 + 16
     void phoneSelect(App& a, int row) { row = std::clamp(row, 0, here() - 1); if (row != sel) { sel = row; a.playSfx(0); } list.show(sel, pitch(a)); }
     void phoneGroup(App& a, int delta) {
+        turned = delta;
         const int last = mainSet() ? std::min(groups() - 1, a.maxStage()) : groups() - 1; int to = selPage + delta;
         if (!mainSet() && groups() > 1) to = (to + groups()) % groups();
         if (to < 0 || to > last || groups() < 2) { a.playSfx(0x13); return; }
@@ -10327,7 +10364,7 @@ struct StageSelectMode : Screen {
         auto in = [&](int x, int y, int w, int h) { return px >= x && px <= x + w && py >= y && py <= y + h; };
         if (!oneGroup() && in(24, 410, 60, 60)) phoneGroup(a, -1); else if (!oneGroup() && in(414, 410, 60, 60)) phoneGroup(a, 1);
         else if (in(0, 556, 84, 84)) phoneLeave(a, true); else if (in(876, 556, 84, 84) || in(546, 278, 360, 270)) phoneLeave(a, false);
-        else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) phoneSet(a, px <= 84);
+        else if (sets.size() > 1 && in(24, kPhoneSetY, 450, 58)) { if (px <= 84 || px >= 414) phoneSet(a, px <= 84); else pressName(e); }
         else if (App::RetList::inside(px, py)) list.press(py);
     }
     void phoneDraw(App& a) {
@@ -10356,7 +10393,7 @@ struct StageSelectMode : Screen {
         else if (!loadStageSet(root, gApp ? gApp->stageSet : 0, stages, gApp && gApp->gbaPuzzleMain())) { if (!gApp || !gApp->stageSet) return false; gApp->stageSet = 0; start = 0; if (!loadStageSet(root, 0, stages, gApp->gbaPuzzleMain())) return false; }   /* the set is empty now: its last puzzle was deleted */ findSets(); cur = start % (int)stages.list.size(); page = cur / PER; selPage = cur / 25; sel = cur % 25; lastItem = sel; return true; }
     // ---- the original iPad layout (HD 1.0 StageSelectScreen 0x10b54 grid branch, device class > 10), used for the 100 original puzzles; other stage sets keep the plain list below
     int phase = 0x20, selPage = 0, sel = 0, lastItem = 0, chosen = 0, prevKey = -1; double timer = 500000.0; bool leave = false, leaveBack = false;
-    bool orig() { return gApp && gApp->ssBg.tex && gApp->ssCells.tex && gApp->hdFont1.tex && gApp->ssArrows.tex && gApp->ssPanel.tex && gApp->ssTab.tex && gApp->ssHdr.tex && gApp->ssBubble.tex && !stages.list.empty(); }
+    bool orig() const { return gApp && gApp->ssBg.tex && gApp->ssCells.tex && gApp->hdFont1.tex && gApp->ssArrows.tex && gApp->ssPanel.tex && gApp->ssTab.tex && gApp->ssHdr.tex && gApp->ssBubble.tex && !stages.list.empty(); }
     static constexpr int kSetX = 343, kSetY = 590;   // the set button: a menu bar, centred under the panels
     int here() const { return std::min(25, (int)stages.list.size() - selPage * 25); }
     struct Item { int x, y, w, h; };
@@ -10377,12 +10414,13 @@ struct StageSelectMode : Screen {
         if (press.dx || press.dy) { const int to = sel + press.dx + 5 * press.dy; if (to >= 0 && to < here()) { lastItem = sel; origTap(a, to); } return; }
         if (e.type != SDL_MOUSEBUTTONDOWN || e.button.button != SDL_BUTTON_LEFT) return;
         float lx, ly; SDL_RenderSetLogicalSize(a.ren, GW, GH); ccrWindowToLogical(a.ren, e.button.x, e.button.y, &lx, &ly); int px = (int)lx, py = (int)ly;
-        if (sets.size() > 1 && a.mnBars.tex && px >= kSetX && px <= kSetX + a.mnBars.box[0].x && py >= kSetY && py <= kSetY + a.mnBars.box[0].y) { cycleSet(a); return; }
+        if (sets.size() > 1 && a.mnBars.tex && px >= kSetX && px <= kSetX + a.mnBars.box[0].x && py >= kSetY && py <= kSetY + a.mnBars.box[0].y) { pressName(e); return; }
         int hit = -1; for (int i = 0; i < 28 && hit < 0; i++) { if ((i < 25 && i >= here()) || (oneGroup() && (i == 25 || i == 26))) continue; Item t = item(a, i); if (t.x <= px && px <= t.x + t.w && t.y <= py && py <= t.y + t.h) hit = i; }   // AppScreen::updateMenuItemFromTouchEvent: inclusive rects, first match
         origTap(a, hit, px >= 564 && px <= 798 && py >= 367 && py <= 555);   // the preview rect (this+0xa7c..0xa88)
     }
     void origTap(App& a, int hit, bool onPreview = false) {
         int before = lastItem; if (hit >= 0) lastItem = hit;
+        if (hit == 25 || hit == 26) turned = hit == 25 ? -1 : 1;
         auto startStage = [&](int it) { a.playSfx(2); chosen = it; timer = 0; phase = 0x22; leaveBack = false; };
         if (hit < 0) { if (onPreview) startStage(before); return; }
         if (!mainSet() && (hit == 25 || hit == 26)) { if (groups() < 2) { a.playSfx(0x13); return; } selPage = (selPage + groups() + (hit == 25 ? -1 : 1)) % groups(); lastItem = -1; preview(a); a.playSfx(1); return; }
@@ -10422,6 +10460,15 @@ struct StageSelectMode : Screen {
         if (timer > 0) a.fillRect(0, 0, GW, GH, 0, 0, 0, (int)(timer / 500000.0 * 255.0));
     }
     void event(App& a, const SDL_Event& e) override {
+        const bool down = e.type == SDL_KEYDOWN || e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_MOUSEBUTTONDOWN, up = e.type == SDL_KEYUP || e.type == SDL_CONTROLLERBUTTONUP || e.type == SDL_MOUSEBUTTONUP;
+        if (e.type == SDL_KEYDOWN && e.key.repeat && (e.key.keysym.sym == SDLK_PAGEUP || e.key.keysym.sym == SDLK_PAGEDOWN || pressedBy(e) == hold.from)) return;   // the hold turns the pages
+        if ((up && pressedBy(e) == hold.from) || e.type == SDL_CONTROLLERDEVICEREMOVED || e.type == SDL_APP_WILLENTERBACKGROUND || (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST)) hold = {};
+        if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT && namePressed) { liftName(a, e); return; }
+        if (down) hold = {}; turned = 0;
+        handle(a, e);
+        if (down && turned) { hold = {}; hold.dir = turned; hold.due = kHoldDelay; hold.from = pressedBy(e); }
+    }
+    void handle(App& a, const SDL_Event& e) {
         if (dc()) { dcEvent(a, e); return; }
         if (phone()) { phoneEvent(a, e); return; }
         if (e.type == SDL_KEYDOWN && e.key.keysym.sym == SDLK_TAB && gApp) {
@@ -10464,8 +10511,8 @@ struct StageSelectMode : Screen {
         else if (k == SDLK_RETURN || k == SDLK_SPACE) go = true; else if (k == SDLK_ESCAPE) back = true;
         page = cur / PER;
     }
-    void tick(App& a) override { if (!dc() && (phone() || orig())) origTick(a); }
-    const char* next() override { if (!dc() && (phone() || orig())) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (emptyPlace(cur)) return nullptr;   // without a sound
+    void tick(App& a) override { if (!dc() && (phone() || orig())) origTick(a); if (dc() || phone() || orig()) holdTick(a); }
+    const char* next() override { if (leave || back || go) { keepPage(); if ((back || leaveBack) && gApp && gApp->stageSet && !onOriginal()) gApp->nextStage = -1; }   /* its page is kept */ if (!dc() && (phone() || orig())) { if (!leave) return nullptr; leave = false; if (leaveBack) return "MENU"; int s = std::max(0, std::min((int)stages.list.size() - 1, chosen + selPage * 25)); if (gApp) gApp->nextStage = s; return "PUZZLE"; } if (back) { back = false; return "MENU"; } if (go) { go = false; if (emptyPlace(cur)) return nullptr;   // without a sound
         if (gApp) gApp->nextStage = chosenEntry(); return "PUZZLE"; } return nullptr; }
     void draw(App& a, float) override {
         if (dc()) { dcDraw(a); return; }
@@ -11933,7 +11980,7 @@ int main(int argc, char** argv) {
             mode = std::move(m);
         }
         else if (name == "BASICS") { auto m = std::make_unique<PuzzleMode>(); app.nextStage = -1; app.stageSet = 0; m->basics = true; if (!m->load(app.root, 0)) { printf("cannot load the Tutorial's boards\n"); return false; } m->tut.enabled = true; m->tut.reset(0); if (const char* lesson = getenv("CCR_LESSON")) { m->cur = atoi(lesson); m->reset(); m->tut.enabled = true; m->tut.reset(m->cur); } mode = std::move(m); }   // The Basics: Main Menu item 0 starts Puzzle stage 0 with the tutorial flag (MenuScreen 0xf410 writes AppData +0x378)
-        else if (name == "STAGES") { auto m = std::make_unique<StageSelectMode>(); if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : stageNo)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
+        else if (name == "STAGES") { auto m = std::make_unique<StageSelectMode>(); if (!m->load(app.root, app.nextStage >= 0 ? app.nextStage : app.stageSet && app.setPage[app.stageSet] > 0 ? app.setPage[app.stageSet] * 25 : stageNo)) { printf("cannot load puzzle stages\n"); return false; } mode = std::move(m); }
         else if (name == "GBA_CHAR_EDIT" || name == "MENU_CHAR_EDIT") { auto m = std::make_unique<GbaCharEditMode>(); if (name == "MENU_CHAR_EDIT") m->home = "MENU"; mode = std::move(m); }
         else if (name == "BATTLE" && !app.dcLook && BattleSetupMode::available(app)) mode = std::make_unique<BattleSetupMode>();
         else if ((name == "BATTLE" || name == "TEAM_BATTLE" || name == "DC_BATTLE_STAGES") && DcBattleSetupMode::available(app)) {

@@ -130,10 +130,10 @@ def fallback(out, assets):
     def full(code):
         mask = Image.new('L', (48, 48), 0); ImageDraw.Draw(mask).text((24, 40), code.to_bytes(2, 'big').decode('cp932'), font=wide, fill=255, anchor='ms'); return white(mask)
     def half(ch):
-        mask = Image.new('L', (40, 48), 0); ImageDraw.Draw(mask).text((0, 40), chr(ch), font=mono, fill=255, anchor='ls')
-        return white(mask.crop((0, 0, 28, 48)).resize((24, 48), Image.Resampling.BOX))
+        mask = Image.new('L', (40, 56), 0); ImageDraw.Draw(mask).text((0, 40), chr(ch), font=mono, fill=255, anchor='ls')
+        return white(mask.crop((0, 0, 28, 56)).resize((24, 56), Image.Resampling.BOX))   # whole tails, as the plain letters
     write_sheet(out, 'dc_bios_wide', [full(c) for c in WIDE], 48, 48)
-    write_sheet(out, 'dc_bios_latin', [half(c) for c in range(0xa0, 0x100)], 24, 48)
+    write_sheet(out, 'dc_bios_latin', [half(c) for c in range(0xa0, 0x100)], 24, 56)
     codes = sheet_codes(assets)
     write_sheet(out, 'dc_bios_sjis', [full(c) for c in codes], 48, 48, 40); write_codes(out, codes)
 
