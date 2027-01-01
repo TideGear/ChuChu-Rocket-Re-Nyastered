@@ -22,22 +22,22 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-1. Trial v2026.12.31.8 on the Fire HD lacks the later fixes of 12-31: the tablet's Back area in both editors and online, and Character Edit locked until the tutorial. Build and install a new trial.
-2. Owner to decide: the Character Edit shortcut shown as the last number on the tablet's Costumes page. After layout changes run `tools/tap_audit.py pad` and `phone` (5 min together): it taps buttons where they are drawn.
+1. **Nothing left to do by itself.** Trial v2026.12.31.9 is on the Fire HD and checked: Back in both editors, Costumes without the Character Edit number. Character Edit stays locked in the mobile looks until the tutorial is done (tested on PC; the owner's tutorial is done).
+2. After layout changes run `tools/tap_audit.py pad` and `phone` (5 min together): it taps buttons where they are drawn.
 3. Ask the owner about a release; never publish without a yes. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
 4. Android's file picker ignores `input tap`: scroll its list, then Tab and Enter. Only with the owner's OK.
 
-- Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, checksums equal to `local/tablet_saves_20261231/before_v5`.
+- Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, and played on since; newest backup `local/tablet_saves_20261231/before_v9`.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
 - **Audit finish line**: reached; fix reports only ([layout_review.md](layout_review.md)).
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified 12-31 (the Back fix): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
+Verified 12-31 (Back and the lock): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** latest release v2026.12.24.
-- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.8`.
+- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.9`.
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
 - **Publishing needs owner approval.** Headless only. No new art without approval.
 
