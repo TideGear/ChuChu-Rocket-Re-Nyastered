@@ -24,8 +24,8 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-- **First: finish the gallery.** Retaken after Create a Stage got the disc's pictures; all Dreamcast frames viewed and in the ledger. Left: the tablet and phone frames listed by `py -3.12 local/content/diff.py` (writes `now.json`). Sheets: `local/content/sheet.py pad 0 out.png`. After viewing: `local/content/led.py local/content/now.json pad`. Then `audit` and `wide build audit`. `private/screens/frames` also holds unused files of an older numbering.
-- **Then**: trial v2026.12.31.7 (built by `gh workflow run build.yml`), install on the Fire HD in place of .5, which can crash on exit. It asks for setup again (art 27, Android setup 6); the owner does the file picker. Look at Stage Edit there.
+- **Gallery finished 12-31**: retaken after Create a Stage got the disc's pictures, every changed frame viewed, ledger equal to the 1,734 real screens, all audits clean. Full suite passes on `1bcfbe2`.
+- **First**: trial v2026.12.31.7 (`gh workflow run build.yml --ref main -f version=...`; a push to main cancels a running build, so push first and wait). Install it on the Fire HD in place (`adb install -r`) of .5, which can crash on exit. It asks for setup again (art 27, Android setup 6); the owner does the file picker. Look at Stage Edit there.
 - Tablet playthrough done 12-31 (4P, Team, Challenge, Puzzle, Help, Options; online earlier). **The owner's saves are back on the tablet**, checksums equal. Back them up again before any further test play.
 - **Then**: delete own temp files in `local/content`; release only if the owner says so.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
