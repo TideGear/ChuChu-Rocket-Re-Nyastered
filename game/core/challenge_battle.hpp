@@ -14,6 +14,7 @@ public:
     static constexpr int kIntroFrames = 362, kCountdownFrames = 108, kLimitTicks = 1800, kSuccessFrames = 210;
     enum Phase { Intro = 1, Countdown = 2, Play = 3, Success = 4, Result = 5, Failure = 6 };
     BattleGame game;
+    int startTime = 0; bool cpuClock = true;   // the shared clock as the stage starts; cpuClock: BattleGame
     int stage = 0, type = 0, phase = Intro, phaseFrame = 0, playTick = 0;
     // GBA Challenge set (settings challenge_boards = gba; GBA ROM loop 0x08007c00-0x08008c00, docs/gba_notes.md): mode byte = stage mod 5 + 2, stage 25 mode 0.
     // Cat soccer (mode 6): one GBA CPU, player 1 with personality 2 (0x08007f9c); counters 20 each (0x0800879e), a cat in a rocket takes one from owner & 1 (0x0800358c).
@@ -28,7 +29,7 @@ public:
     void start(const Stage& st, int stageIndex, uint32_t seed) {
         stage = stageIndex; type = stageIndex == 24 ? 5 : stageIndex % 5; limit_ = type == 5 ? 3600 : kLimitTicks; phase = Intro; phaseFrame = 0; playTick = 0; failReason = nullptr; decided_ = false;
         if (gba && type == 5) limit_ = kLimitTicks;
-        game.clear(); game.roundFrames = type == 5 ? limit_ : 1 << 30; game.baseScale = gba ? 224.0f * 15.0f / 4096.0f : 1.0f; game.rouletteEnabled = type == 5; game.rouletteManager = type == 5; if (type == 5) { game.fixedGameTime = 0; game.freezeOnRoll = true; game.cpuRunsOnFreeze = true; game.ffaShuffle = true; game.catManiaLimit = 600; game.heatArrowLag = true; }   // ChallengeLoop never advances TI_GetGameTime (only EditplayLoop and the battle loops call TI_CountUpGameTimer)
+        game.clear(); game.cpuEnv.globalTime = startTime; game.cpuClock = cpuClock; game.roundFrames = type == 5 ? limit_ : 1 << 30; game.baseScale = gba ? 224.0f * 15.0f / 4096.0f : 1.0f; game.rouletteEnabled = type == 5; game.rouletteManager = type == 5; if (type == 5) { game.fixedGameTime = 0; game.freezeOnRoll = true; game.cpuRunsOnFreeze = true; game.ffaShuffle = true; game.catManiaLimit = 600; game.heatArrowLag = true; }   // ChallengeLoop never advances TI_GetGameTime (only EditplayLoop and the battle loops call TI_CountUpGameTimer)
         if (type == 4) { game.cpuLevel[1] = game.cpuLevel[3] = 0; }
         if (type == 5) { game.cpuLevel[1] = game.cpuLevel[3] = 3; }
         game.gbaCatHit = gba && type != 4;   // GBA modes 5 (100 mice) and the final take 0x08003408's loss; Cat soccer (mode 6) only counts down

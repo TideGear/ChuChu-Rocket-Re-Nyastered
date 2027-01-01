@@ -16,7 +16,7 @@ static PadInput act(std::mt19937& r, int every) { PadInput in; if (r() % every =
 static void sameAsOffline(const MatchBoards& boards, MatchRules rules, uint32_t seed) {
     const int lv[4] = {-1, 3, -1, 1}; BattleMatch m; m.start(&boards, rules, lv, seed); rules = m.rules;
     BattleGame g; rules.apply(g); for (int p = 0; p < 4; ++p) { g.setCpu(p, lv[p]); g.gbaType[p] = (uint8_t)(std::max(0, lv[p]) + 1); }
-    int cur = m.board, mode = 2, modeTick = 0, intro = 0; bool tapped = false; g.start(boards[cur], seed); std::mt19937 r(seed); int rounds = 1;
+    int cur = m.board, mode = 2, modeTick = 0, intro = 0; bool tapped = false; g.cpuEnv.globalTime = m.game.cpuEnv.globalTime; g.start(boards[cur], seed); std::mt19937 r(seed); int rounds = 1;
     for (int t = 0; t < 60 * 60 * 4 && rounds < 3; ++t) {
         PadInput in[4]; in[0] = act(r, 40); in[2] = act(r, 55); if (mode == 4 && modeTick == 300) in[0].flags |= PadInput::Ok, in[2].flags |= PadInput::Ok; else for (auto& i : in) i.flags &= ~PadInput::Ok;
         if (mode == 4 && modeTick == 300) tapped = true;

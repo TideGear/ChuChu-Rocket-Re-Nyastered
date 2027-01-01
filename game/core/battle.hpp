@@ -159,9 +159,11 @@ public:
     // Optional observer for whole-battle differential replays, before any forced outcome.
     std::function<void(int, int, int, unsigned, int, float, int)> traceSelector;
     int holeLag = 31;   // a mouse that falls into a hole leaves the generator counter about 30 ticks after the event (measured: Mouse Mania stage 5, f1738 -> f1768)
+    bool cpuClock = true;   // the original's shared clock goes up once per pass, after the tasks (Dreamcast main loop 0x8c018460, TI_AdvanceGlobalTimer in every HD game screen); false: the emulated recordings, where it stands still
+    void passClock() { if (cpuClock) ++cpuEnv.globalTime; }
     void preRollCpu(int n) {   // Challenge: the computer-think tasks exist from the first frame of the stage and run through the intro (arrows are refused while the cursors are locked)
         const int lock = cursorLock; cursorLock = 1 << 30;
-        for (int i = 0; i < n; i++) runCpu();
+        for (int i = 0; i < n; i++) { runCpu(); passClock(); }
         cursorLock = lock; cpuPuts.clear();
     }
     void startCatFever() { spawnCatFever(); }   // Challenge type 4 set-up: GE_SetCatFever at the start (four cats at the generator cells)
@@ -191,7 +193,7 @@ public:
         spawned_ = 0; lastRoll.clear();
         frame = 0; over = false; event = -1; eventLeft = 0; charaSpeed = 1.0f; applySpeed();
         clock = 0; score = Scoreboard(); for (int& r : rank_) r = 0; roll_ = Roll(); evs_.clear(); lastRoller_ = 0; pendingRoll_ = -1; gbaLast_ = -1; gbaMouse_ = gbaCat_ = 1.0f; cpuPuts.clear(); cpuLcg.state = (uint32_t)cpuEnv.globalTime;
-        cpuEnv.gameType = 0;
+        cpuEnv.gameType = teamMode ? 1 : 0;   // Team Battle's computers turn between the two rockets of the other side
         for (int p = 0; p < 4; p++) { cpuEnv.rocketX[p] = sim.rocketPos[p][0]; cpuEnv.rocketY[p] = sim.rocketPos[p][1]; }
         { int nb = 4; for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) nb++; sim.occupyBase(nb); }   // manager tasks (arrows, roulette monitor, rockets, generator) + one task per CPU
         for (int p = 0; p < 4; p++) if (cpuLevel[p] >= 0) cpu[p].start(cpuEnv, p, cpuLevel[p]);
@@ -226,6 +228,7 @@ public:
     void tick() {
         sim.tickSigns();
         if (over) return;
+        struct Pass { BattleGame& g; ~Pass() { g.passClock(); } } pass{*this};   // also on a pass the roulette holds
         frame++;
         for (float& pulse : puku) pulse = std::max(1.0f, pulse - rocketPulseDecay);
         const uint32_t mask = freezeOnRoll ? taskMask() : 0;

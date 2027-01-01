@@ -15,7 +15,7 @@ int main(int argc, char** argv) {
         int idx, seed, frames, l[4], np; if (sscanf(line, "CASE %d %d %d %d %d %d %d %d", &idx, &seed, &frames, &l[0], &l[1], &l[2], &l[3], &np) != 8) continue;
         std::vector<BattleGame::Put> want;
         for (int i = 0; i < np; i++) { if (!fgets(line, sizeof line, g)) break; BattleGame::Put p; sscanf(line, "P %d %d %d %d %d", &p.frame, &p.player, &p.x, &p.y, &p.dir); want.push_back(p); }
-        BattleGame b; b.roundFrames = 1 << 30; b.baseScale = 0.25f; b.rouletteEnabled = true; b.rouletteManager = false; b.fixedGameTime = 0; b.fixedBcd = 0; b.cpuFirst = cpuFirst; if (getenv("GTOFF")) b.gtOff = atoi(getenv("GTOFF")); b.debug = getenv("DBGROLL") && atoi(getenv("DBGROLL")) == idx; b.cpuReverse = getenv("CPUREV") != nullptr;
+        BattleGame b; b.cpuClock = false; b.roundFrames = 1 << 30; b.baseScale = 0.25f; b.rouletteEnabled = true; b.rouletteManager = false; b.fixedGameTime = 0; b.fixedBcd = 0; b.cpuFirst = cpuFirst; if (getenv("GTOFF")) b.gtOff = atoi(getenv("GTOFF")); b.debug = getenv("DBGROLL") && atoi(getenv("DBGROLL")) == idx; b.cpuReverse = getenv("CPUREV") != nullptr;
         for (int p = 0; p < 4; p++) b.setCpu(p, l[p]);
         b.start(stages[idx], (uint32_t)seed);
         FILE* dump = (getenv("DUMP") && getenv("HIDX") && atoi(getenv("HIDX")) == idx && (!getenv("CASEN") || atoi(getenv("CASEN")) == cases)) ? fopen(getenv("DUMP"), "w") : nullptr;

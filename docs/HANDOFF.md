@@ -22,9 +22,9 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-1. **Nothing left to do by itself.** v2027.1.1 is on the Fire HD (same code as the checked trial v2026.12.31.9): Back in both editors, Costumes without the Character Edit number. Character Edit stays locked in the mobile looks until the tutorial is done (tested on PC; the owner's tutorial is done).
+1. **Fixed in v2027.1.1.1:** Dreamcast/Mobile computer players ran at twice the original's pace up to v2027.1.1 (`cpu_ai.md`, "The shared clock"). `kSimId` changed: online, older versions are refused. The Fire HD still has v2027.1.1.
 2. After layout changes run `tools/tap_audit.py pad` and `phone` (5 min together): it taps buttons where they are drawn.
-3. v2027.1.1 is published (owner approved). Every later release needs a new yes. Version suffixes stop at `.9` a day (`android/app/build.gradle`); create the GitHub release before CI uploads, and attach the Windows ZIP by hand (`tools/package-release.ps1`). A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
+3. v2027.1.1.1 is published (owner approved). Every later release needs a new yes. Version suffixes stop at `.9` a day (`android/app/build.gradle`); create the GitHub release before CI uploads, and attach the Windows ZIP by hand (`tools/package-release.ps1`). A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
 4. Android's file picker ignores `input tap`: scroll its list, then Tab and Enter. Only with the owner's OK.
 
 - Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, and played on since; newest backup `local/tablet_saves_20261231/before_v9`.
@@ -34,9 +34,9 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified 12-31 (Back and the lock): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
+Verified 01-01 (computer pace): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
-**Release & devices:** latest release v2027.1.1.
+**Release & devices:** latest release v2027.1.1.1.
 - Fire HD (`GN434J0233240L5B`): `v2027.1.1`.
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
 - **Publishing needs owner approval.** Headless only. No new art without approval.

@@ -315,6 +315,16 @@ int main(int argc, char** argv) {
         hdBattle.start(hopStage, 1);
         check(!hdBattle.sim.dreamcastMouseHop && hdBattle.sim.ents[0].height == 0.0f,
               "non-Dreamcast Battle setup leaves source-specific hop disabled");
+        {   // The computers read a shared clock that goes up once per pass: they think and move on every second one (CT_CompThink0Exec, iPad 0x1eae4).
+            BattleGame g; g.setCpu(1, 3); g.cpuEnv.globalTime = 40; g.start(hopStage, 1);
+            int moves[2] = {0, 0}; bool clock = true;
+            for (int i = 0; i < 600; ++i) { const int count = g.cpu[1].count, timer = g.cpu[1].timer, now = g.cpuEnv.globalTime; g.tick(); clock = clock && g.cpuEnv.globalTime == now + 1; moves[now & 1] += g.cpu[1].count != count || g.cpu[1].timer != timer; }
+            check(clock && moves[0] > 250 && moves[1] == 0, "Computer players act on every second pass of the shared clock");
+            uint32_t kinds = 0; for (int t = 0; t < 4; ++t) { BattleGame r; r.setCpu(1, 4); r.cpuEnv.globalTime = t; r.start(hopStage, 1); for (int k = 0; k < 4; ++k) if (r.cpu[1].flags == CpuPlayer::kLevelFlags[k]) kinds |= 1u << k; }
+            check(kinds == 15, "A Random computer player's type follows the clock at the start");
+            BattleGame team; team.teamMode = true; team.start(hopStage, 1); check(team.cpuEnv.gameType == 1 && g.cpuEnv.gameType == 0, "Team Battle's computers choose between both rockets of the other side");
+            ChallengeBattleGame last; last.startTime = 6; last.start(hopStage, 24, 1); const int before = last.game.cpuEnv.globalTime; last.tick(); check(before == 7 && last.game.cpuEnv.globalTime == 8, "Stage Challenge's computers run on the clock through the intro");
+        }
     }
     check(puzzleTitleForAsciiUi("ChuChu Challenge", 4) == "ChuChu Challenge" &&
           puzzleTitleForAsciiUi("", 4) == "PUZZLE 5" &&
@@ -2844,8 +2854,8 @@ int main(int argc, char** argv) {
         const int startX = cpuBattle.game.cpu[1].cx;
         const int startY = cpuBattle.game.cpu[1].cy;
         cpuBattle.intro = 120;
-        for (int i = 0; i < 240; ++i) cpuBattle.tickBattle(app);
-        check(cpuBattle.cursorCell(1) != std::pair<int, int>{startX, startY},
+        bool cpuMoved = false; for (int i = 0; i < 900 && !cpuMoved; ++i) { cpuBattle.tickBattle(app); cpuMoved = cpuBattle.cursorCell(1) != std::pair<int, int>{startX, startY}; }   // Weak thinks long at the original's pace
+        check(cpuMoved,
               "Dreamcast CPU cursor tracks AI movement during live Battle");
     }
     {
@@ -4173,7 +4183,7 @@ int main(int argc, char** argv) {
                     }
                     fclose(bf);
                     if (found24) {
-                        ChallengeBattleGame cb;
+                        ChallengeBattleGame cb; cb.cpuClock = false;   // tools/oracle/challenge_probe.py calls ChallengeLoop alone: its clock stays at 0
                         cb.start(st24, 24, 3000u);
                         int phase4At = -1, phase5At = -1, w8At4850 = -1;
                         for (int fr = 1; fr <= 5100; ++fr) {
@@ -4208,15 +4218,20 @@ int main(int argc, char** argv) {
                     }
                     fclose(bf);
                     if (found0) {
-                        BattleGame bg;
-                        bg.dreamcastRng = true;
-                        bg.freezeOnRoll = true;
-                        bg.rotateOwn = false;
-                        bg.gtOff = -1;
-                        bg.setCpu(1, 0); bg.setCpu(2, 0); bg.setCpu(3, 0);
-                        bg.start(st0, 0x0002b0f5u);
-                        for (int t = 0; t < 464; ++t) bg.tick();
-                        check(bg.gen->rng().dreamcastState() == 0xdcc0a294u,
+                        bool same = false;   // the capture did not record the shared clock the computers read: one of its first 32 values must give the capture's battle
+                        for (int clock = 0; clock < 32 && !same; ++clock) {
+                            BattleGame bg;
+                            bg.dreamcastRng = true;
+                            bg.freezeOnRoll = true;
+                            bg.rotateOwn = false;
+                            bg.gtOff = -1;
+                            bg.setCpu(1, 0); bg.setCpu(2, 0); bg.setCpu(3, 0);
+                            bg.cpuEnv.globalTime = clock;
+                            bg.start(st0, 0x0002b0f5u);
+                            for (int t = 0; t < 464; ++t) bg.tick();
+                            same = bg.gen->rng().dreamcastState() == 0xdcc0a294u;
+                        }
+                        check(same,
                               "SH-4 whole-battle 4P parity: 464 ticks from 0x0002b0f5 end at 0xdcc0a294");
                     }
                 }

@@ -1,6 +1,6 @@
 # Next steps (2026-12-31)
 
-For whoever continues. Published release: v2027.1.1 (approved by the owner on 2026-12-31). The next one needs approval again.
+For whoever continues. Published release: v2027.1.1.1 (approved by the owner on 2027-01-01). The next one needs approval again.
 
 ## Milestone status
 

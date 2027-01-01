@@ -67,7 +67,7 @@ public:
         tick = 0; roundNo = 1; matchOver = draw = false; roundWinner = 0; const int n = (int)boards->size();
         board = rules.stage == 24 ? (int)(seed % (uint32_t)std::min(n, 24)) : rules.stage % n;
         rules.apply(game); for (int p = 0; p < 4; ++p) { game.setCpu(p, level[p]); game.gbaType[p] = (uint8_t)(std::max(0, std::min(level[p], 4)) + 1); }
-        game.stream.reset(); begin(seed);
+        game.stream.reset(); game.cpuEnv.globalTime = (int)(seed & 0x7fff); begin(seed);   // the clock the computers read: any start will do, but the same on every device
     }
     void copyState(const BattleMatch& o) {
         game.copyState(o.game); rules = o.rules; tick = o.tick; phase = o.phase; phaseTick = o.phaseTick; intro = o.intro; roundNo = o.roundNo; board = o.board; roundWinner = o.roundWinner; draw = o.draw;

@@ -6,11 +6,11 @@
 using namespace ccr;
 struct Golden { const char* name; uint8_t dreamcast, team, gba, speed, highMice; int lv[4]; uint32_t seed, hash; int roll = -1; };   // roll: the one event every roulette gives, so that each of the 13 is played on every system
 static const Golden kGolden[] = {
-    {"Dreamcast, four people", 1, 0, 0, 2, 0, {-1, -1, -1, -1}, 1, 0x1ccd4849},
-    {"Dreamcast, computers of every level", 1, 0, 0, 3, 1, {0, 1, 2, 3}, 2, 0x65188023},
-    {"Dreamcast team battle", 1, 1, 0, 1, 1, {-1, 4, 3, -1}, 3, 0x019ac355},
-    {"Mobile, people and computers", 0, 0, 0, 2, 1, {-1, 3, -1, 2}, 4, 0x2f74f3d0},
-    {"Mobile team battle, fastest", 0, 1, 0, 4, 1, {-1, -1, 3, 3}, 5, 0x6232fed9},
+    {"Dreamcast, four people", 1, 0, 0, 2, 0, {-1, -1, -1, -1}, 1, 0x79e31d86},
+    {"Dreamcast, computers of every level", 1, 0, 0, 3, 1, {0, 1, 2, 3}, 2, 0x4cf798a0},
+    {"Dreamcast team battle", 1, 1, 0, 1, 1, {-1, 4, 3, -1}, 3, 0x5af2d001},
+    {"Mobile, people and computers", 0, 0, 0, 2, 1, {-1, 3, -1, 2}, 4, 0x948695b4},
+    {"Mobile team battle, fastest", 0, 1, 0, 4, 1, {-1, -1, 3, 3}, 5, 0xc244bb07},
     {"GBA rules, four people", 1, 0, 1, 2, 1, {-1, -1, -1, -1}, 6, 0x3aeaee24},
     {"GBA rules, computers", 0, 0, 1, 3, 1, {0, 1, 2, 4}, 7, 0x83eef982},
     {"GBA rules, team battle", 1, 1, 1, 4, 1, {-1, 2, -1, 3}, 8, 0x5807b927},

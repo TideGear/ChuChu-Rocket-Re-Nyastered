@@ -16,7 +16,7 @@ int main(int argc, char** argv) {
         for (int r = 0; r < 10; r++) for (int c = 0; c < 12; c++) st.hw[r * 12 + c] = walls[25 * r + c];
         for (int r = 0; r < 9; r++) for (int c = 0; c < 13; c++) st.vw[r * 13 + c] = walls[25 * r + 12 + c];
         if (hdr[0] != 3 || (hdr[2] | (hdr[3] << 8)) != want) continue;
-        ChallengeBattleGame g; g.start(st, want, (uint32_t)seed); g.game.debug = g.game.sim.trace = getenv("BDEBUG") != nullptr; if (getenv("FORCE")) g.game.forceOutcome = atoi(getenv("FORCE"));
+        ChallengeBattleGame g; g.cpuClock = false; g.start(st, want, (uint32_t)seed); g.game.debug = g.game.sim.trace = getenv("BDEBUG") != nullptr; if (getenv("FORCE")) g.game.forceOutcome = atoi(getenv("FORCE"));
         printf("f0 phase 1\n");
         int lastPhase = 1, lastW0 = -1, lastW1 = -1, lastScore = -1, lastT0 = -1, lastT1 = -1; size_t putsShown = 0, spShown = 0;
         for (int fr = 1; fr <= frames; fr++) {
