@@ -4,10 +4,10 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 1,662 base (one reused GBA Help reference) and 72 wide frames at native size. private/screens/inspection.html. Fixed phone editor grid, D1, tablet Final gauge, result rockets and phone Battle preview. GPU samples in private/gpu-review.
+- Base and 72 wide frames are inspected at native size (`private/screens/inspection.html`).
 
 - Partial `private/screens/index.html`, 396 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
-- DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: physical cable and live service. Offline iOS and loopback guest waits paired.
+- Puzzle editor disk error is port-only. Open: physical cable and live service.
 - Physical stylus untested.
 
 ## Current state
@@ -24,17 +24,17 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-- **Gallery is current** (12-31, changed frames inspected at native size). Captures read `local/gallery_assets`, rebuilt by each `capture`: newest sheets plus the BIOS fonts. [layout_review.md](layout_review.md), "Changes of 2026-12-31", lists what changed and what was closed with ROM or iOS evidence.
+- **First: finish the gallery** after `0d031cb` (Create a Stage, Character Edit and file lists with the disc's pictures; owner has the before/after shots). Run `capture --refresh`, `build`, view every frame whose hash differs from `private/screens/inspection.json` (list: `local/content/changed_new.json`; sheets: `py -3.12 local/content/sheet.py dc 0 out.png`), update those hashes, then `audit` and `wide build audit`.
+- **Then**: new trial APK (`gh workflow run build.yml --ref main -f version=...`), install on the Fire HD. v2026.12.31.5 there can crash on exit (fixed). Art version 27 asks for setup again.
+- **Owner's tablet saves are NOT restored.** After the playthrough (Battle, Team, Challenge, a puzzle, Help, Options; only with the game in front) stop the app and copy `progress.bin`, `settings.ini`, `online.txt`, `controls.ini` from `local/tablet_saves_20261231/before_v5` to `/sdcard/CCRR/assets/`.
+- **Then**: delete own temp files in `local/content` and `/data/local/tmp/walk.mp4`; release only if the owner says so.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
-- **Wide floor lines fixed** on phone and tablet (seen on the GPU).
-- **Audit finish line** (proposed to owner): screens, wide GPU and tests done 12-31. Tablet against PC online is done (online.md). Left: the rest of the tablet playthrough, then fix reports only.
-- **Cross-screen pass**: in layout_review.md. Create a Stage now uses the disc's Puzzle Edit pictures. Recapture the gallery and view changed frames.
-- Trial v2026.12.31.5 can crash on exit (round-button texture, fixed since). Needs a new trial; art version 27 asks for setup again.
+- **Audit finish line**: after the steps above, fix reports only. Tablet against PC online is done (online.md). Details: [layout_review.md](layout_review.md).
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified 12-31: `fullcheck.sh` exit 0 (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
+Verified 12-31 (`0d031cb`): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** v2026.12.24 published. Trial `v2026.12.28.3` (`dc6d0c4`, Actions `52403338272`) passed all 5 jobs (`android-apk`, `web-pwa`, `linux-x64`, `macos-arm64`, `macos-x64`).
 - Fire HD (`GN434J0233240L5B`): updated in place to `v2026.12.28.3` (`202612283`, saves/pack kept).

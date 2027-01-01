@@ -42,9 +42,9 @@ looks = {'dc': ('dreamcast', 'pad', '640x480'), 'pad': ('mobile', 'pad', '1024x7
 cases = {}
 
 # Create a Stage has the disc's button places in the Dreamcast look and the GBA's in the others.
-# Its recipes name the action: ^ _ < > face up, down, left, right; 1 Save, 2 Load, 3 Create New, 4 Delete.
-gba_buttons = str.maketrans('^_<>1234', 'ExcvExcv')
-stage_buttons = {'dc': str.maketrans('^_<>1234', 'vEcxvcEx'), 'pad': gba_buttons, 'phone': gba_buttons}
+# Its recipes name the action: ^ _ < > face up, down, left, right; 1 Save, 2 Load, 3 Create New, 4 Delete, 5 fast.
+gba_buttons = str.maketrans('^_<>12345', 'ExcvExcvv')
+stage_buttons = {'dc': str.maketrans('^_<>12345', 'vEcxvcExc'), 'pad': gba_buttons, 'phone': gba_buttons}
 
 def add(name, mode, ticks=60, keys='', tick=5, versions=looks, **env):
     if keys:
@@ -240,7 +240,7 @@ for n,suffix in file_prompts.items():
         clicks = '7:'+key_a
         if n.endswith('cancelled'):
             # No on the named-file dialog, including the tablet canvas offset.
-            clicks += ';12:' + {'dc':'517,355','pad':'614,584','phone':'582,486'}[v]
+            clicks += ';12:' + {'dc':'443,377','pad':'614,584','phone':'582,486'}[v]
         add(n,'DC_EDIT',16,stage_ready+'1E',versions=[v],CLICKS=clicks,KEYS2='E'+suffix,KEY_TICK2=9)
 stage_route = ['Challenge save slots','Stage comment','Stage comment A','Challenge load preview',
                'Challenge board loaded','Fast stage trial','Challenge stage trial','Stage trial return']
@@ -250,7 +250,7 @@ for j,n in enumerate(stage_route[:5]):
         if j>=3:
             opts.update(KEYS2='E2' if j==3 else 'E2E',KEY_TICK2=9)
         add(n,'DC_EDIT',12,stage_ready+('1' if j==0 else '1E'),versions=[v],**opts)
-for n,k,t in zip(stage_route[5:],('Tv','TE','TE'),(12,12,192)):
+for n,k,t in zip(stage_route[5:],('T5','TE','TE'),(12,12,192)):
     add(n,'DC_EDIT',t,stage_ready+k,0,KEYS_UP='R',KEYUP_TICK=1)
 stage_errors = {'Four rockets needed':'ETT^TT1','Team rockets needed':'DETT^TT1',
                 'Soccer rockets needed':'DDEDDDDETT^TT1','Stage trial needs mice':'DDEETTTTTE'}
