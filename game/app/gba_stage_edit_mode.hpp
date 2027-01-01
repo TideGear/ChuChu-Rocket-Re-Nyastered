@@ -401,7 +401,7 @@ struct GbaStageEditMode : GbaCharEditMode {
                 const float x = (float)r.x + 80, y = (float)r.y + 25; auto fit = [](int id, float by) { return std::min(72.0f, kDcCharEditLabelRects[id].w1 * by); };
                 if (two >= 0) { drawDiscLabel(a, one, x, y - 10, kBlack, 0, fit(one, 1)); drawDiscLabel(a, two, x, y + 10, kBlack, 0, fit(two, 1)); } else if (one >= 0) drawDiscLabel(a, one, x, y, kBlack, 0, fit(one, 0.92f));
             }
-            if (has(act) && (view == Trial ? (act == BtnA || act == BtnY) && fast == (act == BtnY) : !pencil && tool > G::Walls && act == brush)) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed);   // the speed, or what a tap puts down
+            if (has(act) && (view == Trial ? (act == BtnA || act == BtnY) && fast == (act == BtnY) : !pencil && tool > G::Walls && act == brush)) p.rim({r.x + 2, r.y + 2, r.w - (sheet == 1 && k == BtnX ? 14 : 4), r.h - 4}, 2, kRed);   // the disc's F.F. plate is narrower; the speed, or what a tap puts down
         }
     }
     void discBoard(App& a, const Pen& p) { p.fill({0, 0, 640, 480}, kBlack); drawBoard(a, Disc); discTools(a, p); discPlates(a, p); }
@@ -412,8 +412,8 @@ struct GbaStageEditMode : GbaCharEditMode {
         p.rim(slotPicture(Disc), 5, kPurple); drawPicture(a, p); discFoot(a);
     }
     void discMessage(App& a, const Pen& p) const {
-        std::vector<std::string> lines; std::string line; const std::string text = spaced(messageText(a)) + " ";   // 28 letters fill the disc's line
-        for (size_t i = 0, end; (end = text.find(' ', i)) != std::string::npos; i = end + 1) { const std::string w = text.substr(i, end - i); if (w.empty()) continue; if (!line.empty() && line.size() + 1 + w.size() > 28) { lines.push_back(line); line.clear(); } line += (line.empty() ? "" : " ") + w; }
+        std::vector<std::string> lines; std::string line; const std::string text = spaced(messageText(a)) + " ";   // 27 letters leave a margin in the disc's window
+        for (size_t i = 0, end; (end = text.find(' ', i)) != std::string::npos; i = end + 1) { const std::string w = text.substr(i, end - i); if (w.empty()) continue; if (!line.empty() && line.size() + 1 + w.size() > 27) { lines.push_back(line); line.clear(); } line += (line.empty() ? "" : " ") + w; }
         if (!line.empty()) lines.push_back(line); discWindow(a, p, lines, asking != NoQuestion, messageBox(Disc).y, from == Board ? kDiscShade : (Uint8)255);
     }
     std::string messageText(App& a) const { return word(a, asking == NewBoard ? (int)G::AskNew : asking == Overwrite ? (int)sOverwrite : asking == Remove ? (int)sSureDelete : message); }

@@ -355,7 +355,7 @@ struct GbaCharEditMode : Screen {
     }
     // The disc's question: white, with its box for the two answers below; a text without a question has its "A Enter" there. 24 px lines, four of them fill the 96 px box.
     static void discWindow(App& a, const Pen& p, const std::vector<std::string>& lines, bool ask, int y, Uint8 shade) {
-        size_t most = 0; for (const std::string& l : lines) most = std::max(most, l.size()); const int wide = std::max(344, (int)most * 12 + 8); const SDL_Rect r{wide < 380 ? 498 - wide : 326 - wide / 2, y, wide, 96};
+        size_t most = 0; for (const std::string& l : lines) most = std::max(most, l.size()); const int wide = std::max(344, (int)most * 12 + 20), edge = shade == 255 ? 4 : 0; const SDL_Rect r{wide < 380 ? 498 - wide : 326 - wide / 2, y - edge, wide, 96 + 2 * edge};
         if (shade == 255) p.rim(r, 4, kPurple);   // over the white lists and the canvas, framed as they are; the disc has it bare over the board
         p.fill(r, kWhite); const float left = (float)r.x + (float)(r.w - 12 * (int)most) * 0.5f, top = (float)y + 48 - 12.0f * (float)(lines.size() - 1);
         for (size_t i = 0; i < lines.size(); ++i) p.text(lines[i], left, top + 24.0f * (float)i, 24, {8, 8, 132, 255}, 480, 1);
