@@ -10,7 +10,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Current state
 
-**Work paused by the owner 12-31; everything is committed and pushed. Content checklist complete.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
+**Everything is committed and pushed. Content checklist complete.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
 
 | List | Rows | Judged |
 |---|---|---|
@@ -22,9 +22,9 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-1. **Trial v2026.12.31.7** (Actions run `53075864852`, code of `1bcfbe2`) was still building at the pause. Check `gh run view 53075864852`; get it with `gh run download 53075864852 -n ccr-android-arm64-release -D local/content/apk7`. If it failed or was cancelled: `gh workflow run build.yml --ref main -f version=...`. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
-2. Back up the tablet's saves, then `adb install -r` over .5 (.5 can crash on exit). It asks for setup again (art 27, Android setup 6); **the owner does the file picker**. Then look at Stage Edit there (new disc look).
-3. Delete `local/content/apk7`. Release only if the owner says so.
+1. Trial v2026.12.31.7 is installed on the Fire HD (12-31, saves unchanged) and shows its setup screen (art 27, Android setup 6). **The owner does the file picker.**
+2. After setup: compare the saves' checksums with `local/tablet_saves_20261231/before_v5`, then look at Stage Edit, Character Edit and the file lists there (new disc look).
+3. Release only if the owner says so. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
 
 - Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, checksums equal to `local/tablet_saves_20261231/before_v5`.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
@@ -36,7 +36,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 Verified 12-31 (`1bcfbe2`): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** latest release v2026.12.24.
-- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.5` (`202612315`).
+- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.7` (`202612317`).
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
 - **Publishing needs owner approval.** Headless only. No new art without approval.
 
