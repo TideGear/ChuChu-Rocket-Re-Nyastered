@@ -22,13 +22,14 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-1. Trial v2026.12.31.7 is set up on the Fire HD (12-31, by me with the owner's OK; saves unchanged). Stage Edit, Character Edit and its file list look right there.
-2. **Tap fault found and fixed after .7**: taps that arrived during a draw were scaled with the wrong canvas, so "Walls" or "Rockets" in Stage Edit could act on the board (`truePointer` in `main.cpp`). Trial v2026.12.31.8 has it: install in place, no new setup. Check: tap tools and board in turn, 20 or more times; also a split-screen swipe. Leave by Quit, without saving.
-3. Release only if the owner says so. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
+1. **Nothing left to do by itself.** Trial v2026.12.31.8 is set up on the Fire HD and checked (12-31): Stage Edit, Character Edit and its file list have the new look, 74 quick taps on tools and board all landed right, saves unchanged.
+2. Fixed there: taps that arrived during a draw were scaled with the wrong canvas (`truePointer` in `main.cpp`). Split-screen swipes use the same fix, tested on PC only.
+3. Ask the owner about a release; never publish without a yes. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
+4. Android's file picker ignores `input tap`: scroll its list, then Tab and Enter. Only with the owner's OK.
 
 - Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, checksums equal to `local/tablet_saves_20261231/before_v5`.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
-- **Audit finish line**: after steps 1 to 3, fix reports only ([layout_review.md](layout_review.md)).
+- **Audit finish line**: reached; fix reports only ([layout_review.md](layout_review.md)).
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
@@ -36,7 +37,7 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 Verified 12-31 (the tap fix): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
 **Release & devices:** latest release v2026.12.24.
-- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.7` (`202612317`).
+- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.8`.
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
 - **Publishing needs owner approval.** Headless only. No new art without approval.
 
