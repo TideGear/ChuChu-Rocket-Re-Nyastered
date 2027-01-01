@@ -1,6 +1,6 @@
-# Next steps (2026-12-28)
+# Next steps (2026-12-31)
 
-For whoever continues. Published release: v2026.12.24; everything after it is on `main`, unpublished. A new release needs the owner's approval.
+For whoever continues. Published release: v2027.1.1 (approved by the owner on 2026-12-31). The next one needs approval again.
 
 ## Milestone status
 
@@ -10,7 +10,6 @@ For whoever continues. Published release: v2026.12.24; everything after it is on
 
 ## Owner / hardware follow-ups
 
-- Decide when to publish the next release.
 - Real hardware checks: physical controllers, button remapping, Jump Pack and mobile rumble output, multi-touch with people at the tablet, native macOS/Linux desktop runs, WebAssembly PWA in a browser, real-internet online play.
 - Owner choices: open-source license before public source distribution, cleaning originals/packs from tablet `Download` folder, and deferred items (original Dreamcast modem play, CHD v5 GD-ROM setup).
 
