@@ -4,15 +4,13 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Base and 72 wide frames are inspected at native size (`private/screens/inspection.html`).
-
-- Partial `private/screens/index.html`, 396 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
-- Puzzle editor disk error is port-only. Open: physical cable and live service.
-- Physical stylus untested.
+- Gallery: `private/screens/index.html`, 396 sheets (1,662 frames) + 25 wide (140). Every port screen viewed; ledger `inspection.json` holds exactly the 1,734 real screens; audits clean. `frames/` also holds unused files of an older numbering.
+- After a visible change: `py -3.12 tools/screen_gallery.py capture "Name"` (or `--refresh` for all, 6 min), `py -3.12 local/content/diff.py` (lists changed frames in `now.json`), `local/content/sheet.py pad 0 out.png`, view, `local/content/led.py local/content/now.json pad` (also `dc`, `phone`), then `build`, `audit`, `wide build`, `wide audit`.
+- Puzzle editor disk error is port-only. Physical stylus untested.
 
 ## Current state
 
-**Content checklist complete. Visual coverage remains open.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
+**Work paused by the owner 12-31; everything is committed and pushed. Content checklist complete.** `py -3.12 tools/content_audit.py --check` exits 0 with **0 open rows** across all 14,007 items (`port 8,347, fixed 508, unused 401, replaced 4,749, declined 2`). Report: [content_report.md](content_report.md).
 
 | List | Rows | Judged |
 |---|---|---|
@@ -24,26 +22,26 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Next session
 
-- **Gallery finished 12-31**: retaken after Create a Stage got the disc's pictures, every changed frame viewed, ledger equal to the 1,734 real screens, all audits clean. Full suite passes on `1bcfbe2`.
-- **First**: trial v2026.12.31.7 (`gh workflow run build.yml --ref main -f version=...`; a push to main cancels a running build, so push first and wait). Install it on the Fire HD in place (`adb install -r`) of .5, which can crash on exit. It asks for setup again (art 27, Android setup 6); the owner does the file picker. Look at Stage Edit there.
-- Tablet playthrough done 12-31 (4P, Team, Challenge, Puzzle, Help, Options; online earlier). **The owner's saves are back on the tablet**, checksums equal. Back them up again before any further test play.
-- **Then**: delete own temp files in `local/content`; release only if the owner says so.
+1. **Trial v2026.12.31.7** (Actions run `53075864852`, code of `1bcfbe2`) was still building at the pause. Check `gh run view 53075864852`; get it with `gh run download 53075864852 -n ccr-android-arm64-release -D local/content/apk7`. If it failed or was cancelled: `gh workflow run build.yml --ref main -f version=...`. A push to main cancels a running build: push first, or put `[skip ci]` in a docs commit.
+2. Back up the tablet's saves, then `adb install -r` over .5 (.5 can crash on exit). It asks for setup again (art 27, Android setup 6); **the owner does the file picker**. Then look at Stage Edit there (new disc look).
+3. Delete `local/content/apk7`. Release only if the owner says so.
+
+- Done 12-31: Create a Stage, Character Edit and file lists use the disc's own pictures (owner approved, before/after in `private/disc_editors/`). Tablet playthrough fine (4P, Team, Challenge, Puzzle, Help, Options, online). **The owner's saves are back on the tablet**, checksums equal to `local/tablet_saves_20261231/before_v5`.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
-- **Audit finish line**: after the steps above, fix reports only. Tablet against PC online is done (online.md). Details: [layout_review.md](layout_review.md).
+- **Audit finish line**: after steps 1 to 3, fix reports only ([layout_review.md](layout_review.md)).
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
 - New labels only from original assets and fonts (owner). "Stage Edit" is on Mode Select.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.
 
-Verified 12-31 (`0d031cb`): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
+Verified 12-31 (`1bcfbe2`): `bash local/content/full.sh`, 1.5 to 3.5 min, all pass (`42/42`, `17` setup tests, `ccr-server`, `input_regression_test rc 0`).
 
-**Release & devices:** v2026.12.24 published. Trial `v2026.12.28.3` (`dc6d0c4`, Actions `52403338272`) passed all 5 jobs (`android-apk`, `web-pwa`, `linux-x64`, `macos-arm64`, `macos-x64`).
-- Fire HD (`GN434J0233240L5B`): updated in place to `v2026.12.28.3` (`202612283`, saves/pack kept).
+**Release & devices:** latest release v2026.12.24.
+- Fire HD (`GN434J0233240L5B`): trial `v2026.12.31.5` (`202612315`).
 - Phone (`R5CY11KZTPH`, `SM_S938U`): fresh-installed `v2026.12.28.3` (`202612283`, needs setup or pack).
 - **Publishing needs owner approval.** Headless only. No new art without approval.
 
 **Standing facts**
 
-- Recheck Fire HD install status and `c96555f` on the next import (`next_steps.md`).
 - Owner clarification (2026-12-27): GBA ROM adds content to Dreamcast or Mobile installs; standalone GBA play is outside scope.
 - Leave `.vscode/`, `local-empty-structure-before-junction/`, `nul` and `tools/oracle/cov.pkl` alone; `git add` named paths only. Commits by TideGear, no AI attribution.
 - Owner does all Android file pickers. Ask before removing originals/packs from the tablet's Download folder. Never delete saves.
@@ -58,6 +56,6 @@ Verified 12-31 (`0d031cb`): `bash local/content/full.sh`, 1.5 to 3.5 min, all pa
 ## Commands (`<py>` = `local/tools/windows/python-3.12.10-pillow-12.2.0/python.exe`)
 
 - Build: `local/tools/windows/ninja-1.12.1/ninja.exe -C build/game-zig ccr input_regression_test challenge_controller_test playthrough_test`
-- Test: `<py> tools/run_tests.py --assets local/cache/assets`; full: `bash local/content/fullcheck.sh` (one at a time)
+- Test: `<py> tools/run_tests.py --assets local/cache/assets`; full: `bash local/content/full.sh` (one at a time)
 - Recomp: `<py> tools/recomp/translate.py`; `<py> tools/recomp/rcbackend.py build`
 - Flycast: `build/game/flyhost.exe <abs-dll> local/dcsys <save> "local/dc_ref/disc/ChuChu Rocket! (USA) (En,Ja,Fr,De,Es).cue" <frames> <prefix> [shots] [keys]`
