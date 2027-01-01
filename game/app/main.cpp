@@ -5084,8 +5084,8 @@ struct DcEditMode : Screen {
             a.dcText(prompt, prompt != noDataPrompt() ? 140.0f : erase ? 176.0f : 188.0f, 50, black);
             a.dcText(none, none != "No puzzle data!" ? 240.0f : 228.0f, 200, black);
             SDL_SetTextureColorMod(files.tex, 203, 203, 203);
-            const SDL_Rect badge{444, 321, 76, 32};
-            SDL_RenderCopy(a.ren, files.tex, &files.fr[1], &badge);
+            const SDL_FRect badge{444, 321, 73, 31};   // measured in the Flycast frame, as the message windows' below
+            SDL_RenderCopyF(a.ren, files.tex, &files.fr[1], &badge);
             SDL_SetTextureColorMod(files.tex, 255, 255, 255);
             return;
         }
@@ -5180,7 +5180,7 @@ struct DcEditMode : Screen {
         case kLimitGoals: drawWindowLines(a, {{0x8c0c0439, "You can only set up to\n       30 goals.", 166, 185, 190, 185}}); break;
         case kLimitArrows: drawWindowLines(a, {{0x8c0c046a, "You can only set up to\n       12 arrows.", 178, 185, 190, 185}}); break;
         default: drawWindowLines(a, {{0, "The puzzle could not\n     be saved.", 0, 0, 202, 185}}); break; }   // this port's own: a full or read-only disk
-        const Sheet& f = a.dcEditorFiles; if (f.tex && f.fr.size() >= 2) { SDL_SetTextureColorMod(f.tex, 203, 203, 203); const SDL_FRect d{391, 262, 101, 42}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[1], &d); SDL_SetTextureColorMod(f.tex, 255, 255, 255); }
+        const Sheet& f = a.dcEditorFiles; if (f.tex && f.fr.size() >= 2) { SDL_SetTextureColorMod(f.tex, 203, 203, 203); const SDL_FRect d{398, 265, 101, 43}; SDL_RenderCopyF(a.ren, f.tex, &f.fr[1], &d); SDL_SetTextureColorMod(f.tex, 255, 255, 255); }
     }
     // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
     void drawPreviewBoard(App& a, const VmsPuzzle& p) {

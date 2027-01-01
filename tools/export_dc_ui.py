@@ -492,11 +492,11 @@ def export_dc_editor_files(prs_png, out):
     if y != 480:
         return
     # The 64x64 texture is transposed and stores the 64x32 label above a
-    # 20x32 tail; the tail continues at x=56 in the screen-space badge.
+    # 20x32 tail, which goes on where the label stops: the e is cut in two.
     badge_src = Image.open(info).convert('RGBA').transpose(Image.Transpose.TRANSPOSE)
-    badge = Image.new('RGBA', (76, 32))
+    badge = Image.new('RGBA', (84, 32))
     badge.alpha_composite(badge_src.crop((0, 0, 64, 32)), (0, 0))
-    badge.alpha_composite(badge_src.crop((0, 32, 20, 64)), (56, 0))
+    badge.alpha_composite(badge_src.crop((0, 32, 20, 64)), (64, 0))
     tiles = [background, badge]
     # Frames 2-10 (asset version 21): the slot list's Select / Enter / Cancel legend (EDITOR1_pzinfo01, transposed upright) and the 8 x 8 cyan window
     # pieces drawn by 0x8c04e594 in texanim order 9-16: top, bottom, left, right, corners c01-c04 (texlist 0x8c0bfb4c).
