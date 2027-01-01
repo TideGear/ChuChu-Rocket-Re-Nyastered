@@ -134,6 +134,17 @@ Second batch, same day:
 - Dreamcast Puzzle select (owner, on the tablet). Normal showed blank boards after a visit to Original, because the reader added to the 25 blank places. A Tutorial lesson finished with arrows left marked a puzzle solved, with a star. HD 1.0 0x18526..0x18576 saves nothing there. The labels of the added sets are centred.
 - Dreamcast Puzzle select, sets (owner's idea). L and R go through every set: the main groups, Original, Extra, both download packs, imported packs, and GBA last. The X label is gone. X, or a tap on the plate, still jumps a whole set. The packs use the disc's own "Download" label (`PUZZLE_download`), which older setups lack: they show the plain names. New lettering for the other names was refused.
 
+Cross-screen pass (the same piece on different screens). `tools/element_audit.py` draws every gallery recipe, notes where each piece lies (`CCR_DRAW_PLACES`) and lists sizes and places that differ.
+
+- Download packs in play. Both plates now show the disc's own "Download", as Flycast does (291 and 292). The player's own puzzles show "Original". They had the plain pack names.
+- Open outer edges in the Dreamcast look. It painted a wall all around every board since 2026-11-17, over the gaps where mice and cats cross to the other side. Affected 7 of the 50 battle and challenge boards, 191 of the 400 mobile extras and many GBA and pack boards. Flycast shows the gaps (Battle 5 on Stage Select, and a player's puzzle without outer walls in play). Only the board's own walls are drawn now.
+- Number of a player's puzzle. Puzzle select said 3 and the game said Stage 01. Flycast with one file in place 3 says Stage 03, and so does the Dreamcast look now.
+- Round buttons in the Dreamcast editors. They were cut from the Puzzle Edit pictures a little too wide, so white card and a hard edge showed. The card is now turned into transparency and the disc's soft ring stays.
+- Dreamcast Create a Stage. Buttons in the bottom row take the width of their words, so "Create New" and "Yellow/Green" are no longer squeezed. Prompts use the font's own 24 pixels.
+- Dreamcast Character files. The four entries at the bottom have one letter size, and the click areas follow them.
+- Tablet and phone. Character Edit has its title bar and tool buttons at the same height as Create a Stage.
+- Left alone: message frames 2 px apart between online and editor screens, and the phone's set plate 2 px apart between Puzzle and Battle settings. They are never seen together.
+
 Closed without a change:
 
 - Field over the score, crown over Computer. This is the original order. iPhone draw priorities (`Render::addRendernodeFixed` 0x17f34, lowest first): clock -786, scores -784 (`FourBattleDraw`), field -780, arrows -770, mice by row up to 650, crowns 655.

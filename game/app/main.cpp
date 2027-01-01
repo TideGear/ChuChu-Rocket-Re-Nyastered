@@ -138,7 +138,6 @@ struct FieldLayout {
     float wallMagnification = 1.0f;
     SDL_FPoint camera{GW / 2.0f, GH / 2.0f};
     float cameraDistance = 218.0f;
-    bool editableBorder = false;   // Puzzle Edit can open paired edges for wraparound.
 
     float x(float cells) const { return left + cells * cell; }
     float y(float cells) const { return top + cells * cell; }
@@ -1339,7 +1338,7 @@ struct App {
         freeSheet(dcHelp); loadSheet(dir + "dc_help", dcHelp);
         freeSheet(dcHelpPages); loadSheet(dir + "dc_help_pages", dcHelpPages);
         freeSheet(dcStaffRoll); loadSheet(dir + "dc_staffroll", dcStaffRoll);
-        freeSheet(dcEditor); loadSheet(dir + "dc_editor", dcEditor); freeSheet(dcCharEdit); loadSheet(dir + "dc_char_edit", dcCharEdit);
+        freeSheet(dcEditor); loadRoundButtons(dir + "dc_editor"); freeSheet(dcCharEdit); loadSheet(dir + "dc_char_edit", dcCharEdit);
         freeSheet(dcEditorFiles); loadSheet(dir + "dc_editor_files", dcEditorFiles); freeSheet(dcBiosAnsiThin); loadSheet(dir + "dc_bios_ansi_thin", dcBiosAnsiThin);   // BIOS only; absent without one
         freeSheet(dcEditorKeyboard); loadSheet(dir + "dc_editor_keyboard", dcEditorKeyboard);
         freeSheet(dcNet); loadSheet(dir + "dc_net", dcNet);
@@ -1468,6 +1467,27 @@ struct App {
         SheetData data; const bool ok = readSheet(base, data, anchorRect); s = std::move(data.sheet);
         if (ok) makeTextures(data, s);
         return ok;
+    }
+    // The disc's round A, B, X, Y buttons, freed from the white card they are printed on: outside the middle of the black ring the white becomes
+    // transparency, so that the ring keeps the disc's own soft edge on any background. Four 32 x 32 tiles; at: the middle of each on the sheet.
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcRoundButtons{nullptr, SDL_DestroyTexture};
+    static constexpr float kRoundAt[4][2] = {{30.5f, 63.75f}, {153.5f, 63.75f}, {19.75f, 191.75f}, {142.75f, 191.75f}};
+    void loadRoundButtons(const std::string& base) {
+        dcRoundButtons.reset(); SheetData data; const bool ok = readSheet(base, data, false); dcEditor = std::move(data.sheet); if (!ok) return;
+        makeTextures(data, dcEditor); if (dcEditor.fr.empty() || dcEditor.fr[0].w < 256 || dcEditor.fr[0].h < 256) return;
+        std::vector<uint8_t> px(4 * 32 * 32 * 4);
+        for (int k = 0; k < 4; ++k) for (int y = 0; y < 32; ++y) for (int x = 0; x < 32; ++x) {
+            const int sx = (int)kRoundAt[k][0] - 16 + x, sy = (int)kRoundAt[k][1] - 16 + y; uint8_t* to = &px[(size_t)(y * 128 + k * 32 + x) * 4]; const float r = std::hypot((float)sx + 0.5f - kRoundAt[k][0], (float)sy + 0.5f - kRoundAt[k][1]);
+            if (sx < 0 || sy < 0 || r > 15.5f) continue;   // black and clear, so that filtering mixes in no white
+            const uint8_t* from = reinterpret_cast<const uint8_t*>(data.px.data()) + (size_t)((dcEditor.fr[0].y + sy) * dcEditor.w + dcEditor.fr[0].x + sx) * 4;
+            if (r <= 13.75f) { std::memcpy(to, from, 3); to[3] = 255; } else to[3] = (uint8_t)(255 - (from[0] + from[1] + from[2]) / 3);
+        }
+        dcRoundButtons.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_STATIC, 128, 32)); if (!dcRoundButtons) return;
+        SDL_UpdateTexture(dcRoundButtons.get(), nullptr, px.data(), 128 * 4); SDL_SetTextureBlendMode(dcRoundButtons.get(), SDL_BLENDMODE_BLEND);
+    }
+    void drawRoundButton(int k, float x, float y, float d) {   // x, y: the middle; d: the width
+        if (!dcRoundButtons) return; const float s = d / 29.2f; const SDL_Rect from{32 * k, 0, 32, 32};
+        const SDL_FRect to{x - (16.0f + kRoundAt[k][0] - std::floor(kRoundAt[k][0])) * s, y - (16.0f + kRoundAt[k][1] - std::floor(kRoundAt[k][1])) * s, 32 * s, 32 * s}; SDL_RenderCopyF(ren, dcRoundButtons.get(), &from, &to);
     }
     void makeTextures(const SheetData& data, Sheet& s) {
         if (!data.inner.empty()) {
@@ -1955,9 +1975,9 @@ struct App {
         // The game submits the pieces in this order (top row of horizontal pieces, then that row's vertical pieces, then the next row) and they share one depth buffer: render them together.
         std::vector<ModelPack::SoftTri> all;
         for (int r = 0; r <= kRows; ++r) {
-            for (int c = 0; c < kCols; ++c) if (st.hw[r * kCols + c] || (!field.editableBorder && (r == 0 || r == kRows))) models3d.appendDcPiece(*wallM, mat, {field.x(c + 0.5f), field.y(r)}, field.camera, k, 0.0f, all, field.cameraDistance);
+            for (int c = 0; c < kCols; ++c) if (st.hw[r * kCols + c]) models3d.appendDcPiece(*wallM, mat, {field.x(c + 0.5f), field.y(r)}, field.camera, k, 0.0f, all, field.cameraDistance);
             if (r == kRows) break;
-            for (int c = 0; c <= kCols; ++c) if (st.vw[r * (kCols + 1) + c] || (!field.editableBorder && (c == 0 || c == kCols))) models3d.appendDcPiece(*wallM, mat, {field.x(c), field.y(r + 0.5f)}, field.camera, k, -90.0f, all, field.cameraDistance);
+            for (int c = 0; c <= kCols; ++c) if (st.vw[r * (kCols + 1) + c]) models3d.appendDcPiece(*wallM, mat, {field.x(c), field.y(r + 0.5f)}, field.camera, k, -90.0f, all, field.cameraDistance);
         }
         models3d.softRender(ren, all, capture);
     }
@@ -1966,7 +1986,7 @@ struct App {
         ModelPack::Hash h;
         int ow = 0, oh = 0, lw = 0, lh = 0; SDL_GetRendererOutputSize(ren, &ow, &oh); SDL_RenderGetLogicalSize(ren, &lw, &lh);
         h.add(st.tiles); h.add(st.hw); h.add(st.vw); h.add(field.left); h.add(field.top); h.add(field.cell); h.add(field.wallMagnification);
-        h.add(field.camera); h.add(field.cameraDistance); h.add(field.editableBorder); h.add(floorColor); h.add(wallColor);
+        h.add(field.camera); h.add(field.cameraDistance); h.add(floorColor); h.add(wallColor);
         h.add(ow); h.add(oh); h.add(lw); h.add(lh); h.add(models3d.effectiveScale(ren)); h.add(models3d.sceneWidth); h.add(models3d.sceneHeight);
         return h.value;
     }
@@ -4517,7 +4537,7 @@ struct DcEditMode : Screen {
     int cx = 0, cy = 0, titleKey = 16, titleCursor = 0, titlePage = 0; std::string titleInput; bool titleEntry = false, titleConfirmed = false; int titleMax = 20, titleX = 200, titleWide = 241; bool titleDone = false; std::function<void(App&)> titleHeader;   // the comment keyboard: key = row * 16 + column (opens on '`', row 1), the field's cursor, the L/R page; comments are capped at 20 bytes
     int tool = getenv("CCR_EDIT_TOOL") ? atoi(getenv("CCR_EDIT_TOOL")) & 7 : 0;   // 0 File, 1 Play, 2 Walls, 3 Mice, 4 Cats, 5 Solution, 6 Rockets, 7 Holes (the order of the list; R steps it, Flycast local/modecap/pr)
     PuzzleAudioRequests puzzleAudioRequests; std::function<void(int)> sfx;
-    static constexpr FieldLayout field{120.5f * 1.6f, 25.2f * 1.6f, (498.8f / 12) * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f, true};
+    static constexpr FieldLayout field{120.5f * 1.6f, 25.2f * 1.6f, (498.8f / 12) * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f};
     // The original English comment keyboard (Save > slot, Flycast local/kbcap, 2026-12-17): 1ST_READ 0x8c0cc0a4 holds 6 pages of 6 rows (row 0 blank: the
     // phrase/arrow/Back Space strip is the moji0 label art); pages 0-1 are the Shift-JIS glyphs shown, pages 3-4 the bytes typed; L/R toggle pages 0 and 1.
     // Keys 14-15 of rows 0, 1, 4, 5 are one wide key (Back Space, Delete, Space, Enter). The phrase keys type the strings at 0x8c0cc134.
@@ -5184,7 +5204,7 @@ struct DcEditMode : Screen {
     }
     // The selected file's board (0x8c02fec0 loads it; floor quad 222..606 x 126..414 in the Flycast stream, 32 px cells).
     void drawPreviewBoard(App& a, const VmsPuzzle& p) {
-        static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f, true};
+        static constexpr FieldLayout preview{222.0f * 1.6f, 126.0f * 1.6f, 32.0f * 1.6f, 218.0f / 215.0f, {GW / 2.0f, GH / 2.0f}, 218.0f};
         const Stage s = puzzleStage(p);
         Sim pieces;
         pieces.load(s);
@@ -7918,6 +7938,8 @@ static bool confirmPauseChoice(App& a, bool& quit, bool requestedQuit) {
 }
 
 struct PuzzleMode : Screen {
+    // A puzzle of the player's own keeps the number of its place on Puzzle select's Original page (Flycast: a file in place 3 alone plays as Stage 03).
+    int shownNumber() const { return !basics && gApp && gApp->dcLook && gApp->stageSet == 6 && cur < (int)stages.list.size() ? stages.list[(size_t)cur].idx + 1 : cur % 25 + 1; }
     MobileLevelIntro loading;
     static constexpr int kFailureHoldFrames = 120;
     MouseAim aim;
@@ -8493,7 +8515,7 @@ struct PuzzleMode : Screen {
         // 0x19bd53b banner, 0x19bd5db/67b line, 0x19bd71b controls,
         // 0x19bd7bb/85b digits, 0x19bd8fb/99b difficulty and its plate.
         part(1, 0, 125); part(2, 512, 125); part(0, 96, 142);
-        const int number = cur % 25 + 1;
+        const int number = shownNumber();
         part(4 + number / 10, 288, 150); part(4 + number % 10, 331, 150);
         part(19, 185, 70.5f); part(14 + std::min(3, cur / 25), 250, 75);
         if (spareArrows && a.dcPuzzleResult.fr.size() > 20) part(20, 96, 232);   // "Excellent!!" (sprite 0x8c0bd9b8)
@@ -8622,7 +8644,7 @@ struct PuzzleMode : Screen {
         ccrResetLogicalViewport(a.ren);   // puzzle HUD (HD 1.0 renderPuzzleHudiPad 0x137c4): image 0x5c frame 2 at (origin + 40, 690), frame 3 ten times every 64, frame 4;
         const bool dcLeft = dreamcastPuzzleControls(a) && a.dcPuzzleStage.tex;   // real draw list: the 128 x 64 "stage" quad at (5, 325) of 640 x 480, drawn here at 1.6 times that
         const bool intro = dcLeft && dcIntroActive();
-        if (dcLeft && !intro) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = cur % 25 + 1;
+        if (dcLeft && !intro) { const SDL_FRect dst{5.0f * 1.6f, 325.0f * 1.6f, 128.0f * 1.6f, 64.0f * 1.6f}; a.copyTexels(a.dcPuzzleStage.tex, a.dcPuzzleStage.w, a.dcPuzzleStage.h, 0.0f, 0.0f, a.dcPuzzleStage.w * 255.0f / 256.0f, a.dcPuzzleStage.h * 255.0f / 256.0f, dst); int n = shownNumber();
             if (a.dcPuzzleDigits.tex) {   // real draw list: 51 x 51 quads at x 38.2 and 68.2, y 375.2 of 640 x 480 (the glyphs are PUZZLECLEAR_new0..9)
                 const float g = 64.0f * 255.0f / 256.0f, x0 = (n / 10) * 64.0f, x1 = (n % 10) * 64.0f; const SDL_FRect dst0f{38.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f}, dst1f{68.2f * 1.6f, 375.2f * 1.6f, 51.2f * 1.6f, 51.2f * 1.6f};
                 a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x0, 0.0f, x0 + g, g, dst0f); a.copyTexels(a.dcPuzzleDigits.tex, a.dcPuzzleDigits.w, a.dcPuzzleDigits.h, x1, 0.0f, x1 + g, g, dst1f);
@@ -8686,11 +8708,16 @@ struct PuzzleMode : Screen {
             for (size_t k = 0; k < t.size(); ++k) if (t[k] > 0x20 && t[k] < 0x7f) { const SDL_FRect d{(x + px / 2 * k) * 1.6f, y * 1.6f, px / 2 * 1.6f, px * 1.6f}; drawBiosLetter(a.ren, a.dcBiosAnsi, t[k] - 0x20, d); }
             SDL_SetTextureColorMod(a.dcBiosAnsi.tex, 255, 255, 255);
         };
+        // The disc's own "Download" and "Original" on both plates, as on Puzzle select (Flycast Download intro and planning).
+        const int discLabel = !otherSet || lessonPlates ? -1 : gApp->stageSet == 2 || gApp->stageSet == 4 ? 17 : gApp->stageSet == 6 ? 16 : -1;
+        const SDL_Rect* discLabelSrc = discLabel >= 0 && a.dcPuzzleSelect.tex && (int)a.dcPuzzleSelect.fr.size() > discLabel ? &a.dcPuzzleSelect.fr[(size_t)discLabel] : nullptr;
+        auto drawDiscSetLabel = [&](const SDL_FRect& d) { const Sheet& s = a.dcPuzzleSelect; a.copyTexels(s.tex, s.w, s.h, (float)discLabelSrc->x, (float)discLabelSrc->y, discLabelSrc->x + 256.0f * 255.0f / 256.0f, discLabelSrc->y + 32.0f * 255.0f / 256.0f, d); };
         int labelRow = -1;
         if (dcLeft && otherSet && !intro && a.dcPuzzlePlate.tex) {
             const SDL_FRect plateDst{3.05f * 1.6f, 278.3f * 1.6f, 230.4f * 1.6f, 30.8f * 1.6f};
             a.copyTexels(a.dcPuzzlePlate.tex, a.dcPuzzlePlate.w, a.dcPuzzlePlate.h, 0.0f, 0.0f, 512.0f * 255.0f / 256.0f, 44.0f * 255.0f / 256.0f, plateDst);
-            dcPlateText(groupName, 66.0f - 5.0f * (float)groupName.size(), 283.0f, 20.0f, {32, 32, 64, 255});
+            if (discLabelSrc) drawDiscSetLabel({15.4f * 1.6f, 283.5f * 1.6f, 179.2f * 1.6f, 22.4f * 1.6f});
+            else dcPlateText(groupName, 66.0f - 5.0f * (float)groupName.size(), 283.0f, 20.0f, {32, 32, 64, 255});
             labelRow = 0;
         }
         if (dcLeft && !otherSet && (levelName || discNames) && a.dcPuzzlePlate.tex && a.dcPuzzleLabels.tex) {   // the real list: the 512 x 64 plate texture squeezed into 230 x 45 at (3.1, 278.3) and the 256 x 32 label into 179 x 22 at (15.4, 283.5) of 640 x 480; shown at 1.6 times that
@@ -8745,11 +8772,12 @@ struct PuzzleMode : Screen {
             }
             const std::string* nm = (biosHint || discNames) ? nullptr : a.hdString(basics ? 0x1af : 0x1e8 + cur); if (nm) a.printString(*nm, dcBubble ? 727.0f : 720.0f, (dcBubble ? 613.0f : 650.0f) + (a.hdJa ? 10.0f : 0.0f), 0, 0, 0, 255, 1.0f, 0, true); }   // Dreamcast: centred in the bubble with the port's font (the original renders the string left-aligned in its own bitmap font)
         if (intro) {   // Flycast Normal 02 after Next, shots 2423-2541 (raw TA capture): plate (255.3, 69) 358.4 x 64, group label (282, 75) 256 x 32, "Stage" = left 254 texels of the 512 x 64 banner sheet at 1.5 x (161, 155.5) 384 x 96, digits 96 x 96 at x 443.5 and 503.5, y 161.5
-            const SDL_Rect* fr = a.dcPuzzleResult.fr.data(); const Sheet& rs = a.dcPuzzleResult; const int number = cur % 25 + 1;
+            const SDL_Rect* fr = a.dcPuzzleResult.fr.data(); const Sheet& rs = a.dcPuzzleResult; const int number = shownNumber();
             auto quad = [&](int frame, float u0, float v0, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(rs.tex, rs.w, rs.h, fr[frame].x + u0, fr[frame].y + v0, fr[frame].x + u1, fr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
             quad(19, 0, 0, 512.0f * 255 / 256, 64.0f * 255 / 256, 255.3f, 69.0f, 358.4f, 64.0f);
             // Only x 255..449 of the padded plate is visible (Flycast Download intro).
-            if (otherSet) dcPlateText(groupName, 352.0f - 6.0f * (float)groupName.size(), 79.0f, 24.0f, {0, 0, 0, 255});
+            if (discLabelSrc) drawDiscSetLabel({282.0f * 1.6f, 75.0f * 1.6f, 256.0f * 1.6f, 32.0f * 1.6f});
+            else if (otherSet) dcPlateText(groupName, 352.0f - 6.0f * (float)groupName.size(), 79.0f, 24.0f, {0, 0, 0, 255});
             else quad(14 + std::min(3, cur / 25), 0, 0, 256.0f * 255 / 256, 32.0f * 255 / 256, 282.0f, 75.0f, 256.0f, 32.0f);
             const Sheet& is = a.dcPuzzleIntro; const SDL_Rect* ifr = is.fr.data();   // raw tiles, sampled over UV 0..255/256 (banner 0..0.4961) like the PowerVR
             auto iquad = [&](int frame, float u1, float v1, float x, float y, float w, float h) { a.copyTexels(is.tex, is.w, is.h, (float)ifr[frame].x, (float)ifr[frame].y, ifr[frame].x + u1, ifr[frame].y + v1, SDL_FRect{x * 1.6f, y * 1.6f, w * 1.6f, h * 1.6f}); };
@@ -12385,7 +12413,9 @@ int main(int argc, char** argv) {
         }
         app.models3d.beginFrame();
         if (getenv("CCR_CLEAN_PAUSE")) app.cleanPause.hidden = true;
+        if (drawlog::on && getenv("CCR_DRAW_PLACES")) drawlog::places = fopen(getenv("CCR_DRAW_PLACES"), "w");
         mode->draw(app, 1.0f);
+        if (drawlog::places) { fclose(drawlog::places); drawlog::places = nullptr; }
         const int result = saveFrame(app.ren, shot);
         if (getenv("CCR_UILOG")) { std::vector<std::string> calls; app.uiLog = &calls; mode->draw(app, 1.0f); app.uiLog = nullptr; for (const auto& call : calls) puts(call.c_str()); }   // the drawing calls of the last picture, for comparison with a recording of the original
         app.finishSongLoad(); app.stopWarming(); mode.reset(); app.releaseTextures(); SDL_Quit();

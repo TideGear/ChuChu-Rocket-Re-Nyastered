@@ -1,4 +1,5 @@
 #define main ccrApplicationMain
+#include <random>
 #include "../app/main.cpp"
 #undef main
 
@@ -103,6 +104,11 @@ static void netPagesTest(App& app) {
     app.dcLook = look; app.settings.presentation = kept;
 }
 
+// A folder of this run's own, so that two runs at once do not delete each other's files.
+static const std::filesystem::path& testTemp() {
+    struct Own { std::filesystem::path at; Own() { at = std::filesystem::temp_directory_path() / ("ccr_input_test_" + std::to_string(std::random_device{}())); std::filesystem::create_directories(at); } ~Own() { std::error_code ec; std::filesystem::remove_all(at, ec); } };
+    static const Own own; return own.at;
+}
 int main(int argc, char** argv) {
     setvbuf(stdout, nullptr, _IONBF, 0);   // a crash then shows how far the test came
     if (argc != 2) { fprintf(stderr, "usage: input_regression_test <assets>\n"); return 2; }
@@ -1062,7 +1068,7 @@ int main(int argc, char** argv) {
     {
         namespace fs = std::filesystem;
         const std::string oldSaveDir = app.saveDir;
-        const fs::path dir = fs::temp_directory_path() / "ccr_editor_delete_slots_test";
+        const fs::path dir = testTemp() / "ccr_editor_delete_slots_test";
         std::error_code ec;
         fs::remove_all(dir, ec); fs::create_directories(dir / "puzzle_edit", ec);
         app.saveDir = dir.string();
@@ -1298,7 +1304,7 @@ int main(int argc, char** argv) {
         const bool oldChallengeMaskLoaded = app.challengeMaskLoaded;
         uint32_t oldProgress[4]; std::memcpy(oldProgress, app.clr, sizeof oldProgress);
         const bool oldProgressLoaded = app.clrLoaded;
-        const fs::path dir = fs::temp_directory_path() / "ccr_costume_selector_test";
+        const fs::path dir = testTemp() / "ccr_costume_selector_test";
         std::error_code ec;
         fs::remove_all(dir, ec);
         fs::create_directories(dir, ec);
@@ -1379,7 +1385,7 @@ int main(int argc, char** argv) {
     {
         const Settings savedSettings = app.settings;
         const std::string oldOptionsSaveDir = app.saveDir;
-        const auto optionsSaveDir = std::filesystem::temp_directory_path() / "ccr_options_settings_test";
+        const auto optionsSaveDir = testTemp() / "ccr_options_settings_test";
         std::error_code optionsEc;
         std::filesystem::remove_all(optionsSaveDir, optionsEc);
         std::filesystem::create_directories(optionsSaveDir, optionsEc);
@@ -1515,7 +1521,7 @@ int main(int argc, char** argv) {
     {
         namespace fs = std::filesystem;
         const std::string oldSaveDir = app.saveDir;
-        const fs::path saveDir = fs::temp_directory_path() / "ccr_records_chord_test";
+        const fs::path saveDir = testTemp() / "ccr_records_chord_test";
         std::error_code ec;
         fs::remove_all(saveDir, ec);
         fs::create_directories(saveDir, ec);
@@ -2660,7 +2666,7 @@ int main(int argc, char** argv) {
             const bool oldChallengeLoaded = app.challengeMaskLoaded;
             SDL_Texture* oldStaffRoll = app.dcStaffRoll.tex;
             SDL_Texture* oldChallengeResult = app.dcChallengeResult.tex;
-            const fs::path saveDir = fs::temp_directory_path() / "ccr_challenge_unlock_roll_test";
+            const fs::path saveDir = testTemp() / "ccr_challenge_unlock_roll_test";
             std::error_code ec;
             fs::remove_all(saveDir, ec);
             fs::create_directories(saveDir, ec);
@@ -3629,7 +3635,7 @@ int main(int argc, char** argv) {
             if (!mouse.empty()) app.imgCache.insert(std::move(mouse));
         }
         {   // every unlock of the original games, earned by clears that are written to disk and read back by a new start
-            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_unlock_test"; fs::remove_all(dir); fs::create_directories(dir); App* const was = gApp; const bool gbaSet = gChallengeGba; gChallengeGba = false;
+            namespace fs = std::filesystem; const fs::path dir = testTemp() / "ccr_unlock_test"; fs::remove_all(dir); fs::create_directories(dir); App* const was = gApp; const bool gbaSet = gChallengeGba; gChallengeGba = false;
             auto fresh = [&](auto&& what) { App one; one.headless = one.menuOk = true; one.root = app.root; one.saveDir = dir.string(); one.settings.unlockAll = false; gApp = &one; what(one); gApp = was; };
             auto lastStage = [&](App& one) { ChallengeSelectMode disc; HdChallengeSelectMode mobile; disc.progress = mobile.progress = ChallengeMode::loadSave(one.challengeSavePath()); check(disc.finalUnlocked() == mobile.finalAvailable(), "Both looks open Challenge stage 25 together"); return disc.finalUnlocked(); };
             using Styles = std::vector<int>;
@@ -3674,7 +3680,7 @@ int main(int argc, char** argv) {
             check(DragGesture::direction(3, 2) == 3 && DragGesture::direction(-3, 2) == 1 && DragGesture::direction(1, 2) == 0 && DragGesture::direction(1, -2) == 2, "The longer side of a swipe decides the arrow");
         }
         if (app.downloadCharacters().size() == 6) {   // the GBA's six ready-made characters
-            using CE = GbaCharEditMode; namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_download_test"; fs::remove_all(dir); fs::create_directories(dir);
+            using CE = GbaCharEditMode; namespace fs = std::filesystem; const fs::path dir = testTemp() / "ccr_download_test"; fs::remove_all(dir); fs::create_directories(dir);
             const std::string savedDir = app.saveDir; const bool run = app.testRun, unlock = app.settings.unlockAll; App* const was = gApp; const uint32_t visits = app.helpVisits; app.loadProgress(); app.saveDir = dir.string(); app.testRun = false; app.settings.unlockAll = false; app.helpVisits = 3; gApp = &app; app.forgetGbaSlots();
             const auto& six = app.downloadCharacters(); std::string names; for (const auto& one : six) names += one.name + " "; check(names == "Cow UFO Balloon Pin Snow Fire ", "The six characters come in the order of the GBA's page");
             CE ce; auto pad = [&](int b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; ce.event(app, ev); ev.type = SDL_CONTROLLERBUTTONUP; ce.event(app, ev); };
@@ -3686,7 +3692,7 @@ int main(int argc, char** argv) {
             app.saveDir = savedDir; app.testRun = run; app.settings.unlockAll = unlock; app.helpVisits = visits; gApp = was; app.forgetGbaSlots(); fs::remove_all(dir);
         }
         if (GbaHelpMode::available(app)) {   // the GBA's pretend home page: its visits, its pages and the way to a download and back
-            using HM = GbaHelpMode; namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_home_page_test"; fs::remove_all(dir); fs::create_directories(dir);
+            using HM = GbaHelpMode; namespace fs = std::filesystem; const fs::path dir = testTemp() / "ccr_home_page_test"; fs::remove_all(dir); fs::create_directories(dir);
             const std::string savedDir = app.saveDir; const bool run = app.testRun, unlock = app.settings.unlockAll; const int lang = app.lang; App* const was = gApp; app.loadProgress(); const uint32_t visits = app.helpVisits; app.saveDir = dir.string(); app.testRun = false; app.settings.unlockAll = false; app.helpVisits = 0; app.lang = 0; gApp = &app; app.forgetGbaSlots();
             auto pad = [&](HM& h, int b) { SDL_Event ev{}; ev.type = SDL_CONTROLLERBUTTONDOWN; ev.cbutton.button = (Uint8)b; h.event(app, ev); ev.type = SDL_CONTROLLERBUTTONUP; h.event(app, ev); }; const int A = SDL_CONTROLLER_BUTTON_A, B = SDL_CONTROLLER_BUTTON_B;
             auto connect = [&](HM& h) { int ticks = 0; while (h.section == HM::Connecting && ticks < 1000) { h.tick(app); ++ticks; } return ticks; };
@@ -3704,7 +3710,7 @@ int main(int argc, char** argv) {
             app.saveDir = savedDir; app.testRun = run; app.settings.unlockAll = unlock; app.helpVisits = visits; app.lang = lang; gApp = was; app.forgetGbaSlots(); fs::remove_all(dir);
         }
         if (app.gbaRomInstalled()) {   // stages made with stage creation: made, saved, chosen and played
-            namespace fs = std::filesystem; using G = ccr::GbaStage; using SE = GbaStageEditMode; const fs::path dir = fs::temp_directory_path() / "ccr_made_test"; fs::remove_all(dir); fs::create_directories(dir);
+            namespace fs = std::filesystem; using G = ccr::GbaStage; using SE = GbaStageEditMode; const fs::path dir = testTemp() / "ccr_made_test"; fs::remove_all(dir); fs::create_directories(dir);
             App* const was = gApp; gApp = &app; const std::string savedDir = app.saveDir, savedNext = app.settings.battleNextBoard; const bool run = app.testRun; const int set = app.stageSet; app.saveDir = dir.string(); app.testRun = false; app.forgetMade(); gMadePage = false;
             auto press = [&](Screen& to, std::initializer_list<SDL_Keycode> keys) { for (SDL_Keycode k : keys) { SDL_Event e{}; e.type = SDL_KEYDOWN; e.key.keysym.sym = k; to.event(app, e); e.type = SDL_KEYUP; to.event(app, e); } };
             constexpr SDL_Keycode kA = SDLK_RETURN, kB = SDLK_BACKSPACE, kX = SDLK_c, kY = SDLK_v, kL = SDLK_q, kR = SDLK_TAB;
@@ -3718,6 +3724,12 @@ int main(int argc, char** argv) {
                 check(ed.view == SE::Board && app.made(G::FourPlayer, 1) && fs::exists(dir / "gba_stages" / "battle02.bin"), "Stage creation: the board is on disk"); app.forgetMade(); check(app.made(G::FourPlayer, 1) && *app.made(G::FourPlayer, 1) == ed.made, "Stage creation: and comes back the same");
                 press(ed, {kR, kA}); check(ed.view == SE::Trial && ed.battle, "Stage creation: Play runs the board"); for (int i = 0; i < 400; ++i) ed.tick(app); check(!ed.battle->sim.ents.empty(), "Stage creation: mice come out"); press(ed, {kB}); check(ed.view == SE::Board, "Stage creation: B stops it");
             }
+            for (const G::Kind kind : {G::FourPlayer, G::Team, G::Puzzle}) for (int at = 0;; ++at) {   // the Dreamcast row: whole words, inside the screen, none over the next
+                SE row; row.kind = kind; row.view = SE::Board; if (at >= (int)row.tools().size()) break; row.now = at; int end = 117;
+                for (const int k : {SE::BtnB, SE::BtnA, SE::BtnX, SE::BtnY}) if (row.has(k)) { const SDL_Rect r = row.discSlot(app, k); check(r.x > end && r.x + r.w <= 640, "Stage creation: the Dreamcast buttons stay apart and on screen"); end = r.x + r.w - 1;
+                    if (app.lang == 0 && !row.turns()) check(r.w >= 40 + 13 * (int)row.caption(app, k).size() || r.w == 128, "Stage creation: no squeezed word on a Dreamcast button"); }
+            }
+            if (app.dcEditor.tex) check(app.dcRoundButtons != nullptr, "The disc's round buttons are cut from its editor sheet");
             for (const SE::Skin s : {SE::Phone, SE::Tablet}) {   // the pictures reach 0.64 of a cell above the board and 0.125 below it
                 const FieldLayout f = SE::field(s); const float z = SE::boardZoom(s), off = s == SE::Tablet ? (float)SE::kTabletY : 0; const float ears = (f.top - 0.64f * f.cell) / z, wall = (f.top + 9.125f * f.cell) / z - off;
                 check(ears >= (s == SE::Tablet ? 60.0f : 0.0f), "Stage creation: a cat on the first row is whole"); for (int k = 0; k < 4; ++k) check(wall <= (float)SE::slotButton(s, k).y && wall <= (float)SE::okBox(s).y, "Stage creation: the buttons are clear of the wall");
@@ -3784,6 +3796,12 @@ int main(int argc, char** argv) {
             {   // puzzles: a stage set of their own, gone with the last one
                 gMadePuzzles = [](Stages& out) { return gApp->madePuzzles(out); }; Stages none; check(!loadStageSet(app.root, 6, none), "no set without a made puzzle"); keep(G::Puzzle, 2, "Round trip", {{G::Mice, G::BtnR, 0, 4}, {G::Solution, G::BtnA, 5, 4}, {G::Rockets, G::BtnA, 5, 1}}); app.forgetMade();
                 Stages own; check(loadStageSet(app.root, 6, own) && own.list.size() == 1 && stageTitle(own.list[0]) == "Round trip" && own.list[0].stock[North] == 1, "a made puzzle is in the set My Puzzles with its arrows");
+                { const bool look = app.dcLook; const int set = app.stageSet; PuzzleMode play; play.stages = own; play.cur = 0; app.stageSet = 6; app.dcLook = true; check(play.shownNumber() == 3, "Dreamcast look: a made puzzle plays under the number of its place"); app.dcLook = false; check(play.shownNumber() == 1, "the other looks count the made puzzles"); app.dcLook = look; app.stageSet = set; }
+                if (app.models3d.find("wall")) {   // open outer edges are where mice cross to the other side: no wall is drawn there
+                    SDL_Texture* const was = SDL_GetRenderTarget(app.ren); SDL_Texture* const pic = SDL_CreateTexture(app.ren, SDL_PIXELFORMAT_ABGR8888, SDL_TEXTUREACCESS_TARGET, GW, GH); SDL_SetRenderTarget(app.ren, pic);
+                    auto inked = [&](const Stage& st) { SDL_SetRenderDrawColor(app.ren, 0, 0, 0, 255); SDL_RenderClear(app.ren); app.walls3d(st, 0, FieldLayout{}); std::vector<uint32_t> px((size_t)(GW * GH)); SDL_RenderReadPixels(app.ren, nullptr, SDL_PIXELFORMAT_ABGR8888, px.data(), GW * 4); return std::count_if(px.begin(), px.end(), [](uint32_t c) { return (c & 0xffffff) != 0; }); };
+                    Stage open{}, one{}; one.vw[13] = 1; check(inked(open) == 0, "Dreamcast board: no wall on an open outer edge"); check(inked(one) > 0, "Dreamcast board: a wall on a closed outer edge"); SDL_SetRenderTarget(app.ren, was); SDL_DestroyTexture(pic);
+                }
                 app.stageSet = 6; StageSelectMode sel; check(sel.load(app.root, 0) && sel.stages.list.size() == 1 && app.stageSet == 6, "Puzzle Select shows it"); check(sel.oneGroup() == (sel.sets.size() > 1), "one group of puzzles needs no arrows");
                
                 if (!app.dcPuzzleSelect.tex) app.loadSheet(app.root + "/ret_all/dc_puzzle_select", app.dcPuzzleSelect);
@@ -3843,7 +3861,7 @@ int main(int argc, char** argv) {
             pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(ce.tool == CE::Animation, "Character Edit: R steps to Animation"); int shown = 0; for (int i = 0; i < 32; ++i) { ce.tick(app); shown |= 1 << ce.current(); } check(shown == 15 && ce.box == 1, "Character Edit: Animation plays the four boxes and keeps the edited one");
             pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_X); pad(SDL_CONTROLLER_BUTTON_B); pad(SDL_CONTROLLER_BUTTON_X); check(ce.box == 1 && ce.clip == ce.slot.pixels[0], "Character Edit: B copies the box");
             pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Ask, "Character Edit: A asks before pasting"); pad(SDL_CONTROLLER_BUTTON_B); check(ce.page == CE::Edit && ce.slot.pixel(1, 4, 1) == 0, "Character Edit: No keeps the box"); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); check(ce.slot.pixel(1, 4, 1) == 2, "Character Edit: Yes pastes it");
-            namespace fs = std::filesystem; const fs::path dir = fs::temp_directory_path() / "ccr_char_edit_test"; fs::remove_all(dir); fs::create_directories(dir); const std::string savedDir = app.saveDir; const bool run = app.testRun; App* const was = gApp;
+            namespace fs = std::filesystem; const fs::path dir = testTemp() / "ccr_char_edit_test"; fs::remove_all(dir); fs::create_directories(dir); const std::string savedDir = app.saveDir; const bool run = app.testRun; App* const was = gApp;
             app.saveDir = dir.string(); app.testRun = false; gApp = &app;
             pad(SDL_CONTROLLER_BUTTON_RIGHTSHOULDER); check(ce.tool == CE::File, "Character Edit: the tools go round to File"); pad(SDL_CONTROLLER_BUTTON_Y); check(ce.page == CE::List && ce.action == CE::Save, "Character Edit: Y opens the save list"); pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_A); check(ce.page == CE::Name && ce.name.empty(), "Character Edit: an empty file asks for the name");
             pad(SDL_CONTROLLER_BUTTON_DPAD_DOWN); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_A); pad(SDL_CONTROLLER_BUTTON_X); check(ce.name == "A", "Character Edit: the on-screen keyboard types and deletes");
@@ -3872,7 +3890,7 @@ int main(int argc, char** argv) {
             }
             if (loadStageSet(app.root, 5, extra)) check(extra.list.size() == 400 && stageTitle(extra.list[0]) == "Go around", "the mobile versions' 16 further puzzle groups load");
             if (app.gbaPuzzlesInstalled())
-            { const std::string rom = app.root; const std::filesystem::path none = std::filesystem::temp_directory_path() / "ccr_no_sources"; std::filesystem::create_directories(none); app.root = none.string(); app.rouletteLabels = RouletteLabels(); DcOptionsMode o; o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit;   // nothing was set up: no version's content is offered
+            { const std::string rom = app.root; const std::filesystem::path none = testTemp() / "ccr_no_sources"; std::filesystem::create_directories(none); app.root = none.string(); app.rouletteLabels = RouletteLabels(); DcOptionsMode o; o.page = DcOptionsMode::kPortPage; o.portRow = App::PortCharEdit;   // nothing was set up: no version's content is offered
               key(o, SDLK_RETURN); check(!o.next() && app.characterEditLabel() == "Character Edit (No ROM)", "Without the GBA ROM Character Edit is closed and says so");
               check(app.downloadCharacters().empty() && !app.gbaPicture(true) && !app.gbaPicture(false) && !app.gbaPuzzlesInstalled() && !gbaBattleBoardsInstalled(app.root) && !gbaChallengeInstalled(app.root) && !app.gbaRouletteInstalled(), "Without the GBA ROM none of its characters, pictures, boards or roulette events are offered");
                 { const Settings mine = app.settings; applyRuleSet(app.settings, "gba"); const Settings now = app.rules();
@@ -4080,7 +4098,7 @@ int main(int argc, char** argv) {
             {
                 const std::string prevSave = app.saveDir;
                 const std::string prevSkin = app.settings.dlcSkin;
-                const std::filesystem::path gbaDir = std::filesystem::temp_directory_path() / "ccr_test_gba_custom";
+                const std::filesystem::path gbaDir = testTemp() / "ccr_test_gba_custom";
                 std::filesystem::create_directories(gbaDir);
                 app.saveDir = gbaDir.string();
                 GbaCharSlot drawn;
@@ -4219,7 +4237,7 @@ int main(int argc, char** argv) {
             DcEditMode ex;
             ex.st.tiles[2] = T_MouseS;
             ex.titleConfirmed = true; ex.titleInput = "ExportTest";
-            const std::filesystem::path exDir = std::filesystem::temp_directory_path() / "ccr_test_export";
+            const std::filesystem::path exDir = testTemp() / "ccr_test_export";
             check(ex.exportVmsPair(exDir.string(), 3), "DcEditMode exportVmsPair writes VMS+VMI");
             std::vector<uint8_t> vmsBytes;
             if (FILE* f = fopen((exDir / "CCRE03.VMS").string().c_str(), "rb")) {
@@ -4413,7 +4431,7 @@ int main(int argc, char** argv) {
 
                 {   // Mobile Layout: Auto / Phone / Tablet, and the phone layout's own touch areas
                     const bool look = app.dcLook, wanted = app.phoneWanted; const Settings kept = app.settings; const std::string dir = app.saveDir, ret = app.retDir;
-                    namespace fs = std::filesystem; const fs::path tmp = fs::temp_directory_path() / "ccr_phone_layout_test"; fs::remove_all(tmp); fs::create_directories(tmp);
+                    namespace fs = std::filesystem; const fs::path tmp = testTemp() / "ccr_phone_layout_test"; fs::remove_all(tmp); fs::create_directories(tmp);
                     app.saveDir = tmp.string(); app.dcLook = false;
                     check(!App::smallScreen(0) && App::smallScreen(6.9f) && !App::smallScreen(7.0f) && !App::smallScreen(24), "Mobile Layout: only a known screen under 7 inches is small");
                     auto saved = [&] { std::ifstream in(tmp / "settings.ini", std::ios::binary); return std::string(std::istreambuf_iterator<char>(in), {}); };

@@ -210,6 +210,15 @@ struct GbaStageEditMode : GbaCharEditMode {
     static SDL_Rect toolBox(Skin s, int t) { return s == Disc ? SDL_Rect{8, 140 + 36 * t, 96, 35} : SDL_Rect{20, 12 + 66 * t, 172, 60}; }
     static constexpr int footer(Skin s) { return s == Tablet ? 598 : 576; }   // the tablet's wall ends at 686 - kTabletY
     static SDL_Rect slotButton(Skin s, int k) { static constexpr int place[4] = {1, 0, 2, 3}; return s == Disc ? SDL_Rect{118 + 131 * place[k], 434, 128, 42} : SDL_Rect{102 + 170 * k, footer(s), 168, 60}; }   // the GBA has B before A
+    // The Dreamcast row sizes its buttons by their words when one is too long for an even share, so that no word is squeezed beside the others.
+    SDL_Rect discSlot(App& a, int k) const {
+        static constexpr int order[4] = {BtnB, BtnA, BtnX, BtnY}; int n[4] = {}, sum = 0, count = 0, most = 0;
+        if (!turns() && view != Trial) for (int i = 0; i < 4; ++i) if (has(i)) { n[i] = 13 * (int)caption(a, i).size(); sum += n[i]; ++count; most = std::max(most, n[i]); }
+        if (most <= 88) return slotButton(Disc, k);
+        const float fit = std::min(1.0f, (float)(520 - 42 * count) / (float)sum); const int gap = std::min(14, (520 - 42 * count - (int)((float)sum * fit)) / count); int x = 118;
+        for (const int i : order) if (has(i)) { const int w = 42 + (int)((float)n[i] * fit); if (i == k) return {x, 434, w, 42}; x += w + gap; }
+        return {};
+    }
     static SDL_Rect okBox(Skin s) { return s == Disc ? SDL_Rect{6, 434, 104, 40} : SDL_Rect{784, footer(s), 150, 60}; }
     SDL_Rect kindRow(Skin s, int r) const { const bool few = view == KindList; return s == Disc ? SDL_Rect{180, (few ? 112 : 104) + (few ? 60 : 52) * r, 280, 40} : SDL_Rect{290, (few ? 140 : 124) + (few ? 82 : 72) * r, 380, 60}; }
     // Reserve a full arrow strip above the Disc footer (434 minus its 2px rim).
@@ -255,7 +264,7 @@ struct GbaStageEditMode : GbaCharEditMode {
             if (arrow || (s == Disc && x < 112 && y < 68)) { back(a); return; }
             if (s == Disc && x < 112 && y < 134) { stepTools(a, x < 56 ? -1 : 1); return; }
             for (int t = 0; t < (int)tools().size(); ++t) if (in(toolBox(s, t))) { setTool(a, t); return; }
-            for (int k = 0; k < 4; ++k) if (has(k) && in(slotButton(s, k))) { if (toolId() <= G::Play) press(a, k); else if (toolId() != G::Walls) { brush = k; a.playSfx(0); } return; }
+            for (int k = 0; k < 4; ++k) if (has(k) && in(s == Disc ? discSlot(a, k) : slotButton(s, k))) { if (toolId() <= G::Play) press(a, k); else if (toolId() != G::Walls) { brush = k; a.playSfx(0); } return; }
             return;
         }
         if (!down) return;
@@ -366,10 +375,10 @@ struct GbaStageEditMode : GbaCharEditMode {
         if (made.ready(kind, solved)) { const SDL_Rect r = okBox(Disc); p.rim(r, 2, kSkyEdge); p.fill(r, kPurple); p.text(word(a, sSaveOk), (float)r.x + 52, (float)r.y + 20, 28, kWhite, 98); }
         p.fill({113, 12, 514, 398}, kBlack); drawBoard(a, Disc); const float y = 455;
         if (view == Trial) { static constexpr int of[4] = {sSlow, sStop, 0, sFast}; for (const int k : {BtnA, BtnB, BtnY}) { const SDL_Rect r = slotButton(Disc, k); if (k != BtnB && fast == (k == BtnY)) p.rim({r.x + 2, r.y + 2, r.w - 4, r.h - 4}, 2, kRed); round(a, k, (float)r.x + 18, y, 30); p.text(word(a, of[k]), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); } return; }
-        for (int k = 0; k < 4; ++k) if (has(k)) { const SDL_Rect r = slotButton(Disc, k); round(a, k, (float)r.x + 18, y, 30); if (turns()) { p.text("Facing", (float)r.x + 38, y, 26, kBlack, 60, 1); turn(p, (float)r.x + 117, y, 10, k, kInk); } else p.text(caption(a, k), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); if (!pencil && toolId() > G::Walls && k == brush) p.rim({r.x + 1, r.y + 2, r.w - 2, r.h - 4}, 2, kRed); }
+        for (int k = 0; k < 4; ++k) if (has(k)) { const SDL_Rect r = discSlot(a, k); round(a, k, (float)r.x + 18, y, 30); if (turns()) { p.text("Facing", (float)r.x + 36, y, 26, kBlack, 66, 1); turn(p, (float)r.x + 118, y, 10, k, kInk); } else p.text(caption(a, k), (float)r.x + 38, y, 26, kBlack, (float)r.w - 40, 1); if (!pencil && toolId() > G::Walls && k == brush) p.rim({r.x + 1, r.y + 2, r.w - 2, r.h - 4}, 2, kRed); }
     }
     void discSlots(App& a, const Pen& p) {
-        discBackground(a); p.text(word(a, slotPrompt()), 320, 24, 28, kBlack, 610); const SDL_Rect f = slotRect(Disc, 0), all{f.x, f.y, f.w, f.h * kShown};
+        discBackground(a); p.text(word(a, slotPrompt()), 320, 24, 24, kBlack, 614); const SDL_Rect f = slotRect(Disc, 0), all{f.x, f.y, f.w, f.h * kShown};
         p.rim(all, 4, kPurple); p.fill(all, kWhite); slotRows(a, p, 28, kBlack, kRed);
         if (G::named(kind)) { p.round({352, 168, 272, 44}, 12, kPurple); p.round({355, 171, 266, 38}, 10, kWhite); if (const G* g = a.made(kind, selectedFile())) p.text(g->name, 488, 190, 26, kBlack, 250); }
         p.rim(slotPicture(Disc), 5, kPurple); drawPicture(a, p); discFoot(a, p);

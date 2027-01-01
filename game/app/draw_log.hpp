@@ -1,7 +1,9 @@
 // CCR_DRAW_LOG=<file>: which frames of which original sheets were drawn, one line "sheet<tab>frame<tab>times" each, appended when the program ends.
+// CCR_DRAW_PLACES=<file> with it: where the pieces of the captured picture lie, one line "sheet, frame, source w, h, x, y, w, h, red, green, blue, alpha" each, in output pixels (tools/element_audit.py).
 // For the content audit (tools/content_seen.py). Off without the variable: each draw then costs one test of a bool.
 #pragma once
 #include <SDL.h>
+#include <cstddef>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
@@ -44,11 +46,22 @@ inline void geometry(SDL_Texture* t, const SDL_Vertex* v, int n, const int* inde
         at(it->second, x / 3 * (float)w, y / 3 * (float)h);
     }
 }
+inline FILE* places = nullptr;   // open while the captured picture is drawn
+inline void place(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* src, float x, float y, float w, float h) {
+    auto it = log().open.find(t); if (it == log().open.end() || SDL_GetRenderTarget(r)) return;
+    int sw = 0, sh = 0; SDL_QueryTexture(t, nullptr, nullptr, &sw, &sh); const SDL_Rect s = src ? *src : SDL_Rect{0, 0, sw, sh}; int frame = -1;
+    for (size_t i = 0; i < it->second.frames.size() && frame < 0; ++i) { const SDL_Rect& f = it->second.frames[i]; const int cx = s.x + s.w / 2, cy = s.y + s.h / 2; if (cx >= f.x && cy >= f.y && cx < f.x + f.w && cy < f.y + f.h) frame = (int)i; }
+    float kx = 1, ky = 1; SDL_RenderGetScale(r, &kx, &ky); SDL_Rect v{}; SDL_RenderGetViewport(r, &v); Uint8 c[4] = {}; SDL_GetTextureColorMod(t, c, c + 1, c + 2); SDL_GetTextureAlphaMod(t, c + 3);
+    fprintf(places, "%s\t%d\t%d\t%d\t%.2f\t%.2f\t%.2f\t%.2f\t%d\t%d\t%d\t%d\n", it->second.name.c_str(), frame, s.w, s.h, (x + (float)v.x) * kx, (y + (float)v.y) * ky, w * kx, h * ky, c[0], c[1], c[2], c[3]);
+}
+inline void place(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_Rect* d) { if (places && d) place(r, t, s, (float)d->x, (float)d->y, (float)d->w, (float)d->h); }
+inline void place(SDL_Renderer* r, SDL_Texture* t, const SDL_Rect* s, const SDL_FRect* d) { if (places && d) place(r, t, s, d->x, d->y, d->w, d->h); }
+inline void place(SDL_Renderer*, SDL_Texture*, const SDL_Rect*, std::nullptr_t) {}
 inline SDL_Texture* made(SDL_Texture* t) { if (on && t) log().close(t); return t; }   // a new texture may get an old one's address
 } // namespace drawlog
 #define SDL_CreateTexture(...) drawlog::made((SDL_CreateTexture)(__VA_ARGS__))
-#define SDL_RenderCopy(r, t, s, d) (drawlog::draw(t, s), (SDL_RenderCopy)(r, t, s, d))
-#define SDL_RenderCopyF(r, t, s, d) (drawlog::draw(t, s), (SDL_RenderCopyF)(r, t, s, d))
-#define SDL_RenderCopyEx(r, t, s, d, a, c, f) (drawlog::draw(t, s), (SDL_RenderCopyEx)(r, t, s, d, a, c, f))
-#define SDL_RenderCopyExF(r, t, s, d, a, c, f) (drawlog::draw(t, s), (SDL_RenderCopyExF)(r, t, s, d, a, c, f))
+#define SDL_RenderCopy(r, t, s, d) (drawlog::draw(t, s), drawlog::place(r, t, s, d), (SDL_RenderCopy)(r, t, s, d))
+#define SDL_RenderCopyF(r, t, s, d) (drawlog::draw(t, s), drawlog::place(r, t, s, d), (SDL_RenderCopyF)(r, t, s, d))
+#define SDL_RenderCopyEx(r, t, s, d, a, c, f) (drawlog::draw(t, s), drawlog::place(r, t, s, d), (SDL_RenderCopyEx)(r, t, s, d, a, c, f))
+#define SDL_RenderCopyExF(r, t, s, d, a, c, f) (drawlog::draw(t, s), drawlog::place(r, t, s, d), (SDL_RenderCopyExF)(r, t, s, d, a, c, f))
 #define SDL_RenderGeometry(r, t, v, n, i, c) (drawlog::geometry(t, v, n, i, c), (SDL_RenderGeometry)(r, t, v, n, i, c))
