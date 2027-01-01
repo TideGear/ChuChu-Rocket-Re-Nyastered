@@ -59,8 +59,15 @@ a.dcText(s, x, y, c);
         centred(a, ask == AskJoin ? "Password is required to enter this room.\nEnter password." : ask == AskName ? "Enter your name." : ask == AskAddress ? "Enter the address of the server." : "Enter room name.", ask == AskJoin ? 134.0f : 158.0f);
     }
     void put(App& a, int f, float x, float y) const { const SDL_Rect& r = a.dcNet.fr[(size_t)f]; const SDL_FRect d{x, y, (float)r.w, (float)r.h}; SDL_RenderCopyF(a.ren, a.dcNet.tex, &r, &d); }
+    // "on this Dreamcast?" reads "on this device?": the picture's ground is drawn over its two lines and both are written anew (tools/gen_dc_net_question.py).
+    void drawQuestion(App& a) const {
+        put(a, 1, 168, 96); SDL_Texture* text = a.dcJapanese ? nullptr : a.ensureDcNetQuestion(); if (!text) return;
+        const SDL_Rect& r = a.dcNet.fr[1];
+        for (const auto& [x, w, clean, y, h] : {std::array<int, 5>{13, 225, 12, 13, 26}, std::array<int, 5>{44, 238, 39, 40, 24}}) { const SDL_Rect src{r.x + x, r.y + clean, w, 1}; const SDL_FRect to{168.0f + (float)x, 96.0f + (float)y, (float)w, (float)h}; SDL_RenderCopyF(a.ren, a.dcNet.tex, &src, &to); }
+        const SDL_FRect at{168, 96, kDcNetQuestionW, kDcNetQuestionH}; SDL_RenderCopyF(a.ren, text, nullptr, &at);
+    }
     void drawPlayers(App& a) const {
-        put(a, 0, 17, 32); put(a, 1, 168, 96); put(a, 2, 16, 340); const Sheet& m = a.dcModeSelect; const int can = canPlay(a); static constexpr float lx[3] = {192, 240, 304};
+        put(a, 0, 17, 32); drawQuestion(a); put(a, 2, 16, 340); const Sheet& m = a.dcModeSelect; const int can = canPlay(a); static constexpr float lx[3] = {192, 240, 304};
         for (int i = 0; i < 3; ++i) { const float x = 160.0f + 56 * i, y = 200.0f + 68 * i; const SDL_Rect& r = m.fr[i == sel ? DcModeSelect::YellowRocket : DcModeSelect::BlueRocket]; const SDL_FRect d{x, y, (float)r.w * 0.9f, (float)r.h};
             SDL_SetTextureAlphaMod(m.tex, i < can ? 255 : 102); if (i >= can) SDL_SetTextureColorMod(m.tex, 255, 60, 255); SDL_RenderCopyF(a.ren, m.tex, &r, &d); SDL_SetTextureAlphaMod(m.tex, 255); SDL_SetTextureColorMod(m.tex, 255, 255, 255);   /* the pale rockets are redder: (149,132,175) on the gray in Flycast */ put(a, 3 + i, lx[i], 208.0f + 64 * i); }
         const SDL_Rect& c = m.fr[(size_t)(DcModeSelect::Cursor + DcModeSelect::cursorFrame((unsigned)ticks))]; const SDL_FRect d{160.0f + 56 * sel - 90, 200.0f + 68 * sel - 16, (float)c.w, (float)c.h}; SDL_RenderCopyF(a.ren, m.tex, &c, &d);

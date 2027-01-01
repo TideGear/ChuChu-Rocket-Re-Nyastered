@@ -319,7 +319,7 @@ struct GbaCharEditMode : Screen {
         float dw = lr.w1, dh = lr.h1;
         if (maxW > 0.0f && dw > maxW) { const float sc = maxW / dw; dw *= sc; dh *= sc; }
         const float dx = align == 0 ? x - dw * 0.5f : x;
-        const SDL_FRect dst{dx, y - dh * 0.5f, dw, dh};
+        const SDL_FRect dst{dx, y - (dh - lr.drop * dh / lr.h1) * 0.5f, dw, dh};   // the tails hang below: words in a row share one line
         SDL_SetTextureColorMod(tex, c.r, c.g, c.b);
         SDL_RenderCopyF(a.ren, tex, &src, &dst);
         SDL_SetTextureColorMod(tex, 255, 255, 255);

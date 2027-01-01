@@ -30,6 +30,7 @@
 #include "dc_rocket.hpp"
 #include "dc_help_labels.hpp"
 #include "dc_char_edit_labels.hpp"
+#include "dc_net_question.hpp"
 #include "../core/challenge.hpp"
 #include "../core/challenge_battle.hpp"
 #include "../core/userdata.hpp"
@@ -1087,11 +1088,11 @@ struct App {
     bool battlePreviewLoaded = false;
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> battlePreviewTexture{nullptr, SDL_DestroyTexture};
     std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcHelpLabels{nullptr, SDL_DestroyTexture};
-    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcCharEditLabels{nullptr, SDL_DestroyTexture};
+    std::unique_ptr<SDL_Texture, decltype(&SDL_DestroyTexture)> dcCharEditLabels{nullptr, SDL_DestroyTexture}, dcNetQuestion{nullptr, SDL_DestroyTexture};
     void releaseTextures() {   // before the renderer goes: whatever App would otherwise free after it
         for (auto& t : dlcSkinTex) t.reset();
         for (auto& t : gbaPictureTex) t.reset();
-        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); dcHelpLabels.reset(); dcCharEditLabels.reset(); rouletteDraw.reset(); models3d.clear();
+        gbaCharTex.reset(); gbaCatTex.reset(); battlePreviewTexture.reset(); dcHelpLabels.reset(); dcCharEditLabels.reset(); dcNetQuestion.reset(); dcRoundButtons.reset(); rouletteDraw.reset(); models3d.clear();
     }
     SDL_Texture* ensureDcCharEditLabels() {
         if (dcCharEditLabels) return dcCharEditLabels.get();
@@ -1108,6 +1109,12 @@ struct App {
         SDL_SetTextureScaleMode(tex, SDL_ScaleModeLinear);
         dcCharEditLabels.reset(tex);
         return dcCharEditLabels.get();
+    }
+    SDL_Texture* ensureDcNetQuestion() {
+        if (dcNetQuestion || !ren) return dcNetQuestion.get();
+        std::vector<uint8_t> px; px.reserve((size_t)kDcNetQuestionW * kDcNetQuestionH * 4); for (size_t i = 0; i + 1 < sizeof(kDcNetQuestionRle); i += 2) for (int k = 0; k < kDcNetQuestionRle[i]; ++k) { px.insert(px.end(), 3, 0); px.push_back(kDcNetQuestionRle[i + 1]); }
+        dcNetQuestion.reset(SDL_CreateTexture(ren, SDL_PIXELFORMAT_RGBA32, SDL_TEXTUREACCESS_STATIC, kDcNetQuestionW, kDcNetQuestionH)); if (!dcNetQuestion) return nullptr;
+        SDL_UpdateTexture(dcNetQuestion.get(), nullptr, px.data(), kDcNetQuestionW * 4); SDL_SetTextureBlendMode(dcNetQuestion.get(), SDL_BLENDMODE_BLEND); SDL_SetTextureScaleMode(dcNetQuestion.get(), SDL_ScaleModeLinear); return dcNetQuestion.get();
     }
     SDL_Texture* ensureDcHelpLabels() {
         if (dcHelpLabels) return dcHelpLabels.get();
@@ -5217,10 +5224,10 @@ struct DcEditMode : Screen {
     void drawFileOverlay(App& a) {
         if (fileScreen == 4) { drawNoPuzzleData(a); return; }
         if (messageScreen(fileScreen)) { drawMessage(a); return; }
-        if (fileScreen == 8) {   // packed position 0x168b0 = (176, 180), BIOS font, colour 0x18 (black); the string's blank middle line puts 'Do not remove' 48 px lower
+        if (fileScreen == 8) {   // packed position 0x168b0 = (176, 180), BIOS font, colour 0x18 (black); the string's blank middle line puts its warning 48 px lower. The disc's warning is 'Do not remove the VMU.'
             if (a.dcEditorFiles.tex && !a.dcEditorFiles.fr.empty()) SDL_RenderCopy(a.ren, a.dcEditorFiles.tex, &a.dcEditorFiles.fr[0], nullptr);
             else { SDL_SetRenderDrawColor(a.ren, 214, 214, 214, 255); SDL_RenderFillRect(a.ren, nullptr); }
-            biosText(a, "Now saving puzzle data!!", 176, 180, 0, 0, 0); biosText(a, " Do not remove the VMU.", 176, 228, 0, 0, 0); return; }
+            biosText(a, "Now saving puzzle data!!", 176, 180, 0, 0, 0); biosText(a, "Do not turn off the device.", 158, 228, 0, 0, 0); return; }
         if ((fileScreen == 1 || fileScreen == 2 || fileScreen == 7) && a.dcEditorFiles.tex && a.dcEditorFiles.fr.size() >= 11) { drawSlotScreen(a); return; }
         SDL_SetRenderDrawBlendMode(a.ren, SDL_BLENDMODE_BLEND); SDL_SetRenderDrawColor(a.ren, 0, 0, 0, 210); SDL_Rect shade{0, 0, 640, 480}; SDL_RenderFillRect(a.ren, &shade);
         SDL_SetRenderDrawColor(a.ren, 30, 34, 48, 255); SDL_Rect panel{90, 52, 460, 376}; SDL_RenderFillRect(a.ren, &panel);

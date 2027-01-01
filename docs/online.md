@@ -40,4 +40,5 @@ The GBA roulette's eight shared events keep the Dreamcast's lengths and speeds; 
 - `back.sh name look-layout away|back`: a guest leaves in the match, and comes back; with `JOIN=find` it picks the game from the nearby games. `CCR_ONLINE` also takes `find,1` and `back,1`.
 - `py -3.12 local/perf_continue/content/same.py <released ccr.exe> <new ccr.exe> <folder>` compares 32 offline frames.
 - Test switches: `CCR_NET_ADDRESS`, `CCR_NET_TROUBLE=delay,jitter,loss`, `CCR_NET_NO_ROUTER`, `CCR_NET_PAGE`, `CCR_ONLINE`, `CCR_PERF=1`. Never start `ccr.exe` without `CCR_SHOT`, `CCR_BENCH` or `CCR_HEADLESS`: it opens a window.
-- Building fails with "Permission denied" while a hidden copy of `ccr.exe` runs. Run only one copy of `input_regression_test` at a time: copies share a temporary folder.
+- Building fails with "Permission denied" while a hidden copy of `ccr.exe` runs.
+- 2026-12-31: tablet (host, trial v2026.12.31.5) against this PC over Wi-Fi, 4P Battle with two computers, 20,250 ticks over two rounds: 27 rollbacks, longest 6 ticks, 0 out of step. The PC then left during round 2; a computer took its seat and play went on.

@@ -143,6 +143,12 @@ Cross-screen pass (the same piece on different screens). `tools/element_audit.py
 - Dreamcast Create a Stage. Buttons in the bottom row take the width of their words, so "Create New" and "Yellow/Green" are no longer squeezed. Prompts use the font's own 24 pixels.
 - Dreamcast Character files. The four entries at the bottom have one letter size, and the click areas follow them.
 - Tablet and phone. Character Edit has its title bar and tool buttons at the same height as Create a Stage.
+- Create a Stage in the Dreamcast look, as approved by the owner: Character Edit's lettering (English; other languages keep the console's letters) and the button places of the disc's Puzzle Edit. File: A Create New, B Delete, X Load, Y Save. Directions: A down, B right, X left, Y up. The mobile looks keep the GBA's places. The gallery recipes name the action, and each look presses its own button.
+- "Save OK" there is the disc's own badge. It had been a flat box with the GBA's "SaveOK".
+- Words with tails ("Stop", "Play", "Copy") stood about 3 px above their neighbours in both editors. All words of a row now share one line.
+- Hardware names. The network question says "on this device?" and the save notice "Do not turn off the device." Still in the disc's pictures: "Please select a VMU.", the Help pages with a VMU, and the Dreamcast controller. The GBA home page's "from the Dreamcast version" is a fact about the puzzles and stays.
+- Open, owner question: the GBA-only screens in the Dreamcast look still draw boxes of their own where the disc has pictures: the left panel (Start triangle, L and R shapes, "Functions" tab), the white button plates, the Yes / No box and the Select / Enter / Previous bar.
+- Walk speed on the tablet, puzzle Normal 23, screen recording matched to single ticks of the PC build: 59.99 ticks a second over 4.9 s, no dropped frame, and the mouse and cat poses keep one constant offset wherever the picture was clear.
 - Left alone: message frames 2 px apart between online and editor screens, and the phone's set plate 2 px apart between Puzzle and Battle settings. They are never seen together.
 
 Closed without a change:

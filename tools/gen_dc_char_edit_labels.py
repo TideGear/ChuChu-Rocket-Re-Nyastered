@@ -55,6 +55,28 @@ LABELS = [
     ('CopyPreview',   'Copy',           'reg',   23.5),
     ('SelectPaint',   'Select Paint',   'reg',   22.0),
     ('AutomaticPlay', 'Automatic Play', 'reg',   23.5),
+    # Create a Stage in the same lettering
+    ('ToolPlay',      'Play',           'bold',  22.5),
+    ('ToolWalls',     'Walls',          'bold',  22.5),
+    ('ToolMice',      'Mice',           'bold',  22.5),
+    ('ToolCats',      'Cats',           'bold',  22.5),
+    ('ToolSolution',  'Solution',       'bold',  22.5),
+    ('ToolRockets',   'Rockets',        'bold',  22.5),
+    ('ToolHatch',     'Hatch',          'bold',  22.5),
+    ('ToolPits',      'Pits',           'bold',  22.5),
+    ('Facing',        'Facing',         'reg',   20.0),
+    ('BtnPlay',       'Play',           'reg',   23.5),
+    ('BtnFast',       'Fast',           'reg',   23.5),
+    ('BtnNormal',     'Normal',         'reg',   23.5),
+    ('BtnStop',       'Stop',           'reg',   23.5),
+    ('BtnSet',        'Set',            'reg',   23.5),
+    ('BtnBlue',       'Blue',           'reg',   23.5),
+    ('BtnRed',        'Red',            'reg',   23.5),
+    ('BtnYellow',     'Yellow',         'reg',   23.5),
+    ('BtnGreen',      'Green',          'reg',   23.5),
+    ('BtnBlueRed',    'Blue/Red',       'reg',   23.5),
+    ('BtnYellowGreen', 'Yellow/Green',  'reg',   23.5),
+    ('SaveOk',        'SaveOK',         'reg',   23.5),
 ]
 
 SUPER = 4   # render at 4x
@@ -63,7 +85,7 @@ PAD = 2     # transparent padding between packed cells (2x px)
 ATLAS_W = 512
 
 
-def render_label(text: str, font_key: str, size_1x: float) -> Image.Image:
+def render_label(text: str, font_key: str, size_1x: float) -> tuple[Image.Image, float]:
     fp = os.path.join(FONTS_DIR, FONT_FILES[font_key])
     assert os.path.isfile(fp), f'Missing font: {fp}'
     font = ImageFont.truetype(fp, int(round(size_1x * SUPER)))
@@ -85,7 +107,10 @@ def render_label(text: str, font_key: str, size_1x: float) -> Image.Image:
     x1 = min(arr.shape[1], int(xs.max()) + 2)
     y0 = max(0, int(ys.min()) - 1)
     y1 = min(arr.shape[0], int(ys.max()) + 2)
-    return Image.fromarray(arr[y0:y1, x0:x1], mode='L')
+    # How far the tails of g, p and y reach below the line, in 1x pixels (0 without one; the soft edge does not count)
+    base = (margin - bb[1] + font.getmetrics()[0]) / (SUPER // STORE)
+    drop = (y1 - 1 - base) / STORE
+    return Image.fromarray(arr[y0:y1, x0:x1], mode='L'), drop if drop > 2.5 else 0.0
 
 
 def pack_shelf(items: list[tuple[str, Image.Image]]):
@@ -129,7 +154,8 @@ def rle_encode(raw: bytes) -> list[int]:
 
 
 def main():
-    rendered = [(name, render_label(text, fk, sz)) for name, text, fk, sz in LABELS]
+    both = [(name, *render_label(text, fk, sz)) for name, text, fk, sz in LABELS]
+    rendered = [(name, im) for name, im, _ in both]; drops = {name: d for name, _, d in both}
     atlas, rects = pack_shelf(rendered)
     raw = atlas.tobytes()
     rle = rle_encode(raw)
@@ -160,12 +186,12 @@ def main():
         '    kCedLblCount',
         '};',
         '',
-        'struct DcCharEditRect { int x, y, w, h; float w1, h1; };',
+        'struct DcCharEditRect { int x, y, w, h; float w1, h1, drop; };   // drop: the part of h1 below the line',
         '',
         'inline constexpr DcCharEditRect kDcCharEditLabelRects[kCedLblCount] = {',
     ]
     for name, x, y, w, h in rects:
-        lines.append(f'    {{{x:3d}, {y:3d}, {w:3d}, {h:2d}, {w / STORE:.1f}f, {h / STORE:.1f}f}}, // {name}')
+        lines.append(f'    {{{x:3d}, {y:3d}, {w:3d}, {h:2d}, {w / STORE:.1f}f, {h / STORE:.1f}f, {drops[name]:.1f}f}}, // {name}')
     lines += [
         '};',
         '',

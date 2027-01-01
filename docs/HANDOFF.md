@@ -4,11 +4,11 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 
 ## Visual comparison and input
 
-- Inspected 1,662 base (one reused GBA Help reference) and 72 wide frames at native size. private/screens/inspection.html. Fixed phone editor grid, D1, tablet Final gauge, result rockets and phone Battle preview. Setup refreshes VMU titles and DC panels. GPU samples in private/gpu-review.
+- Inspected 1,662 base (one reused GBA Help reference) and 72 wide frames at native size. private/screens/inspection.html. Fixed phone editor grid, D1, tablet Final gauge, result rockets and phone Battle preview. GPU samples in private/gpu-review.
 
 - Partial `private/screens/index.html`, 396 sheets + 25 wide. 63 one-sided classified. ROM traces in inventory.html. Audit both. [PC and mobile plan](layout_review.md). Rebuild via `py -3.12 tools/screen_gallery.py capture --refresh` then `wide capture --refresh build` and `build`. Refs in tools/screen_references.json.
-- DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: physical cable and live service. Offline iOS and loopback guest waits paired. No parity sign-off.
-- Physical stylus untested. All eight GBA stage kinds start closed per ROM 080132a8.
+- DC local victory strips removed per 8c0134f4. Tablet teammate plate restored. Puzzle editor disk error is port-only. GBA simulated link reached round two. DC winner matched by seed. Open: physical cable and live service. Offline iOS and loopback guest waits paired.
+- Physical stylus untested.
 
 ## Current state
 
@@ -27,8 +27,9 @@ Keep under 6,000 characters. Read this, then [content_report.md](content_report.
 - **Gallery is current** (12-31, changed frames inspected at native size). Captures read `local/gallery_assets`, rebuilt by each `capture`: newest sheets plus the BIOS fonts. [layout_review.md](layout_review.md), "Changes of 2026-12-31", lists what changed and what was closed with ROM or iOS evidence.
 - **Screen lists cross-checked**: all GBA callbacks, 23 Dreamcast modes and 46 iOS classes are compared or explained. States inside a screen can still be missing. Not dispatched: GBA 0801b694 (completion loop).
 - **Wide floor lines fixed** on phone and tablet (seen on the GPU).
-- **Audit finish line** (proposed to owner): screens, wide GPU and tests done 12-31. Left: owner plays tablet against PC online (trial v2026.12.31.5). Then fix reports only.
-- **Cross-screen pass** (`tools/element_audit.py`): fixes are in layout_review.md. Open: one lettering and one button order for the two editors.
+- **Audit finish line** (proposed to owner): screens, wide GPU and tests done 12-31. Tablet against PC online is done (online.md). Left: the rest of the tablet playthrough, then fix reports only.
+- **Cross-screen pass**: in layout_review.md. Editors now share lettering and button order. Recapture the gallery and view changed frames.
+- Trial v2026.12.31.5 can crash on exit (round-button texture, fixed since). Needs a new trial.
 - **Open**: PC top row (376) against Flycast, live multiplayer, device GPU.
 - **Owner answer pending**: "Stage Edit" from original letters in place of "Puzzle Edit" on Dreamcast Mode Select. The owner allows new labels only from original assets and fonts.
 - Do not edit headers while Ninja compiles: one test binary came out inconsistent.

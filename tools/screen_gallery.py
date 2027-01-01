@@ -41,11 +41,19 @@ OUT.mkdir(parents=True, exist_ok=True)
 looks = {'dc': ('dreamcast', 'pad', '640x480'), 'pad': ('mobile', 'pad', '1024x768'), 'phone': ('mobile', 'phone', '960x640')}
 cases = {}
 
+# Create a Stage has the disc's button places in the Dreamcast look and the GBA's in the others.
+# Its recipes name the action: ^ _ < > face up, down, left, right; 1 Save, 2 Load, 3 Create New, 4 Delete.
+gba_buttons = str.maketrans('^_<>1234', 'ExcvExcv')
+stage_buttons = {'dc': str.maketrans('^_<>1234', 'vEcxvcEx'), 'pad': gba_buttons, 'phone': gba_buttons}
+
 def add(name, mode, ticks=60, keys='', tick=5, versions=looks, **env):
     if keys:
         env.update(KEYS=keys, KEY_TICK=tick)
     for v in versions:
-        cases[name, v] = mode, ticks, env.copy()
+        own = env.copy()
+        if mode == 'DC_EDIT':
+            own.update({k:own[k].translate(stage_buttons[v]) for k in ('KEYS','KEYS2') if k in own})
+        cases[name, v] = mode, ticks, own
 
 add('Startup', 'STARTUP', 50)
 add('Studio', 'STARTUP', 200)
@@ -94,7 +102,7 @@ for n,flags in [('Team start',dict(TEAM=1)),('Split start',dict(SPLIT=1)),('Spli
 add('Team battle','battle 0 1 3,3,3',900,TEAM=1)
 add('Team pause','battle 0 1 3,3,3',750,' ',690,TEAM=1)
 add('Puzzle editor','DC_PUZZLE_EDIT')
-for n,k in [('Stage types',''),('Challenge types','DDE'),('Four player editor','E'),('Team editor','DE'),('No stage files','Eqqx'),('Stage files','ETERxRcRvRTEqqqqE'),('Stage confirmation','Eqqc'),('Stage pause','Ep'),('Stage trial','ETERxRcRvRTEqqqqEETE'),('Stage warning','EqqE')]:
+for n,k in [('Stage types',''),('Challenge types','DDE'),('Four player editor','E'),('Team editor','DE'),('No stage files','Eqq2'),('Stage files','ETERxRcRvRT^qqqq1'),('Stage confirmation','Eqq3'),('Stage pause','Ep'),('Stage trial','ETERxRcRvRT^qqqq1ETE'),('Stage warning','Eqq1')]:
     add(n,'DC_EDIT',12,k)
 for i in range(5):
     add('Challenge editor '+str(i+1),'DC_EDIT',12,'DDE'+'D'*i+'E')
@@ -214,47 +222,47 @@ add('Team stages','BATTLE',200,'R',85,['pad','phone'],KEYS2='E',KEY_TICK2=130)
 add('Battle sign','battle 0 4 3,3,3',5900,versions=['dc'],MINUTES=1,WINS='2,2,2,2')
 add('Battle sign','battle 0 1 3,3,3',5900,versions=['pad','phone'],MINUTES=1,WINS='2,2,2,2')
 add('Team sign','battle 0 1 3,3,3',5900,MINUTES=1,WINS='2,2,2,2',TEAM=1)
-for n,k in [('Stage save populated','E'),('Stage overwrite','EE'),('Stage delete prompt','vE'),('Stage load','x')]:
-    add(n,'DC_EDIT',12,'ETERxRcRvRTEqqqqEE'+k)
+for n,k in [('Stage save populated','1'),('Stage overwrite','1E'),('Stage delete prompt','4E'),('Stage load','2')]:
+    add(n,'DC_EDIT',12,'ETERxRcRvRT^qqqq1E'+k)
 for n,k in [('Character overwrite','qvE'),('Character delete prompt','qxE'),('Character loaded','qcE')]:
     add(n,'GBA_CHAR_EDIT',12,k,CLEAR_ALL=1)
 
 
 # Challenge stage with a rightward mouse at (0,0) and a goal at (3,0).
 # Release Right before the trial so the cursor doesn't repeat on return.
-stage_ready = 'DDEETvRRRTETT'
+stage_ready = 'DDEET>RRRTETT'
 # GbaCharEditMode::keyRect, key row 2 column 0. Tablet offset (32,98).
 stage_key_a = {'dc':'57,269','pad':'107,460','phone':'75,362'}
-file_prompts = {'Challenge overwrite prompt':'EE', 'Challenge overwrite cancelled':'EE',
-                'Challenge delete prompt':'vE', 'Challenge delete cancelled':'vE'}
+file_prompts = {'Challenge overwrite prompt':'1E', 'Challenge overwrite cancelled':'1E',
+                'Challenge delete prompt':'4E', 'Challenge delete cancelled':'4E'}
 for n,suffix in file_prompts.items():
     for v,key_a in stage_key_a.items():
         clicks = '7:'+key_a
         if n.endswith('cancelled'):
             # No on the named-file dialog, including the tablet canvas offset.
             clicks += ';12:' + {'dc':'517,355','pad':'614,584','phone':'582,486'}[v]
-        add(n,'DC_EDIT',16,stage_ready+'EE',versions=[v],CLICKS=clicks,KEYS2='E'+suffix,KEY_TICK2=9)
+        add(n,'DC_EDIT',16,stage_ready+'1E',versions=[v],CLICKS=clicks,KEYS2='E'+suffix,KEY_TICK2=9)
 stage_route = ['Challenge save slots','Stage comment','Stage comment A','Challenge load preview',
                'Challenge board loaded','Fast stage trial','Challenge stage trial','Stage trial return']
 for j,n in enumerate(stage_route[:5]):
     for v,key_a in stage_key_a.items():
         opts = {'CLICKS':'7:'+key_a} if j>=2 else {}
         if j>=3:
-            opts.update(KEYS2='Ex' if j==3 else 'ExE',KEY_TICK2=9)
-        add(n,'DC_EDIT',12,stage_ready+('E' if j==0 else 'EE'),versions=[v],**opts)
+            opts.update(KEYS2='E2' if j==3 else 'E2E',KEY_TICK2=9)
+        add(n,'DC_EDIT',12,stage_ready+('1' if j==0 else '1E'),versions=[v],**opts)
 for n,k,t in zip(stage_route[5:],('Tv','TE','TE'),(12,12,192)):
     add(n,'DC_EDIT',t,stage_ready+k,0,KEYS_UP='R',KEYUP_TICK=1)
-stage_errors = {'Four rockets needed':'ETTETTE','Team rockets needed':'DETTETTE',
-                'Soccer rockets needed':'DDEDDDDETTETTE','Stage trial needs mice':'DDEETTTTTE'}
+stage_errors = {'Four rockets needed':'ETT^TT1','Team rockets needed':'DETT^TT1',
+                'Soccer rockets needed':'DDEDDDDETT^TT1','Stage trial needs mice':'DDEETTTTTE'}
 # Full cache routes Puzzle through DC_PUZZLE_EDIT, already captured above.
 stage_limits = [n for n in limits if not n.startswith('Puzzle editor ')]
 for n in stage_limits:
     add(n,'DC_EDIT',12,limits[n].translate(str.maketrans('ABSlr','ExTcv')))
-hatches = 'ETERxRcRvT' + 'DDDDRERxRcRv'
-slot_pages = {'Stage seventh slot':'D'*6, 'Stage last slot':'D'*24, 'Stage last read':'D'*24+'Ex'}
+hatches = 'ETERxRcRvT' + 'DDDDR^R_R<R>'
+slot_pages = {'Stage seventh slot':'D'*6, 'Stage last slot':'D'*24, 'Stage last read':'D'*24+'E2'}
 for n,suffix in slot_pages.items():
-    add(n,'DC_EDIT',12,hatches+'TTE'+suffix,0,KEYS_UP='D',KEYUP_TICK=1)
-hatch_states = {'Hatch directions':'', 'Hatch preview':'TTEEx', 'Hatch trial':'TTTE'}
+    add(n,'DC_EDIT',12,hatches+'TT1'+suffix,0,KEYS_UP='D',KEYUP_TICK=1)
+hatch_states = {'Hatch directions':'', 'Hatch preview':'TT1E2', 'Hatch trial':'TTTE'}
 for n,suffix in hatch_states.items():
     # Capture the trial before randomly timed spawns obscure the hatches.
     add(n,'DC_EDIT',1 if n == 'Hatch trial' else 12,hatches+suffix,0,KEYS_UP='R',KEYUP_TICK=1)
@@ -265,7 +273,7 @@ for v in looks:
     switch,bang = {'dc':('550,454','92,227'),'pad':('878,694','161,404'),'phone':('846,596','129,306')}[v]
     clicks = ['7:'+switch,'9:'+bang,'11:'+switch]
     for j,n in enumerate(keyboards[:3],1):
-        add(n,'DC_EDIT',16,stage_ready+'EE',versions=[v],CLICKS=';'.join(clicks[:j]))
+        add(n,'DC_EDIT',16,stage_ready+'1E',versions=[v],CLICKS=';'.join(clicks[:j]))
     for j,n in enumerate(keyboards[4:],1):
         opts = dict(KEYS2='Ec',KEY_TICK2=13) if n == 'Character reread' else {}
         add(n,'GBA_CHAR_EDIT',16,'qvE',versions=[v],CLEAR_ALL=1,CLICKS=';'.join(clicks[:j]),**opts)

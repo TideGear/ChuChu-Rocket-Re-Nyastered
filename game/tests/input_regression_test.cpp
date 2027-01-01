@@ -3726,8 +3726,21 @@ int main(int argc, char** argv) {
             }
             for (const G::Kind kind : {G::FourPlayer, G::Team, G::Puzzle}) for (int at = 0;; ++at) {   // the Dreamcast row: whole words, inside the screen, none over the next
                 SE row; row.kind = kind; row.view = SE::Board; if (at >= (int)row.tools().size()) break; row.now = at; int end = 117;
-                for (const int k : {SE::BtnB, SE::BtnA, SE::BtnX, SE::BtnY}) if (row.has(k)) { const SDL_Rect r = row.discSlot(app, k); check(r.x > end && r.x + r.w <= 640, "Stage creation: the Dreamcast buttons stay apart and on screen"); end = r.x + r.w - 1;
-                    if (app.lang == 0 && !row.turns()) check(r.w >= 40 + 13 * (int)row.caption(app, k).size() || r.w == 128, "Stage creation: no squeezed word on a Dreamcast button"); }
+                for (const int k : {SE::BtnA, SE::BtnB, SE::BtnX, SE::BtnY}) if (row.has(k)) { const SDL_Rect r = row.discSlot(app, k); check(r.x > end && r.x + r.w <= 640, "Stage creation: the Dreamcast buttons stay apart and on screen"); end = r.x + r.w - 1;
+                    if (app.lang == 0 && !row.turns()) check(r.w >= 40 + row.captionWidth(app, SE::discAction(row.toolId(), k)), "Stage creation: no squeezed word on a Dreamcast button"); }
+            }
+            {   // the Dreamcast look has the button places of the disc's Puzzle Edit, the mobile looks the GBA's
+                const bool look = app.dcLook;
+                for (const bool disc : {true, false}) {
+                    app.dcLook = disc; SE ed; if ((SE::skin(app) == SE::Disc) != disc) continue;
+                    ed.open(app, G::FourPlayer); ed.button(app, SE::BtnA); check(!ed.made.wall(0, 0, disc ? SE::BtnB : SE::BtnA), "Stage creation: A faces down on the disc's buttons and up on the GBA's"); ed.heldButton = -1;
+                    ed.button(app, SE::BtnB); check(ed.made.wall(0, 0, disc ? SE::BtnY : SE::BtnB), "Stage creation: B faces right, or down"); ed.heldButton = -1;
+                    ed.setTool(app, 0); ed.button(app, disc ? SE::BtnA : SE::BtnX); check(ed.asking == SE::NewBoard, "Stage creation: Create New"); ed.answerStage(app, false);
+                    ed.button(app, disc ? SE::BtnB : SE::BtnY); check(ed.view == SE::Slots ? ed.slotAction == SE::Delete : ed.message == G::NoFiles, "Stage creation: Delete"); ed.view = SE::Board;
+                    ed.button(app, disc ? SE::BtnX : SE::BtnB); check(ed.view == SE::Slots ? ed.slotAction == SE::Load : ed.message == G::NoFiles, "Stage creation: Load"); ed.view = SE::Board;
+                    ed.button(app, disc ? SE::BtnY : SE::BtnA); check(ed.view == SE::Message && ed.message == G::NeedHatch, "Stage creation: Save");
+                }
+                app.dcLook = look;
             }
             if (app.dcEditor.tex) check(app.dcRoundButtons != nullptr, "The disc's round buttons are cut from its editor sheet");
             for (const SE::Skin s : {SE::Phone, SE::Tablet}) {   // the pictures reach 0.64 of a cell above the board and 0.125 below it
@@ -4652,6 +4665,7 @@ int main(int argc, char** argv) {
         }
     }
     app.releaseTextures();
+    check(!app.dcRoundButtons && !app.dcNetQuestion && !app.dcCharEditLabels && !app.dcHelpLabels, "no texture outlives the renderer");
     SDL_JoystickDetachVirtual(device);
     SDL_DestroyRenderer(app.ren); app.ren = nullptr;
     SDL_DestroyWindow(app.win); app.win = nullptr;
